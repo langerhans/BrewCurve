@@ -216,93 +216,103 @@ fun BrewSetupScreen(nav: NavHostController) {
         },
     ) { padding ->
 
+        // Two cards, as on iOS: the device's live state (machine or scale), then everything set for this brew.
+        val beanSection: @Composable () -> Unit = {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    selectedBean?.let {
+                        com.brewlog.app.ui.components.BeanThumbnail(it.id, it.roastLevel, size = 36.dp, zoomable = true)
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Box(Modifier.weight(1f)) {
+                        MenuPickerRow("Beans", Icons.Filled.Eco, beans.map { PickerOption.bean(it) }, setup.beanId) { setup.beanId = it }
+                    }
+                    IconButton(onClick = { nav.navigate(Routes.bean(Routes.NEW)) }) {
+                        Icon(Icons.Filled.AddCircle, contentDescription = "Add beans", tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                Text(
+                    selectedBean?.let { bean ->
+                        listOfNotNull(bean.roastLevel.displayName, bean.daysOffRoast()?.let { "$it d off roast" }, bean.remaining.grams() + " left")
+                            .joinToString(" · ")
+                    } ?: "Optional. You can also add the beans after brewing.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        val gearSection: @Composable () -> Unit = {
+            Column {
+                if (!isEspresso) {
+                    GearRow("Brewer", Icons.Filled.Coffee, brewers, setup.brewerId, { setup.brewerId = it }) { nav.navigate(Routes.PRESETS) }
+                    HorizontalDivider(Modifier.padding(vertical = 10.dp))
+                    GearRow("Filter", FilterIcon, filters, setup.filterId, { setup.filterId = it }) { nav.navigate(Routes.PRESETS) }
+                    filters.firstOrNull { it.id == setup.filterId }?.subtitle?.takeIf { it.isNotEmpty() }?.let {
+                        Text(it, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 10.dp))
+                }
+                GearRow("Grinder", Icons.Filled.Build, grinders, setup.grinderId, onSelect = { id ->
+                    val g = grinders.firstOrNull { it.id == id }
+                    setup.selectGrinder(id, g, data.brews)
+                }, onAdd = { nav.navigate(Routes.PRESETS) })
+                Spacer(Modifier.height(10.dp))
+                GrindInput(selectedGrinder?.grinder, setup.grindValue, { setup.setGrind(it) }, setup.grindText, { setup.grindText = it }, recommendation)
+                val grindHint = selectedGrinder?.let { g -> GrindConverter.hint(setup.recipe.grind, GrindConverter.calibrated(g.grinder, g.name)) }
+                Text(
+                    if (grindHint != null) "Recipe: $grindHint on your ${selectedGrinder.name}" else "Recipe: ${setup.recipe.grind}",
+                    Modifier.fillMaxWidth().padding(top = 6.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End,
+                )
+                if (waters.isNotEmpty()) {
+                    HorizontalDivider(Modifier.padding(vertical = 10.dp))
+                    GearRow("Water", Icons.Filled.WaterDrop, waters, setup.waterId, { setup.waterId = it }) { nav.navigate(Routes.TOOLS_WATER) }
+                }
+            }
+        }
+
         CardList(padding) {
-            // Always in view: which recipe you're about to brew (tap to change it).
-            item { RecipeHeader(setup = setup, onClick = { nav.navigate(Routes.RECIPE_PICKER) }) }
             if (data.equipment.isEmpty() && !settings.setupBannerDismissed) {
                 item { SetupBanner(onStart = { nav.navigate(Routes.ONBOARDING) }, onDismiss = { container.settings.update { it.copy(setupBannerDismissed = true) } }) }
             }
             if (isEspresso) {
+                item { MachineCard(setup.scaledRecipe, setup.dose, setup.waterTemp) { nav.navigate(Routes.SETTINGS) } }
                 item {
-                    DeviceStrip(
-                        scaleReady = ready,
-                        scaleWeight = scaleWeight,
-                        machine = container.machine,
-                        pressureReady = pressureReady,
-                        pressureBar = pressureBar,
-                        pressureEnabled = settings.espressoPressureEnabled,
-                        pressureLabel = pressureState.label,
-                        onOpenScale = { showScale = true },
-                        onTareScale = { container.scale.tare(); container.haptics.tap() },
-                        onOpenSettings = { nav.navigate(Routes.SETTINGS) },
-                        onOpenPressure = { showPressure = true },
+                    SectionedCard(
+                        { RecipeSection(setup, espresso = true, machine = container.machine,
+                            onClick = { nav.navigate(Routes.RECIPE_PICKER) }, onOpenProfiles = { showProfiles = true }) },
+                        { EspressoSetupCard(setup = setup, machine = container.machine) },
+                        beanSection,
+                        gearSection,
+                        {
+                            Column {
+                                DeviceRow("Scale", ScaleIcon, live = ready,
+                                    value = if (ready) scaleWeight.grams1() else "Connect",
+                                    onClick = { showScale = true },
+                                    onTare = if (ready) ({ container.scale.tare(); container.haptics.tap() }) else null)
+                                if (!container.machine.readsPressure && settings.espressoPressureEnabled) {
+                                    HorizontalDivider(Modifier.padding(vertical = 10.dp))
+                                    DeviceRow("Pressure", Icons.Filled.Speed, live = pressureReady,
+                                        value = if (pressureReady) String.format(java.util.Locale.US, "%.1f bar", pressureBar) else pressureState.label,
+                                        onClick = { showPressure = true })
+                                }
+                            }
+                        },
                     )
                 }
-                item { EspressoSetupCard(setup = setup, machine = container.machine, onOpenProfiles = { showProfiles = true }) }
-                item { MachineCard(setup.scaledRecipe, setup.dose, setup.waterTemp) { nav.navigate(Routes.SETTINGS) } }
             } else {
-                item { ScaleStatusCard { showScale = true } }
+                item { ScaleLiveCard { showScale = true } }
                 if (settings.espressoPressureEnabled) {
                     item { PressureStatusCard { showPressure = true } }
                 }
-                item { DoseCard(setup = setup) }
-            }
-            item {
-                SectionHeader("Coffee")
-                Spacer(Modifier.height(8.dp))
-                BrewCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        selectedBean?.let {
-                            com.brewlog.app.ui.components.BeanThumbnail(it.id, it.roastLevel, size = 36.dp, zoomable = true)
-                            Spacer(Modifier.width(10.dp))
-                        }
-                        Box(Modifier.weight(1f)) {
-                            MenuPickerRow("Beans", Icons.Filled.Eco, beans.map { PickerOption.bean(it) }, setup.beanId) { setup.beanId = it }
-                        }
-                        IconButton(onClick = { nav.navigate(Routes.bean(Routes.NEW)) }) {
-                            Icon(Icons.Filled.AddCircle, contentDescription = "Add beans", tint = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                    Text(
-                        selectedBean?.let { bean ->
-                            listOfNotNull(bean.roastLevel.displayName, bean.daysOffRoast()?.let { "$it d off roast" }, bean.remaining.grams() + " left")
-                                .joinToString(" · ")
-                        } ?: "Optional. You can also add the beans after brewing.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                item {
+                    SectionedCard(
+                        { RecipeSection(setup, espresso = false, machine = container.machine, onClick = { nav.navigate(Routes.RECIPE_PICKER) }) },
+                        { DoseCard(setup = setup) },
+                        beanSection,
+                        gearSection,
                     )
-                }
-            }
-            item {
-                SectionHeader("Gear & grind")
-                Spacer(Modifier.height(8.dp))
-                BrewCard {
-                    GearRow(if (isEspresso) "Machine" else "Brewer", Icons.Filled.Coffee, brewers, setup.brewerId, { setup.brewerId = it }) { nav.navigate(Routes.PRESETS) }
-                    HorizontalDivider(Modifier.padding(vertical = 10.dp))
-                    if (!isEspresso) {
-                        GearRow("Filter", FilterIcon, filters, setup.filterId, { setup.filterId = it }) { nav.navigate(Routes.PRESETS) }
-                        filters.firstOrNull { it.id == setup.filterId }?.subtitle?.takeIf { it.isNotEmpty() }?.let {
-                            Text(it, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
-                        }
-                        HorizontalDivider(Modifier.padding(vertical = 10.dp))
-                    }
-                    GearRow("Grinder", Icons.Filled.Build, grinders, setup.grinderId, onSelect = { id ->
-                        val g = grinders.firstOrNull { it.id == id }
-                        setup.selectGrinder(id, g, data.brews)
-                    }, onAdd = { nav.navigate(Routes.PRESETS) })
-                    Spacer(Modifier.height(10.dp))
-                    GrindInput(selectedGrinder?.grinder, setup.grindValue, { setup.setGrind(it) }, setup.grindText, { setup.grindText = it }, recommendation)
-                    val grindHint = selectedGrinder?.let { g -> GrindConverter.hint(setup.recipe.grind, GrindConverter.calibrated(g.grinder, g.name)) }
-                    Text(
-                        if (grindHint != null) "Recipe: $grindHint on your ${selectedGrinder.name}" else "Recipe: ${setup.recipe.grind}",
-                        Modifier.fillMaxWidth().padding(top = 6.dp),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End,
-                    )
-                    if (waters.isNotEmpty()) {
-                        HorizontalDivider(Modifier.padding(vertical = 10.dp))
-                        GearRow("Water", Icons.Filled.WaterDrop, waters, setup.waterId, { setup.waterId = it }) { nav.navigate(Routes.TOOLS_WATER) }
-                    }
                 }
             }
         }
@@ -312,176 +322,92 @@ fun BrewSetupScreen(nav: NavHostController) {
     if (showProfiles) MachineProfilesSheet { showProfiles = false }
 }
 
+/** One card split into sections by thin lines: the shot / brew card of the Brew tab. */
 @Composable
-fun DeviceStrip(
-    scaleReady: Boolean,
-    scaleWeight: Double,
-    machine: MachineManager,
-    pressureReady: Boolean,
-    pressureBar: Double,
-    pressureEnabled: Boolean,
-    pressureLabel: String,
-    onOpenScale: () -> Unit,
-    onTareScale: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenPressure: () -> Unit,
-) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Scale tile
-        DeviceTile(
-            name = "Scale",
-            icon = ScaleIcon,
-            live = scaleReady,
-            value = if (scaleReady) scaleWeight.grams1() else "Connect",
-            onClick = onOpenScale,
-            modifier = Modifier.weight(1f),
-            onTare = if (scaleReady) onTareScale else null,
-        )
-
-        // Machine tile
-        val machineState by machine.state.collectAsStateWithLifecycle()
-        val isMachineConnected = machineState.connection == MachineConnection.CONNECTED
-        val machineValue = when (machineState.connection) {
-            MachineConnection.OFF -> if (machine.kind == MachineKind.NONE) "Set up" else "Off"
-            MachineConnection.CONNECTING -> "Connecting"
-            MachineConnection.UNREACHABLE -> "Offline"
-            MachineConnection.CONNECTED -> machineState.status.temperature?.let { "${it.toInt()} °C" } ?: "Connected"
-        }
-        DeviceTile(
-            name = if (machine.kind == MachineKind.NONE) "Machine" else machine.displayName,
-            icon = Icons.Filled.Coffee,
-            live = isMachineConnected,
-            value = machineValue,
-            onClick = onOpenSettings,
-            modifier = Modifier.weight(1f),
-        )
-
-        // Pressure tile
-        if (machine.readsPressure) {
-            val p = if (isMachineConnected) machineState.status.pressure else null
-            DeviceTile(
-                name = "Pressure",
-                icon = Icons.Filled.Speed,
-                live = p != null,
-                value = p?.let { String.format(java.util.Locale.US, "%.1f bar", it) } ?: "–",
-                onClick = onOpenSettings,
-                modifier = Modifier.weight(1f),
-            )
-        } else {
-            DeviceTile(
-                name = "Pressure",
-                icon = Icons.Filled.Speed,
-                live = pressureReady,
-                value = if (pressureReady) String.format(java.util.Locale.US, "%.1f bar", pressureBar)
-                        else if (pressureEnabled) pressureLabel else "Off",
-                onClick = onOpenPressure,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun DeviceTile(
-    name: String,
-    icon: ImageVector,
-    live: Boolean,
-    value: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    /** A Tare button in the tile's corner (the scale's tile). */
-    onTare: (() -> Unit)? = null,
-) {
-    Surface(
-        modifier = modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = if (live) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(4.dp))
-                Box(
-                    Modifier.size(6.dp).clip(CircleShape).background(
-                        if (live) GoodGreen else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    ),
-                )
-                if (onTare != null) {
-                    Spacer(Modifier.weight(1f))
-                    androidx.compose.material3.IconButton(onClick = onTare, modifier = Modifier.size(24.dp)) {
-                        Icon(Icons.Filled.VerticalAlignBottom, contentDescription = "Tare the scale", modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
+private fun SectionedCard(vararg sections: @Composable () -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
+        Column {
+            sections.forEachIndexed { index, section ->
+                if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp))
+                // The first section (the recipe) has its own tinted background and padding.
+                if (index == 0) section() else Box(Modifier.padding(16.dp)) { section() }
             }
-            Text(name, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            Text(value, style = MaterialTheme.typography.bodyMedium.merge(tabular), fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
 
+/** A device as a row of the shot card: name, a live dot, its value, and Tare for the scale. */
 @Composable
-fun EspressoSetupCard(
-    setup: BrewSetupState,
-    machine: MachineManager,
-    onOpenProfiles: () -> Unit = {},
-) {
-    val recipe = setup.scaledRecipe
-    val machineTemp = if (machine.isConnected) {
-        val t = machine.status.targetTemperature
-        if (t != null && t in 70.0..105.0) t else null
-    } else null
-    val targetPressure = ShotMonitor.targetPressure(
-        recipe = recipe.pressure,
-        machineTarget = if (machine.isConnected) machine.status.targetPressure else null,
-    )
-    val displayTemp = (machineTemp ?: setup.waterTemp).toInt()
+private fun DeviceRow(name: String, icon: ImageVector, live: Boolean, value: String, onClick: () -> Unit, onTare: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Box(Modifier.size(6.dp).clip(CircleShape).background(
+            if (live) GoodGreen else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)))
+        Spacer(Modifier.width(8.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium.merge(tabular), fontWeight = FontWeight.SemiBold,
+            color = if (live) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary)
+        if (onTare != null) {
+            Spacer(Modifier.width(8.dp))
+            androidx.compose.material3.FilledTonalButton(
+                onClick = onTare,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                modifier = Modifier.height(30.dp),
+            ) { Text("Tare", style = MaterialTheme.typography.labelMedium) }
+        }
+    }
+}
 
-    BrewCard {
+/** The recipe at the head of the shot / brew card (espresso: with the machine's selected profile). */
+@Composable
+private fun RecipeSection(setup: BrewSetupState, espresso: Boolean, machine: MachineManager, onClick: () -> Unit, onOpenProfiles: () -> Unit = {}) {
+    val recipe = setup.scaledRecipe
+    val machineState by machine.state.collectAsStateWithLifecycle()
+    val profile = if (espresso && machine.canChooseProfile) machineState.status.profile else null
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (espresso) "SHOT" else "BREW", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary)
+                Text(recipe.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(
+                    if (espresso) "${setup.dose.grams1()} → ${recipe.water.grams()} · ${recipe.ratioText} · ${recipe.targetTime.mmss()}"
+                    else "${setup.dose.grams1()} : ${recipe.water.grams()} · ${recipe.targetTime.mmss()} · ${setup.waterTemp.toInt()} °C",
+                    style = MaterialTheme.typography.bodyMedium.merge(tabular),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (!espresso) MethodBadge(recipe.method)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (profile != null) {
+            Row(
+                Modifier.fillMaxWidth().clickable(onClick = onOpenProfiles).padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Tune, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(profile, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text("Change", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+/** Espresso: dose and yield, a section of the shot card; without a connected machine also the brew temperature. */
+@Composable
+fun EspressoSetupCard(setup: BrewSetupState, machine: MachineManager) {
+    val recipe = setup.scaledRecipe
+    Column {
         ValueStepperRow("Dose", Icons.Filled.Scale, setup.dose.grams1(),
             onMinus = { setup.dose = maxOf(5.0, setup.dose - 0.5) },
             onPlus = { setup.dose = minOf(30.0, setup.dose + 0.5) },
         )
         Spacer(Modifier.height(6.dp))
         ValueRow("Yield", Icons.Filled.WaterDrop, "${recipe.water.grams()} · ${recipe.ratioText}")
-        if (machine.isConnected) {
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Thermostat, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Temperature", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.weight(1f))
-                Text(machineTemp?.let { "${it.toInt()} °C" } ?: "–", fontWeight = FontWeight.SemiBold)
-            }
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Speed, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Pressure", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.weight(1f))
-                Text(targetPressure?.let { String.format(java.util.Locale.US, "%.1f bar", it) } ?: "–", fontWeight = FontWeight.SemiBold)
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 4.dp).let {
-                    if (machine.canChooseProfile) it.clickable(onClick = onOpenProfiles) else it
-                },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.Tune, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Profile", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.weight(1f))
-                Text(machine.status.profile ?: "–", fontWeight = FontWeight.SemiBold)
-                if (machine.canChooseProfile) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-                }
-            }
-            Text("from ${machine.displayName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.End)
-        } else {
+        if (!machine.isConnected) {
             Spacer(Modifier.height(6.dp))
             ValueStepperRow("Brew temperature", Icons.Filled.Thermostat, "${setup.waterTemp.toInt()} °C",
                 onMinus = { setup.waterTemp = maxOf(70.0, setup.waterTemp - 1.0) },
@@ -509,31 +435,10 @@ private fun SetupBanner(onStart: () -> Unit, onDismiss: () -> Unit) {
     }
 }
 
-/** The selected recipe at the top of the screen (tap to change it). */
-@Composable
-private fun RecipeHeader(setup: BrewSetupState, onClick: () -> Unit) {
-    val recipe = setup.scaledRecipe
-    BrewCard(onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("RECIPE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(recipe.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(
-                    "${setup.dose.grams1()} : ${recipe.water.grams()} · ${recipe.targetTime.mmss()} · ${setup.waterTemp.toInt()} °C",
-                    style = MaterialTheme.typography.bodySmall.merge(tabular),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            MethodBadge(recipe.method)
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
 @Composable
 private fun DoseCard(setup: BrewSetupState) {
     val recipe = setup.scaledRecipe
-    BrewCard {
+    Column {
         ValueStepperRow("Coffee", Icons.Filled.Scale, setup.dose.grams1(),
             onMinus = { setup.dose = max(5.0, setup.dose - 0.5) }, onPlus = { setup.dose = minOf(60.0, setup.dose + 0.5) })
         Spacer(Modifier.height(6.dp))

@@ -2,6 +2,7 @@ package com.brewlog.app.ui.screens
 
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,8 @@ import androidx.compose.material.icons.filled.Coffee
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -89,53 +92,129 @@ import com.brewlog.app.ui.components.StatView
 private fun connectionText(connection: MachineConnection, brewing: Boolean): String =
     if (connection == MachineConnection.CONNECTED && brewing) "Brewing" else connection.label
 
-/** Espresso machine status and controls on the Brew tab. */
+/**
+ * The espresso machine at the top of the Brew tab (espresso), like MachineCard.swift: its state, the boiler heating
+ * up to the target, pressure, mode and the temperature nudge. Everything set for the shot is in the shot card below.
+ */
 @Composable
 fun MachineCard(recipe: Recipe, dose: Double, temperature: Double, onOpenSettings: () -> Unit) {
     val machine = LocalContainer.current.machine
     val state by machine.state.collectAsStateWithLifecycle()
     val status = state.status
+    val temp = status.temperature
+    val target = status.targetTemperature
+    val heat = if (temp != null && target != null && target > 30) ((temp - 20) / (target - 20)).coerceIn(0.0, 1.0) else null
+    val atTemperature = temp != null && target != null && kotlin.math.abs(temp - target) <= 1.5
+    val (stateText, stateColor) = when (state.connection) {
+        MachineConnection.OFF -> "Off" to MaterialTheme.colorScheme.onSurfaceVariant
+        MachineConnection.CONNECTING -> "Connecting…" to com.brewlog.app.ui.theme.WarnOrange
+        MachineConnection.UNREACHABLE -> "Offline" to Color(0xFFFF3B30)
+        MachineConnection.CONNECTED -> when {
+            status.isBrewing -> "Brewing" to com.brewlog.app.ui.theme.GoodGreen
+            heat != null && atTemperature -> "Ready" to com.brewlog.app.ui.theme.GoodGreen
+            heat != null -> "Heating" to com.brewlog.app.ui.theme.WarnOrange
+            else -> "Connected" to com.brewlog.app.ui.theme.GoodGreen
+        }
+    }
     BrewCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Coffee, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(machine.displayName, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(connectionText(state.connection, status.isBrewing), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Filled.Coffee, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(if (state.kind == MachineKind.NONE) "Espresso machine" else machine.displayName,
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                if (state.kind != MachineKind.NONE) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(7.dp).background(stateColor, androidx.compose.foundation.shape.CircleShape))
+                        Spacer(Modifier.width(5.dp))
+                        Text(stateText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(Icons.Filled.Settings, contentDescription = "Machine settings", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         when {
             state.kind == MachineKind.NONE -> {
+                Spacer(Modifier.height(8.dp))
                 Text("Connect a GaggiMate to record pressure and temperature, start shots from here and send recipes as profiles. Without one, BrewLog times the shot with your scale.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = onOpenSettings) { Text("Set up machine") }
             }
             state.connection != MachineConnection.CONNECTED -> {
+                Spacer(Modifier.height(8.dp))
                 Text(if (state.connection == MachineConnection.CONNECTING) "Connecting to ${state.host}…"
                     else "Can't reach ${state.host}. Is the machine on and in the same Wi-Fi?",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = onOpenSettings) { Text("Machine settings") }
             }
             else -> {
-                Spacer(Modifier.height(8.dp))
-                Row {
-                    StatView(status.temperature?.let { "${fmt1(it)}°" } ?: "–", "Boiler")
-                    StatView(status.targetTemperature?.let { "${it.toInt()}°" } ?: "–", "Target")
-                    StatView(status.profile ?: "–", "Profile")
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MachineMode.entries.forEach { mode ->
-                        PillChip(mode.title, (status.mode ?: 0) == mode.value) { machine.setMode(mode) }
+                Spacer(Modifier.height(12.dp))
+                val big = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(temp?.let { "${fmt1(it)}°" } ?: "–", style = big)
+                            target?.let {
+                                Spacer(Modifier.width(4.dp))
+                                Text("/ ${it.toInt()}°", style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
+                            }
+                        }
+                        Text("Boiler", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (machine.readsPressure) {
+                        Column(horizontalAlignment = Alignment.End) {
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(status.pressure?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "–", style = big)
+                                Spacer(Modifier.width(3.dp))
+                                Text("bar", style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
+                            }
+                            Text("Pressure", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Temperature", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    IconButton(onClick = { machine.nudgeTemperature(false) }) { Icon(Icons.Filled.Remove, contentDescription = "1 °C cooler") }
-                    IconButton(onClick = { machine.nudgeTemperature(true) }) { Icon(Icons.Filled.Add, contentDescription = "1 °C hotter") }
+                heat?.let {
+                    Spacer(Modifier.height(8.dp))
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { it.toFloat() },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = if (atTemperature) com.brewlog.app.ui.theme.GoodGreen else com.brewlog.app.ui.theme.WarnOrange,
+                    )
                 }
-                FilledTonalButton(onClick = { machine.sendProfile(recipe, dose, temperature) }) {
-                    Icon(Icons.AutoMirrored.Filled.Send, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Send recipe to machine")
+                if (com.brewlog.app.machine.MachineCapability.START_STOP in state.kind.capabilities) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MachineMode.entries.forEach { mode ->
+                            PillChip(mode.title, (status.mode ?: 0) == mode.value) { machine.setMode(mode) }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (machine.canChooseProfile) {
+                        FilledTonalButton(onClick = { machine.sendProfile(recipe, dose, temperature) }, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.AutoMirrored.Filled.Send, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Send recipe", maxLines = 1)
+                        }
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    if (com.brewlog.app.machine.MachineCapability.TEMPERATURE_NUDGE in state.kind.capabilities) {
+                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { machine.nudgeTemperature(false) }) {
+                                    Icon(Icons.Filled.Remove, contentDescription = "1 °C cooler", tint = MaterialTheme.colorScheme.primary)
+                                }
+                                Icon(Icons.Filled.Thermostat, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                IconButton(onClick = { machine.nudgeTemperature(true) }) {
+                                    Icon(Icons.Filled.Add, contentDescription = "1 °C hotter", tint = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
                 }
                 state.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 status.systemMessage?.takeIf { it.isNotEmpty() }?.let {

@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -120,6 +121,67 @@ fun ScaleStatusCard(onClick: () -> Unit) {
                 ) { Text("Tare") }
             } else {
                 Text("Connect", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+/** The scale at the top of the Brew tab (filter), in the style of the machine card: name and state, the weight large with Tare. */
+@Composable
+fun ScaleLiveCard(onClick: () -> Unit) {
+    val container = LocalContainer.current
+    val scale = container.scale
+    val state by scale.state.collectAsStateWithLifecycle()
+    val isDemo by scale.isDemo.collectAsStateWithLifecycle()
+    val ready by scale.ready.collectAsStateWithLifecycle()
+    val weight by scale.weight.collectAsStateWithLifecycle()
+    val battery by scale.battery.collectAsStateWithLifecycle()
+    val name by scale.connectedName.collectAsStateWithLifecycle()
+
+    val color = when {
+        isDemo || state == ScaleConnectionState.CONNECTED -> GoodGreen
+        state == ScaleConnectionState.CONNECTING || state == ScaleConnectionState.SCANNING -> WarnOrange
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val subtitle = when {
+        isDemo -> "Simulated pours"
+        state == ScaleConnectionState.CONNECTED -> "Connected" + (battery?.let { " · $it% battery" } ?: "")
+        state == ScaleConnectionState.IDLE -> "Not connected · timer only"
+        else -> state.label
+    }
+    BrewCard(onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Scale, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(if (ready) (if (isDemo) "Demo scale" else name ?: "Scale") else "Scale",
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.layout.Box(Modifier.size(7.dp).background(color, androidx.compose.foundation.shape.CircleShape))
+                    Spacer(Modifier.width(5.dp))
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+            }
+            if (!ready) Text("Connect", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+        }
+        if (ready) {
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(String.format(java.util.Locale.US, "%.1f", weight),
+                            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
+                        Spacer(Modifier.width(3.dp))
+                        Text("g", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 4.dp))
+                    }
+                    Text("Weight", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                // A tap on the card opens the connection sheet; the button zeroes the scale.
+                OutlinedButton(
+                    onClick = { scale.tare(); container.haptics.tap() },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                ) { Text("Tare") }
             }
         }
     }

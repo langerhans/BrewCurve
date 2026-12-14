@@ -133,3 +133,75 @@ struct ScaleConnectSheet: View {
         .presentationDetents([.medium, .large])
     }
 }
+
+/// The scale at the top of the Brew tab (filter), in the style of the machine card: name and state, the weight
+/// large with Tare. Tapping it opens the connection sheet.
+struct ScaleCard: View {
+    @Environment(ScaleManager.self) private var scale
+    @State private var showConnect = false
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    Image(systemName: "scalemass.fill")
+                        .font(.title3)
+                        .foregroundStyle(Color.accentColor)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(scale.isReady ? scale.displayName : "Scale")
+                            .font(.headline)
+                            .lineLimit(1)
+                        HStack(spacing: 5) {
+                            Circle().fill(statusColor).frame(width: 7, height: 7)
+                            Text(subtitle).lineLimit(1)
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
+                    if !scale.isReady {
+                        Button("Connect") { showConnect = true }
+                            .font(.subheadline.weight(.semibold))
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .controlSize(.small)
+                    }
+                }
+                if scale.isReady {
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                                Text(String(format: "%.1f", scale.weight))
+                                    .font(.system(size: 34, weight: .semibold, design: .rounded))
+                                Text("g").font(.title3).foregroundStyle(.secondary)
+                            }
+                            .monospacedDigit()
+                            Text("Weight").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        TareChip { scale.tare() }
+                    }
+                }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { showConnect = true }
+        }
+        .sheet(isPresented: $showConnect) { ScaleConnectSheet() }
+    }
+
+    private var statusColor: Color {
+        switch scale.state {
+        case .connected: return .green
+        case .connecting, .scanning: return .orange
+        default: return scale.isDemo ? .green : .secondary
+        }
+    }
+
+    private var subtitle: String {
+        if scale.isDemo { return "Simulated pours" }
+        var text = scale.state.label
+        if scale.state == .connected, let battery = scale.batteryLevel { text += " · \(battery)% battery" }
+        if scale.state == .idle { text = "Not connected · timer only" }
+        return text
+    }
+}
