@@ -280,7 +280,10 @@ private struct SetupScreen: View {
     private var recipeHeader: some View {
         let recipe = setup.scaledRecipe
         return NavigationLink {
+            // Pushed pages take the environment of the navigation stack, which holds the pour-over setup: hand this
+            // screen's setup over, so a profile or recipe picked on Espresso is selected on Espresso.
             RecipePickerView(espresso: espresso)
+                .environment(setup)
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
