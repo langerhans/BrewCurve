@@ -123,6 +123,9 @@ private struct SetupScreen: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Brew")
+        // Inline: the Filter | Espresso switch takes the title's place. A large title would be drawn over the cards
+        // (two scroll views sit behind the bar, so it can't collapse with them).
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if isActive { toolbarItems }
         }
