@@ -1,6 +1,8 @@
 import Foundation
 
 enum SettingsKey {
+    /// Beans tab: tiles (true) or the list.
+    static let beansAsTiles = "beansAsTiles"
     static let demoScale = "demoScale"
     static let autoStartThreshold = "autoStartThreshold"
     static let pingLeadMode = "pingLeadMode"

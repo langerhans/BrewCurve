@@ -4,6 +4,13 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.ExperimentalFoundationApi
 import com.brewlog.app.domain.JournalFilter
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.filled.UnfoldMore
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
@@ -262,41 +269,69 @@ fun JournalScreen(nav: NavHostController) {
     }
 }
 
-/** Chips above the journal: All / Filter / Espresso, To review, and menus for one bean or one recipe. */
+/**
+ * The journal's filters in two tidy rows, as on iOS: All / Filter / Espresso as one segmented control, then three
+ * equal fields for one bean, one recipe and the brews still to review.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun JournalFilterBar(filter: JournalFilter, beans: List<com.brewlog.app.domain.Bean>, recipes: List<String>, onChange: (JournalFilter) -> Unit) {
     val haptics = LocalContainer.current.haptics
-    androidx.compose.foundation.layout.Column {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(JournalFilter.Kind.entries.toList()) { kind ->
-                FilterChip(selected = filter.kind == kind, onClick = { onChange(filter.copy(kind = kind)); haptics.tap() },
-                    label = { Text(kind.title) })
-            }
-            item {
-                FilterChip(selected = filter.toReview, onClick = { onChange(filter.copy(toReview = !filter.toReview)); haptics.tap() },
-                    label = { Text("To review") })
+    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val kinds = JournalFilter.Kind.entries.toList()
+        androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            kinds.forEachIndexed { index, kind ->
+                SegmentedButton(
+                    selected = filter.kind == kind,
+                    onClick = { onChange(filter.copy(kind = kind)); haptics.tap() },
+                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index, kinds.size),
+                    icon = {},
+                ) { Text(kind.title, maxLines = 1) }
             }
         }
-        // Bean and recipe on their own row, so they are in view instead of at the end of the chips.
-        if (beans.isNotEmpty() || recipes.size > 1) {
-            androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (beans.isNotEmpty()) BeanChip(beans, filter.bean) { onChange(filter.copy(bean = it)) }
-                if (recipes.size > 1) ChoiceChip("Recipe", recipes, filter.recipe) { onChange(filter.copy(recipe = it)) }
-            }
+        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (beans.isNotEmpty()) BeanChip(beans, filter.bean, Modifier.weight(1f)) { onChange(filter.copy(bean = it)) }
+            if (recipes.size > 1) ChoiceChip("Recipe", recipes, filter.recipe, Modifier.weight(1f)) { onChange(filter.copy(recipe = it)) }
+            FilterField(
+                "To review",
+                if (filter.toReview) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                active = filter.toReview, chevron = false, modifier = Modifier.weight(1f),
+            ) { onChange(filter.copy(toReview = !filter.toReview)); haptics.tap() }
+        }
+    }
+}
+
+/** One filter as an equal-width field: icon, what's chosen (or the filter's name), a chevron for menus. Active ones are tinted. */
+@Composable
+private fun FilterField(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, active: Boolean, chevron: Boolean = true,
+                        modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    androidx.compose.material3.Surface(
+        onClick = onClick,
+        modifier = modifier.height(38.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
+        border = if (active) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+    ) {
+        androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = color, modifier = Modifier.size(16.dp))
+            androidx.compose.foundation.layout.Spacer(Modifier.width(5.dp))
+            Text(title, Modifier.weight(1f), color = color, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (chevron) Icon(Icons.Filled.UnfoldMore, null, tint = color.copy(alpha = 0.7f), modifier = Modifier.size(14.dp))
         }
     }
 }
 
 /** The Bean chip: beans grouped under their roaster; the chip shows just the bean's name. */
 @Composable
-private fun BeanChip(beans: List<com.brewlog.app.domain.Bean>, selection: String?, onSelect: (String?) -> Unit) {
+private fun BeanChip(beans: List<com.brewlog.app.domain.Bean>, selection: String?, modifier: Modifier = Modifier, onSelect: (String?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val chosen = beans.firstOrNull { it.displayName == selection }
     val groups = beans.groupBy { it.roaster.trim() }.toList()
         .sortedWith(compareBy<Pair<String, List<com.brewlog.app.domain.Bean>>> { it.first.isEmpty() }.thenBy { it.first.lowercase() })
-    Box {
-        FilterChip(selected = selection != null, onClick = { open = true },
-            label = { Text(chosen?.name ?: "Bean", maxLines = 1, modifier = Modifier.widthIn(max = 200.dp)) })
+    Box(modifier) {
+        FilterField(chosen?.name ?: "Bean", Icons.Filled.Eco, active = selection != null, modifier = Modifier.fillMaxWidth()) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text("Any bean") }, onClick = { onSelect(null); open = false })
             groups.forEach { (roaster, list) ->
@@ -315,11 +350,10 @@ private fun BeanChip(beans: List<com.brewlog.app.domain.Bean>, selection: String
 
 /** A chip that opens a menu: "Any …" or one of the options. */
 @Composable
-private fun ChoiceChip(title: String, options: List<String>, selection: String?, onSelect: (String?) -> Unit) {
+private fun ChoiceChip(title: String, options: List<String>, selection: String?, modifier: Modifier = Modifier, onSelect: (String?) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        FilterChip(selected = selection != null, onClick = { open = true },
-            label = { Text(selection ?: title, maxLines = 1, modifier = Modifier.widthIn(max = 200.dp)) })
+    Box(modifier) {
+        FilterField(selection ?: title, Icons.AutoMirrored.Filled.MenuBook, active = selection != null, modifier = Modifier.fillMaxWidth()) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text("Any ${title.lowercase()}") }, onClick = { onSelect(null); open = false })
             options.forEach { option ->

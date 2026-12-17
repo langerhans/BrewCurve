@@ -5,6 +5,10 @@ struct BeanListView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Bean.createdAt, order: .reverse) private var beans: [Bean]
     @State private var showNew = false
+    /// The bean just marked finished by a swipe, with what it had left, for the Undo banner.
+    @State private var undo: (bean: Bean, remaining: Double)?
+    @State private var undoTask: Task<Void, Never>?
+    @AppStorage(SettingsKey.beansAsTiles) private var asTiles = true
 
     var body: some View {
         NavigationStack {
@@ -17,6 +21,8 @@ struct BeanListView: View {
                     } actions: {
                         Button("Add beans") { showNew = true }.buttonStyle(.borderedProminent)
                     }
+                } else if asTiles {
+                    tiles
                 } else {
                     List {
                         let active = beans.filter { !$0.isArchived }
@@ -25,6 +31,10 @@ struct BeanListView: View {
                             Section("On the shelf") {
                                 ForEach(active) { bean in
                                     NavigationLink { BeanEditorView(bean: bean) } label: { BeanRow(bean: bean) }
+                                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                                            Button { finish(bean) } label: { Label("Finished", systemImage: "checkmark.circle") }
+                                                .tint(.green)
+                                        }
                                 }
                                 .onDelete { delete(active, $0) }
                             }
@@ -33,6 +43,10 @@ struct BeanListView: View {
                             Section("Finished") {
                                 ForEach(archived) { bean in
                                     NavigationLink { BeanEditorView(bean: bean) } label: { BeanRow(bean: bean) }
+                                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                                            Button { restore(bean) } label: { Label("Restore", systemImage: "arrow.uturn.backward.circle") }
+                                                .tint(.accentColor)
+                                        }
                                 }
                                 .onDelete { delete(archived, $0) }
                             }
@@ -41,7 +55,17 @@ struct BeanListView: View {
                 }
             }
             .navigationTitle("Beans")
+            .overlay(alignment: .bottom) { undoBanner }
+            .animation(.spring(duration: 0.3), value: undo?.bean.id)
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        withAnimation { asTiles.toggle() }
+                    } label: {
+                        Image(systemName: asTiles ? "list.bullet" : "square.grid.2x2")
+                    }
+                    .accessibilityLabel(asTiles ? "Show as list" : "Show as tiles")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showNew = true } label: { Image(systemName: "plus") }
                 }
@@ -52,9 +76,142 @@ struct BeanListView: View {
         }
     }
 
+    /// Two columns of small tiles, so more beans fit on the screen. Long press: Finished / Restore, Delete.
+    private var tiles: some View {
+        ScrollView {
+            let active = beans.filter { !$0.isArchived }
+            let archived = beans.filter(\.isArchived)
+            LazyVStack(alignment: .leading, spacing: 10) {
+                if !active.isEmpty { tileSection("On the shelf", active) }
+                if !archived.isEmpty { tileSection("Finished", archived) }
+            }
+            .padding(.horizontal)
+            .padding(.bottom, 100)
+        }
+        .background(Color(.systemGroupedBackground))
+    }
+
+    @ViewBuilder
+    private func tileSection(_ title: String, _ list: [Bean]) -> some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.top, 8)
+            .padding(.leading, 4)
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            ForEach(list) { bean in
+                NavigationLink { BeanEditorView(bean: bean) } label: { BeanTile(bean: bean) }
+                    .buttonStyle(.plain)
+                    .contextMenu {
+                        if bean.isArchived {
+                            Button("Restore", systemImage: "arrow.uturn.backward.circle") { restore(bean) }
+                        } else {
+                            Button("Finished", systemImage: "checkmark.circle") { finish(bean) }
+                        }
+                        Button("Delete", systemImage: "trash", role: .destructive) {
+                            context.delete(bean)
+                            try? context.save()
+                        }
+                    }
+            }
+        }
+    }
+
+    /// "Blackberry Dust finished · Undo" for a few seconds after a swipe.
+    @ViewBuilder
+    private var undoBanner: some View {
+        if let undo {
+            HStack(spacing: 12) {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                Text("\(undo.bean.name) finished").font(.subheadline.weight(.semibold)).lineLimit(1)
+                Spacer(minLength: 8)
+                Button("Undo") { undoFinish() }
+                    .font(.subheadline.weight(.bold))
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(.regularMaterial, in: Capsule())
+            .padding(.horizontal)
+            .padding(.bottom, 90)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+
+    /// Swipe right: the bag is empty. Remaining goes to 0 and the bean moves to Finished; Undo puts both back.
+    private func finish(_ bean: Bean) {
+        undo = (bean, bean.remaining)
+        bean.remaining = 0
+        bean.isArchived = true
+        try? context.save()
+        Haptics.tap()
+        undoTask?.cancel()
+        undoTask = Task {
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { undo = nil }
+        }
+    }
+
+    private func undoFinish() {
+        guard let undo else { return }
+        undo.bean.remaining = undo.remaining
+        undo.bean.isArchived = false
+        try? context.save()
+        undoTask?.cancel()
+        self.undo = nil
+    }
+
+    private func restore(_ bean: Bean) {
+        bean.isArchived = false
+        try? context.save()
+        Haptics.tap()
+    }
+
     private func delete(_ list: [Bean], _ offsets: IndexSet) {
         for index in offsets { context.delete(list[index]) }
         try? context.save()
+    }
+}
+
+/// A bean as a small tile: photo and roast, name, roaster, age and what's left.
+private struct BeanTile: View {
+    let bean: Bean
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top) {
+                BeanThumbnail(photo: bean.photo, roast: bean.roastLevel, size: 44)
+                Spacer(minLength: 4)
+                Text(bean.roastLevel.displayName)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Text(bean.name)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(2, reservesSpace: true)
+                .multilineTextAlignment(.leading)
+            Text(bean.roaster.isEmpty ? bean.origin : bean.roaster)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            HStack(spacing: 8) {
+                if let days = bean.daysOffRoast {
+                    Text("\(days) d").foregroundStyle(days < 4 || days > 45 ? Color.orange : Color.secondary)
+                }
+                Text(bean.remaining.grams + " left")
+                Spacer(minLength: 0)
+            }
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
+            .lineLimit(1)
+            ProgressView(value: bean.bagWeight > 0 ? min(max(bean.remaining / bean.bagWeight, 0), 1) : 0)
+                .tint(.green)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
@@ -229,6 +386,25 @@ struct BeanEditorView: View {
         .toolbar {
             if bean == nil {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            }
+            if bean != nil {
+                // One tap when the bag is empty: remaining 0, archived, saved. On a finished bean it brings it back.
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        if isArchived {
+                            isArchived = false
+                        } else {
+                            remaining = 0
+                            isArchived = true
+                        }
+                        Haptics.tap()
+                        save()
+                    } label: {
+                        Image(systemName: isArchived ? "arrow.uturn.backward.circle" : "checkmark.circle")
+                    }
+                    .accessibilityLabel(isArchived ? "Restore beans" : "Finished: bag empty, archive")
+                    .disabled(name.sanitized(maxLength: InputLimits.maxNameLength).isEmpty)
+                }
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") { save() }

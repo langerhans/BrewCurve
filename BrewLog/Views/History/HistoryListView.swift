@@ -103,49 +103,40 @@ struct HistoryListView: View {
     }
 }
 
-/// Chips above the journal: All / Filter / Espresso, To review, and menus for one bean or one recipe.
+/// The journal's filters in two tidy rows: All / Filter / Espresso as one segmented control, then three equal fields
+/// for one bean, one recipe and the brews still to review.
 private struct JournalFilterBar: View {
     @Binding var filter: JournalFilter
     let beans: [JournalFilter.BeanOption]
     let recipes: [String]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(JournalFilter.Kind.allCases) { kind in
-                        Button {
-                            filter.kind = kind
-                            Haptics.tap()
-                        } label: {
-                            Chip(title: kind.title, isSelected: filter.kind == kind)
-                        }
-                        .accessibilityIdentifier("journal.filter.\(kind.rawValue)")
-                    }
-                    Button {
-                        filter.toReview.toggle()
-                        Haptics.tap()
-                    } label: {
-                        Chip(title: "To review", symbol: "star", isSelected: filter.toReview)
-                    }
+        VStack(spacing: 10) {
+            Picker("Brews", selection: $filter.kind) {
+                ForEach(JournalFilter.Kind.allCases) { kind in
+                    Text(kind.title).tag(kind)
                 }
-                .padding(.horizontal, 16)
             }
-            // Bean and recipe on their own row, so they are in view instead of at the end of the chips.
-            if !beans.isEmpty || recipes.count > 1 {
-                HStack(spacing: 8) {
-                    if !beans.isEmpty {
-                        beanMenu.accessibilityIdentifier("journal.filter.bean")
-                    }
-                    if recipes.count > 1 {
-                        menu(title: "Recipe", symbol: "book.closed", options: recipes, selection: $filter.recipe)
-                    }
-                    Spacer(minLength: 0)
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("journal.filter.kind")
+            HStack(spacing: 8) {
+                if !beans.isEmpty {
+                    beanMenu.accessibilityIdentifier("journal.filter.bean")
                 }
-                .padding(.horizontal, 16)
+                if recipes.count > 1 {
+                    menu(title: "Recipe", symbol: "book.closed", options: recipes, selection: $filter.recipe)
+                }
+                Button {
+                    filter.toReview.toggle()
+                    Haptics.tap()
+                } label: {
+                    FilterField(title: "To review", symbol: filter.toReview ? "star.fill" : "star",
+                                isActive: filter.toReview, showsChevron: false)
+                }
             }
         }
         .buttonStyle(.plain)
+        .padding(.horizontal, 16)
         .padding(.vertical, 6)
     }
 
@@ -167,9 +158,7 @@ private struct JournalFilterBar: View {
                 }
             }
         } label: {
-            Chip(title: chosen?.name ?? "Bean", symbol: "leaf", isSelected: filter.bean != nil)
-                .lineLimit(1)
-                .frame(maxWidth: 200)
+            FilterField(title: chosen?.name ?? "Bean", symbol: "leaf", isActive: filter.bean != nil)
         }
     }
 
@@ -185,10 +174,37 @@ private struct JournalFilterBar: View {
                 }
             }
         } label: {
-            Chip(title: selection.wrappedValue ?? title, symbol: symbol, isSelected: selection.wrappedValue != nil)
-                .lineLimit(1)
-                .frame(maxWidth: 200)
+            FilterField(title: selection.wrappedValue ?? title, symbol: symbol, isActive: selection.wrappedValue != nil)
         }
+    }
+}
+
+/// One filter as an equal-width field: icon, what's chosen (or the filter's name) and a chevron for menus.
+/// Active filters are tinted.
+private struct FilterField: View {
+    let title: String
+    let symbol: String
+    let isActive: Bool
+    var showsChevron = true
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol).font(.caption.weight(.semibold))
+            Text(title).lineLimit(1).truncationMode(.tail)
+            if showsChevron {
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).opacity(0.7)
+            }
+        }
+        .font(.subheadline.weight(.medium))
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, minHeight: 36)
+        .foregroundStyle(isActive ? Color.accentColor : .primary)
+        .background(isActive ? Color.accentColor.opacity(0.16) : Color(.tertiarySystemFill),
+                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .strokeBorder(isActive ? Color.accentColor : .clear, lineWidth: 1))
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 
