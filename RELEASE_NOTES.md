@@ -3,10 +3,12 @@
      subjects. Write a line under every platform it applies to: a line that is the same for several platforms is
      shown once ("iOS & Android", "All platforms"), so identical lines are never repeated. -->
 iOS
-• Finished beans show the average rating of their brews (stars and number, with the brew count) instead of the grams left and the bag bar
+• Live brew: in the last seconds before the next pour the card already shows that pour (“Up next · in 3 s”), so the instruction and the grams to go belong to the same step
+• Finish/Stop button: hold it for 1.5 seconds instead of tapping twice; a red fill shows the progress, letting go cancels
 
 Android
-• Finished beans show the average rating of their brews (stars and number, with the brew count) instead of the grams left and the bag bar
+• Live brew: in the last seconds before the next pour the card already shows that pour (“Up next · in 3 s”), so the instruction and the grams to go belong to the same step
+• Finish/Stop button: hold it for 1.5 seconds instead of tapping twice; a red fill shows the progress, letting go cancels
 
 Web
 • No changes in this release

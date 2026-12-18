@@ -461,9 +461,9 @@ struct BrewSessionView: View {
             }
         case .brewing:
             if session.isEspresso {
-                StopButton(title: "Stop · shot done", confirmTitle: "Really stop? Tap again") { finish() }
+                StopButton(title: "Hold to stop · shot done") { finish() }
             } else {
-                StopButton(title: "Finish · drawdown done", confirmTitle: "Really finish? Tap again") { finish() }
+                StopButton(title: "Hold to finish · drawdown done") { finish() }
             }
         case .finished:
             ProgressView()
@@ -631,12 +631,23 @@ private struct ActiveStepCard: View {
     var body: some View {
         let recipe = session.recipe
         let currentIndex = session.currentStepIndex
-        let current = currentIndex.map { recipe.steps[$0] }
         let next = session.nextStepIndex.map { recipe.steps[$0] }
+        // In the seconds before the next pour the scale already tracks its target,
+        // so the instruction shows that pour too instead of the finished one.
+        let upcomingIndex = session.activePourIndex.flatMap { index in
+            index > (currentIndex ?? -1) ? index : nil
+        }
+        let current = (upcomingIndex ?? currentIndex).map { recipe.steps[$0] }
 
         Card {
             HStack(alignment: .center, spacing: 14) {
                 VStack(alignment: .leading, spacing: 8) {
+                    if upcomingIndex != nil, let remaining = session.timeToNextStep {
+                        Text("UP NEXT · IN \(max(Int(remaining.rounded(.up)), 0)) S")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(Color.accentColor)
+                            .monospacedDigit()
+                    }
                     if let current {
                         Label(current.headline, systemImage: current.kind.symbol)
                             .font(.title3.bold())
@@ -839,52 +850,50 @@ private struct MachineWarningAlert: ViewModifier {
 
 /// Ends the brew in two taps: green, then yellow ("Really stop?"), then red while it ends. Taps right after the
 /// first one are ignored (`StopConfirmation`), and the yellow state goes back to green after a few seconds.
+/// Ends the brew when held for `holdDuration`: a red fill runs across while it is held, letting go early cancels.
 struct StopButton: View {
-    let title: String
-    let confirmTitle: String
-    let action: () -> Void
-    @State private var confirmation = StopConfirmation()
-    @State private var armed = false
-    @State private var ending = false
-    @State private var reset: Task<Void, Never>?
+    static let holdDuration: Double = 1.5
 
-    private var tint: Color { ending ? .red : (armed ? .yellow : .green) }
+    let title: String
+    let action: () -> Void
+    @State private var holding = false
+    @State private var progress: CGFloat = 0
+    @State private var ending = false
 
     var body: some View {
-        Button(action: tap) {
-            Label(ending ? "Ending…" : (armed ? confirmTitle : title), systemImage: "stop.fill")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 18)
-                .background(tint.gradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .foregroundStyle(armed && !ending ? Color.black : Color.white)
-        }
-        .buttonStyle(.plain)
-        .padding(.bottom, 4)
-        .animation(.easeInOut(duration: 0.15), value: armed)
-        .onDisappear { reset?.cancel() }
-    }
-
-    private func tap() {
-        guard !ending else { return }
-        switch confirmation.tap(now: Date()) {
-        case .arm:
-            armed = true
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            reset?.cancel()
-            reset = Task {
-                try? await Task.sleep(for: .seconds(StopConfirmation.timeout))
-                guard !Task.isCancelled else { return }
-                confirmation.reset()
-                armed = false
+        Label(ending ? "Ending…" : (holding ? "Keep holding…" : title), systemImage: "stop.fill")
+            .font(.headline)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 18)
+            .background {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Rectangle().fill(Color.green.gradient)
+                        Rectangle().fill(Color.red.gradient)
+                            .frame(width: geo.size.width * (ending ? 1 : progress))
+                    }
+                }
             }
-        case .ignore:
-            break
-        case .stop:
-            reset?.cancel()
-            ending = true
-            UINotificationFeedbackGenerator().notificationOccurred(.warning)
-            action()
-        }
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .foregroundStyle(.white)
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .onLongPressGesture(minimumDuration: Self.holdDuration, maximumDistance: 40) {
+                guard !ending else { return }
+                ending = true
+                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                action()
+            } onPressingChanged: { pressing in
+                guard !ending else { return }
+                holding = pressing
+                if pressing {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    withAnimation(.linear(duration: Self.holdDuration)) { progress = 1 }
+                } else {
+                    withAnimation(.easeOut(duration: 0.2)) { progress = 0 }
+                }
+            }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { guard !ending else { return }; ending = true; action() }
+            .padding(.bottom, 4)
     }
 }

@@ -1,6 +1,9 @@
 package com.brewlog.app.ui.screens
 
 import androidx.activity.compose.BackHandler
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -815,7 +818,10 @@ private fun ArmedCard(snapshot: BrewSnapshot, first: RecipeStep?, session: BrewS
 @Composable
 private fun ActiveStepCard(snapshot: BrewSnapshot, session: BrewSession) {
     val recipe = session.recipe
-    val current = snapshot.currentStepIndex?.let { recipe.steps[it] }
+    // In the seconds before the next pour the scale already tracks its target,
+    // so the instruction shows that pour too instead of the finished one.
+    val upcomingIndex = snapshot.activePourIndex?.takeIf { it > (snapshot.currentStepIndex ?: -1) }
+    val current = (upcomingIndex ?: snapshot.currentStepIndex)?.let { recipe.steps[it] }
     val next = snapshot.nextStepIndex?.let { recipe.steps[it] }
     val flashColor = when (snapshot.flash) {
         BrewCue.TARGET -> GoodGreen
@@ -827,6 +833,12 @@ private fun ActiveStepCard(snapshot: BrewSnapshot, session: BrewSession) {
         BrewCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val upcomingIn = snapshot.timeToNextStep
+                    if (upcomingIndex != null && upcomingIn != null) {
+                        Text("UP NEXT · IN ${maxOf(kotlin.math.ceil(upcomingIn).toInt(), 0)} S",
+                            style = MaterialTheme.typography.labelMedium.merge(tabular), fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary)
+                    }
                     if (current != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(current.kind.icon, null, Modifier.size(22.dp))
@@ -1052,8 +1064,7 @@ private fun Controls(
             PrimaryButton("Start timer", Icons.Filled.PlayArrow, onClick = onStart)
         }
         BrewPhase.BREWING -> StopButton(
-            title = if (espresso) "Stop · shot done" else "Finish · drawdown done",
-            confirmTitle = if (espresso) "Really stop? Tap again" else "Really finish? Tap again",
+            title = if (espresso) "Hold to stop · shot done" else "Hold to finish · drawdown done",
             onFinish = onFinish,
         )
         BrewPhase.FINISHED -> Unit
@@ -1084,49 +1095,51 @@ private fun rescaleNote(weight: Double, dose: Double): String =
     if (kotlin.math.abs(weight - dose) >= BeanDosing.RESCALE_THRESHOLD) " Ready scales the recipe to ${weight.grams1()}." else ""
 
 
-/** Ends the brew in two taps: green, then yellow ("Really stop?"), then red while it ends. Taps right after the
- *  first one are ignored (StopConfirmation), and the yellow state goes back to green after a few seconds. */
+/** Ends the brew when held for [STOP_HOLD_MS]: a red fill runs across while it is held, letting go early cancels. */
+private const val STOP_HOLD_MS = 1500
+
 @Composable
-private fun StopButton(title: String, confirmTitle: String, onFinish: () -> Unit) {
-    val confirmation = remember { com.brewlog.app.domain.StopConfirmation() }
-    var armed by remember { mutableStateOf(false) }
+private fun StopButton(title: String, onFinish: () -> Unit) {
+    val progress = remember { androidx.compose.animation.core.Animatable(0f) }
+    var holding by remember { mutableStateOf(false) }
     var ending by remember { mutableStateOf(false) }
-    // The yellow state runs out again.
-    androidx.compose.runtime.LaunchedEffect(armed) {
-        if (armed) {
-            kotlinx.coroutines.delay(com.brewlog.app.domain.StopConfirmation.TIMEOUT_MS)
-            confirmation.reset()
-            armed = false
-        }
-    }
-    val color = when {
-        ending -> Color(0xFFD32F2F)
-        armed -> Color(0xFFFFCC00)
-        else -> GoodGreen
-    }
+    val finish by androidx.compose.runtime.rememberUpdatedState(onFinish)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val shape = RoundedCornerShape(18.dp)
     val text = when {
         ending -> "Ending…"
-        armed -> confirmTitle
+        holding -> "Keep holding…"
         else -> title
     }
-    androidx.compose.material3.Button(
-        onClick = {
-            if (ending) return@Button
-            when (confirmation.tap(System.currentTimeMillis())) {
-                com.brewlog.app.domain.StopConfirmation.Result.ARM -> armed = true
-                com.brewlog.app.domain.StopConfirmation.Result.IGNORE -> Unit
-                com.brewlog.app.domain.StopConfirmation.Result.STOP -> { ending = true; onFinish() }
-            }
-        },
-        modifier = Modifier.fillMaxWidth().height(56.dp),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
-        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-            containerColor = color,
-            contentColor = if (armed && !ending) Color.Black else Color.White,
-        ),
+    Box(
+        Modifier.fillMaxWidth().height(56.dp).clip(shape).background(GoodGreen)
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = {
+                    if (ending) return@detectTapGestures
+                    holding = true
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    val run = scope.launch {
+                        progress.animateTo(1f, tween(STOP_HOLD_MS, easing = androidx.compose.animation.core.LinearEasing))
+                        ending = true
+                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        finish()
+                    }
+                    tryAwaitRelease()
+                    holding = false
+                    if (!ending) {
+                        run.cancel()
+                        scope.launch { progress.animateTo(0f, tween(200)) }
+                    }
+                })
+            },
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Icon(Icons.Filled.Stop, null)
-        Spacer(Modifier.width(8.dp))
-        Text(text, fontWeight = FontWeight.SemiBold)
+        Box(Modifier.fillMaxWidth(if (ending) 1f else progress.value).fillMaxSize().background(Color(0xFFD32F2F)))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Stop, null, tint = Color.White)
+            Spacer(Modifier.width(8.dp))
+            Text(text, fontWeight = FontWeight.SemiBold, color = Color.White)
+        }
     }
 }

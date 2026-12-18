@@ -56,6 +56,8 @@ data class BrewSnapshot(
     val timeToNextStep: Double? = null,
     val countdownProgress: Double = 0.0,
     val activeTarget: Double? = null,
+    /** Index of the pour the scale is tracking; can be the next step shortly before it starts. */
+    val activePourIndex: Int? = null,
     val activePourBase: Double = 0.0,
     val overpour: Double? = null,
     val pingLead: Double = 1.5,
@@ -746,6 +748,7 @@ class BrewSession(
             timeToNextStep = timeToNextStep(),
             countdownProgress = countdownProgress(),
             activeTarget = activePourIndex()?.let { recipe.steps[it].target },
+            activePourIndex = activePourIndex(),
             activePourBase = activePourBase(),
             overpour = overpour(),
             pingLead = pingLead(),
