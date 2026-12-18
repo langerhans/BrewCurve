@@ -172,7 +172,31 @@ struct BeanListView: View {
     }
 }
 
-/// A bean as a small tile: photo and roast, name, roaster, age and what's left.
+/// A finished bean: the average rating of its rated brews instead of age and what's left.
+private struct BeanRatingLine: View {
+    let bean: Bean
+
+    var body: some View {
+        let ratings = (bean.brews ?? []).map(\.rating).filter { $0 > 0 }
+        let count = bean.brews?.count ?? 0
+        HStack(spacing: 6) {
+            if ratings.isEmpty {
+                Text("Not rated")
+            } else {
+                let average = Double(ratings.reduce(0, +)) / Double(ratings.count)
+                StarsLabel(rating: Int(average.rounded()))
+                Text(String(format: "%.1f", average)).fontWeight(.semibold).foregroundStyle(.primary)
+            }
+            Text("· \(count) \(count == 1 ? "brew" : "brews")")
+        }
+        .font(.caption.weight(.medium))
+        .foregroundStyle(.secondary)
+        .monospacedDigit()
+        .lineLimit(1)
+    }
+}
+
+/// A bean as a small tile: photo and roast, name, roaster, age and what's left (finished: its average rating).
 private struct BeanTile: View {
     let bean: Bean
 
@@ -194,19 +218,23 @@ private struct BeanTile: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-            HStack(spacing: 8) {
-                if let days = bean.daysOffRoast {
-                    Text("\(days) d").foregroundStyle(days < 4 || days > 45 ? Color.orange : Color.secondary)
+            if bean.isArchived {
+                BeanRatingLine(bean: bean)
+            } else {
+                HStack(spacing: 8) {
+                    if let days = bean.daysOffRoast {
+                        Text("\(days) d").foregroundStyle(days < 4 || days > 45 ? Color.orange : Color.secondary)
+                    }
+                    Text(bean.remaining.grams + " left")
+                    Spacer(minLength: 0)
                 }
-                Text(bean.remaining.grams + " left")
-                Spacer(minLength: 0)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .lineLimit(1)
+                ProgressView(value: bean.bagWeight > 0 ? min(max(bean.remaining / bean.bagWeight, 0), 1) : 0)
+                    .tint(.green)
             }
-            .font(.caption2.weight(.medium))
-            .foregroundStyle(.secondary)
-            .monospacedDigit()
-            .lineLimit(1)
-            ProgressView(value: bean.bagWeight > 0 ? min(max(bean.remaining / bean.bagWeight, 0), 1) : 0)
-                .tint(.green)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -237,17 +265,21 @@ private struct BeanRow: View {
                 Text([bean.roaster, bean.origin].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.subheadline).foregroundStyle(.secondary)
             }
-            HStack(spacing: 10) {
-                if let days = bean.daysOffRoast {
-                    Label("\(days) days", systemImage: "calendar")
-                        .foregroundStyle(days < 4 || days > 45 ? Color.orange : Color.secondary)
+            if bean.isArchived {
+                BeanRatingLine(bean: bean)
+            } else {
+                HStack(spacing: 10) {
+                    if let days = bean.daysOffRoast {
+                        Label("\(days) days", systemImage: "calendar")
+                            .foregroundStyle(days < 4 || days > 45 ? Color.orange : Color.secondary)
+                    }
+                    Label(bean.remaining.grams + " left", systemImage: "bag")
+                    Label("\(bean.brews?.count ?? 0) brews", systemImage: "cup.and.saucer")
                 }
-                Label(bean.remaining.grams + " left", systemImage: "bag")
-                Label("\(bean.brews?.count ?? 0) brews", systemImage: "cup.and.saucer")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            if bean.bagWeight > 0 {
+            if bean.bagWeight > 0 && !bean.isArchived {
                 ProgressView(value: min(max(bean.remaining / bean.bagWeight, 0), 1)).tint(.green)
             }
         }

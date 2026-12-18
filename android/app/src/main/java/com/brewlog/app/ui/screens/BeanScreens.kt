@@ -141,7 +141,7 @@ fun BeanListScreen(nav: NavHostController) {
                         items(list.chunked(2), key = { row -> "t-" + row.first().id }) { row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 row.forEach { bean ->
-                                    BeanTile(bean, Modifier.weight(1f),
+                                    BeanTile(bean, data.brews.filter { it.beanId == bean.id }.map { it.rating }, Modifier.weight(1f),
                                         onClick = { nav.navigate(Routes.bean(bean.id)) },
                                         onToggleFinished = { if (bean.isArchived) restore(bean) else finish(bean) })
                                 }
@@ -155,7 +155,7 @@ fun BeanListScreen(nav: NavHostController) {
                     item { SectionHeader("On the shelf") }
                     items(active, key = { it.id }) { bean ->
                         SwipeRight("Finished", Icons.Filled.CheckCircleOutline, com.brewlog.app.ui.theme.GoodGreen, onSwipe = { finish(bean) }) {
-                            BeanRow(bean, data.brews.count { it.beanId == bean.id }) { nav.navigate(Routes.bean(bean.id)) }
+                            BeanRow(bean, data.brews.filter { it.beanId == bean.id }.map { it.rating }) { nav.navigate(Routes.bean(bean.id)) }
                         }
                     }
                 }
@@ -163,7 +163,7 @@ fun BeanListScreen(nav: NavHostController) {
                     item { SectionHeader("Finished") }
                     items(archived, key = { it.id }) { bean ->
                         SwipeRight("Restore", Icons.AutoMirrored.Filled.Undo, MaterialTheme.colorScheme.primary, onSwipe = { restore(bean) }) {
-                            BeanRow(bean, data.brews.count { it.beanId == bean.id }) { nav.navigate(Routes.bean(bean.id)) }
+                            BeanRow(bean, data.brews.filter { it.beanId == bean.id }.map { it.rating }) { nav.navigate(Routes.bean(bean.id)) }
                         }
                     }
                 }
@@ -217,10 +217,30 @@ private fun SwipeRight(label: String, icon: androidx.compose.ui.graphics.vector.
     ) { content() }
 }
 
+/** A finished bean: the average rating of its rated brews instead of age and what's left. */
+@Composable
+private fun BeanRatingLine(ratings: List<Int>) {
+    val rated = ratings.filter { it > 0 }
+    val count = ratings.size
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (rated.isEmpty()) {
+            Text("Not rated", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            val average = rated.average()
+            StarsLabel(kotlin.math.round(average).toInt())
+            Spacer(Modifier.width(6.dp))
+            Text(String.format(java.util.Locale.US, "%.1f", average), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.width(6.dp))
+        Text("· $count ${if (count == 1) "brew" else "brews"}", style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
+}
+
 /** A bean as a small tile. Tap opens it, long press offers Finished (or Restore). */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun BeanTile(bean: Bean, modifier: Modifier, onClick: () -> Unit, onToggleFinished: () -> Unit) {
+private fun BeanTile(bean: Bean, ratings: List<Int>, modifier: Modifier, onClick: () -> Unit, onToggleFinished: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box(modifier) {
         androidx.compose.material3.Surface(
@@ -239,20 +259,24 @@ private fun BeanTile(bean: Bean, modifier: Modifier, onClick: () -> Unit, onTogg
                 Text(bean.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, minLines = 2)
                 Text(bean.roaster.ifEmpty { bean.origin }, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                val days = bean.daysOffRoast()
-                Row {
-                    days?.let {
-                        Text("$it d", style = MaterialTheme.typography.labelSmall,
-                            color = if (it < 4 || it > 45) WarnOrange else MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.width(8.dp))
+                if (bean.isArchived) {
+                    BeanRatingLine(ratings)
+                } else {
+                    val days = bean.daysOffRoast()
+                    Row {
+                        days?.let {
+                            Text("$it d", style = MaterialTheme.typography.labelSmall,
+                                color = if (it < 4 || it > 45) WarnOrange else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(bean.remaining.grams() + " left", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
-                    Text(bean.remaining.grams() + " left", style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    LinearProgressIndicator(
+                        progress = { if (bean.bagWeight > 0) (bean.remaining / bean.bagWeight).coerceIn(0.0, 1.0).toFloat() else 0f },
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    )
                 }
-                LinearProgressIndicator(
-                    progress = { if (bean.bagWeight > 0) (bean.remaining / bean.bagWeight).coerceIn(0.0, 1.0).toFloat() else 0f },
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                )
             }
         }
         androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -266,7 +290,8 @@ private fun BeanTile(bean: Bean, modifier: Modifier, onClick: () -> Unit, onTogg
 }
 
 @Composable
-private fun BeanRow(bean: Bean, brewCount: Int, onClick: () -> Unit) {
+private fun BeanRow(bean: Bean, ratings: List<Int>, onClick: () -> Unit) {
+    val brewCount = ratings.size
     BrewCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             com.brewlog.app.ui.components.BeanThumbnail(bean.id, bean.roastLevel, size = 40.dp, zoomable = true)
@@ -277,12 +302,12 @@ private fun BeanRow(bean: Bean, brewCount: Int, onClick: () -> Unit) {
         val origin = listOf(bean.roaster, bean.origin).filter { it.isNotEmpty() }.joinToString(" · ")
         if (origin.isNotEmpty()) Text(origin, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val days = bean.daysOffRoast()
-        Text(
+        if (bean.isArchived) BeanRatingLine(ratings) else Text(
             listOfNotNull(days?.let { "$it days" }, bean.remaining.grams() + " left", "$brewCount brews").joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = if (days != null && (days < 4 || days > 45)) WarnOrange else MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (bean.bagWeight > 0) {
+        if (bean.bagWeight > 0 && !bean.isArchived) {
             Spacer(Modifier.height(6.dp))
             LinearProgressIndicator(progress = { (bean.remaining / bean.bagWeight).coerceIn(0.0, 1.0).toFloat() }, modifier = Modifier.fillMaxWidth())
         }
