@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -53,6 +54,7 @@ import com.brewlog.app.LocalContainer
 import com.brewlog.app.analysis.BrewAnalysis
 import com.brewlog.app.analysis.analyze
 import com.brewlog.app.domain.Brew
+import com.brewlog.app.domain.BrewMethod
 import com.brewlog.app.domain.PressureSample
 import com.brewlog.app.domain.StepKind
 import com.brewlog.app.domain.TasteFeedback
@@ -153,6 +155,7 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean) {
                     BrewCard { BrewChart(samples, brew.recipe, height = 230.dp, showFlowRange = true, pressureSamples = machineSamples.map { PressureSample(it.t, it.p) }) }
                 }
             }
+            if (brew.recipe?.method == BrewMethod.HYBRID) item { RecirculationCard(brew) }
             item { TasteCard(brew) }
             if (analysis != null) {
                 item { SuggestionsCard(brew, analysis) }
@@ -249,6 +252,28 @@ private fun SummaryCard(brew: Brew) {
             StatView(brew.finalWeight.grams(), "Water", Icons.Filled.WaterDrop)
             StatView("1:${fmt1(brew.ratio)}", "Ratio")
             StatView(brew.grindDisplay.ifEmpty { "–" }, "Grind", Icons.Filled.Tune)
+        }
+    }
+}
+
+/** Hario Switch: the coffee was poured back into the brewer and drawn through the bed once more. */
+@Composable
+private fun RecirculationCard(brew: Brew) {
+    val repo = LocalContainer.current.repository
+    val haptics = LocalContainer.current.haptics
+    BrewCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Autorenew, null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Recirculated", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Coffee poured back into the Switch and drawn through the bed again",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            androidx.compose.material3.Switch(
+                checked = brew.recirculated,
+                onCheckedChange = { value -> repo.updateBrew(brew.id) { it.copy(recirculated = value) }; haptics.tap() },
+            )
         }
     }
 }

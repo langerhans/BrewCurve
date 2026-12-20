@@ -160,6 +160,8 @@ extension BrewLogBackup {
         var usedScale = false
         var tds: Double?
         var beverageWeight: Double?
+        /// Hario Switch: poured back and drawn through again. Left out when false.
+        var recirculated: Bool?
         var waterId: String?
         var waterName = ""
         var rating = 0
@@ -290,6 +292,7 @@ extension BrewLogBackup.BrewRecord {
         usedScale = c.lenient(Bool.self, .usedScale) ?? false
         tds = c.optionalNumber(.tds, 0, Extraction.Limits.maxTDS).flatMap { $0 > 0 ? $0 : nil }
         beverageWeight = c.optionalNumber(.beverageWeight, 0, InputLimits.maxWater * 2).flatMap { $0 > 0 ? $0 : nil }
+        recirculated = c.lenient(Bool.self, .recirculated) == true ? true : nil
         waterId = c.id(.waterId)
         waterName = c.text(.waterName, max: InputLimits.maxNameLength)
         rating = Int(c.number(.rating, 0, 5, default: 0).rounded())

@@ -252,6 +252,8 @@ data class Brew(
     val tds: Double? = null,
     /** Weighed drink in grams, optional (estimated from the water otherwise). */
     val beverageWeight: Double? = null,
+    /** Hario Switch: the coffee was poured back into the brewer and drawn through the bed a second time. */
+    val recirculated: Boolean = false,
     /** Water profile used (gear of type water). */
     val waterId: String? = null,
     val waterName: String = "",

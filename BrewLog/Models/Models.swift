@@ -365,6 +365,8 @@ final class Brew {
     var beverageWeight: Double?
     /// Milk drink: the milk weighed after the shot, in grams (the target is `recipe.milk`).
     var milkWeight: Double?
+    /// Hario Switch: the coffee was poured back into the brewer and drawn through the bed a second time.
+    var recirculated: Bool = false
     /// The water profile used (gear of type water).
     var waterID: UUID?
     var waterName: String = ""

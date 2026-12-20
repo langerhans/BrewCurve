@@ -1,6 +1,20 @@
 package com.brewlog.app.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Coffee
+import androidx.compose.material.icons.filled.FilterAlt
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material.icons.filled.ToggleOn
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -211,21 +224,54 @@ private fun brewerMethod(container: com.brewlog.app.AppContainer): BrewMethod? =
     container.repository.data.value.equipment
         .firstOrNull { it.id == container.activeSetup.brewerId && it.type == EquipmentType.BREWER }?.method
 
-/** "All" plus one chip per brewer type. Tapping the selected chip again shows all recipes. */
+/** "All" plus one segment per brewer type, side by side over the full width so every option is visible at once.
+ *  A dot marks the type of your brewer. Tapping the selected segment again shows all recipes. */
 @Composable
 private fun MethodFilterBar(recipes: List<Recipe>, selection: BrewMethod?, brewerMethod: BrewMethod?, onSelect: (BrewMethod?) -> Unit) {
     val haptics = LocalContainer.current.haptics
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { FilterChip(selected = selection == null, onClick = { onSelect(null) }, label = { Text("All") }) }
-        items(RecipeFilter.methods(recipes)) { method ->
-            FilterChip(
-                selected = selection == method,
-                onClick = { onSelect(if (selection == method) null else method); haptics.tap() },
-                label = { Text(if (method == brewerMethod) "${method.displayName} · yours" else method.displayName) },
-            )
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        MethodSegment("All", Icons.Filled.GridView, selection == null, false) { onSelect(null); haptics.tap() }
+        RecipeFilter.methods(recipes).forEach { method ->
+            MethodSegment(method.displayName, method.filterIcon, selection == method, method == brewerMethod) {
+                onSelect(if (selection == method) null else method); haptics.tap()
+            }
         }
     }
 }
+
+@Composable
+private fun RowScope.MethodSegment(title: String, icon: ImageVector, selected: Boolean, yours: Boolean, onClick: () -> Unit) {
+    val primary = MaterialTheme.colorScheme.primary
+    val color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+            .background(if (selected) primary.copy(alpha = 0.18f) else Color.Transparent)
+            .clickable(onClick = onClick).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box {
+            Icon(icon, null, tint = color, modifier = Modifier.size(22.dp))
+            if (yours) {
+                Box(Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-2).dp).size(7.dp).clip(CircleShape).background(primary))
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = color,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+private val BrewMethod.filterIcon: ImageVector
+    get() = when (this) {
+        BrewMethod.V60 -> Icons.Filled.FilterAlt
+        BrewMethod.HYBRID -> Icons.Filled.ToggleOn
+        BrewMethod.KALITA -> Icons.Filled.LocalCafe
+        BrewMethod.UNIVERSAL -> Icons.Filled.WaterDrop
+        BrewMethod.ESPRESSO -> Icons.Filled.Coffee
+    }
 
 @Composable
 private fun RecipeRow(recipe: Recipe, selected: Boolean = false, onClick: () -> Unit) {

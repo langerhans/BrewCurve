@@ -56,6 +56,7 @@ struct BrewDetailView: View {
                 if !brew.machineSamples.isEmpty {
                     machineCard
                 }
+                if brew.recipe?.method == .hybrid { recirculationCard }
                 rateCard
                 if let analysis {
                     suggestionsSection(analysis)
@@ -219,6 +220,24 @@ struct BrewDetailView: View {
     }
 
     private var isEspresso: Bool { brew.recipe?.method.isEspresso ?? false }
+
+    /// Hario Switch: the coffee was poured back into the brewer and drawn through the bed once more.
+    private var recirculationCard: some View {
+        Card {
+            Toggle(isOn: $brew.recirculated) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("Recirculated", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.headline)
+                    Text("Coffee poured back into the Switch and drawn through the bed again")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .tint(.accentColor)
+            .onChange(of: brew.recirculated) { Haptics.tap() }
+            .accessibilityIdentifier("brew.recirculated")
+        }
+    }
 
     private var machineCard: some View {
         VStack(alignment: .leading, spacing: 8) {

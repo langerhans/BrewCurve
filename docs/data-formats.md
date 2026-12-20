@@ -80,9 +80,10 @@ twice adds nothing. The same **Import** also reads recipe files and Beanconquero
 - **Brew:** `id, date, recipeId, recipeName, recipe (snapshot of the scaled recipe or null), dose, targetWater,
   finalWeight, totalTime, waterTemp, grindSetting, grindValue, suggestedGrind, brewerId, brewerName, grinderId,
   grinderName, grinderSpec, filterId, filterName, filterFlow, filterIdealRoast, beanId, usedScale, tds,
-  beverageWeight, waterId, waterName, rating (0–5), feedback ([perfect|sour|bitter|weak|strong|astringent|flat]),
+  beverageWeight, recirculated, waterId, waterName, rating (0–5), feedback ([perfect|sour|bitter|weak|strong|astringent|flat]),
   notes, externalId`. `tds` (refractometer reading in %, 0–25) and `beverageWeight` (drink in grams) are optional;
-  `waterId` / `waterName` point to the water profile used (gear of type `water`).
+  `waterId` / `waterName` point to the water profile used (gear of type `water`). `recirculated` (Hario Switch: the
+  coffee was poured back and drawn through the bed again) is optional, false when missing.
 - `customRecipes`: recipe objects as in recipe files.
 - Android writes the same wrapped format (with `samples` and `machine`, without `photos`); a bare `data` object
   (older Android exports) is read too.

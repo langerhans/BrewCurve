@@ -89,4 +89,13 @@ class WeightCleanupTest {
         val values = repeat(100.0, 30) + List(20) { 100.0 + it * 5 } + repeat(200.0, 30)
         assertEquals(values, WeightCleanup.despiked(samples(values, step = 0.1)).map { it.w })
     }
+
+    /** A bump to ~300 g held for about 1.5 s mid-brew (Switch valve, pressing on the brewer) at 10 Hz, then the
+     *  brew settles at 230 g and the brewer is lifted off. */
+    @Test
+    fun testFinalWeightIgnoresALongerBumpAboveTheBrew() {
+        val values = (repeat(100.0, 100) + repeat(298.0, 15) + List(60) { 100.0 + it * 2.2 } + repeat(230.0, 700) +
+            repeat(0.0, 50))
+        assertEquals(230.0, WeightCleanup.settledFinalWeight(samples(values, step = 0.1))!!, 0.001)
+    }
 }

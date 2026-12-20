@@ -37,13 +37,18 @@ object WeightCleanup {
      */
     fun settledFinalWeight(samples: List<WeightSample>): Double? {
         val cleaned = despiked(samples)
-        val peak = cleaned.maxOfOrNull { it.w } ?: return null
-        if (peak <= 0) return null
+        val rawPeak = cleaned.maxOfOrNull { it.w } ?: return null
+        if (rawPeak <= 0) return null
+        // The highest weight the scale held for a few seconds: a longer bump (pressing on the brewer, the Switch
+        // valve, lifting and putting it back) is higher than the brew but never held, so it doesn't count.
+        val held = heldPeak(cleaned)
+        val peak = if (held > 0) held else rawPeak
         val threshold = peak * 0.95
+        val ceiling = peak * 1.05
         val time = HashMap<Double, Double>()
         val weighted = HashMap<Double, Double>()
         for (i in cleaned.indices) {
-            if (cleaned[i].w < threshold) continue
+            if (cleaned[i].w < threshold || cleaned[i].w > ceiling) continue
             // How long the scale showed this reading: until the next one (capped, in case of a pause in the data).
             val duration = if (i + 1 < cleaned.size) (cleaned[i + 1].t - cleaned[i].t).coerceIn(0.0, 5.0) else 0.0
             val bucket = (cleaned[i].w * 2).roundHalfAwayFromZero() / 2
@@ -53,6 +58,27 @@ object WeightCleanup {
         val best = time.entries.maxWithOrNull(compareBy<Map.Entry<Double, Double>> { it.value }.thenBy { it.key })
         if (best == null || best.value <= 0) return (peak * 10).roundHalfAwayFromZero() / 10
         return ((weighted.getValue(best.key) / best.value) * 10).roundHalfAwayFromZero() / 10
+    }
+
+    /** Half the window a weight must be held for to count as the brew's peak in [settledFinalWeight]. */
+    const val HOLD_WINDOW = 2.0
+
+    /** The highest of the rolling minimums over ±[HOLD_WINDOW] s: the peak weight the scale stayed on. */
+    private fun heldPeak(samples: List<WeightSample>): Double {
+        var best = 0.0
+        var lo = 0
+        var hi = 0
+        for (i in samples.indices) {
+            val t = samples[i].t
+            if (t - samples.first().t < HOLD_WINDOW || samples.last().t - t < HOLD_WINDOW) continue
+            while (samples[lo].t < t - HOLD_WINDOW) lo++
+            if (hi < i) hi = i
+            while (hi < samples.lastIndex && samples[hi + 1].t <= t + HOLD_WINDOW) hi++
+            var low = Double.MAX_VALUE
+            for (j in lo..hi) low = min(low, samples[j].w)
+            best = max(best, low)
+        }
+        return best
     }
 
     /** Flow for the chart: from the despiked curve over a 2 s window, then averaged over five readings. */

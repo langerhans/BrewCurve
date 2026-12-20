@@ -220,31 +220,70 @@ struct RecipePickerView: View {
     }
 }
 
-/// "All" plus one chip per brewer type. Tapping the selected chip again shows all recipes.
+/// "All" plus one segment per brewer type, side by side over the full width so every option is visible at once.
+/// A dot marks the type of your brewer. Tapping the selected segment again shows all recipes.
 struct MethodFilterBar: View {
     let recipes: [Recipe]
     @Binding var selection: BrewMethod?
     var brewerMethod: BrewMethod? = nil
+    @Namespace private var highlight
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Button { selection = nil } label: { Chip(title: "All", isSelected: selection == nil) }
-                ForEach(RecipeFilter.methods(in: recipes)) { method in
-                    Button {
-                        selection = selection == method ? nil : method
-                        Haptics.tap()
-                    } label: {
-                        Chip(title: method == brewerMethod ? "\(method.displayName) · yours" : method.displayName,
-                             symbol: method.symbol, isSelected: selection == method)
+        HStack(spacing: 4) {
+            segment(title: "All", symbol: "square.grid.2x2", isSelected: selection == nil, isYours: false) {
+                selection = nil
+            }
+            .accessibilityIdentifier("recipes.filter.all")
+            ForEach(RecipeFilter.methods(in: recipes)) { method in
+                segment(title: method.displayName, symbol: method.symbol, isSelected: selection == method,
+                        isYours: method == brewerMethod) {
+                    selection = selection == method ? nil : method
+                }
+                .accessibilityIdentifier("recipes.filter.\(method.rawValue)")
+            }
+        }
+        .padding(4)
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .animation(.snappy(duration: 0.25), value: selection)
+    }
+
+    private func segment(title: String, symbol: String, isSelected: Bool, isYours: Bool,
+                         action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            Haptics.tap()
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.body.weight(.semibold))
+                    .frame(height: 22)
+                    .overlay(alignment: .topTrailing) {
+                        if isYours {
+                            Circle().fill(Color.accentColor).frame(width: 7, height: 7).offset(x: 7, y: -2)
+                        }
                     }
-                    .accessibilityIdentifier("recipes.filter.\(method.rawValue)")
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.accentColor.opacity(0.18))
+                        .matchedGeometryEffect(id: "selected", in: highlight)
                 }
             }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isYours ? "\(title), your brewer" : title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

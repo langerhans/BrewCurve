@@ -170,6 +170,7 @@ enum DataImporter {
             brew.usedScale = record.usedScale
             brew.tds = record.tds
             brew.beverageWeight = record.beverageWeight
+            brew.recirculated = record.recirculated ?? false
             brew.waterID = record.waterId.map(uuid)
             brew.waterName = record.waterName
             brew.rating = record.rating
@@ -223,7 +224,8 @@ enum DataImporter {
                 grinderId: brew.grinderID.map(id), grinderName: brew.grinderName, grinderSpec: brew.grinderSpec,
                 filterId: brew.filterID.map(id), filterName: brew.filterName, filterFlow: brew.filterFlow,
                 filterIdealRoast: brew.filterIdealRoast, beanId: brew.bean.map { id($0.id) }, usedScale: brew.usedScale,
-                tds: brew.tds, beverageWeight: brew.beverageWeight, waterId: brew.waterID.map(id), waterName: brew.waterName,
+                tds: brew.tds, beverageWeight: brew.beverageWeight,
+                recirculated: brew.recirculated ? true : nil, waterId: brew.waterID.map(id), waterName: brew.waterName,
                 rating: brew.rating, feedback: brew.feedback.sorted { $0.rawValue < $1.rawValue }, notes: brew.notes,
                 externalId: brew.externalID))
             let samples = brew.samples
