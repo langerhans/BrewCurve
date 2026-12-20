@@ -105,6 +105,19 @@ struct RecipeStep: Codable, Hashable {
     }
 }
 
+/// One phase of an espresso pressure profile, sent to a GaggiMate as it is (pre-infusion, soak, ramp, decline).
+struct PressurePhase: Codable, Hashable {
+    var name: String
+    /// How long the phase runs at most, in seconds.
+    var seconds: Double
+    /// Target pressure in bar; 0 = pump off (a soak).
+    var pressure: Double
+    /// Part of the pre-infusion rather than the extraction.
+    var preinfusion: Bool?
+    /// Seconds to move linearly from the previous pressure to this one; nil = right away (2 s for extraction).
+    var ramp: Double?
+}
+
 struct TasteProfile: Codable, Hashable {
     var acidity: Int
     var sweetness: Int
@@ -138,6 +151,9 @@ struct Recipe: Codable, Hashable, Identifiable {
     /// Espresso: milk in grams for a milk drink (cappuccino, flat white …); nil = espresso only.
     /// After the shot BrewLog switches the machine to steam and weighs the milk.
     var milk: Double?
+    /// Espresso: an exact pressure curve for machines with pressure control (GaggiMate). Nil = built from
+    /// `pressure` and the pre-infusion step.
+    var pressureProfile: [PressurePhase]?
 
     /// A milk drink: the recipe has a milk amount.
     var isMilkDrink: Bool { (milk ?? 0) > 0 }
@@ -212,6 +228,8 @@ extension Recipe {
         isCustom = try c.decodeIfPresent(Bool.self, forKey: .isCustom)
         pressure = try c.decodeIfPresent(Double.self, forKey: .pressure)
         milk = try c.decodeIfPresent(Double.self, forKey: .milk)
+        // A curve this app version can't read leaves the recipe usable without it.
+        pressureProfile = try? c.decodeIfPresent([PressurePhase].self, forKey: .pressureProfile)
     }
 }
 

@@ -3,10 +3,16 @@
      subjects. Write a line under every platform it applies to: a line that is the same for several platforms is
      shown once ("iOS & Android", "All platforms"), so identical lines are never repeated. -->
 iOS
-• New espresso recipe "Milky Cake 1:2": 18 g → 36 g at 92 °C, 8 s pre-infusion at 2 bar, 7 s soak, 9 falling to 6 bar
+• Brew tab: the scale button at the top shows the live weight and a green dot when the scale is connected; hold it to tare or open the scale settings
+• Espresso recipes can carry their own pressure curve; picking one on a GaggiMate sends it phase by phase (Milky Cake: 2 bar pre-infusion, soak, 9 falling to 6 bar)
+• Espresso: the yield is right again for shots that end right after the target (since 2.27 it could show less than the cup)
+• Espresso runs silently: no step sounds, ticks, voice or finish ping; only a sound when you have to stop the shot by hand. The countdown ring says "Yield" instead of "Drawdown"
 
 Android
-• New espresso recipe "Milky Cake 1:2": 18 g → 36 g at 92 °C, 8 s pre-infusion at 2 bar, 7 s soak, 9 falling to 6 bar
+• Brew tab: the scale button at the top shows the live weight and a green dot when the scale is connected
+• Espresso recipes can carry their own pressure curve; picking one on a GaggiMate sends it phase by phase (Milky Cake: 2 bar pre-infusion, soak, 9 falling to 6 bar)
+• Espresso: the yield is right again for shots that end right after the target (since 2.27 it could show less than the cup)
+• Espresso runs silently: no step sounds, ticks, voice or finish ping; only a sound when you have to stop the shot by hand. The countdown ring says "Yield" instead of "Drawdown"
 
 Web
-• New espresso recipe "Milky Cake 1:2": 18 g → 36 g at 92 °C, 8 s pre-infusion at 2 bar, 7 s soak, 9 falling to 6 bar
+• No changes in this release

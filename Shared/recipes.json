@@ -1246,6 +1246,12 @@
       { "kind": "preinfuse", "time": 8, "note": "Soak 7 s, pump off." },
       { "kind": "extract", "time": 15, "target": 36, "note": "Ramp to 9 bar, then let it fall to 6 bar. Stop at 36 g." }
     ],
-    "tips": ["Needs pressure control. On a GaggiMate import docs/gaggimate/milky-cake.json for the exact pressure curve.", "First drops before 15 s: grind finer. After 20 s: grind coarser."]
+    "pressureProfile": [
+      { "name": "Pre-infusion", "seconds": 8, "pressure": 2, "preinfusion": true },
+      { "name": "Soak", "seconds": 7, "pressure": 0, "preinfusion": true },
+      { "name": "Ramp to 9 bar", "seconds": 5, "pressure": 9, "ramp": 3 },
+      { "name": "Decline to 6 bar", "seconds": 40, "pressure": 6, "ramp": 20 }
+    ],
+    "tips": ["Needs pressure control. On a GaggiMate, BrewLog sends the whole pressure curve when you pick the recipe.", "First drops before 15 s: grind finer. After 20 s: grind coarser."]
   }
 ]

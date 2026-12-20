@@ -671,7 +671,7 @@ private struct ActiveStepCard: View {
                 CountdownRing(progress: session.countdownProgress,
                               remaining: session.timeToNextStep,
                               overtime: next == nil ? session.elapsed - recipe.targetTime : nil,
-                              nextLabel: next.map { shortLabel($0) } ?? "Drawdown")
+                              nextLabel: next.map { shortLabel($0) } ?? (session.isEspresso ? "Yield" : "Drawdown"))
             }
         }
         .overlay(

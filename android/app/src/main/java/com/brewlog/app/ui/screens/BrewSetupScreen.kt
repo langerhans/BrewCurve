@@ -204,7 +204,7 @@ fun BrewSetupScreen(nav: NavHostController) {
             )
         },
         actions = {
-            IconButton(onClick = { nav.navigate(Routes.WEIGH) }) { Icon(Icons.Filled.Scale, contentDescription = "Quick weigh") }
+            ScaleTopBarButton { nav.navigate(Routes.WEIGH) }
             IconButton(onClick = { nav.navigate(Routes.SETTINGS) }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
         },
         bottomBar = {
@@ -602,4 +602,26 @@ fun GrindValueField(value: Double?, onValue: (Double?) -> Unit, decimals: Int) {
             }
         },
     )
+}
+
+/** The scale in the Brew tab's top bar: its live weight with a status dot when connected, just the icon when not. */
+@Composable
+private fun ScaleTopBarButton(onClick: () -> Unit) {
+    val scale = LocalContainer.current.scale
+    val ready by scale.ready.collectAsStateWithLifecycle()
+    val weight by scale.weight.collectAsStateWithLifecycle()
+    androidx.compose.material3.TextButton(onClick = onClick) {
+        Box {
+            Icon(Icons.Filled.Scale, contentDescription = if (ready) "Scale" else "Quick weigh, scale not connected",
+                tint = if (ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(
+                Modifier.align(Alignment.TopEnd).size(7.dp)
+                    .background(if (ready) GoodGreen else MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape),
+            )
+        }
+        if (ready) {
+            Spacer(Modifier.width(6.dp))
+            Text(weight.grams1(), fontWeight = FontWeight.SemiBold, style = tabular, color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
 }

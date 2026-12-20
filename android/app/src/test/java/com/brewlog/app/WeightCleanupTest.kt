@@ -98,4 +98,11 @@ class WeightCleanupTest {
             repeat(0.0, 50))
         assertEquals(230.0, WeightCleanup.settledFinalWeight(samples(values, step = 0.1))!!, 0.001)
     }
+
+    /** An espresso: the cup rises for 10 s to 37.5 g and the recording ends 1.5 s later. */
+    @Test
+    fun testFinalWeightOfAShotThatEndsRightAfterTheYield() {
+        val values = repeat(0.0, 30) + List(100) { it * 0.375 } + repeat(37.5, 15)
+        assertEquals(37.5, WeightCleanup.settledFinalWeight(samples(values, step = 0.1))!!, 0.001)
+    }
 }

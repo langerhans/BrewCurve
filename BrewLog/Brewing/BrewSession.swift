@@ -546,7 +546,10 @@ final class BrewSession {
         for (index, step) in recipe.steps.enumerated() where step.time <= 0 {
             startPinged.insert(index)
         }
-        if let first = recipe.steps.first(where: { $0.time <= 0 }) { voice.say(StepAnnouncement.text(for: first), delay: 0) }
+        // Espresso runs silently: the shot is over before announcements would help.
+        if !isEspresso, let first = recipe.steps.first(where: { $0.time <= 0 }) {
+            voice.say(StepAnnouncement.text(for: first), delay: 0)
+        }
         liveActivity.start(recipe: recipe, state: liveActivityState())
     }
 
@@ -601,14 +604,14 @@ final class BrewSession {
             // Don't replay cues that were missed (e.g. app was suspended)
             if elapsed - step.time < 2 {
                 fire(.nextStep)
-                voice.say(StepAnnouncement.text(for: step))
+                if !isEspresso { voice.say(StepAnnouncement.text(for: step)) }
             }
         }
     }
 
     /// "Next, pour to 250 grams." a few seconds ahead, when the previous step leaves time for it.
     private func checkStepPreview() {
-        guard AppSettings.voicePrompts, AppSettings.voicePreview, let next = nextStepIndex, !previewed.contains(next),
+        guard !isEspresso, AppSettings.voicePrompts, AppSettings.voicePreview, let next = nextStepIndex, !previewed.contains(next),
               let remaining = timeToNextStep, remaining <= StepAnnouncement.leadTime else { return }
         previewed.insert(next)
         let previousStart = currentStepIndex.map { recipe.steps[$0].time } ?? 0
@@ -620,7 +623,7 @@ final class BrewSession {
 
     /// 3-2-1 ticks before each step, or (by default) only before the valve has to be opened or closed.
     private func checkCountdownTicks() {
-        guard let next = nextStepIndex, let remaining = timeToNextStep else { return }
+        guard !isEspresso, let next = nextStepIndex, let remaining = timeToNextStep else { return }
         let valve = AppSettings.valveCountdown && recipe.valveChange(at: next) != nil
         guard AppSettings.countdownTicks || valve else { return }
         let second = Int(remaining.rounded(.up))
@@ -633,7 +636,7 @@ final class BrewSession {
     }
 
     private func checkFinishPing() {
-        guard !finishPinged, AppSettings.finishPing, elapsed >= recipe.targetTime else { return }
+        guard !isEspresso, !finishPinged, AppSettings.finishPing, elapsed >= recipe.targetTime else { return }
         finishPinged = true
         // Skip if a recipe step already chimes at this exact moment (e.g. "remove dripper")
         if recipe.steps.contains(where: { abs($0.time - recipe.targetTime) < 1.5 }) { return }
@@ -647,7 +650,8 @@ final class BrewSession {
         guard let index = activePourIndex, let target = recipe.steps[index].target, !targetPinged.contains(index) else { return }
         if weight >= target - pingLead {
             targetPinged.insert(index)
-            fire(.target)
+            // Espresso: without auto stop this is the moment to stop the shot by hand.
+            fire(.target, sound: isEspresso)
         }
     }
 
@@ -700,10 +704,12 @@ final class BrewSession {
             // The scale is on the app, so the machine doesn't know the weight: the app stops it.
             if followsMachine && machine.canControl {
                 stopMachine()
+                fire(.target)
             } else {
                 stopRequested = true
+                // You stop the shot yourself: this one is worth a sound.
+                fire(.target, sound: true)
             }
-            fire(.target)
         case .finish:
             // With a machine that reports its pump live, the pump stopping ends the shot (see `machineShot`).
             // La Marzocco's cloud can miss or delay that, so there the settled cup ends it too.
@@ -713,8 +719,14 @@ final class BrewSession {
         }
     }
 
-    private func fire(_ cue: BrewCue) {
-        sound.cue(cue)
+    /// Flashes the card and plays the cue. Espresso stays silent (only the flash and a buzz) unless `sound` is set:
+    /// steps, pings and drawdown cues belong to filter brewing.
+    private func fire(_ cue: BrewCue, sound playsSound: Bool = false) {
+        if isEspresso && !playsSound {
+            Haptics.play(cue)
+        } else {
+            sound.cue(cue)
+        }
         flash = cue
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
             if self?.flash == cue { self?.flash = nil }

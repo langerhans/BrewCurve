@@ -132,7 +132,27 @@ enum GaggiMateProfile {
         let pressure = min(max(recipe.pressure ?? 9, 1), 12)
 
         var phases: [[String: Any]] = []
-        if preinfusion >= 1 {
+        let weightTarget: [[String: Any]] = [["type": "volumetric", "operator": "gte", "value": yield]]
+        let profile = hasPressure ? (recipe.pressureProfile ?? []) : []
+        if !profile.isEmpty {
+            // The recipe's own pressure curve, phase by phase; the weight ends the shot in any of them.
+            for phase in profile {
+                var entry: [String: Any] = [
+                    "name": phase.name,
+                    "phase": phase.preinfusion == true ? "preinfusion" : "brew",
+                    "valve": 1,
+                    "duration": phase.seconds,
+                    "pump": phase.pressure > 0
+                        ? ["target": "pressure", "pressure": phase.pressure, "flow": phase.preinfusion == true ? 4 : 0] as [String: Any]
+                        : 0,
+                ]
+                if let ramp = phase.ramp, ramp > 0, phase.pressure > 0 {
+                    entry["transition"] = ["type": "linear", "duration": ramp, "adaptive": true] as [String: Any]
+                }
+                if hasScale { entry["targets"] = weightTarget }
+                phases.append(entry)
+            }
+        } else if preinfusion >= 1 {
             phases.append([
                 "name": "Pre-infusion",
                 "phase": "preinfusion",
@@ -153,9 +173,9 @@ enum GaggiMateProfile {
             brew["transition"] = ["type": "linear", "duration": 2, "adaptive": true] as [String: Any]
         }
         if hasScale {
-            brew["targets"] = [["type": "volumetric", "operator": "gte", "value": yield] as [String: Any]]
+            brew["targets"] = weightTarget
         }
-        phases.append(brew)
+        if profile.isEmpty { phases.append(brew) }
 
         return [
             "label": String((labelPrefix + recipe.name).prefix(60)),

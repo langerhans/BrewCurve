@@ -135,14 +135,36 @@ object GaggiMateProfile {
         val extractStart = recipe.steps.firstOrNull { it.kind == StepKind.EXTRACT }?.time ?: 0.0
         val preinfusion = if (hasPressure) roundHalfAway(maxOf(extractStart - 2, 0.0)) else 0.0
         val pressure = (recipe.pressure ?: 9.0).coerceIn(1.0, 12.0)
+        val profile = if (hasPressure) recipe.pressureProfile.orEmpty() else emptyList()
         val phases = buildJsonArray {
-            if (preinfusion >= 1) {
+            // The recipe's own pressure curve, phase by phase; the weight ends the shot in any of them.
+            profile.forEach { phase ->
+                val pre = phase.preinfusion == true
+                add(buildJsonObject {
+                    put("name", phase.name); put("phase", if (pre) "preinfusion" else "brew"); put("valve", 1)
+                    put("duration", phase.seconds)
+                    if (phase.pressure > 0) {
+                        putJsonObject("pump") { put("target", "pressure"); put("pressure", phase.pressure); put("flow", if (pre) 4 else 0) }
+                        phase.ramp?.takeIf { it > 0 }?.let { ramp ->
+                            putJsonObject("transition") { put("type", "linear"); put("duration", ramp); put("adaptive", true) }
+                        }
+                    } else {
+                        put("pump", 0)
+                    }
+                    if (hasScale) {
+                        put("targets", buildJsonArray {
+                            add(buildJsonObject { put("type", "volumetric"); put("operator", "gte"); put("value", yieldGrams) })
+                        })
+                    }
+                })
+            }
+            if (profile.isEmpty() && preinfusion >= 1) {
                 add(buildJsonObject {
                     put("name", "Pre-infusion"); put("phase", "preinfusion"); put("valve", 1); put("duration", preinfusion)
                     putJsonObject("pump") { put("target", "pressure"); put("pressure", 3); put("flow", 4) }
                 })
             }
-            add(buildJsonObject {
+            if (profile.isEmpty()) add(buildJsonObject {
                 put("name", "Extraction"); put("phase", "brew"); put("valve", 1)
                 // With a scale the weight ends the shot and the duration is only a safety cap.
                 put("duration", if (hasScale) roundHalfAway(recipe.targetTime + 20) else roundHalfAway(maxOf(recipe.targetTime - preinfusion, 5.0)))

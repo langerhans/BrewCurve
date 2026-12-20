@@ -43,6 +43,8 @@ recipe. All values are validated and clamped on import (see `RecipeValidation.sw
 **Espresso recipes** use `"method": "espresso"`, `water` = yield in the cup, `targetTime` = shot time,
 `flowMin`/`flowMax` = g/s in the cup, and two steps: `preinfuse` at 0 s, then `extract` with the yield as target
 at the time the first drops are expected. Apps that don't know a method or step kind skip just that recipe.
+Optional `pressureProfile`: the exact pressure curve sent to a GaggiMate, a list of
+`{ name, seconds, pressure (bar, 0 = pump off), preinfusion (bool), ramp (seconds to reach the pressure) }`.
 
 Export (iOS): a recipe's **⋯ → Share as file**, or **Recipes → + → Share my recipes**.
 

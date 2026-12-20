@@ -92,5 +92,14 @@ fun Recipe.validated(): Recipe {
         targetTime = cleanTargetTime,
         tips = tips.take(InputLimits.MAX_TIPS).map { it.sanitized(InputLimits.MAX_SHORT_TEXT) }.filter { it.isNotEmpty() },
         pressure = pressure?.clamped(1.0, 15.0),
+        pressureProfile = pressureProfile?.take(InputLimits.MAX_STEPS)?.map { phase ->
+            val seconds = phase.seconds.clamped(1.0, 120.0)
+            phase.copy(
+                name = phase.name.sanitized(40).ifEmpty { "Phase" },
+                seconds = seconds,
+                pressure = phase.pressure.clamped(0.0, 12.0),
+                ramp = phase.ramp?.clamped(0.0, seconds),
+            )
+        }?.ifEmpty { null },
     )
 }

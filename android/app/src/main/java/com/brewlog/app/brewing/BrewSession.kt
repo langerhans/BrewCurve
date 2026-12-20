@@ -532,10 +532,12 @@ class BrewSession(
                     machine.stopShot()
                     machineStopSentAt = clock()
                     machineStopRetries = 0
+                    fire(BrewCue.TARGET)
                 } else {
                     stopRequested = true
+                    // You stop the shot yourself: this one is worth a sound.
+                    fire(BrewCue.TARGET, sound = true)
                 }
-                fire(BrewCue.TARGET)
             }
             ShotMonitor.Action.FINISH -> {
                 if (!machineStartsShot) {
@@ -628,11 +630,13 @@ class BrewSession(
         }
     }
 
+    /** Espresso runs silently: the shot is over before announcements would help. */
     private fun speak(text: String) {
-        if (settings().voicePrompts) onSpeak(text)
+        if (settings().voicePrompts && !isEspresso) onSpeak(text)
     }
 
     private fun checkCountdownTicks() {
+        if (isEspresso) return
         val next = nextStepIndex() ?: return
         // Hario Switch: tick before the valve opens or closes even when ticks before every step are off.
         val valve = settings().valveCountdown && recipe.valveChange(next) != null
@@ -646,7 +650,7 @@ class BrewSession(
     }
 
     private fun checkFinishPing() {
-        if (finishPinged || !settings().finishPing || elapsed < recipe.targetTime) return
+        if (isEspresso || finishPinged || !settings().finishPing || elapsed < recipe.targetTime) return
         finishPinged = true
         // Skip if a recipe step already chimes at this moment (e.g. "remove dripper")
         if (recipe.steps.any { abs(it.time - recipe.targetTime) < 1.5 }) return
@@ -662,12 +666,15 @@ class BrewSession(
         if (index in targetPinged) return
         if (weight >= target - pingLead()) {
             targetPinged.add(index)
-            fire(BrewCue.TARGET)
+            // Espresso: without auto stop this is the moment to stop the shot by hand.
+            fire(BrewCue.TARGET, sound = isEspresso)
         }
     }
 
-    private fun fire(cue: BrewCue) {
-        onCue(cue)
+    /** Flashes the card and plays the cue. Espresso stays silent (only the flash) unless [sound] is set:
+     *  steps, pings and drawdown cues belong to filter brewing. */
+    private fun fire(cue: BrewCue, sound: Boolean = false) {
+        if (!isEspresso || sound) onCue(cue)
         flash = cue
         flashUntil = clock() + 800
     }

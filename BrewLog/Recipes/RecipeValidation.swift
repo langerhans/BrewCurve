@@ -51,6 +51,17 @@ extension Recipe {
         r.flowMin = flowMin.clamped(0.5, 30)
         r.flowMax = flowMax.clamped(r.flowMin + 0.5, 40)
         r.pressure = pressure.map { $0.clamped(1, 15) }
+        r.pressureProfile = pressureProfile.map { phases in
+            phases.prefix(InputLimits.maxSteps).map { phase in
+                var p = phase
+                p.name = phase.name.sanitized(maxLength: 40)
+                if p.name.isEmpty { p.name = "Phase" }
+                p.seconds = phase.seconds.clamped(1, 120)
+                p.pressure = phase.pressure.clamped(0, 12)
+                p.ramp = phase.ramp.map { $0.clamped(0, p.seconds) }
+                return p
+            }
+        }.flatMap { $0.isEmpty ? nil : $0 }
         r.milk = milk.map { $0.clamped(0, InputLimits.maxWater) }.flatMap { $0 >= 1 ? $0 : nil }
         r.taste = TasteProfile(acidity: min(max(taste.acidity, 1), 5),
                                sweetness: min(max(taste.sweetness, 1), 5),

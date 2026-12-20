@@ -60,22 +60,22 @@ object WeightCleanup {
         return ((weighted.getValue(best.key) / best.value) * 10).roundHalfAwayFromZero() / 10
     }
 
-    /** Half the window a weight must be held for to count as the brew's peak in [settledFinalWeight]. */
-    const val HOLD_WINDOW = 2.0
+    /** How long a weight must stay to count as the brew's peak in [settledFinalWeight], in seconds. */
+    const val HOLD_WINDOW = 3.0
 
-    /** The highest of the rolling minimums over ±[HOLD_WINDOW] s: the peak weight the scale stayed on. */
+    /**
+     * The highest weight the scale stayed on for [HOLD_WINDOW] s afterwards (the lowest reading in that time), or
+     * until the recording ends: a bump drops again within a second or two, the end of a shot is where it stops.
+     */
     private fun heldPeak(samples: List<WeightSample>): Double {
         var best = 0.0
-        var lo = 0
         var hi = 0
         for (i in samples.indices) {
             val t = samples[i].t
-            if (t - samples.first().t < HOLD_WINDOW || samples.last().t - t < HOLD_WINDOW) continue
-            while (samples[lo].t < t - HOLD_WINDOW) lo++
             if (hi < i) hi = i
             while (hi < samples.lastIndex && samples[hi + 1].t <= t + HOLD_WINDOW) hi++
             var low = Double.MAX_VALUE
-            for (j in lo..hi) low = min(low, samples[j].w)
+            for (j in i..hi) low = min(low, samples[j].w)
             best = max(best, low)
         }
         return best

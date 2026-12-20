@@ -135,10 +135,8 @@ private struct SetupScreen: View {
     @ToolbarContentBuilder
     private var toolbarItems: some ToolbarContent {
             ToolbarItem(placement: .topBarLeading) {
-                Button { router.present(.quickWeigh) } label: {
-                    Label("Weigh", systemImage: "scalemass")
-                }
-                .accessibilityIdentifier("brew.quickWeigh")
+                ScaleToolbarButton { router.present(.quickWeigh) }
+                    .accessibilityIdentifier("brew.quickWeigh")
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showSettings = true } label: { Image(systemName: "gearshape") }
@@ -655,5 +653,44 @@ struct ValueLabel: View {
             Spacer(minLength: 8)
             Text(value).fontWeight(.semibold).monospacedDigit()
         }
+    }
+}
+
+/// The scale in the Brew tab's top bar: its live weight with a status dot when connected (tap to weigh, hold for
+/// tare and the scale settings), just the icon with a grey dot when not.
+private struct ScaleToolbarButton: View {
+    let action: () -> Void
+    @Environment(ScaleManager.self) private var scale
+    @State private var showConnect = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: scale.isReady ? "scalemass.fill" : "scalemass")
+                    .overlay(alignment: .topTrailing) {
+                        Circle()
+                            .fill(scale.isReady ? Color.green : Color.secondary.opacity(0.6))
+                            .frame(width: 7, height: 7)
+                            .offset(x: 3, y: -2)
+                    }
+                if scale.isReady {
+                    Text(scale.weight.grams1)
+                        .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .animation(.snappy, value: scale.weight)
+                        .fixedSize()
+                }
+            }
+            .padding(.horizontal, scale.isReady ? 4 : 0)
+        }
+        .contextMenu {
+            if scale.isReady {
+                Button("Tare", systemImage: "arrow.down.to.line") { scale.tare() }
+            }
+            Button(scale.isReady ? "Scale settings" : "Connect scale", systemImage: "scalemass") { showConnect = true }
+        }
+        .accessibilityLabel(scale.isReady ? "Scale, \(scale.weight.grams1). Weigh" : "Weigh, scale not connected")
+        .sheet(isPresented: $showConnect) { ScaleConnectSheet() }
     }
 }

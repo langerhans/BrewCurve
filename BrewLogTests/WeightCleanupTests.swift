@@ -106,4 +106,12 @@ final class WeightCleanupTests: XCTestCase {
         values += Array(repeating: 0, count: 50)
         XCTAssertEqual(WeightCleanup.settledFinalWeight(samples(values, step: 0.1))!, 230, accuracy: 0.001)
     }
+
+    /// An espresso: the cup rises for 10 s to 37.5 g and the recording ends 1.5 s later.
+    func testFinalWeightOfAShotThatEndsRightAfterTheYield() {
+        var values: [Double] = Array(repeating: 0, count: 30)
+        values += (0..<100).map { (i: Int) -> Double in Double(i) * 0.375 }
+        values += Array(repeating: 37.5, count: 15)
+        XCTAssertEqual(WeightCleanup.settledFinalWeight(samples(values, step: 0.1))!, 37.5, accuracy: 0.001)
+    }
 }

@@ -78,6 +78,20 @@ data class TasteProfile(
     val clarity: Int = 3,
 )
 
+/** One phase of an espresso pressure profile, sent to a GaggiMate as it is (pre-infusion, soak, ramp, decline). */
+@Serializable
+data class PressurePhase(
+    val name: String = "Phase",
+    /** How long the phase runs at most, in seconds. */
+    val seconds: Double = 10.0,
+    /** Target pressure in bar; 0 = pump off (a soak). */
+    val pressure: Double = 9.0,
+    /** Part of the pre-infusion rather than the extraction. */
+    val preinfusion: Boolean? = null,
+    /** Seconds to move linearly from the previous pressure to this one; null = right away. */
+    val ramp: Double? = null,
+)
+
 @Serializable
 data class Recipe(
     val id: String = newId(),
@@ -102,6 +116,9 @@ data class Recipe(
     val isCustom: Boolean? = null,
     /** Espresso: peak brew pressure in bar the recipe is designed for (e.g. 9, or 6 for turbo shots). */
     val pressure: Double? = null,
+    /** Espresso: an exact pressure curve for machines with pressure control (GaggiMate). Null = built from
+     *  [pressure] and the pre-infusion step. */
+    val pressureProfile: List<PressurePhase>? = null,
 ) {
     val isEspresso: Boolean get() = method == BrewMethod.ESPRESSO
 

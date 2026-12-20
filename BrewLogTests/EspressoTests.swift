@@ -226,6 +226,23 @@ final class EspressoTests: XCTestCase {
         XCTAssertEqual(phases[1]["duration"] as? Double, 48, "only a safety cap when the scale stops the shot")
     }
 
+    func testProfileUsesTheRecipesPressureCurve() throws {
+        // From the bundled file: the online list on the test device can be older.
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "recipes", withExtension: "json"))
+        let bundled = try JSONDecoder().decode([Recipe].self, from: Data(contentsOf: url))
+        let recipe = try XCTUnwrap(bundled.first { $0.id == "milky-cake-bloom-shot" })
+        let profile = GaggiMateProfile.make(recipe: recipe, dose: 18, temperature: 92, hasPressure: true, hasScale: true)
+        let phases = try XCTUnwrap(profile["phases"] as? [[String: Any]])
+        XCTAssertEqual(phases.map { $0["phase"] as? String }, ["preinfusion", "preinfusion", "brew", "brew"])
+        XCTAssertEqual(phases.map { $0["duration"] as? Double }, [8, 7, 5, 40])
+        XCTAssertEqual((phases[0]["pump"] as? [String: Any])?["pressure"] as? Double, 2)
+        XCTAssertEqual(phases[1]["pump"] as? Int, 0, "soak: pump off")
+        XCTAssertEqual((phases[3]["pump"] as? [String: Any])?["pressure"] as? Double, 6)
+        XCTAssertEqual((phases[3]["transition"] as? [String: Any])?["duration"] as? Double, 20)
+        XCTAssertNotNil(phases[3]["targets"])
+        XCTAssertNoThrow(try JSONSerialization.data(withJSONObject: profile))
+    }
+
     func testProfileScalesWithDoseAndWorksWithoutSensors() throws {
         let profile = GaggiMateProfile.make(recipe: try classic(), dose: 20, temperature: 94, hasPressure: false, hasScale: false)
         let phases = try XCTUnwrap(profile["phases"] as? [[String: Any]])
