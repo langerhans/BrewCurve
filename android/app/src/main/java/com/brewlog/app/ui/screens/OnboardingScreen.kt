@@ -101,14 +101,15 @@ import com.brewlog.app.ui.components.PillChip
 import com.brewlog.app.ui.components.SectionHeader
 import com.brewlog.app.ui.theme.GoodGreen
 
-private enum class Step { WELCOME, BREWER, MACHINE, FILTER, GRINDER, BEANS, SCALE, DONE }
+private enum class Step { WELCOME, GOALS, BREWER, MACHINE, FILTER, GRINDER, BEANS, SCALE, DONE }
 
-private val allQuestionSteps = listOf(Step.BREWER, Step.MACHINE, Step.FILTER, Step.GRINDER, Step.BEANS, Step.SCALE)
+private val allQuestionSteps = listOf(Step.GOALS, Step.BREWER, Step.MACHINE, Step.FILTER, Step.GRINDER, Step.BEANS, Step.SCALE)
 private const val CUSTOM_GRINDER = "__custom__"
 
-/** First-launch setup assistant: brewer → machine (if espresso) → filter → grinder → beans → scale. Every step is optional. */
+/** First-launch setup assistant: what you brew → brewer → machine (if espresso) → filter → grinder → beans → scale, then
+ *  optionally the guided tour of the Brew tab ([AppTour]). Every step is optional. [onFinish] gets true for the tour. */
 @Composable
-fun OnboardingScreen(onFinish: () -> Unit, onJustWeigh: () -> Unit) {
+fun OnboardingScreen(onFinish: (showTour: Boolean) -> Unit, onJustWeigh: () -> Unit) {
     val container = LocalContainer.current
     var step by rememberSaveable { mutableStateOf(Step.WELCOME) }
     var forward by remember { mutableStateOf(true) }
@@ -121,6 +122,10 @@ fun OnboardingScreen(onFinish: () -> Unit, onJustWeigh: () -> Unit) {
     var beanName by rememberSaveable { mutableStateOf("") }
     var roaster by rememberSaveable { mutableStateOf("") }
     var roastLevel by rememberSaveable { mutableStateOf(RoastLevel.LIGHT) }
+    // What you want to brew: shapes the brewer list, the Brew tab's mode and the tour.
+    var brewsPourOver by rememberSaveable { mutableStateOf(false) }
+    var brewsEspresso by rememberSaveable { mutableStateOf(false) }
+    var showTour by rememberSaveable { mutableStateOf(true) }
 
     val grinderSpec = if (grinder == CUSTOM_GRINDER) EquipmentPreset.specFor(customUnit)
     else EquipmentPreset.grinders.firstOrNull { it.name == grinder }?.grinder
@@ -142,7 +147,7 @@ fun OnboardingScreen(onFinish: () -> Unit, onJustWeigh: () -> Unit) {
         }
     }
 
-    fun finish() {
+    fun finish(tour: Boolean) {
         val repo = container.repository
         val setup = container.setup
         val byName = repo.data.value.equipment.associateBy { it.name }.toMutableMap()
@@ -170,8 +175,14 @@ fun OnboardingScreen(onFinish: () -> Unit, onJustWeigh: () -> Unit) {
         }
         // Pin after bean + grinder are set, so the typed setting isn't replaced by a history recommendation.
         if (grinderItem != null && grindValue != null) setup.pinGrind(grindValue)
+        // The Brew tab opens on what you brew: espresso only when that's all you picked.
+        if (brewsEspresso != brewsPourOver) {
+            container.brewMode = if (brewsEspresso) "espresso" else "filter"
+        } else if (chosenBrewers.firstOrNull()?.method == BrewMethod.ESPRESSO) {
+            container.brewMode = "espresso"
+        }
         container.settings.update { it.copy(onboardingDone = true) }
-        onFinish()
+        onFinish(tour)
     }
 
     fun go(next: Step) {
@@ -187,7 +198,7 @@ fun OnboardingScreen(onFinish: () -> Unit, onJustWeigh: () -> Unit) {
 
     fun goNext() {
         if (step == Step.DONE) {
-            finish()
+            finish(showTour)
         } else {
             val currentIdx = questionSteps.indexOf(step)
             if (currentIdx in 0 until questionSteps.size - 1) {
@@ -199,6 +210,7 @@ fun OnboardingScreen(onFinish: () -> Unit, onJustWeigh: () -> Unit) {
     }
 
     val hasChoice = when (step) {
+        Step.GOALS -> brewsPourOver || brewsEspresso
         Step.BREWER -> brewers.isNotEmpty()
         Step.MACHINE -> true
         Step.FILTER -> filters.isNotEmpty()
@@ -219,7 +231,7 @@ fun OnboardingScreen(onFinish: () -> Unit, onJustWeigh: () -> Unit) {
                         )
                     }
                 }
-                TextButton(onClick = ::finish, enabled = step != Step.DONE) { Text(if (step == Step.DONE) "" else "Skip") }
+                TextButton(onClick = { finish(false) }, enabled = step != Step.DONE) { Text(if (step == Step.DONE) "" else "Skip") }
             }
         }
         AnimatedContent(
@@ -232,21 +244,28 @@ fun OnboardingScreen(onFinish: () -> Unit, onJustWeigh: () -> Unit) {
             label = "onboarding",
         ) { current ->
             when (current) {
-                Step.WELCOME -> Welcome(onStart = { go(Step.BREWER) }, onJustWeigh = {
+                Step.WELCOME -> Welcome(onStart = { go(Step.GOALS) }, onJustWeigh = {
                     container.settings.update { it.copy(onboardingDone = true) }
                     onJustWeigh()
                 })
+                Step.GOALS -> GoalsStep(brewsPourOver, { brewsPourOver = it }, brewsEspresso, { brewsEspresso = it })
                 Step.BREWER -> {
-                    val pourOver = remember { EquipmentPreset.brewers.filter { it.method != BrewMethod.ESPRESSO } }
-                    val espresso = remember { EquipmentPreset.brewers.filter { it.method == BrewMethod.ESPRESSO } }
-                    val all = remember { pourOver + espresso }
+                    // Only what you said you brew (both when you skipped that question).
+                    val both = brewsPourOver == brewsEspresso
+                    val pourOver = if (both || brewsPourOver) EquipmentPreset.brewers.filter { it.method != BrewMethod.ESPRESSO } else emptyList()
+                    val espresso = if (both || brewsEspresso) EquipmentPreset.brewers.filter { it.method == BrewMethod.ESPRESSO } else emptyList()
+                    val all = pourOver + espresso
                     TileStep(
                         title = "What do you brew with?",
                         subtitle = "Pick one or more. The first one becomes your default.",
                         presets = all,
                         selection = brewers,
                         sectionTitle = { idx ->
-                            if (idx == 0) "Pour-over" else if (idx == pourOver.size) "Espresso machines" else null
+                            when {
+                                idx == 0 && pourOver.isNotEmpty() -> "Pour-over"
+                                idx == pourOver.size -> "Espresso machines"
+                                else -> null
+                            }
                         },
                     ) { p -> Triple(p.method?.displayName ?: "", Icons.Filled.Coffee, null) }
                 }
@@ -263,6 +282,8 @@ fun OnboardingScreen(onFinish: () -> Unit, onJustWeigh: () -> Unit) {
                     },
                     bean = beanName.ifBlank { null },
                     hasEspresso = hasEspresso,
+                    showTour = showTour,
+                    onShowTour = { showTour = it },
                 )
             }
         }
@@ -710,6 +731,8 @@ private fun DoneStep(
     grinder: String?,
     bean: String?,
     hasEspresso: Boolean = false,
+    showTour: Boolean = true,
+    onShowTour: (Boolean) -> Unit = {},
 ) {
     val scale = LocalContainer.current.scale
     val ready by scale.ready.collectAsStateWithLifecycle()
@@ -736,6 +759,42 @@ private fun DoneStep(
             SummaryRow("Beans", Icons.Filled.Eco, bean)
             SummaryRow("Scale", Icons.Filled.Scale, if (ready) scale.displayName else "Timer only for now")
         }
+        BrewCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Show me around", fontWeight = FontWeight.SemiBold)
+                    Text("A short tour of the Brew tab: what each part does, step by step.", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                androidx.compose.material3.Switch(checked = showTour, onCheckedChange = onShowTour)
+            }
+        }
+    }
+}
+
+/** What you want to brew: pour-over, espresso or both. */
+@Composable
+private fun GoalsStep(pourOver: Boolean, onPourOver: (Boolean) -> Unit, espresso: Boolean, onEspresso: (Boolean) -> Unit) {
+    val haptics = LocalContainer.current.haptics
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        StepHeader("What do you want to brew?", "Pick one or both. BrewLog sets up the Brew tab and the next questions for it.")
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f)) {
+                Tile("Pour-over", "V60, Switch, flat bottom: guided pours with the scale", Icons.Filled.WaterDrop, pourOver, null) {
+                    onPourOver(!pourOver); haptics.tap()
+                }
+            }
+            Box(Modifier.weight(1f)) {
+                Tile("Espresso", "Shots with the scale, live pressure from smart machines", Icons.Filled.Coffee, espresso, null) {
+                    onEspresso(!espresso); haptics.tap()
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text("Either way you get", fontWeight = FontWeight.SemiBold)
+        Feature(Icons.AutoMirrored.Filled.ShowChart, "A journal", "Every brew with its curve, grind, beans and rating.")
+        Feature(Icons.Filled.Eco, "Your beans", "How much is left, rest days and which brews were best.")
+        Feature(Icons.Filled.AutoAwesome, "Tips after every cup", "Rate the taste, get the next step for your grinder.")
     }
 }
 

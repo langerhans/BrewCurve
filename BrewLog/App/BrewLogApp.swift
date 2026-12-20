@@ -65,6 +65,16 @@ final class AppRouter {
         tab = .brew
     }
 
+    /// The guided tour of the Brew tab, from its first screen in the mode that's selected.
+    func startTour(after delay: TimeInterval = 0.3) {
+        brewStackID = UUID()
+        tab = .brew
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            let mode = UserDefaults.standard.string(forKey: SettingsKey.brewMode)
+            AppTour.shared.start(espresso: mode == BrewMode.espresso.rawValue)
+        }
+    }
+
     /// Switches between full-screen flows (dismiss first, then present, to avoid presentation glitches).
     func present(_ next: RootCover?) {
         guard cover != nil else {

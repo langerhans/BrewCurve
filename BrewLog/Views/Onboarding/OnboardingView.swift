@@ -1,17 +1,18 @@
 import SwiftUI
 import SwiftData
 
-/// First-launch setup assistant: brewer → espresso machine → filter → grinder → beans → scale. Every step is optional;
+/// First-launch setup assistant: what you brew → brewer → espresso machine → filter → grinder → beans → scale, then
+/// optionally the guided tour of the Brew tab (`AppTour`). Every step is optional;
 /// the machine step only shows when an espresso machine was picked, the filter step only for pour-over brewers.
 struct OnboardingView: View {
-    /// Called when the assistant is finished or skipped.
-    var onFinish: () -> Void
+    /// Called when the assistant is finished or skipped; true = show the guided tour of the Brew tab next.
+    var onFinish: (_ showTour: Bool) -> Void
     /// Called when the user only wants to use the scale for now.
     var onJustWeigh: () -> Void
 
     enum Step: Int, CaseIterable {
-        case welcome, brewer, machine, filter, grinder, beans, scale, done
-        static let questions: [Step] = [.brewer, .machine, .filter, .grinder, .beans, .scale]
+        case welcome, goals, brewer, machine, filter, grinder, beans, scale, done
+        static let questions: [Step] = [.goals, .brewer, .machine, .filter, .grinder, .beans, .scale]
     }
 
     @Environment(\.modelContext) private var context
@@ -22,6 +23,10 @@ struct OnboardingView: View {
     @Query private var equipment: [Equipment]
 
     @State private var step: Step = .welcome
+    /// What you want to brew: pour-over, espresso or both. Shapes the brewer list, the Brew tab's mode and the tour.
+    @State private var brewsPourOver = false
+    @State private var brewsEspresso = false
+    @State private var showTour = true
     @State private var forward = true
 
     // Choices (preset names, in tap order: the first one becomes the default)
@@ -85,7 +90,7 @@ struct OnboardingView: View {
     private func advance() {
         if step == .machine { applyMachineHost() }
         if step == .done {
-            finish()
+            finish(tour: showTour)
         } else if let next = neighbour(after: step) {
             go(to: next)
         }
@@ -119,6 +124,7 @@ struct OnboardingView: View {
 
     private var hasChoice: Bool {
         switch step {
+        case .goals: return brewsPourOver || brewsEspresso
         case .brewer: return !brewers.isEmpty
         case .filter: return !filters.isEmpty
         case .grinder:
@@ -153,7 +159,7 @@ struct OnboardingView: View {
             }
             .animation(.spring(duration: 0.3), value: step)
             Spacer()
-            Button("Skip") { finish() }
+            Button("Skip") { finish(tour: false) }
                 .font(.subheadline.weight(.semibold))
                 .frame(width: 44, alignment: .trailing)
                 .accessibilityIdentifier("onboarding.skipAll")
@@ -196,6 +202,7 @@ struct OnboardingView: View {
     private var content: some View {
         switch step {
         case .welcome: welcome
+        case .goals: goalsStep
         case .brewer: brewerStep
         case .machine: machineStep
         case .filter: filterStep
@@ -228,7 +235,7 @@ struct OnboardingView: View {
             .padding(.top, 6)
             Spacer(minLength: 10)
             VStack(spacing: 12) {
-                Button { go(to: .brewer) } label: {
+                Button { go(to: .goals) } label: {
                     VStack(spacing: 2) {
                         Text("Set up my gear").font(.headline)
                         Text("About 1 minute").font(.caption).opacity(0.85)
@@ -282,16 +289,52 @@ struct OnboardingView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    // MARK: Goals
+
+    private var goalsStep: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                header("What do you want to brew?", "Pick one or both. BrewLog sets up the Brew tab and the next questions for it.")
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                    SelectableTile(title: "Pour-over", subtitle: "V60, Switch, flat bottom: guided pours with the scale",
+                                   symbol: "drop.fill", isSelected: brewsPourOver) {
+                        brewsPourOver.toggle()
+                        Haptics.tap()
+                    }
+                    SelectableTile(title: "Espresso", subtitle: "Shots with the scale, live pressure from smart machines",
+                                   symbol: "cup.and.saucer.fill", isSelected: brewsEspresso) {
+                        brewsEspresso.toggle()
+                        Haptics.tap()
+                    }
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Either way you get").font(.headline)
+                    feature("list.bullet.rectangle.portrait.fill", "A journal", "Every brew with its curve, grind, beans and rating.")
+                    feature("leaf.fill", "Your beans", "How much is left, rest days and which brews were best.")
+                    feature("wand.and.stars", "Tips after every cup", "Rate the taste, get the next step for your grinder.")
+                }
+                .padding(.top, 6)
+            }
+            .padding()
+        }
+    }
+
     // MARK: Brewer
 
     private var brewerStep: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header("What do you brew with?", "Pick one or more. The first one becomes your default.")
-                SectionHeader(title: "Pour-over")
-                brewerGrid(brewerPresets.filter { $0.method != .espresso })
-                SectionHeader(title: "Espresso machines")
-                brewerGrid(brewerPresets.filter { $0.method == .espresso })
+                // Only what you said you brew (both when you skipped that question).
+                let both = brewsPourOver == brewsEspresso
+                if both || brewsPourOver {
+                    SectionHeader(title: "Pour-over")
+                    brewerGrid(brewerPresets.filter { $0.method != .espresso })
+                }
+                if both || brewsEspresso {
+                    SectionHeader(title: "Espresso machines")
+                    brewerGrid(brewerPresets.filter { $0.method == .espresso })
+                }
             }
             .padding()
         }
@@ -679,6 +722,17 @@ struct OnboardingView: View {
                         summaryRow("Scale", "scalemass.fill", scale.isReady ? scale.displayName : "Timer only for now")
                     }
                 }
+                Card {
+                    Toggle(isOn: $showTour) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label("Show me around", systemImage: "hand.point.up.left.fill").font(.headline)
+                            Text("A short tour of the Brew tab: what each part does, step by step.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .tint(.accentColor)
+                    .accessibilityIdentifier("onboarding.tour")
+                }
             }
             .padding()
         }
@@ -716,7 +770,7 @@ struct OnboardingView: View {
     }
 
     /// Saves the choices (reusing gear that already exists) and selects them for the next brew.
-    private func finish() {
+    private func finish(tour: Bool) {
         var byName: [String: Equipment] = [:]
         for item in equipment where byName[item.name] == nil { byName[item.name] = item }
 
@@ -764,8 +818,15 @@ struct OnboardingView: View {
         }
 
         try? context.save()
+        // The Brew tab opens on what you brew: espresso only when that's all you picked.
+        if brewsEspresso != brewsPourOver {
+            let mode: BrewMode = brewsEspresso ? .espresso : .filter
+            UserDefaults.standard.set(mode.rawValue, forKey: SettingsKey.brewMode)
+        } else if brewers.first.flatMap({ name in brewerPresets.first { $0.name == name } })?.method == .espresso {
+            UserDefaults.standard.set(BrewMode.espresso.rawValue, forKey: SettingsKey.brewMode)
+        }
         UserDefaults.standard.set(true, forKey: SettingsKey.onboardingDone)
-        onFinish()
+        onFinish(tour)
     }
 }
 

@@ -38,6 +38,7 @@ struct BrewSetupView: View {
                                             CapsuleOption(value: BrewMode.espresso.rawValue, title: "Espresso", symbol: "cup.and.saucer.fill")],
                                   selection: $modeRaw, commitDelay: 0)
                         .accessibilityIdentifier("brew.mode")
+                        .tourAnchor("brew.mode")
                 }
             }
         }
@@ -110,10 +111,12 @@ private struct SetupScreen: View {
                     // Two cards: the machine's live state, then everything set for this shot (recipe and profile,
                     // dose and yield, milk, beans, grind, scale).
                     MachineCard { showMachineSettings = true }
+                        .tourAnchor("brew.machine", active: isActive)
                     shotCard
                 } else {
                     // The same two cards for filter: the scale's live state, then everything set for this brew.
                     ScaleCard()
+                        .tourAnchor("brew.scaleCard", active: isActive)
                     brewCard
                 }
                 Color.clear.frame(height: 80)
@@ -129,13 +132,14 @@ private struct SetupScreen: View {
         .toolbar {
             if isActive { toolbarItems }
         }
-        .safeAreaInset(edge: .bottom) { startButton }
+        .safeAreaInset(edge: .bottom) { startButton.tourAnchor("brew.start", active: isActive) }
     }
 
     @ToolbarContentBuilder
     private var toolbarItems: some ToolbarContent {
             ToolbarItem(placement: .topBarLeading) {
                 ScaleToolbarButton { router.present(.quickWeigh) }
+                    .tourAnchor("brew.scale")
                     .accessibilityIdentifier("brew.quickWeigh")
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -262,9 +266,9 @@ private struct SetupScreen: View {
     private var shotCard: some View {
         Card(padding: 0) {
             VStack(spacing: 0) {
-                recipeRow
+                recipeRow.tourAnchor("brew.recipe", active: isActive)
                 shotDivider
-                EspressoSetupView().padding(16)
+                EspressoSetupView().padding(16).tourAnchor("brew.dose", active: isActive)
                 shotDivider
                 MilkDrinkRow().padding(16)
                 shotDivider
@@ -284,9 +288,9 @@ private struct SetupScreen: View {
     private var brewCard: some View {
         Card(padding: 0) {
             VStack(spacing: 0) {
-                recipeRow
+                recipeRow.tourAnchor("brew.recipe", active: isActive)
                 shotDivider
-                doseSection.padding(16)
+                doseSection.padding(16).tourAnchor("brew.dose", active: isActive)
                 shotDivider
                 beanSection.padding(16)
                 shotDivider

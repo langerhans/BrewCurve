@@ -42,6 +42,11 @@ final class DemoBrewFlowUITests: XCTestCase {
         snapshot("0-welcome")
         start.tap()
 
+        let pourOver = app.buttons["tile.Pour-over"]
+        XCTAssertTrue(pourOver.waitForExistence(timeout: 5))
+        pourOver.tap()
+        tapNext()
+
         app.buttons["tile.Hario V60 02"].tap()
         snapshot("1-brewer")
         tapNext()
@@ -75,6 +80,10 @@ final class DemoBrewFlowUITests: XCTestCase {
         tapNext()
         snapshot("6-done")
         tapNext() // Start brewing
+
+        // The guided tour starts on the Brew tab: skip it here.
+        let skipTour = app.buttons["tour.skip"]
+        if skipTour.waitForExistence(timeout: 5) { skipTour.tap() }
 
         // 2. Choices are pre-selected on the Brew tab
         let grinderPicker = app.buttons["picker.Grinder"]

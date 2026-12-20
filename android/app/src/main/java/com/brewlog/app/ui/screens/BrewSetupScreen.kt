@@ -68,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.brewlog.app.BrewConfig
 import com.brewlog.app.LocalContainer
+import com.brewlog.app.ui.components.tourAnchor
 import com.brewlog.app.analysis.GrindRecommendation
 import com.brewlog.app.analysis.GrindRecommender
 import com.brewlog.app.brewing.BrewSession
@@ -200,15 +201,15 @@ fun BrewSetupScreen(nav: NavHostController) {
                 ),
                 selection = mode,
                 onSelectionChanged = { container.brewMode = it },
-                modifier = Modifier.widthIn(max = 240.dp), // ✅ Begrenzt die Breite in der TopAppBar
+                modifier = Modifier.widthIn(max = 240.dp).tourAnchor("brew.mode"),
             )
         },
         actions = {
-            ScaleTopBarButton { nav.navigate(Routes.WEIGH) }
+            Box(Modifier.tourAnchor("brew.scale")) { ScaleTopBarButton { nav.navigate(Routes.WEIGH) } }
             IconButton(onClick = { nav.navigate(Routes.SETTINGS) }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
         },
         bottomBar = {
-            Box(Modifier.background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Box(Modifier.background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 8.dp).tourAnchor("brew.start")) {
                 PrimaryButton(if (ready) "Start brew" else "Start brew (timer only)", if (ready) Icons.Filled.Scale else Icons.Filled.Timer) {
                     startBrew()
                 }
@@ -277,12 +278,20 @@ fun BrewSetupScreen(nav: NavHostController) {
                 item { SetupBanner(onStart = { nav.navigate(Routes.ONBOARDING) }, onDismiss = { container.settings.update { it.copy(setupBannerDismissed = true) } }) }
             }
             if (isEspresso) {
-                item { MachineCard(setup.scaledRecipe, setup.dose, setup.waterTemp) { nav.navigate(Routes.SETTINGS) } }
+                item {
+                    Box(Modifier.tourAnchor("brew.machine")) {
+                        MachineCard(setup.scaledRecipe, setup.dose, setup.waterTemp) { nav.navigate(Routes.SETTINGS) }
+                    }
+                }
                 item {
                     SectionedCard(
-                        { RecipeSection(setup, espresso = true, machine = container.machine,
-                            onClick = { nav.navigate(Routes.RECIPE_PICKER) }, onOpenProfiles = { showProfiles = true }) },
-                        { EspressoSetupCard(setup = setup, machine = container.machine) },
+                        {
+                            Box(Modifier.tourAnchor("brew.recipe")) {
+                                RecipeSection(setup, espresso = true, machine = container.machine,
+                                    onClick = { nav.navigate(Routes.RECIPE_PICKER) }, onOpenProfiles = { showProfiles = true })
+                            }
+                        },
+                        { Box(Modifier.tourAnchor("brew.dose")) { EspressoSetupCard(setup = setup, machine = container.machine) } },
                         beanSection,
                         gearSection,
                         {
@@ -302,14 +311,18 @@ fun BrewSetupScreen(nav: NavHostController) {
                     )
                 }
             } else {
-                item { ScaleLiveCard { showScale = true } }
+                item { Box(Modifier.tourAnchor("brew.scaleCard")) { ScaleLiveCard { showScale = true } } }
                 if (settings.espressoPressureEnabled) {
                     item { PressureStatusCard { showPressure = true } }
                 }
                 item {
                     SectionedCard(
-                        { RecipeSection(setup, espresso = false, machine = container.machine, onClick = { nav.navigate(Routes.RECIPE_PICKER) }) },
-                        { DoseCard(setup = setup) },
+                        {
+                            Box(Modifier.tourAnchor("brew.recipe")) {
+                                RecipeSection(setup, espresso = false, machine = container.machine, onClick = { nav.navigate(Routes.RECIPE_PICKER) })
+                            }
+                        },
+                        { Box(Modifier.tourAnchor("brew.dose")) { DoseCard(setup = setup) } },
                         beanSection,
                         gearSection,
                     )

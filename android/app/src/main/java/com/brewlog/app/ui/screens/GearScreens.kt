@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Tune
@@ -75,6 +76,7 @@ import com.brewlog.app.domain.clamped
 import com.brewlog.app.domain.fmt1
 import com.brewlog.app.domain.sanitized
 import com.brewlog.app.ui.Routes
+import com.brewlog.app.ui.switchTab
 import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.FilterIcon
 import com.brewlog.app.ui.components.PillChip
@@ -104,6 +106,11 @@ fun GearScreen(nav: NavHostController) {
             item {
                 BrewCard {
                     LinkRow("Setup assistant", Icons.Filled.AutoAwesome) { nav.navigate(Routes.ONBOARDING) }
+                    HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                    LinkRow("Tour of the Brew tab", Icons.Filled.TouchApp) {
+                        nav.switchTab(Routes.BREW)
+                        com.brewlog.app.ui.components.AppTour.start(espresso = container.brewMode == "espresso")
+                    }
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                     LinkRow("Settings", Icons.Filled.Settings) { nav.navigate(Routes.SETTINGS) }
                 }

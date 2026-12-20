@@ -1,0 +1,226 @@
+import SwiftUI
+
+/// One stop of the app tour: a highlighted element (or none) with a short explanation.
+struct TourStep: Equatable {
+    /// The `tourAnchor` id of the element to highlight; nil = a card without a highlight.
+    var anchor: String?
+    var title: String
+    var text: String
+    /// The user taps the highlighted element to go on (it does what it always does), instead of "Next".
+    var tapToContinue = false
+}
+
+/// The guided tour of the Brew tab after the setup assistant: dims the screen except one element, explains it,
+/// and goes on with "Next" or when you tap the element. Elements report their place with `.tourAnchor(_:)`.
+@Observable
+final class AppTour {
+    static let shared = AppTour()
+
+    private(set) var steps: [TourStep] = []
+    private(set) var index = 0
+    /// Where each visible element is, in window coordinates.
+    private(set) var frames: [String: CGRect] = [:]
+
+    var isRunning: Bool { index < steps.count }
+    var current: TourStep? { isRunning ? steps[index] : nil }
+
+    /// The frame of the current step's element, if it is on screen.
+    var currentFrame: CGRect? { current?.anchor.flatMap { frames[$0] } }
+
+    /// The step waits for its element: after tapping into another screen the tour hides until you're back.
+    var isWaiting: Bool {
+        guard let current, let anchor = current.anchor else { return false }
+        return frames[anchor] == nil
+    }
+
+    func start(espresso: Bool) {
+        steps = Self.steps(espresso: espresso)
+        index = 0
+    }
+
+    func next() {
+        guard isRunning else { return }
+        Haptics.tap()
+        index += 1
+    }
+
+    func stop() {
+        steps = []
+        index = 0
+    }
+
+    /// The highlighted element was tapped.
+    func tapped(_ anchor: String) {
+        guard let current, current.anchor == anchor, current.tapToContinue else { return }
+        index += 1
+    }
+
+    func report(_ anchor: String, frame: CGRect) {
+        guard frame.width > 1, frame.height > 1 else { return }
+        if frames[anchor] != frame { frames[anchor] = frame }
+    }
+
+    /// The element went away. Only its own frame is removed: the other mode's copy may have taken the id over.
+    func remove(_ anchor: String, frame: CGRect) {
+        if frames[anchor] == frame { frames[anchor] = nil }
+    }
+
+    static func steps(espresso: Bool) -> [TourStep] {
+        var steps = [
+            TourStep(anchor: "brew.mode", title: "Filter or espresso",
+                     text: "Switch what you brew here. Each side remembers its own brewer, recipe and dose."),
+            TourStep(anchor: "brew.scale", title: "Your scale",
+                     text: "Shows the live weight once a scale is connected. Tap it to weigh something quickly, hold it to tare."),
+        ]
+        if espresso {
+            steps.append(TourStep(anchor: "brew.machine", title: "Your machine",
+                                  text: "Temperature, pressure and mode, live from the machine. Flush and nudge the temperature here. Tap the gear to connect it."))
+        } else {
+            steps.append(TourStep(anchor: "brew.scaleCard", title: "Connect the scale",
+                                  text: "Tap here to connect your Bluetooth scale. Without one, BrewLog runs as a timer."))
+        }
+        steps += [
+            TourStep(anchor: "brew.recipe", title: "Pick a recipe",
+                     text: "Tap the recipe to see all recipes for your gear, choose one and come back.", tapToContinue: true),
+            TourStep(anchor: "brew.dose", title: espresso ? "Dose and yield" : "Coffee and water",
+                     text: espresso ? "Set the dose; the yield follows the recipe's ratio."
+                                    : "Set the coffee; the water and every pour scale with it."),
+            TourStep(anchor: "brew.start", title: espresso ? "Pull the shot" : "Start brewing",
+                     text: espresso ? "Tap Pull shot and start the machine. BrewLog weighs the shot and stops it at the yield."
+                                    : "Put the brewer on the scale and tap Start. BrewLog shows every pour, pings at the target and counts down to the next one."),
+            TourStep(anchor: nil, title: "After every brew",
+                     text: "Rate how it tasted and get a tip for next time, like “grind 2 clicks finer”. Every brew lands in the Journal, your bags in Beans, your gear and backups in Gear."),
+        ]
+        return steps
+    }
+}
+
+extension View {
+    /// Marks an element the app tour can highlight. `active: false` for a copy that isn't shown (e.g. the other mode).
+    func tourAnchor(_ id: String, active: Bool = true) -> some View {
+        modifier(TourAnchorModifier(id: id, active: active))
+    }
+}
+
+private struct TourAnchorModifier: ViewModifier {
+    let id: String
+    let active: Bool
+    private var tour: AppTour { .shared }
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                // A background reader also reports again when the screen comes back (after a pushed page).
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { if active { tour.report(id, frame: proxy.frame(in: .global)) } }
+                        .onChange(of: proxy.frame(in: .global)) { _, frame in
+                            if active { tour.report(id, frame: frame) }
+                        }
+                        .onChange(of: active) { _, isActive in
+                            let frame = proxy.frame(in: .global)
+                            if isActive { tour.report(id, frame: frame) } else { tour.remove(id, frame: frame) }
+                        }
+                        .onDisappear {
+                            guard active else { return }
+                            // Tapping it opened another screen: that counts as the tap.
+                            tour.tapped(id)
+                            tour.remove(id, frame: proxy.frame(in: .global))
+                        }
+                }
+            }
+            .simultaneousGesture(TapGesture().onEnded { if active { tour.tapped(id) } })
+    }
+}
+
+/// The dimmed screen with a hole around the highlighted element and the explanation card. Taps in the hole reach
+/// the element; taps elsewhere are held back so the tour isn't lost by accident.
+struct AppTourOverlay: View {
+    @Bindable var tour: AppTour
+
+    var body: some View {
+        GeometryReader { proxy in
+            if let step = tour.current, !tour.isWaiting {
+                let origin = proxy.frame(in: .global).origin
+                let hole = tour.currentFrame.map { $0.offsetBy(dx: -origin.x, dy: -origin.y).insetBy(dx: -8, dy: -8) }
+                ZStack(alignment: .topLeading) {
+                    TourDim(hole: hole)
+                        .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
+                        .contentShape(TourDim(hole: hole), eoFill: true)
+                        .onTapGesture {}
+                    if let hole {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(Color.accentColor, lineWidth: 2.5)
+                            .frame(width: hole.width, height: hole.height)
+                            .offset(x: hole.minX, y: hole.minY)
+                            .allowsHitTesting(false)
+                    }
+                    card(step, hole: hole, in: proxy.size)
+                }
+                .transition(.opacity)
+                .id(tour.index)
+            }
+        }
+        .ignoresSafeArea()
+        .animation(.easeInOut(duration: 0.25), value: tour.index)
+        .animation(.easeInOut(duration: 0.25), value: tour.isWaiting)
+    }
+
+    private func card(_ step: TourStep, hole: CGRect?, in size: CGSize) -> some View {
+        let width = min(size.width - 32, 380)
+        // Below the element when there is room, else above it; without an element in the middle.
+        let below = hole.map { $0.maxY + 14 < size.height - 260 } ?? true
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("\(tour.index + 1) of \(tour.steps.count)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                Spacer()
+                Button("Skip tour") { tour.stop() }
+                    .font(.caption.weight(.semibold))
+                    .accessibilityIdentifier("tour.skip")
+            }
+            Text(step.title).font(.title3.bold())
+            Text(step.text).font(.subheadline).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if step.tapToContinue {
+                HStack {
+                    Label("Tap the highlighted card", systemImage: "hand.tap.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                    Spacer()
+                    Button("Next") { tour.next() }.font(.subheadline)
+                }
+            } else {
+                Button { tour.next() } label: {
+                    Text(tour.index + 1 == tour.steps.count ? "Let's brew" : "Next")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("tour.next")
+            }
+        }
+        .padding(16)
+        .frame(width: width, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity,
+               alignment: hole == nil ? .center : (below ? .top : .bottom))
+        .padding(.top, hole.map { below ? $0.maxY + 14 : 0 } ?? 0)
+        .padding(.bottom, hole.map { below ? 0 : max(size.height - $0.minY + 14, 0) } ?? 0)
+    }
+}
+
+/// The whole screen minus a rounded hole (even-odd).
+private struct TourDim: Shape {
+    var hole: CGRect?
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path(rect)
+        if let hole { path.addRoundedRect(in: hole, cornerSize: CGSize(width: 16, height: 16), style: .continuous) }
+        return path
+    }
+}

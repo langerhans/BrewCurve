@@ -30,6 +30,7 @@ struct RootView: View {
                 .tag(AppTab.gear)
         }
         .overlay(alignment: .top) { PowerBanner(power: power).allowsHitTesting(power.secondsLeft != nil) }
+        .overlay { AppTourOverlay(tour: AppTour.shared) }
         .alert("Smart plug", isPresented: Binding(get: { power.shortcutError != nil },
                                                   set: { if !$0 { power.shortcutError = nil } })) {
             Button("OK", role: .cancel) {}
@@ -46,7 +47,10 @@ struct RootView: View {
             Group {
                 switch cover {
                 case .onboarding:
-                    OnboardingView(onFinish: { router.present(nil) },
+                    OnboardingView(onFinish: { showTour in
+                                       router.present(nil)
+                                       if showTour { router.startTour(after: 0.8) }
+                                   },
                                    onJustWeigh: { router.present(.quickWeigh) })
                 case .quickWeigh:
                     QuickWeighView()

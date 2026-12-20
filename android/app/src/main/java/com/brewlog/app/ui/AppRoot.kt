@@ -1,6 +1,10 @@
 package com.brewlog.app.ui
 
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import com.brewlog.app.ui.components.AppTour
+import com.brewlog.app.ui.components.AppTourOverlay
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -167,6 +171,7 @@ fun AppRoot() {
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         containerColor = MaterialTheme.colorScheme.background,
@@ -188,7 +193,10 @@ fun AppRoot() {
         NavHost(nav, startDestination = startDestination, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
             composable(Routes.ONBOARDING) {
                 OnboardingScreen(
-                    onFinish = { nav.navigate(Routes.BREW) { popUpTo(Routes.ONBOARDING) { inclusive = true } } },
+                    onFinish = { showTour ->
+                        nav.navigate(Routes.BREW) { popUpTo(Routes.ONBOARDING) { inclusive = true } }
+                        if (showTour) AppTour.start(espresso = container.brewMode == "espresso")
+                    },
                     onJustWeigh = {
                         nav.navigate(Routes.BREW) { popUpTo(Routes.ONBOARDING) { inclusive = true } }
                         nav.navigate(Routes.WEIGH)
@@ -230,6 +238,9 @@ fun AppRoot() {
             composable("bean/{id}") { entry -> BeanEditorScreen(nav, entry.arguments?.getString("id").orEmpty()) }
             composable("equipment/{id}") { entry -> EquipmentEditorScreen(nav, entry.arguments?.getString("id").orEmpty()) }
         }
+    }
+    // The guided tour after the setup assistant (or from Gear) sits above everything.
+    AppTourOverlay()
     }
 }
 

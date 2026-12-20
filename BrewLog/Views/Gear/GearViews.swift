@@ -16,6 +16,10 @@ struct GearListView: View {
                         Label("Setup assistant", systemImage: "wand.and.stars")
                     }
                     .accessibilityIdentifier("gear.setupAssistant")
+                    Button { router.startTour() } label: {
+                        Label("Tour of the Brew tab", systemImage: "hand.point.up.left.fill")
+                    }
+                    .accessibilityIdentifier("gear.tour")
                     NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape") }
                 }
                 ToolsSection()
