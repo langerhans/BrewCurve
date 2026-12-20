@@ -3,14 +3,10 @@
      subjects. Write a line under every platform it applies to: a line that is the same for several platforms is
      shown once ("iOS & Android", "All platforms"), so identical lines are never repeated. -->
 iOS
-• Recipes: the brewer filter is a bar over the full width with icon and name, so all brewers are visible at once; a dot marks your brewer
-• Water/yield after the brew: a longer bump above the brew (pressing on the brewer, the Switch valve) no longer counts as the final weight; only a weight the scale held for a few seconds does
-• Hario Switch brews: a "Recirculated" switch on the review and journal screen marks a brew where the coffee was poured back into the Switch and drawn through the bed again (kept in backups)
+• New espresso recipe "Milky Cake 1:2": 18 g → 36 g at 92 °C, 8 s pre-infusion at 2 bar, 7 s soak, 9 falling to 6 bar
 
 Android
-• Recipes: the brewer filter is a bar over the full width with icon and name, so all brewers are visible at once; a dot marks your brewer
-• Water/yield after the brew: a longer bump above the brew (pressing on the brewer, the Switch valve) no longer counts as the final weight; only a weight the scale held for a few seconds does
-• Hario Switch brews: a "Recirculated" switch on the review and journal screen marks a brew where the coffee was poured back into the Switch and drawn through the bed again (kept in backups)
+• New espresso recipe "Milky Cake 1:2": 18 g → 36 g at 92 °C, 8 s pre-infusion at 2 bar, 7 s soak, 9 falling to 6 bar
 
 Web
-• No changes in this release
+• New espresso recipe "Milky Cake 1:2": 18 g → 36 g at 92 °C, 8 s pre-infusion at 2 bar, 7 s soak, 9 falling to 6 bar

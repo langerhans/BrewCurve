@@ -1,0 +1,43 @@
+{
+  "label": "Milky Cake 1:2",
+  "type": "pro",
+  "description": "18 g in, 36 g out at 92 °C. 8 s pre-infusion at 2 bar, 7 s soak, 9 bar falling to 6 bar. First drops after 15–20 s.",
+  "temperature": 92,
+  "dose": 18,
+  "phases": [
+    {
+      "name": "Pre-infusion",
+      "phase": "preinfusion",
+      "valve": 1,
+      "duration": 8,
+      "pump": { "target": "pressure", "pressure": 2, "flow": 4 },
+      "targets": [{ "type": "volumetric", "operator": "gte", "value": 36 }]
+    },
+    {
+      "name": "Soak",
+      "phase": "preinfusion",
+      "valve": 1,
+      "duration": 7,
+      "pump": 0,
+      "targets": [{ "type": "volumetric", "operator": "gte", "value": 36 }]
+    },
+    {
+      "name": "Ramp to 9 bar",
+      "phase": "brew",
+      "valve": 1,
+      "duration": 5,
+      "pump": { "target": "pressure", "pressure": 9, "flow": 0 },
+      "transition": { "type": "linear", "duration": 3, "adaptive": true },
+      "targets": [{ "type": "volumetric", "operator": "gte", "value": 36 }]
+    },
+    {
+      "name": "Decline to 6 bar",
+      "phase": "brew",
+      "valve": 1,
+      "duration": 40,
+      "pump": { "target": "pressure", "pressure": 6, "flow": 0 },
+      "transition": { "type": "linear", "duration": 20, "adaptive": true },
+      "targets": [{ "type": "volumetric", "operator": "gte", "value": 36 }]
+    }
+  ]
+}

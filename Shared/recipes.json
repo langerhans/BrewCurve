@@ -1224,5 +1224,28 @@
       { "kind": "extract", "time": 6, "target": 72, "note": "Stop at 72 g." }
     ],
     "tips": ["Only for very light, high-grown coffees. Use the hottest water your machine allows."]
+  },
+  {
+    "id": "milky-cake-bloom-shot",
+    "name": "Milky Cake 1:2",
+    "author": "Kaffee-Thread",
+    "method": "espresso",
+    "summary": "Made for the co-fermented Milky Cake: 18 g in, 36 g out at 92 °C. 8 s pre-infusion at 2 bar, 7 s soak, then 9 bar falling to 6 bar. First drops after 15–20 s.",
+    "tasteNotes": "Sweet, creamy and round like the name says, with a soft finish. Brewed any other way it falls flat.",
+    "taste": { "acidity": 2, "sweetness": 5, "body": 4, "clarity": 3 },
+    "dose": 18,
+    "water": 36,
+    "temperature": 92,
+    "grind": "Fine (espresso). The first drops should come after 15–20 s, counted from the start.",
+    "targetTime": 40,
+    "flowMin": 1,
+    "flowMax": 2.5,
+    "pressure": 9,
+    "steps": [
+      { "kind": "preinfuse", "time": 0, "note": "Pre-infusion: 8 s at 2 bar." },
+      { "kind": "preinfuse", "time": 8, "note": "Soak 7 s, pump off." },
+      { "kind": "extract", "time": 15, "target": 36, "note": "Ramp to 9 bar, then let it fall to 6 bar. Stop at 36 g." }
+    ],
+    "tips": ["Needs pressure control. On a GaggiMate import docs/gaggimate/milky-cake.json for the exact pressure curve.", "First drops before 15 s: grind finer. After 20 s: grind coarser."]
   }
 ]
