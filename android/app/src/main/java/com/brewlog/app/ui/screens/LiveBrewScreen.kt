@@ -120,6 +120,7 @@ fun LiveBrewScreen(nav: NavHostController) {
     val currentPressure by container.pressure.pressure.collectAsStateWithLifecycle()
     var confirmDiscard by remember { mutableStateOf(false) }
     var showLandscape by remember { mutableStateOf(false) }
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
 
     fun close() {
         if (pressureReady) container.pressure.brewFinished()
@@ -160,6 +161,8 @@ fun LiveBrewScreen(nav: NavHostController) {
         )
         container.repository.saveNewBrew(brew, if (session.usesScale) session.recordedSamples() else emptyList(), session.recordedMachineSamples())
         container.syncAfterBrew()
+        com.brewlog.app.brewing.ReviewReminder.schedule(appContext, brew.id, brew.recipeName,
+            container.settings.current.reviewReminderMinutes)
         container.activeBrew = null
         // After a shot: switch the machine to steam for the milk, or ask (Settings → After the shot).
         if (session.isEspresso && container.machine.canSwitchToSteam) {

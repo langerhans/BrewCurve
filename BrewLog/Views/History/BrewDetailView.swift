@@ -102,6 +102,10 @@ struct BrewDetailView: View {
         .onChange(of: brew.feedbackRaw) { storeSuggestion(brew.analyze(allBrews: allBrews)) }
         .onChange(of: brew.grindValue) { storeSuggestion(brew.analyze(allBrews: allBrews)) }
         .onDisappear { storeSuggestion(brew.analyze(allBrews: allBrews)) }
+        // Rated: the reminder to review it isn't needed anymore.
+        .onChange(of: discarded ? false : brew.isReviewed) { _, reviewed in
+            if reviewed { ReviewReminder.shared.cancel(brewID: brew.id) }
+        }
         .sheet(isPresented: $showEditor) {
             NavigationStack { BrewEditorView(brew: brew) }
         }
@@ -165,6 +169,7 @@ struct BrewDetailView: View {
     /// Throws the brew away and gives its coffee back to the bean.
     private func discard() {
         discarded = true
+        ReviewReminder.shared.cancel(brewID: brew.id)
         if let bean = brew.bean { bean.remaining += brew.dose }
         context.delete(brew)
         try? context.save()

@@ -168,6 +168,13 @@ fun AppRoot() {
             "journal" -> nav.switchTab(Routes.JOURNAL)
             "beans" -> nav.switchTab(Routes.BEANS)
             "weigh" -> { nav.switchTab(Routes.BREW); nav.navigate(Routes.WEIGH) }
+            else -> if (target.startsWith("review/")) {
+                val id = target.removePrefix("review/")
+                if (id.isNotEmpty() && container.repository.data.value.brews.any { it.id == id }) {
+                    nav.switchTab(Routes.JOURNAL)
+                    nav.navigate(Routes.brewDetail(id))
+                }
+            }
         }
     }
 

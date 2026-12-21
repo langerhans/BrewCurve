@@ -191,7 +191,9 @@ class MainActivity : ComponentActivity() {
 
     private fun handleLink(intent: android.content.Intent?) {
         val uri = intent?.data ?: return
-        if (uri.scheme == "brewlog") container.pendingLink.value = uri.host
+        if (uri.scheme != "brewlog") return
+        // A review reminder: brewlog://review/<brew id>.
+        container.pendingLink.value = if (uri.host == "review") "review/${uri.lastPathSegment.orEmpty()}" else uri.host
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -13,6 +13,7 @@ struct BrewLogApp: App {
 
     init() {
         AppSettings.registerDefaults()
+        ReviewReminder.shared.install()
         do {
             container = try ModelContainer(for: Bean.self, Equipment.self, Brew.self, SavedRecipe.self)
         } catch {

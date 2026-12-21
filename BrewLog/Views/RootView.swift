@@ -9,6 +9,9 @@ struct RootView: View {
     @Environment(\.modelContext) private var context
     @Query private var savedRecipes: [SavedRecipe]
     private let power = MachinePower.shared
+    private let reminder = ReviewReminder.shared
+    /// The brew a tapped review reminder opened.
+    @State private var reviewBrew: Brew?
 
     var body: some View {
         @Bindable var router = router
@@ -31,6 +34,17 @@ struct RootView: View {
         }
         .overlay(alignment: .top) { PowerBanner(power: power).allowsHitTesting(power.secondsLeft != nil) }
         .overlay { AppTourOverlay(tour: AppTour.shared) }
+        .onAppear { openReminderBrew() }
+        .onChange(of: reminder.openBrewID) { openReminderBrew() }
+        .sheet(item: $reviewBrew) { brew in
+            NavigationStack {
+                BrewDetailView(brew: brew)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { reviewBrew = nil } }
+                    }
+            }
+            .appTint()
+        }
         .alert("Smart plug", isPresented: Binding(get: { power.shortcutError != nil },
                                                   set: { if !$0 { power.shortcutError = nil } })) {
             Button("OK", role: .cancel) {}
@@ -111,6 +125,16 @@ struct RootView: View {
                 }
             }
         }
+    }
+
+    /// A tapped review reminder: show that brew to rate it.
+    private func openReminderBrew() {
+        guard let id = reminder.openBrewID else { return }
+        reminder.openBrewID = nil
+        let descriptor = FetchDescriptor<Brew>(predicate: #Predicate { $0.id == id })
+        guard let brew = try? context.fetch(descriptor).first else { return }
+        router.present(nil)
+        reviewBrew = brew
     }
 
     /// After an update that changed something on iOS: remembers the version so it shows once.

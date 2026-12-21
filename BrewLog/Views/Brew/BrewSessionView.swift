@@ -564,6 +564,7 @@ struct BrewSessionView: View {
             bean.remaining = max(0, bean.remaining - session.dose)
         }
         try? context.save()
+        ReviewReminder.shared.schedule(brewID: brew.id, name: brew.recipeName)
         afterShot()
         withAnimation(.spring) { savedBrew = brew }
     }

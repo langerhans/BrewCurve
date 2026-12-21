@@ -410,6 +410,7 @@ struct SettingsBrewView: View {
     @AppStorage(SettingsKey.rinsePaper) private var rinsePaper = true
     @AppStorage(SettingsKey.finishPing) private var finishPing = true
     @AppStorage(SettingsKey.keepAwake) private var keepAwake = true
+    @AppStorage(SettingsKey.reviewReminder) private var reviewReminder = 30
 
     var body: some View {
         Form {
@@ -455,6 +456,17 @@ struct SettingsBrewView: View {
                 Text("Steps")
             } footer: {
                 Text("With a scale connected, a brew can start by weighing the beans (you can skip it).")
+            }
+
+            Section {
+                Picker("Remind me to review", selection: $reviewReminder) {
+                    ForEach(ReviewReminder.choices, id: \.self) { Text(ReviewReminder.title(minutes: $0)).tag($0) }
+                }
+                .accessibilityIdentifier("settings.reviewReminder")
+            } header: {
+                Text("Review")
+            } footer: {
+                Text("A notification after the brew if you haven't rated it yet. Tap it to open the brew.")
             }
         }
         .navigationTitle("Brew assistant")

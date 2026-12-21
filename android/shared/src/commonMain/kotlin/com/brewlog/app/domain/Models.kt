@@ -340,6 +340,8 @@ data class AppSettings(
     val recipeFilter: String = "",
     val finishPing: Boolean = true,
     val keepAwake: Boolean = true,
+    /** Minutes after a brew until the reminder to review it; 0 = off. */
+    val reviewReminderMinutes: Int = 30,
     val onboardingDone: Boolean = false,
     val setupBannerDismissed: Boolean = false,
     val quickWeighAutoStart: Boolean = true,

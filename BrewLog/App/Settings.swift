@@ -51,6 +51,8 @@ enum SettingsKey {
     /// Learn the stop lead from each shot the app stops (`StopLagLearner`).
     static let shotStopLearn = "shotStopLearn"
     static let brewMode = "brewMode"
+    /// Minutes after a brew until the reminder to review it; 0 = off.
+    static let reviewReminder = "reviewReminder"
 
     // Last used setup
     static let lastRecipeID = "setup.recipeID"
@@ -84,6 +86,7 @@ enum AppSettings {
             SettingsKey.weighBeansFirst: true,
             SettingsKey.rinsePaper: true,
             SettingsKey.finishPing: true,
+            SettingsKey.reviewReminder: 30,
             SettingsKey.voicePrompts: false,
             SettingsKey.voicePreview: true,
             SettingsKey.keepAwake: true,

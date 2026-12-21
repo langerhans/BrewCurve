@@ -567,6 +567,7 @@ fun SettingsScreen(nav: NavHostController) {
                     SwitchRow("Weigh the beans first", settings.weighBeansFirst) { v -> update { it.copy(weighBeansFirst = v) } }
                     SwitchRow("Chime at target brew time", settings.finishPing) { v -> update { it.copy(finishPing = v) } }
                     SwitchRow("Keep screen on while brewing", settings.keepAwake) { v -> update { it.copy(keepAwake = v) } }
+                    ReminderRow(settings.reviewReminderMinutes) { v -> update { it.copy(reviewReminderMinutes = v) } }
                     Text("Automatic buffer = your pour rate × reaction time + 1 g, so you hear the ping early enough to stop right on target. " +
                         "Increase the reaction time if you often overpour. Valve ticks (Hario Switch) count down to the moment you open or close the valve. " +
                         "With a scale connected, a brew starts by weighing the beans (you can skip it).",
@@ -722,6 +723,26 @@ fun SettingsScreen(nav: NavHostController) {
     }
     if (showScale) ScaleSheet { showScale = false }
     if (showPressure) PressureMonitorSheet { showPressure = false }
+}
+
+/** "Remind me to review": a notification some minutes after a brew that isn't rated yet. */
+@Composable
+private fun ReminderRow(minutes: Int, onChange: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Remind me to review", Modifier.weight(1f))
+        androidx.compose.foundation.layout.Box {
+            TextButton(onClick = { open = true }) { Text(com.brewlog.app.brewing.ReviewReminder.title(minutes)) }
+            androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                com.brewlog.app.brewing.ReviewReminder.choices.forEach { choice ->
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(com.brewlog.app.brewing.ReviewReminder.title(choice)) },
+                        onClick = { open = false; onChange(choice) },
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

@@ -56,6 +56,7 @@
             </intent-filter>
         </activity>
 
+        <receiver android:name=".brewing.ReviewReminderReceiver" android:exported="false" />
         <receiver android:name=".widget.StatusWidgetReceiver" android:exported="false" android:label="@string/widget_status_title">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

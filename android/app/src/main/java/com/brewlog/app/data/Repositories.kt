@@ -53,6 +53,7 @@ class SettingsRepository(private val prefs: SharedPreferences) {
             .putString("recipeFilter", next.recipeFilter)
             .putBoolean("finishPing", next.finishPing)
             .putBoolean("keepAwake", next.keepAwake)
+            .putInt("reviewReminderMinutes", next.reviewReminderMinutes)
             .putBoolean("onboardingDone", next.onboardingDone)
             .putBoolean("setupBannerDismissed", next.setupBannerDismissed)
             .putBoolean("quickWeighAutoStart", next.quickWeighAutoStart)
@@ -90,6 +91,7 @@ class SettingsRepository(private val prefs: SharedPreferences) {
             recipeFilter = prefs.getString("recipeFilter", d.recipeFilter) ?: "",
             finishPing = prefs.getBoolean("finishPing", d.finishPing),
             keepAwake = prefs.getBoolean("keepAwake", d.keepAwake),
+            reviewReminderMinutes = prefs.getInt("reviewReminderMinutes", d.reviewReminderMinutes),
             onboardingDone = prefs.getBoolean("onboardingDone", d.onboardingDone),
             setupBannerDismissed = prefs.getBoolean("setupBannerDismissed", d.setupBannerDismissed),
             quickWeighAutoStart = prefs.getBoolean("quickWeighAutoStart", d.quickWeighAutoStart),
