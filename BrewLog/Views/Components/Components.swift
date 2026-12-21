@@ -403,10 +403,14 @@ struct CapsuleSwitch<Value: Hashable>: View {
 
     private func segmentWidth(_ total: CGFloat) -> CGFloat { total / CGFloat(max(options.count, 1)) }
 
-    private func label(_ option: CapsuleOption<Value>) -> some View {
+    @ViewBuilder private func label(_ option: CapsuleOption<Value>) -> some View {
+        if compact { compactLabel(option) } else { fullLabel(option) }
+    }
+
+    private func fullLabel(_ option: CapsuleOption<Value>) -> some View {
         let selected = option.value == current
         return Label(option.title, systemImage: option.symbol)
-            .labelStyle(compact && !selected && !expanded ? AnyLabelStyle(.iconOnly) : AnyLabelStyle(.titleAndIcon))
+            .labelStyle(.titleAndIcon)
             .font(.subheadline.weight(.semibold))
             .lineLimit(1)
             .padding(.horizontal, 12)
@@ -418,6 +422,39 @@ struct CapsuleSwitch<Value: Hashable>: View {
     }
 
     // MARK: Compact
+
+    @Namespace private var thumbSpace
+
+    /// Icon plus a title that folds to zero width (same views throughout, so the change animates smoothly instead of
+    /// swapping label styles). The thumb sits behind the selected option and moves with the layout.
+    private func compactLabel(_ option: CapsuleOption<Value>) -> some View {
+        let selected = option.value == current
+        let showTitle = selected || expanded
+        return HStack(spacing: showTitle ? 6 : 0) {
+            Image(systemName: option.symbol)
+            Text(option.title)
+                .fixedSize()
+                .frame(width: showTitle ? nil : 0, alignment: .leading)
+                .opacity(showTitle ? 1 : 0)
+                .clipped()
+        }
+        .font(.subheadline.weight(.semibold))
+        .lineLimit(1)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .foregroundStyle(selected ? Color.white : Color.secondary)
+        .background {
+            if selected && dragX == nil {
+                Capsule()
+                    .fill(Color.accentColor.gradient)
+                    .matchedGeometryEffect(id: "thumb", in: thumbSpace)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(option.title)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : [.isButton])
+        .accessibilityAction { pick(option.value) }
+    }
 
     private static var space: String { "capsuleSwitch" }
 
@@ -444,7 +481,6 @@ struct CapsuleSwitch<Value: Hashable>: View {
                 .gesture(compactDrag)
         }
         .fixedSize()
-        .animation(Self.slide, value: expanded)
         .onChange(of: selection) { _, new in
             if commit == nil { shown = new }
         }
@@ -457,16 +493,17 @@ struct CapsuleSwitch<Value: Hashable>: View {
         }
     }
 
-    /// The accent capsule under the selected option (as wide as that option); follows the finger while dragging.
-    private var compactThumb: some View {
-        let frame = frames[currentIndex] ?? .zero
-        let x = dragX.map { min(max($0 - frame.width / 2, 0), max(rowWidth - frame.width, 0)) } ?? frame.minX
-        return Capsule()
-            .fill(Color.accentColor.gradient)
-            .frame(width: frame.width, height: frame.height)
-            .offset(x: x, y: frame.minY)
-            .animation(dragX == nil ? Self.slide : .interactiveSpring(response: 0.15), value: x)
-            .animation(Self.slide, value: frame)
+    /// While dragging: the thumb follows the finger (the same matched view, so letting go glides into place).
+    @ViewBuilder private var compactThumb: some View {
+        if let dragX {
+            let frame = frames[currentIndex] ?? .zero
+            Capsule()
+                .fill(Color.accentColor.gradient)
+                .matchedGeometryEffect(id: "thumb", in: thumbSpace)
+                .frame(width: frame.width, height: frame.height)
+                .padding(.leading, min(max(dragX - frame.width / 2, 0), max(rowWidth - frame.width, 0)))
+                .padding(.top, frame.minY)
+        }
     }
 
     private var rowWidth: CGFloat { frames.values.map(\.maxX).max() ?? 0 }
@@ -483,18 +520,18 @@ struct CapsuleSwitch<Value: Hashable>: View {
             .onChanged { value in
                 collapse?.cancel()
                 collapse = nil
-                if !expanded { expanded = true }
+                if !expanded { withAnimation(.smooth(duration: 0.3)) { expanded = true } }
                 guard dragX != nil || abs(value.translation.width) > 6 else { return }
-                dragX = value.location.x - Self.inset
+                withAnimation(.interactiveSpring(response: 0.15)) { dragX = value.location.x - Self.inset }
             }
             .onEnded { value in
                 let target = index(at: value.location.x - Self.inset)
-                dragX = nil
+                withAnimation(Self.slide) { dragX = nil }
                 if options.indices.contains(target) { pick(options[target].value) }
                 // Keep the titles a moment, so a tap shows what it switched to.
                 let work = DispatchWorkItem {
                     collapse = nil
-                    expanded = false
+                    withAnimation(.smooth(duration: 0.4)) { expanded = false }
                 }
                 collapse = work
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)

@@ -3,10 +3,10 @@
      subjects. Write a line under every platform it applies to: a line that is the same for several platforms is
      shown once ("iOS & Android", "All platforms"), so identical lines are never repeated. -->
 iOS
-• Review reminder: a notification 30 minutes after a brew you haven't rated yet; tap it to open the brew. Set the delay or turn it off in Settings › Brew assistant
+• Brew tab: the compact Filter | Espresso switch folds its titles away smoothly instead of jumping
 
 Android
-• Review reminder: a notification 30 minutes after a brew you haven't rated yet; tap it to open the brew. Set the delay or turn it off in Settings › Brew assistant
+• No changes in this release
 
 Web
 • No changes in this release
