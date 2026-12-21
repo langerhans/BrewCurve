@@ -132,7 +132,7 @@ private struct SetupScreen: View {
         .toolbar {
             if isActive { toolbarItems }
         }
-        .safeAreaInset(edge: .bottom) { startButton.tourAnchor("brew.start", active: isActive) }
+        .safeAreaInset(edge: .bottom) { startButton }
     }
 
     @ToolbarContentBuilder
@@ -503,6 +503,8 @@ private struct SetupScreen: View {
             .background(Color.accentColor.gradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .foregroundStyle(.white)
         }
+        // Only the button itself, not its margins: the tour's highlight stays on screen.
+        .tourAnchor("brew.start", active: isActive)
         .padding(.horizontal)
         .padding(.bottom, 8)
         .background(.bar.opacity(0.0))

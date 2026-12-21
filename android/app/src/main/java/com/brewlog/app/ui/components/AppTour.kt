@@ -183,13 +183,18 @@ fun AppTourOverlay() {
             val shown = step ?: return@AnimatedVisibility
             val density = LocalDensity.current
             val pad = with(density) { 8.dp.toPx() }
-            val hole = AppTour.currentFrame?.let {
-                Rect(it.left - origin.x - pad, it.top - origin.y - pad, it.right - origin.x + pad, it.bottom - origin.y + pad)
-            }
             val accent = MaterialTheme.colorScheme.primary
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val width = with(density) { maxWidth.toPx() }
                 val height = with(density) { maxHeight.toPx() }
+                val edge = with(density) { 4.dp.toPx() }
+                // The element plus a margin, but never past the screen's edges.
+                val hole = AppTour.currentFrame?.let {
+                    Rect(
+                        max(it.left - origin.x - pad, edge), max(it.top - origin.y - pad, edge),
+                        min(it.right - origin.x + pad, width - edge), min(it.bottom - origin.y + pad, height - edge),
+                    )
+                }?.takeIf { it.width > 0 && it.height > 0 }
                 Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
                     drawRect(Color.Black.copy(alpha = 0.55f))
                     if (hole != null) {

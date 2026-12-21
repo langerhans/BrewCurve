@@ -105,7 +105,22 @@ extension View {
 private struct TourAnchorModifier: ViewModifier {
     let id: String
     let active: Bool
+    /// Whether the element is on screen; a pushed page's slide animation still moves it after it disappeared.
+    @State private var visible = false
+    /// The frame this element last reported, so it removes exactly that one when it goes away.
+    @State private var reported: CGRect?
     private var tour: AppTour { .shared }
+
+    private func report(_ frame: CGRect) {
+        guard visible, active else { return }
+        reported = frame
+        tour.report(id, frame: frame)
+    }
+
+    private func withdraw() {
+        if let reported { tour.remove(id, frame: reported) }
+        reported = nil
+    }
 
     func body(content: Content) -> some View {
         content
@@ -113,19 +128,19 @@ private struct TourAnchorModifier: ViewModifier {
                 // A background reader also reports again when the screen comes back (after a pushed page).
                 GeometryReader { proxy in
                     Color.clear
-                        .onAppear { if active { tour.report(id, frame: proxy.frame(in: .global)) } }
-                        .onChange(of: proxy.frame(in: .global)) { _, frame in
-                            if active { tour.report(id, frame: frame) }
+                        .onAppear {
+                            visible = true
+                            report(proxy.frame(in: .global))
                         }
+                        .onChange(of: proxy.frame(in: .global)) { _, frame in report(frame) }
                         .onChange(of: active) { _, isActive in
-                            let frame = proxy.frame(in: .global)
-                            if isActive { tour.report(id, frame: frame) } else { tour.remove(id, frame: frame) }
+                            if isActive { report(proxy.frame(in: .global)) } else { withdraw() }
                         }
                         .onDisappear {
-                            guard active else { return }
+                            visible = false
+                            withdraw()
                             // Tapping it opened another screen: that counts as the tap.
-                            tour.tapped(id)
-                            tour.remove(id, frame: proxy.frame(in: .global))
+                            if active { tour.tapped(id) }
                         }
                 }
             }
@@ -142,7 +157,13 @@ struct AppTourOverlay: View {
         GeometryReader { proxy in
             if let step = tour.current, !tour.isWaiting {
                 let origin = proxy.frame(in: .global).origin
-                let hole = tour.currentFrame.map { $0.offsetBy(dx: -origin.x, dy: -origin.y).insetBy(dx: -8, dy: -8) }
+                let screen = CGRect(origin: .zero, size: proxy.size).insetBy(dx: 4, dy: 4)
+                // The element plus a margin, but never past the screen's edges.
+                let raw = tour.currentFrame.map { $0.offsetBy(dx: -origin.x, dy: -origin.y).insetBy(dx: -8, dy: -8) }
+                let hole = raw.map { $0.intersection(screen) }.flatMap { $0.isNull || $0.isEmpty ? nil : $0 }
+                // Mostly off screen (a page sliding in or out): wait until it's back.
+                let offscreen = raw.map { r in (hole?.width ?? 0) < r.width * 0.6 } ?? false
+                if !offscreen {
                 ZStack(alignment: .topLeading) {
                     TourDim(hole: hole)
                         .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
@@ -159,6 +180,7 @@ struct AppTourOverlay: View {
                 }
                 .transition(.opacity)
                 .id(tour.index)
+                }
             }
         }
         .ignoresSafeArea()
