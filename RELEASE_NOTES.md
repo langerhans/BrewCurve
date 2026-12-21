@@ -3,7 +3,7 @@
      subjects. Write a line under every platform it applies to: a line that is the same for several platforms is
      shown once ("iOS & Android", "All platforms"), so identical lines are never repeated. -->
 iOS
-• Brew tab: with a scale connected, the Filter | Espresso switch shows just its icons so it no longer overlaps the weight at the top
+• Brew tab: with a scale connected, the Filter | Espresso switch always shows the selected mode's name; touch or drag it to see both names
 
 Android
 • No changes in this release

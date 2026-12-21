@@ -350,8 +350,14 @@ struct CapsuleSwitch<Value: Hashable>: View {
     /// How long the selection waits for the thumb to arrive. 0 when the content behind doesn't rebuild
     /// (Brew's Filter | Espresso keeps both screens), so the switch is instant.
     var commitDelay: Double = 0.26
-    /// Icons only (the titles stay for VoiceOver): for a tight spot like the toolbar next to a wide button.
+    /// For a tight spot like the toolbar next to a wide button: only the selected option shows its title, the others
+    /// just their icon. Touching or dragging the switch shows every title until shortly after you let go.
     var compact = false
+    /// Compact: the finger is on the switch (or just left it), so every title shows.
+    @State private var expanded = false
+    @State private var collapse: DispatchWorkItem?
+    /// Compact: where each option sits in the row, for the thumb and the drag.
+    @State private var frames: [Int: CGRect] = [:]
     /// The option the thumb is on; ahead of `selection` while the thumb slides.
     @State private var shown: Value?
     /// Thumb position (leading edge) while the finger drags it.
@@ -363,7 +369,11 @@ struct CapsuleSwitch<Value: Hashable>: View {
     private var current: Value { shown ?? selection }
     private var currentIndex: Int { options.firstIndex { $0.value == current } ?? 0 }
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if compact { compactBody } else { fullBody }
+    }
+
+    private var fullBody: some View {
         EqualWidthRow {
             ForEach(options, id: \.value) { option in label(option) }
         }
@@ -396,7 +406,7 @@ struct CapsuleSwitch<Value: Hashable>: View {
     private func label(_ option: CapsuleOption<Value>) -> some View {
         let selected = option.value == current
         return Label(option.title, systemImage: option.symbol)
-            .labelStyle(compact ? AnyLabelStyle(.iconOnly) : AnyLabelStyle(.titleAndIcon))
+            .labelStyle(compact && !selected && !expanded ? AnyLabelStyle(.iconOnly) : AnyLabelStyle(.titleAndIcon))
             .font(.subheadline.weight(.semibold))
             .lineLimit(1)
             .padding(.horizontal, 12)
@@ -405,6 +415,90 @@ struct CapsuleSwitch<Value: Hashable>: View {
             .animation(.easeOut(duration: 0.18), value: selected)
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : [.isButton])
             .accessibilityAction { pick(option.value) }
+    }
+
+    // MARK: Compact
+
+    private static var space: String { "capsuleSwitch" }
+
+    private var compactBody: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(options.enumerated()), id: \.element.value) { index, option in
+                label(option)
+                    .fixedSize()
+                    .background {
+                        GeometryReader { proxy in
+                            Color.clear.preference(key: SegmentFrames.self, value: [index: proxy.frame(in: .named(Self.space))])
+                        }
+                    }
+            }
+        }
+        .coordinateSpace(name: Self.space)
+        .onPreferenceChange(SegmentFrames.self) { frames = $0 }
+        .background(alignment: .topLeading) { compactThumb }
+        .padding(Self.inset)
+        .background(Color(.tertiarySystemFill), in: Capsule())
+        .overlay {
+            Color.clear
+                .contentShape(Capsule())
+                .gesture(compactDrag)
+        }
+        .fixedSize()
+        .animation(Self.slide, value: expanded)
+        .onChange(of: selection) { _, new in
+            if commit == nil { shown = new }
+        }
+        .onDisappear {
+            commit?.cancel()
+            commit = nil
+            collapse?.cancel()
+            collapse = nil
+            expanded = false
+        }
+    }
+
+    /// The accent capsule under the selected option (as wide as that option); follows the finger while dragging.
+    private var compactThumb: some View {
+        let frame = frames[currentIndex] ?? .zero
+        let x = dragX.map { min(max($0 - frame.width / 2, 0), max(rowWidth - frame.width, 0)) } ?? frame.minX
+        return Capsule()
+            .fill(Color.accentColor.gradient)
+            .frame(width: frame.width, height: frame.height)
+            .offset(x: x, y: frame.minY)
+            .animation(dragX == nil ? Self.slide : .interactiveSpring(response: 0.15), value: x)
+            .animation(Self.slide, value: frame)
+    }
+
+    private var rowWidth: CGFloat { frames.values.map(\.maxX).max() ?? 0 }
+
+    /// The option under a point of the row (the nearest one past either end).
+    private func index(at x: CGFloat) -> Int {
+        let sorted = frames.sorted { $0.key < $1.key }
+        if let hit = sorted.first(where: { x < $0.value.maxX }) { return hit.key }
+        return max(options.count - 1, 0)
+    }
+
+    private var compactDrag: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                collapse?.cancel()
+                collapse = nil
+                if !expanded { expanded = true }
+                guard dragX != nil || abs(value.translation.width) > 6 else { return }
+                dragX = value.location.x - Self.inset
+            }
+            .onEnded { value in
+                let target = index(at: value.location.x - Self.inset)
+                dragX = nil
+                if options.indices.contains(target) { pick(options[target].value) }
+                // Keep the titles a moment, so a tap shows what it switched to.
+                let work = DispatchWorkItem {
+                    collapse = nil
+                    expanded = false
+                }
+                collapse = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
+            }
     }
 
     /// The accent capsule under the selected option; follows the finger while dragging.
@@ -454,6 +548,14 @@ struct CapsuleSwitch<Value: Hashable>: View {
         }
         commit = work
         DispatchQueue.main.asyncAfter(deadline: .now() + commitDelay, execute: work)
+    }
+}
+
+/// Where each option of a compact `CapsuleSwitch` sits.
+private struct SegmentFrames: PreferenceKey {
+    static let defaultValue: [Int: CGRect] = [:]
+    static func reduce(value: inout [Int: CGRect], nextValue: () -> [Int: CGRect]) {
+        value.merge(nextValue()) { $1 }
     }
 }
 
