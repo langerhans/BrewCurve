@@ -350,6 +350,8 @@ struct CapsuleSwitch<Value: Hashable>: View {
     /// How long the selection waits for the thumb to arrive. 0 when the content behind doesn't rebuild
     /// (Brew's Filter | Espresso keeps both screens), so the switch is instant.
     var commitDelay: Double = 0.26
+    /// Icons only (the titles stay for VoiceOver): for a tight spot like the toolbar next to a wide button.
+    var compact = false
     /// The option the thumb is on; ahead of `selection` while the thumb slides.
     @State private var shown: Value?
     /// Thumb position (leading edge) while the finger drags it.
@@ -394,7 +396,7 @@ struct CapsuleSwitch<Value: Hashable>: View {
     private func label(_ option: CapsuleOption<Value>) -> some View {
         let selected = option.value == current
         return Label(option.title, systemImage: option.symbol)
-            .labelStyle(.titleAndIcon)
+            .labelStyle(compact ? AnyLabelStyle(.iconOnly) : AnyLabelStyle(.titleAndIcon))
             .font(.subheadline.weight(.semibold))
             .lineLimit(1)
             .padding(.horizontal, 12)
@@ -471,4 +473,11 @@ private struct EqualWidthRow: Layout {
                           anchor: .center, proposal: ProposedViewSize(width: width, height: bounds.height))
         }
     }
+}
+
+/// A label style picked at runtime.
+struct AnyLabelStyle: LabelStyle {
+    private let make: (Configuration) -> AnyView
+    init<S: LabelStyle>(_ style: S) { make = { AnyView(style.makeBody(configuration: $0)) } }
+    func makeBody(configuration: Configuration) -> some View { make(configuration) }
 }

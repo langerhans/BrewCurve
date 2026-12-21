@@ -21,6 +21,7 @@ struct BrewSetupView: View {
     @Environment(\.espressoSetup) private var espressoSetup
     @AppStorage(SettingsKey.brewMode) private var modeRaw = BrewMode.filter.rawValue
     @Environment(AppRouter.self) private var router
+    @Environment(ScaleManager.self) private var scale
 
     var body: some View {
         let mode = BrewMode(rawValue: modeRaw) ?? .filter
@@ -36,7 +37,10 @@ struct BrewSetupView: View {
                 ToolbarItem(placement: .principal) {
                     CapsuleSwitch(options: [CapsuleOption(value: BrewMode.filter.rawValue, title: "Filter", symbol: "drop.fill"),
                                             CapsuleOption(value: BrewMode.espresso.rawValue, title: "Espresso", symbol: "cup.and.saucer.fill")],
-                                  selection: $modeRaw, commitDelay: 0)
+                                  selection: $modeRaw, commitDelay: 0,
+                                  // The scale's weight widens the button on the left: icons only, so they don't overlap.
+                                  compact: scale.isReady)
+                        .animation(.snappy, value: scale.isReady)
                         .accessibilityIdentifier("brew.mode")
                         .tourAnchor("brew.mode")
                 }
