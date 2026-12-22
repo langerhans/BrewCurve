@@ -210,7 +210,7 @@ export function analyzeEspresso(input: AnalysisInput): BrewAnalysis {
   if (feedback.has('perfect')) {
     suggestions.clear()
     const grindText = input.grinder?.currentValue != null ? ` at ${formatGrind(input.grinder.spec, input.grinder.currentValue)}` : ''
-    add('repeat', 'Repeat it', `This shot is saved as your reference${grindText}. BrewLog will suggest the same settings next time you use this bean.`, 100)
+    add('repeat', 'Repeat it', `This shot is saved as your reference${grindText}. BrewCurve will suggest the same settings next time you use this bean.`, 100)
   }
 
   const sorted = [...suggestions.values()].sort((a, b) => b.priority - a.priority)
@@ -218,11 +218,11 @@ export function analyzeEspresso(input: AnalysisInput): BrewAnalysis {
 
   let headline: string
   if (feedback.size === 0) {
-    headline = lean === 'balanced' ? 'The shot went to plan. Now taste it and tell BrewLog how it was.'
+    headline = lean === 'balanced' ? 'The shot went to plan. Now taste it and tell BrewCurve how it was.'
       : lean === 'under' ? 'The shot ran fast: watch for sourness.'
         : lean === 'over' ? 'The shot ran slow: watch for bitterness.'
-          : lean === 'uneven' ? 'The data hints at channeling. Taste it and tell BrewLog how it was.'
-            : 'Taste it and tell BrewLog how it was to get tailored tips.'
+          : lean === 'uneven' ? 'The data hints at channeling. Taste it and tell BrewCurve how it was.'
+            : 'Taste it and tell BrewCurve how it was to get tailored tips.'
   } else if (feedback.has('perfect')) headline = 'Nailed it. These settings are your reference for this coffee.'
   else if (lean === 'uneven') headline = 'Sour and bitter together points to channeling. Start with the puck prep.'
   else if (sour && timeShort) headline = 'Under-extracted: the fast shot explains the sourness.'

@@ -7,8 +7,8 @@ import UserNotifications
 /// auto-off after idling; switching on and saying when it's hot. The rules live in `PowerRules`; this class
 /// feeds them the machine's state once a second and carries out what they return.
 ///
-/// Only while BrewLog runs: iOS suspends the app in the background, so a machine that goes to standby on its own
-/// while the phone is locked keeps its power until BrewLog is opened again.
+/// Only while BrewCurve runs: iOS suspends the app in the background, so a machine that goes to standby on its own
+/// while the phone is locked keeps its power until BrewCurve is opened again.
 @Observable
 final class MachinePower {
     static let shared = MachinePower()
@@ -23,7 +23,7 @@ final class MachinePower {
     var askSwitchOff = false
     /// A plug shortcut failed (e.g. it doesn't exist): shown as an alert.
     var shortcutError: String?
-    /// The plug as BrewLog last knew it: switched by a shortcut that ran, or on because the machine answers.
+    /// The plug as BrewCurve last knew it: switched by a shortcut that ran, or on because the machine answers.
     /// nil until either is known.
     private(set) var plugOn: Bool? = UserDefaults.standard.object(forKey: "power.plugOn") as? Bool {
         didSet { UserDefaults.standard.set(plugOn, forKey: "power.plugOn") }
@@ -51,7 +51,7 @@ final class MachinePower {
         self.machine = machine
     }
 
-    /// Machines BrewLog can put into standby and whose plug it switches.
+    /// Machines BrewCurve can put into standby and whose plug it switches.
     var isAvailable: Bool { [.gaggimate, .demo].contains(machine.kind) }
 
     var plug: SmartPlug? { ShortcutPlug.configured }
@@ -86,7 +86,7 @@ final class MachinePower {
             if secondsLeft != nil { rules.cancelCountdown(); secondsLeft = nil }
             return
         }
-        // A countdown that ran out long ago (BrewLog was in the background) is dropped: switching the plug off
+        // A countdown that ran out long ago (BrewCurve was in the background) is dropped: switching the plug off
         // hours later, on opening the app, would be a surprise.
         if let end = rules.countdownEnd, now.timeIntervalSince(end) > 120 { rules.cancelCountdown() }
         let status = machine.status

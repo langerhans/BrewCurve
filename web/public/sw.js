@@ -1,6 +1,6 @@
 // Offline support. Navigations are network-first (so updates arrive), assets cache-first (hashed file names).
 // The bundles referenced by index.html are cached at install, so the app works offline right after the first visit.
-const CACHE = 'brewlog-v1'
+const CACHE = 'brewlog-v2'
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png']
 
 /** Absolute URLs of the hashed bundles an index.html references. */

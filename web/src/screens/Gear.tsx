@@ -3,7 +3,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useState } from 'react'
-import { cue, goBack, navigate, recipeFeed, repository, scale, settings } from '../app'
+import { cue, goBack, navigate, recipeFeed, repository, scale, settings, showsRefractometer } from '../app'
 import { useStore } from '../data/store'
 import { fmt1, formatDate } from '../domain/format'
 import { ALL_PRESETS, makeEquipment } from '../domain/library'
@@ -74,14 +74,14 @@ export function GearScreen() {
 
         <SectionHeader title="Tools" />
         <Card>
-          <button className="row" onClick={() => navigate('/tools/extraction')}>
+          {showsRefractometer() && <><button className="row" onClick={() => navigate('/tools/extraction')}>
             <Droplet size={20} className="accent" />
             <div className="grow" style={{ textAlign: 'left' }}>
               <div style={{ fontWeight: 500 }}>Extraction calculator</div>
               <div className="small muted">TDS & extraction yield on the SCA control chart</div>
             </div>
           </button>
-          <div className="divider" />
+          <div className="divider" /></>}
           <button className="row" onClick={() => navigate('/tools/water')}>
             <Droplets size={20} className="accent" />
             <div className="grow" style={{ textAlign: 'left' }}>
@@ -104,7 +104,7 @@ export function GearScreen() {
           <div className="divider" />
           <button className="row" onClick={() => navigate('/equipment/new')}><CirclePlus size={20} className="accent" /><span style={{ fontWeight: 500 }}>Add custom gear</span></button>
         </Card>
-        <div className="small muted">Your grinder's scale (clicks, numbers, dial) lets BrewLog suggest exact grind changes. Filter flow speed and roast suitability are used in the analysis.</div>
+        <div className="small muted">Your grinder's scale (clicks, numbers, dial) lets BrewCurve suggest exact grind changes. Filter flow speed and roast suitability are used in the analysis.</div>
       </div>
     </div>
   )
@@ -219,7 +219,7 @@ export function EquipmentEditor({ itemId }: { itemId: string }) {
               </div>
               <Toggle label="Lower number = finer" checked={draft.grinder.finerIsLower} onChange={(v) => setGrinder({ finerIsLower: v })} />
               <TextInput label="Pour-over range (e.g. 20–30 clicks)" value={draft.grinder.rangeNote} onChange={(v) => setGrinder({ rangeNote: v })} max={200} />
-              <div className="small muted">Example: with a typical adjustment of 2, BrewLog suggests going from 24 to 22 clicks when your brew tastes sour and ran fast.</div>
+              <div className="small muted">Example: with a typical adjustment of 2, BrewCurve suggests going from 24 to 22 clicks when your brew tastes sour and ran fast.</div>
             </Card>
           </>
         )}
@@ -250,8 +250,8 @@ export function SettingsScreen() {
         <SectionHeader title="Scale" />
         <Card>
           <button className="row" onClick={() => setShowScale(true)}>
-            <span className="grow" style={{ textAlign: 'left' }}>Bluetooth scale (BOOKOO, Timemore, Decent)</span>
-            <span className="muted">{scaleState.isDemo ? 'Demo' : CONNECTION_LABELS[scaleState.connection]}</span>
+            <span style={{ textAlign: "left", flex: "1 1 50%" }}>Bluetooth scale <span className="small muted" style={{ display: "block" }}>BOOKOO, Timemore, Decent</span></span>
+            <span className="muted small" style={{ textAlign: "right", flex: "0 1 auto", maxWidth: "50%" }}>{scaleState.isDemo ? 'Demo' : CONNECTION_LABELS[scaleState.connection]}</span>
           </button>
           <Toggle label="Demo scale (simulated pours)" checked={scaleState.isDemo} onChange={(v) => scale.setDemo(v)} />
         </Card>
@@ -298,6 +298,7 @@ export function SettingsScreen() {
           <Toggle label="Weigh the beans first" checked={s.weighBeansFirst} onChange={(v) => change({ weighBeansFirst: v })} />
           <Toggle label="Rinse the paper" checked={s.rinsePaper} onChange={(v) => change({ rinsePaper: v })} />
           <Toggle label="Chime at target brew time" checked={s.finishPing} onChange={(v) => change({ finishPing: v })} />
+          <Toggle label="I have a refractometer" detail="Shows the TDS fields, extraction and its calculator" checked={showsRefractometer()} onChange={(v) => change({ refractometer: v })} />
           <Toggle label="Keep screen on while brewing" checked={s.keepAwake} onChange={(v) => change({ keepAwake: v })} />
           <div className="small muted">Automatic buffer = your pour rate × reaction time + 1 g, so you hear the ping early enough to stop right on target. Increase the reaction time if you often overpour. With a scale connected, a brew starts by weighing the beans (you can skip it).</div>
         </Card>
@@ -354,7 +355,7 @@ export function SettingsScreen() {
         <SectionHeader title="Recipes" />
         <Card>
           <Toggle label="Online recipe updates" checked={s.onlineRecipes} onChange={(v) => change({ onlineRecipes: v })}
-            detail="BrewLog checks for new and updated recipes every few hours. Your own recipes are never changed." />
+            detail="BrewCurve checks for new and updated recipes every few hours. Your own recipes are never changed." />
           {s.onlineRecipes && (
             <>
               <div className="row"><span className="grow">Last checked</span><span className="muted">{feed.lastSync ? formatDate(feed.lastSync, true) : 'Never'}</span></div>
@@ -378,7 +379,7 @@ export function SettingsScreen() {
         <SectionHeader title="About" />
         <Card>
           <div className="row"><span className="grow">Version</span> <span className="muted">{__APP_VERSION__}</span></div>
-          <div className="small muted">BrewLog has no account, no analytics and no server. The only network access is downloading the public recipe list (can be turned off) and, if you set one up, your espresso machine in your Wi-Fi. Everything else stays in this browser on this device.</div>
+          <div className="small muted">BrewCurve has no account, no analytics and no server. The only network access is downloading the public recipe list (can be turned off) and, if you set one up, your espresso machine in your Wi-Fi. Everything else stays in this browser on this device.</div>
         </Card>
       </div>
       {showScale && <ScaleSheet onClose={() => setShowScale(false)} />}

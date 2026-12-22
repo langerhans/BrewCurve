@@ -6,6 +6,7 @@ struct StatsView: View {
     @Query(sort: \Brew.date, order: .reverse) private var brews: [Brew]
     @AppStorage("stats.kind") private var kind = "pourOver"
     @AppStorage("stats.range") private var rangeDays = 90
+    @AppStorage(SettingsKey.refractometer) private var refractometer = false
 
     private var espresso: Bool { kind == "espresso" }
 
@@ -23,17 +24,17 @@ struct StatsView: View {
             VStack(spacing: 18) {
                 filters
                 headline(summary)
-                section("Activity") {
+                section("Activity", "chart.bar.fill", 1) {
                     if summary.brews == 0 { empty } else { WeeklyBrewsChart(weeks: summary.weeks) }
                 }
-                section("Rating") {
+                section("Rating", "star.fill", 2) {
                     if summary.brews == 0 { empty } else { RatingTrendChart(weeks: summary.weeks, trend: summary.trend) }
                 }
-                section(espresso ? "Shots" : "Brewing") {
+                section(espresso ? "Shots" : "Brewing", espresso ? "cup.and.saucer.fill" : "drop.fill", 3) {
                     if summary.brews == 0 { empty } else if espresso { shots(summary) } else { pourOver(summary) }
                 }
-                section("Beans") { groups(summary.beans, showsBest: true) }
-                section("Recipes") { groups(summary.recipes, showsBest: false) }
+                section("Beans", "leaf.fill", 4) { groups(summary.beans, showsBest: true) }
+                section("Recipes", "book.closed.fill", 5) { groups(summary.recipes, showsBest: false) }
             }
             .padding(.horizontal)
             .padding(.vertical, 8)
@@ -44,11 +45,10 @@ struct StatsView: View {
     // MARK: Parts
 
     private var filters: some View {
-        VStack(spacing: 8) {
-            Picker("Kind", selection: $kind) {
-                Text("Pour-over").tag("pourOver")
-                Text("Espresso").tag("espresso")
-            }
+        VStack(spacing: 10) {
+            SegmentBar(options: [SegmentOption(value: "pourOver", title: "Pour-over", symbol: "drop.fill", tint: Palette.sky),
+                                 SegmentOption(value: "espresso", title: "Espresso", symbol: "cup.and.saucer.fill", tint: Palette.mocha)],
+                       selection: kind) { kind = $0 }
             Picker("Range", selection: $rangeDays) {
                 Text("30 days").tag(30)
                 Text("90 days").tag(90)
@@ -61,8 +61,8 @@ struct StatsView: View {
     private func headline(_ summary: BrewStats.Summary) -> some View {
         Card {
             HStack {
-                StatView(value: "\(summary.brews)", label: espresso ? "Shots" : "Brews")
-                StatView(value: summary.averageRating.map { String(format: "%.1f★", $0) } ?? "–", label: "Avg rating")
+                StatView(value: "\(summary.brews)", label: espresso ? "Shots" : "Brews", symbol: "cup.and.saucer.fill")
+                StatView(value: summary.averageRating.map { String(format: "%.1f", $0) } ?? "–", label: "Avg rating", symbol: "star.fill")
                 StatView(value: summary.trend?.title ?? "–", label: "Trend", symbol: summary.trend?.symbol)
             }
         }
@@ -73,8 +73,10 @@ struct StatsView: View {
             row("Average time", summary.averageTime.map { $0.mmss } ?? "–")
             row("Against the recipe", summary.averageTimeDelta.map(Self.signedSeconds) ?? "–")
             row("Average ratio", summary.averageRatio.map { String(format: "1:%.1f", $0) } ?? "–")
-            row("Extraction", summary.averageExtraction.map { String(format: "%.1f %%", $0) } ?? "–",
-                detail: summary.extractionCount > 0 ? "\(summary.extractionCount) with TDS" : "Log TDS to see it")
+            if refractometer || summary.extractionCount > 0 {
+                row("Extraction", summary.averageExtraction.map { String(format: "%.1f %%", $0) } ?? "–",
+                    detail: summary.extractionCount > 0 ? "\(summary.extractionCount) with TDS" : "Log TDS to see it")
+            }
         }
     }
 
@@ -100,17 +102,24 @@ struct StatsView: View {
         if groups.isEmpty {
             empty
         } else {
-            VStack(spacing: 0) {
+            let most = Double(groups.map(\.brews).max() ?? 1)
+            VStack(spacing: 14) {
                 ForEach(Array(groups.prefix(10).enumerated()), id: \.element.id) { index, group in
-                    if index > 0 { Divider().padding(.vertical, 8) }
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 5) {
                         HStack {
+                            Text("\(index + 1)")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(Self.rankTint(index))
+                                .frame(width: 24, height: 24)
+                                .background(Self.rankTint(index).opacity(0.18), in: Circle())
                             Text(group.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                             Spacer()
-                            Text(group.averageRating.map { String(format: "%.1f★", $0) } ?? "–")
-                                .font(.subheadline.weight(.semibold))
-                                .monospacedDigit()
+                            if let rating = group.averageRating {
+                                Image(systemName: "star.fill").font(.caption).foregroundStyle(Palette.honey)
+                                Text(String(format: "%.1f", rating)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                            }
                         }
+                        ShareBar(share: Double(group.brews) / max(most, 1), tint: Self.rankTint(index))
                         Text(groupDetail(group, showsBest: showsBest))
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -131,11 +140,17 @@ struct StatsView: View {
         return parts.joined(separator: " · ")
     }
 
-    private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+    private func section(_ title: String, _ symbol: String, _ index: Int, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: title)
+            SectionHeader(title: title, symbol: symbol)
             Card { content() }
         }
+        .riseIn(index)
+    }
+
+    private static func rankTint(_ index: Int) -> Color {
+        let tints = [Palette.honey, Palette.rose, Palette.lagoon, Palette.sky, Palette.plum, Palette.leaf]
+        return tints[index % tints.count]
     }
 
     private func row(_ title: String, _ value: String, detail: String? = nil) -> some View {
@@ -161,5 +176,25 @@ struct StatsView: View {
         let seconds = Int(delta.rounded())
         if seconds == 0 { return "on time" }
         return seconds > 0 ? "+\(seconds) s" : "−\(-seconds) s"
+    }
+}
+
+/// A bar that grows to its share of the longest one.
+private struct ShareBar: View {
+    let share: Double
+    let tint: Color
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { geo in
+            Capsule()
+                .fill(tint.gradient)
+                .frame(width: shown || reduceMotion ? max(geo.size.width * min(share, 1), 6) : 6)
+        }
+        .frame(height: 6)
+        .animation(.spring(response: 0.7, dampingFraction: 0.75), value: share)
+        .onAppear { withAnimation(.spring(response: 0.7, dampingFraction: 0.7).delay(0.2)) { shown = true } }
+        .accessibilityHidden(true)
     }
 }

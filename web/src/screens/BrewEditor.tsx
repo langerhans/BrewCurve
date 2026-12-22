@@ -1,6 +1,6 @@
 import { Coffee, Droplet, FileText, Wrench } from 'lucide-react'
 import { useState } from 'react'
-import { allRecipes, goBack, repository } from '../app'
+import { allRecipes, goBack, repository, showsRefractometer } from '../app'
 import { useStore } from '../data/store'
 import { parseNumber } from '../domain/format'
 import type { Equipment } from '../domain/models'
@@ -130,11 +130,11 @@ export function BrewEditor({ brewId }: { brewId: string }) {
           </Field>
         </Card>
 
-        <SectionHeader title="Refractometer (Extraction)" />
+        {(showsRefractometer() || brew.tds != null) && <><SectionHeader title="Refractometer (Extraction)" />
         <Card>
           <Field label="TDS (%)"><NumberInput label="TDS (%)" value={tds} onChange={setTds} max={30} decimals={2} /></Field>
           <Field label="Drink weight in cup (g)"><NumberInput label="Drink weight (g)" value={drinkWeight} onChange={setDrinkWeight} max={LIMITS.maxWater} decimals={1} /></Field>
-        </Card>
+        </Card></>}
 
         <SectionHeader title="Gear" />
         <Card>

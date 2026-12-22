@@ -53,12 +53,12 @@ describe('GaggiMateProfileImport', () => {
     expect(recipe.tips[2]).toBe('Phase 3: Extraction · 40 s · 9 bar · to 40 g')
   })
 
-  it('skips utility profiles and strips BrewLog prefix', () => {
+  it('skips utility profiles and strips BrewCurve prefix', () => {
     const json = {
       profiles: [
         { id: 'f1', label: 'Flush', utility: true, phases: [{ phase: 'brew', duration: 5, pump: 100 }] },
         {
-          label: 'BrewLog · Classic',
+          label: 'BrewCurve · Classic',
           type: 'standard',
           phases: [{ name: 'Brew', phase: 'brew', duration: 28, pump: 100 }],
         },

@@ -86,7 +86,7 @@ describe('recipe files', () => {
   it('makes safe file names', () => {
     const recipe = { ...blankRecipe(), name: '4:6 / Kasuya?' }
     expect(recipeFileName([recipe])).toBe('46  Kasuya.json')
-    expect(recipeFileName([recipe, recipe])).toBe('BrewLog recipes.json')
+    expect(recipeFileName([recipe, recipe])).toBe('BrewCurve recipes.json')
   })
 
   it('merges the online list like iOS and Android', () => {
@@ -169,7 +169,7 @@ describe('Beanconqueror', () => {
   })
 })
 
-describe('import detection and BrewLog backups', () => {
+describe('import detection and BrewCurve backups', () => {
   it('detects the file type', async () => {
     expect((await parseImport(bytes(BACKUP_JSON))).kind).toBe('beanconqueror')
     expect((await parseImport(bytes(JSON.stringify(blankRecipe())))).kind).toBe('recipes')

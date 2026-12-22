@@ -116,7 +116,7 @@ class GitSync(
         // The file APIs take files up to about 100 MB, base64 makes them a third larger.
         if (content.size > 70_000_000) throw SyncException(TOO_LARGE)
         val brews = repo.data.value.brews.size
-        val message = "BrewLog backup: $brews brew" + if (brews == 1) "" else "s"
+        val message = "BrewCurve backup: $brews brew" + if (brews == 1) "" else "s"
         val write = remote.writeRequest(content, sha, message, token) ?: throw SyncException("Set up the repository and token first.")
         val (writeCode, _) = load(write, allow404 = false, conflictIsNull = true)
         if (writeCode == 409 || writeCode == 422) return null

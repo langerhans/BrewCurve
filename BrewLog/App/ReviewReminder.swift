@@ -37,8 +37,8 @@ final class ReviewReminder: NSObject, UNUserNotificationCenterDelegate {
             let content = UNMutableNotificationContent()
             content.title = "How was it?"
             content.body = name.isEmpty
-                ? "Rate your brew while you still taste it. BrewLog turns it into a tip for next time."
-                : "Rate your \(name) while you still taste it. BrewLog turns it into a tip for next time."
+                ? "Rate your brew while you still taste it. BrewCurve turns it into a tip for next time."
+                : "Rate your \(name) while you still taste it. BrewCurve turns it into a tip for next time."
             content.sound = .default
             content.userInfo = [Self.brewKey: brewID.uuidString]
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(minutes * 60), repeats: false)

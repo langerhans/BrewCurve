@@ -37,7 +37,7 @@ export default defineConfig({
   base: './',
   plugins: [react(), contentSecurityPolicy()],
   define: { __APP_VERSION__: JSON.stringify(appVersion) },
-  // Fixed ports: browsers keep BrewLog's data per address (including the port), so it must not change between runs.
+  // Fixed ports: browsers keep BrewCurve's data per address (including the port), so it must not change between runs.
   // ../Shared holds recipes.json, shared with the iOS and Android apps.
   server: { port: 5173, strictPort: true, fs: { allow: ['..'] } },
   preview: { port: 4173, strictPort: true },

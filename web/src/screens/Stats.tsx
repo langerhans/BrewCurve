@@ -1,6 +1,6 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Sparkles } from 'lucide-react'
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Sparkles, BookOpen, ChartColumn, Coffee, Droplet, Leaf, Star } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { repository } from '../app'
+import { repository, showsRefractometer } from '../app'
 import { BrewStats, type StatsGroup, type StatsPoint, type StatsSummary, type StatsTrend, type StatsWeek } from '../analysis/brewStats'
 import { useStore } from '../data/store'
 import { fmt1, formatDate, mmss } from '../domain/format'
@@ -27,8 +27,8 @@ export function StatsScreen() {
         <CapsuleSwitch
           fullWidth
           options={[
-            { id: 'pourOver', title: 'Pour-over' },
-            { id: 'espresso', title: 'Espresso' },
+            { id: 'pourOver', title: 'Pour-over', icon: Droplet },
+            { id: 'espresso', title: 'Espresso', icon: Coffee },
           ]}
           selected={method}
           onChange={(m) => setMethod(m as 'pourOver' | 'espresso')}
@@ -53,17 +53,17 @@ export function StatsScreen() {
         </div>
       </Card>
 
-      <SectionHeader title="Activity" />
+      <SectionHeader title="Activity" icon={ChartColumn} tint="var(--sky)" />
       <Card>
         {summary.brews === 0 ? <EmptyStats /> : <WeeklyBrewsChart weeks={summary.weeks} />}
       </Card>
 
-      <SectionHeader title="Rating" />
+      <SectionHeader title="Rating" icon={Star} tint="var(--honey)" />
       <Card>
         {summary.brews === 0 ? <EmptyStats /> : <RatingTrendChart weeks={summary.weeks} trend={summary.trend} />}
       </Card>
 
-      <SectionHeader title={espresso ? 'Shots' : 'Brewing'} />
+      <SectionHeader title={espresso ? 'Shots' : 'Brewing'} icon={espresso ? Coffee : Droplet} tint={espresso ? 'var(--mocha)' : 'var(--sky)'} />
       <Card>
         {summary.brews === 0 ? (
           <EmptyStats />
@@ -74,12 +74,12 @@ export function StatsScreen() {
         )}
       </Card>
 
-      <SectionHeader title="Beans" />
+      <SectionHeader title="Beans" icon={Leaf} tint="var(--leaf)" />
       <Card>
         <GroupList groups={summary.beans} showsBest={true} />
       </Card>
 
-      <SectionHeader title="Recipes" />
+      <SectionHeader title="Recipes" icon={BookOpen} tint="var(--lagoon)" />
       <Card>
         <GroupList groups={summary.recipes} showsBest={false} />
       </Card>
@@ -103,11 +103,11 @@ function PourOverStatsSection({ summary }: { summary: StatsSummary }) {
         value={summary.averageTimeDelta != null ? BrewStats.signedSeconds(summary.averageTimeDelta) : '–'}
       />
       <StatRow title="Average ratio" value={summary.averageRatio != null ? `1:${fmt1(summary.averageRatio)}` : '–'} />
-      <StatRow
-        title="Extraction"
-        value={summary.averageExtraction != null ? `${fmt1(summary.averageExtraction)} %` : '–'}
-        detail={summary.extractionCount > 0 ? `${summary.extractionCount} with TDS` : 'Log TDS to see it'}
-      />
+      {(showsRefractometer() || summary.extractionCount > 0) && (<StatRow
+          title="Extraction"
+          value={summary.averageExtraction != null ? `${fmt1(summary.averageExtraction)} %` : '–'}
+          detail={summary.extractionCount > 0 ? `${summary.extractionCount} with TDS` : 'Log TDS to see it'}
+        />)}
     </div>
   )
 }
@@ -154,8 +154,11 @@ function StatRow({ title, value, detail }: { title: string; value: string; detai
   )
 }
 
+const RANK_TINTS = ['var(--honey)', 'var(--rose)', 'var(--lagoon)', 'var(--sky)', 'var(--plum)', 'var(--leaf)']
+
 function GroupList({ groups, showsBest }: { groups: StatsGroup[]; showsBest: boolean }) {
   if (groups.length === 0) return <EmptyStats />
+  const most = Math.max(1, ...groups.map((g) => g.brews))
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {groups.slice(0, 10).map((g, i) => {
@@ -166,8 +169,9 @@ function GroupList({ groups, showsBest }: { groups: StatsGroup[]; showsBest: boo
         }
         parts.push(`last ${formatDate(g.lastBrewed)}`)
         return (
-          <div key={g.id || i} style={{ borderBottom: i < groups.length - 1 ? '1px solid var(--fill)' : 'none', paddingBottom: 8 }}>
+          <div key={g.id || i} style={{ ['--tint' as string]: RANK_TINTS[i % RANK_TINTS.length] }}>
             <div className="row">
+              <span className="rank">{i + 1}</span>
               <span className="grow" style={{ fontWeight: 600, fontSize: 14 }}>
                 {g.name}
               </span>
@@ -175,6 +179,7 @@ function GroupList({ groups, showsBest }: { groups: StatsGroup[]; showsBest: boo
                 {g.averageRating != null ? `${fmt1(g.averageRating)}★` : '–'}
               </span>
             </div>
+            <div className="share"><i style={{ width: `${(g.brews / most) * 100}%` }} /></div>
             <div className="tiny muted">{parts.join(' · ')}</div>
           </div>
         )
@@ -220,10 +225,10 @@ export function WeeklyBrewsChart({ weeks }: { weeks: StatsWeek[] }) {
           const x = paddingLeft + i * step + (step - barWidth) / 2
           const y = paddingTop + innerH - barH
           const isSelected = selectedIdx === i
-          const fill = isSelected || selectedIdx == null ? 'var(--accent)' : 'var(--accent-soft)'
+          const faded = !isSelected && selectedIdx != null
           return (
             <g key={week.start} onClick={() => setSelectedIdx(selectedIdx === i ? null : i)} style={{ cursor: 'pointer' }}>
-              <rect x={x} y={y} width={barWidth} height={Math.max(barH, 2)} rx={3} fill={fill} />
+              <rect x={x} y={y} width={barWidth} height={Math.max(barH, 2)} rx={4} fill="var(--sky)" opacity={faded ? 0.35 : 1} className="bar" style={{ ['--i' as string]: i }} />
               {i % 3 === 0 && (
                 <text x={x + barWidth / 2} y={height - 4} fontSize={9} fill="var(--muted)" textAnchor="middle">
                   {new Date(week.start).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
@@ -297,7 +302,7 @@ export function RatingTrendChart({ weeks, trend }: { weeks: StatsWeek[]; trend: 
           )
         })}
         {/* Line */}
-        <path d={pathD} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        <path d={pathD} fill="none" stroke="var(--honey)" strokeWidth={2.5} pathLength={1} className="draw" strokeLinecap="round" strokeLinejoin="round" />
         {/* Points */}
         {points.map((p) => (
           <circle
@@ -305,7 +310,7 @@ export function RatingTrendChart({ weeks, trend }: { weeks: StatsWeek[]; trend: 
             cx={p.x}
             cy={p.y}
             r={selectedIdx === p.origIdx ? 6 : 4}
-            fill="var(--accent)"
+            fill="var(--honey)"
             stroke="#fff"
             strokeWidth={1.5}
             onClick={() => setSelectedIdx(selectedIdx === p.origIdx ? null : p.origIdx)}

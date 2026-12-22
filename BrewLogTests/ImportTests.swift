@@ -46,14 +46,14 @@ final class ImportTests: XCTestCase {
         let json = """
         { "profiles": [
           { "id": "f1", "label": "Flush", "utility": true, "phases": [ { "phase": "brew", "duration": 5, "pump": 100 } ] },
-          { "label": "BrewLog · Classic", "type": "standard",
+          { "label": "BrewCurve · Classic", "type": "standard",
             "phases": [ { "name": "Brew", "phase": "brew", "duration": 28, "pump": 100 } ] }
         ] }
         """
         let object = try JSONSerialization.jsonObject(with: Data(json.utf8))
         XCTAssertTrue(GaggiMateProfile.looksLikeProfiles(object))
         let recipes = GaggiMateProfile.recipes(from: object)
-        XCTAssertEqual(recipes.map(\.name), ["Classic"], "utility profile skipped, BrewLog prefix removed")
+        XCTAssertEqual(recipes.map(\.name), ["Classic"], "utility profile skipped, BrewCurve prefix removed")
         let recipe = try XCTUnwrap(recipes.first)
         XCTAssertEqual(recipe.id, "gaggimate-classic", "stable id from the name")
         XCTAssertEqual(recipe.dose, 18)
@@ -214,7 +214,7 @@ final class ImportTests: XCTestCase {
         var recipe = RecipeLibrary.blankRecipe()
         recipe.name = "4:6 / Kasuya?"
         XCTAssertEqual(RecipeFile.fileName(for: [recipe]), "46  Kasuya.json")
-        XCTAssertEqual(RecipeFile.fileName(for: [recipe, recipe]), "BrewLog recipes.json")
+        XCTAssertEqual(RecipeFile.fileName(for: [recipe, recipe]), "BrewCurve recipes.json")
     }
 
     // MARK: Online recipe list

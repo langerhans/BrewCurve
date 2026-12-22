@@ -1,6 +1,6 @@
-# Publishing BrewLog to Google Play Store
+# Publishing BrewCurve to Google Play Store
 
-This guide walks you through signing, bundling, and publishing BrewLog to the Google Play Store, as well as setting up automated updates via GitHub.
+This guide walks you through signing, bundling, and publishing BrewCurve to the Google Play Store, as well as setting up automated updates via GitHub.
 
 ---
 
@@ -42,7 +42,7 @@ Google Play mandates the **Android App Bundle (`.aab`)** format for all new app 
 
 ### 2.1 Run Tests & Build the Bundle
 
-BrewLog enforces running the unit test suite and lint checks before building:
+BrewCurve enforces running the unit test suite and lint checks before building:
 
 ```bash
 # 1. Run unit tests
@@ -65,7 +65,7 @@ The signed `.aab` file will be generated at:
 
 2. **Create New App**:
    - Click **Create App**.
-   - App Name: `BrewLog` (or `BrewLog - Coffee Companion`).
+   - App Name: `BrewCurve` (or `BrewCurve - Coffee Companion`).
    - Default Language: English (or German).
    - App or Game: **App**.
    - Free or Paid: **Free**.
@@ -78,7 +78,7 @@ The signed `.aab` file will be generated at:
 
 4. **Data Safety & Privacy Policy**:
    - **Does your app collect or share user data?**: Select **No**.
-   - BrewLog stores all coffee journals, grinders, beans, and recipes locally on the device (`Encrypted / private local storage`).
+   - BrewCurve stores all coffee journals, grinders, beans, and recipes locally on the device (`Encrypted / private local storage`).
    - Internet access is strictly used for optional recipe feed synchronization and checking GitHub for updates when sideloaded.
    - Provide a privacy policy URL (e.g. your GitHub repository's `README.md` or a hosted page on GitHub Pages).
 
@@ -105,7 +105,7 @@ The signed `.aab` file will be generated at:
 When you push code or tags to GitHub, `.github/workflows/android.yml` automatically:
 1. Validates code and executes all unit tests.
 2. Builds the debug APK and release bundle.
-3. Automatically publishes releases and attaches `BrewLog-debug.apk` and `BrewLog.aab` to GitHub Releases whenever a Git tag is pushed (e.g. `git tag v1.0.1 && git push origin v1.0.1`).
+3. Automatically publishes releases and attaches `BrewCurve-debug.apk` and `BrewCurve.aab` to GitHub Releases whenever a Git tag is pushed (e.g. `git tag v1.0.1 && git push origin v1.0.1`).
 
 ### Optional: Automating Signed Builds in GitHub Actions
 To produce signed APKs and bundles in GitHub Actions, add these repository secrets in **GitHub > Settings > Secrets and variables > Actions**:

@@ -1,7 +1,7 @@
 import Foundation
 import CoreBluetooth
 
-/// The scales BrewLog can connect to.
+/// The scales BrewCurve can connect to.
 enum ScaleModel: String, CaseIterable {
     case bookoo, timemoreDot
 

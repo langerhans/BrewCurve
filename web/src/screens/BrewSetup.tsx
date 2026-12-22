@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, Bluetooth, ChevronRight, Circle, CircleCheck, Coffee, Droplet, FileText, Gauge, Leaf, Minus, Plus, PlusCircle, Scale, Settings, SlidersHorizontal, Sparkles, Thermometer, Timer, Wrench, X,
+  ArrowLeftRight, Bluetooth, ChevronRight, Circle, CircleCheck, Coffee, Droplet, FileText, Gauge, Leaf, Minus, MoonStar, Plus, PlusCircle, Scale, Settings, SlidersHorizontal, Sparkles, Sun, Sunrise, Sunset, Thermometer, Timer, Wrench, X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cue, espressoSetup, live, machine, navigate, pressure, repository, scale, settings, setup, voice } from '../app'
@@ -15,6 +15,7 @@ import {
 import { METHOD_NAMES, ratioText } from '../domain/recipe'
 import { CONNECTION_LABELS, bluetoothSupported, insecureAddress } from '../scale/scaleManager'
 import { CapsuleSwitch, Card, IconCircle, NumberInput, SectionHeader, SelectRow, Sheet, Stat, Stepper, TasteBars, Toggle, TopBar } from '../ui/components'
+import { BrewerArt, IconTile, METHOD_TINT, BeanBagArt, RemainingBar } from '../ui/art'
 import { MachineCard, MachineProfilesSheet } from './Machine'
 
 export function BrewSetupScreen() {
@@ -120,6 +121,7 @@ export function BrewSetupScreen() {
         </>}
       />
       <div className="content">
+        <Greeting cups={data.brews.filter((b) => new Date(b.date).toDateString() === new Date().toDateString()).length} />
         {data.equipment.length === 0 && !appSettings.setupBannerDismissed && (
           <Card>
             <div className="row top">
@@ -140,13 +142,14 @@ export function BrewSetupScreen() {
           <ScaleCard onClick={() => setShowScale(true)} />
         )}
 
-        <Card onClick={() => navigate('/recipe-picker')}>
-          <div className="row top">
+        <Card onClick={() => navigate('/recipe-picker')} className="recipe-hero" style={{ ['--tint' as string]: METHOD_TINT[s.recipe.method] }}>
+          <div className="row" style={{ gap: 14 }}>
+            <BrewerArt key={s.recipe.method} method={s.recipe.method} level={0.7} size={84} />
             <div className="grow">
-              <div className="headline">{s.recipe.name}</div>
-              <div className="muted">{s.recipe.author}</div>
+              <span className="badge tinted">{METHOD_NAMES[s.recipe.method]}</span>
+              <div className="headline" style={{ marginTop: 5 }}>{s.recipe.name}</div>
+              <div className="muted small">{s.recipe.author}</div>
             </div>
-            <span className="badge">{METHOD_NAMES[s.recipe.method]}</span>
           </div>
           <div className="muted small">{s.recipe.tasteNotes}</div>
           <TasteBars profile={s.recipe.taste} />
@@ -221,7 +224,7 @@ export function BrewSetupScreen() {
 
         {isEspressoMode && <MachineCard recipe={recipe} dose={s.dose} temperature={s.waterTemp} />}
 
-        <SectionHeader title="Coffee" />
+        <SectionHeader title="Coffee" icon={Leaf} tint="var(--leaf)" />
         <Card>
           <div className="row">
             <div className="grow">
@@ -230,13 +233,19 @@ export function BrewSetupScreen() {
             </div>
             <button className="icon-btn accent" aria-label="Add beans" onClick={() => navigate('/bean/new')}><PlusCircle size={24} /></button>
           </div>
-          <div className="small muted">
-            {bean ? [ROAST_NAMES[bean.roastLevel], daysOffRoast(bean) != null ? `${daysOffRoast(bean)} d off roast` : null, `${grams(bean.remaining)} left`].filter(Boolean).join(' · ')
-              : 'Optional. You can also add the beans after brewing.'}
-          </div>
+          {bean && (
+            <div className="row" style={{ gap: 14 }}>
+              <span className="bean-thumb"><BeanBagArt bean={bean} height={64} /></span>
+              <div className="grow">
+                <div className="small muted" style={{ marginBottom: 7 }}>{[ROAST_NAMES[bean.roastLevel], daysOffRoast(bean) != null ? `${daysOffRoast(bean)} d off roast` : null, `${grams(bean.remaining)} left`].filter(Boolean).join(' · ')}</div>
+                <RemainingBar bean={bean} />
+              </div>
+            </div>
+          )}
+          {!bean && <div className="small muted">Optional. You can also add the beans after brewing.</div>}
         </Card>
 
-        <SectionHeader title="Gear & grind" />
+        <SectionHeader title="Gear & grind" icon={SlidersHorizontal} tint="var(--slate)" />
         <Card>
           <GearRow label={isEspressoMode ? 'Machine' : 'Brewer'} icon={Coffee} items={brewers} value={s.brewerId} onChange={(id) => curSetup.patch({ brewerId: id })} />
           <div className="divider" />
@@ -262,7 +271,7 @@ export function BrewSetupScreen() {
           )}
         </Card>
 
-        <SectionHeader title="Before you brew" />
+        <SectionHeader title="Before you brew" icon={CircleCheck} tint="var(--good)" />
         <Card>
           <StepCheck label="Weigh the beans" detail={ready ? 'On the scale, before the brewer goes on' : 'With a scale connected'}
             checked={appSettings.weighBeansFirst} onChange={(v) => settings.change((x) => ({ ...x, weighBeansFirst: v }))} />
@@ -280,6 +289,23 @@ export function BrewSetupScreen() {
       </div>
       {showScale && <ScaleSheet onClose={() => setShowScale(false)} />}
       {showProfiles && <MachineProfilesSheet onClose={() => setShowProfiles(false)} />}
+    </div>
+  )
+}
+
+/** The time of day and today's cups. */
+function Greeting({ cups }: { cups: number }) {
+  const hour = new Date().getHours()
+  const [title, Icon, tint] = hour >= 5 && hour < 11 ? ['Good morning', Sunrise, 'var(--honey)'] as const
+    : hour >= 11 && hour < 17 ? ['Good afternoon', Sun, 'var(--honey)'] as const
+      : hour >= 17 && hour < 22 ? ['Good evening', Sunset, 'var(--rose)'] as const : ['Still up?', MoonStar, 'var(--plum)'] as const
+  return (
+    <div className="row" style={{ padding: '2px 4px' }}>
+      <div className="grow">
+        <h2 className="big-title">{title}</h2>
+        <div className="small muted">{cups === 0 ? 'Ready for the first cup of the day?' : cups === 1 ? 'One cup down today. Another?' : `${cups} cups today. Going strong.`}</div>
+      </div>
+      <span className="float"><IconTile icon={Icon} tint={tint} size={48} /></span>
     </div>
   )
 }
@@ -436,18 +462,18 @@ export function ScaleSheet({ onClose }: { onClose: () => void }) {
         ) : insecureAddress() ? (
           <div className="notice">
             Bluetooth only works on secure addresses: <strong>https://…</strong> or <strong>http://localhost</strong>. This page was opened over
-            plain http (e.g. from another device in your Wi-Fi). Use the https version, or open BrewLog via localhost on the computer that runs it.
+            plain http (e.g. from another device in your Wi-Fi). Use the https version, or open BrewCurve via localhost on the computer that runs it.
             Until then you can brew with the timer or the demo scale.
           </div>
         ) : (
           <div className="notice">
-            This browser can't use Bluetooth. On iPhone, open BrewLog in the free <strong>Bluefy</strong> browser from the App Store.
+            This browser can't use Bluetooth. On iPhone, open BrewCurve in the free <strong>Bluefy</strong> browser from the App Store.
             On Android and computers, use Chrome or Edge. Until then you can brew with the timer or the demo scale.
           </div>
         )
       )}
       <div className="divider" />
-      <Toggle label="Demo scale" detail="Simulates pours that follow the recipe, to try BrewLog without a scale." checked={st.isDemo} onChange={(v) => scale.setDemo(v)} />
+      <Toggle label="Demo scale" detail="Simulates pours that follow the recipe, to try BrewCurve without a scale." checked={st.isDemo} onChange={(v) => scale.setDemo(v)} />
     </Sheet>
   )
 }

@@ -22,18 +22,18 @@ import kotlin.math.roundToInt
 data class MachineProfileSummary(
     /** GaggiMate's profile id, used to select it. */
     val id: String,
-    /** Without BrewLog's "BrewLog · " prefix. */
+    /** Without BrewCurve's "BrewCurve · " prefix. */
     val label: String,
     val isSelected: Boolean,
     val isFavorite: Boolean,
-    /** A profile BrewLog sent (its recipe is already in BrewLog). */
+    /** A profile BrewCurve sent (its recipe is already in BrewCurve). */
     val isBrewLogs: Boolean,
     /** The profile as an espresso recipe; null if it can't be read as one. */
     val recipe: Recipe?,
 )
 
 /**
- * Turns GaggiMate profiles (schema `profile.json` in the GaggiMate repo) into BrewLog espresso recipes.
+ * Turns GaggiMate profiles (schema `profile.json` in the GaggiMate repo) into BrewCurve espresso recipes.
  * Port of Machine/GaggiMateProfileImport.swift.
  */
 object GaggiMateProfileImport {
@@ -58,7 +58,7 @@ object GaggiMateProfileImport {
         if (element["phases"] !is JsonArray) return false
         val label = element["label"] as? JsonPrimitive ?: return false
         if (!label.isString) return false
-        // BrewLog recipes have "steps", GaggiMate profiles "label" and "phases".
+        // BrewCurve recipes have "steps", GaggiMate profiles "label" and "phases".
         return element["steps"] == null
     }
 
@@ -86,8 +86,9 @@ object GaggiMateProfileImport {
             var label = (profile["label"] as? JsonPrimitive)?.content?.take(InputLimits.MAX_NAME_LENGTH)?.trim()
                 ?: return@mapNotNull null
             if (label.isEmpty()) return@mapNotNull null
-            val isBrewLogs = label.startsWith(LABEL_PREFIX)
-            if (isBrewLogs) label = label.removePrefix(LABEL_PREFIX)
+            val prefix = GaggiMateProfile.LABEL_PREFIXES.firstOrNull { label.startsWith(it) }
+            val isBrewLogs = prefix != null
+            if (prefix != null) label = label.removePrefix(prefix)
             MachineProfileSummary(
                 id = id,
                 label = label,
@@ -108,7 +109,7 @@ object GaggiMateProfileImport {
         val rawPhases = (profile["phases"] as? JsonArray)?.takeIf { it.isNotEmpty() } ?: return null
         var label = (profile["label"] as? JsonPrimitive)?.content?.trim() ?: return null
         if (label.isEmpty()) return null
-        if (label.startsWith(LABEL_PREFIX)) label = label.removePrefix(LABEL_PREFIX)
+        GaggiMateProfile.LABEL_PREFIXES.firstOrNull { label.startsWith(it) }?.let { label = label.removePrefix(it) }
         val phases = rawPhases.take(InputLimits.MAX_STEPS).mapNotNull { (it as? JsonObject)?.let { obj -> Phase(obj) } }
         if (phases.isEmpty()) return null
 

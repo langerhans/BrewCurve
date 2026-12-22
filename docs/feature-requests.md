@@ -1,13 +1,13 @@
-# BrewLog Feature Requests & Technical Backlog
+# BrewCurve Feature Requests & Technical Backlog
 
-This document collects architectural designs, feature requests, and future enhancements for BrewLog across Android, iOS, and Web. Features are prioritized based on user privacy, brewing workflow quality, and technical feasibility.
+This document collects architectural designs, feature requests, and future enhancements for BrewCurve across Android, iOS, and Web. Features are prioritized based on user privacy, brewing workflow quality, and technical feasibility.
 
 ---
 
 ## 1. High Priority Architectural Feature: Accountless Zero-Knowledge Sync & Restore
 
 ### Problem Statement
-Currently, BrewLog is 100% offline-first and stores all user data (journal entries, bean inventory, grinders, brewers, custom recipes, grind dial settings) locally on the device.
+Currently, BrewCurve is 100% offline-first and stores all user data (journal entries, bean inventory, grinders, brewers, custom recipes, grind dial settings) locally on the device.
 If a user changes phones, loses their device, or uninstalls and reinstalls the app:
 - Local SQLite/JSON data is erased.
 - Unless the user manually exported a JSON backup to their file manager or Google Drive/iCloud, their journal history is lost.
@@ -23,7 +23,7 @@ A privacy-first, accountless sync system where user identity and encryption are 
 |  [ User Secret / Recovery Key ]                                                    |
 |  (e.g., "brew-7a9f-3bc1-d4e5-912a" or 12-word BIP-39 mnemonic phrase)             |
 |          |                                                                        |
-|          +---> PBKDF2 / Argon2id (Salt: "BrewLog-ZeroKnowledge-v1")              |
+|          +---> PBKDF2 / Argon2id (Salt: "BrewCurve-ZeroKnowledge-v1")              |
 |                     |                                                             |
 |                     +---> [ Sync ID ] = HMAC-SHA256(Key, "lookup-token")          |
 |                     |     (Public storage index only)                             |
@@ -79,7 +79,7 @@ A privacy-first, accountless sync system where user identity and encryption are 
    - **Self-Hosted / BYOC:** WebDAV (Nextcloud / ownCloud) or encrypted GitHub Private Gist for power users who want 100% self-hosted ownership.
 
 5. **Restoration & Reinstall Flow:**
-   1. User installs a fresh copy of BrewLog on Android or iOS.
+   1. User installs a fresh copy of BrewCurve on Android or iOS.
    2. On onboarding or in *Settings > Backup & Sync*, user chooses **"Restore with Sync Key"**.
    3. User enters their 16-character key, scans a QR code, or enters the 12 words.
    4. The client computes `SyncIdentifier`, requests the latest encrypted blob from the endpoint.
@@ -172,7 +172,7 @@ A privacy-first, accountless sync system where user identity and encryption are 
 - **Data Model & Persistence:**
   - `data class PressurePoint(val timeMillis: Long, val bar: Double)`
   - Extend `Brew` model with optional `pressureCurve: List<PressurePoint>? = null`.
-  - Stored in local JSON/SQLite and exported seamlessly in BrewLog and Beanconqueror backup files.
+  - Stored in local JSON/SQLite and exported seamlessly in BrewCurve and Beanconqueror backup files.
 
 ### Smartwatch Companion (Wear OS & watchOS)
 - **Features:**

@@ -63,7 +63,7 @@ export class ZipArchive {
     if (end > this.bytes.length) throw new Error('The ZIP file is damaged or incomplete.')
     const raw = this.bytes.slice(start, end)
     if (entry.method === 0) return raw
-    if (entry.method !== 8) throw new Error("The ZIP file uses a compression method BrewLog can't read.")
+    if (entry.method !== 8) throw new Error("The ZIP file uses a compression method BrewCurve can't read.")
     const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
     const out = new Uint8Array(await new Response(stream).arrayBuffer())
     if (out.length !== entry.uncompressedSize) throw new Error('The ZIP file is damaged or incomplete.')

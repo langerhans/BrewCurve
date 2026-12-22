@@ -121,7 +121,7 @@ class BrewSession(
     val firstDropsTime: Double? get() = shotMonitor?.firstDropsTime
     val liveRatio: Double? get() = shotMonitor?.liveRatio
 
-    /** The weight comes from the scale connected to the espresso machine instead of BrewLog's own connection. */
+    /** The weight comes from the scale connected to the espresso machine instead of BrewCurve's own connection. */
     private var weighsViaMachine = false
     private val machineSamples = ArrayList<MachineSample>()
     private var lastMachineSampleT = -1.0
@@ -409,7 +409,7 @@ class BrewSession(
         learnedStopLag = next.lag
     }
 
-    /** Whether BrewLog stops the shot at the yield itself (scale on the app, machine it can control). */
+    /** Whether BrewCurve stops the shot at the yield itself (scale on the app, machine it can control). */
     val appStopsShot: Boolean
         get() = isEspresso && followsMachine && machine?.canControl == true && usesScale && !weighsViaMachine && settings().autoStopShot
 

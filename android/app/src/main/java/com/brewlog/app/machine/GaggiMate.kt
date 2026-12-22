@@ -127,7 +127,9 @@ enum class MachineMode(val value: Int, val title: String) {
 }
 
 object GaggiMateProfile {
-    const val LABEL_PREFIX = "BrewLog · "
+    const val LABEL_PREFIX = "BrewCurve · "
+    /** Profiles sent before the app was renamed (3.1.0) carry the old name. */
+    val LABEL_PREFIXES = listOf(LABEL_PREFIX, "BrewLog · ")
 
     /** Builds a GaggiMate profile (schema/profile.json in the GaggiMate repo) from an espresso recipe. */
     fun make(recipe: Recipe, dose: Double, temperature: Double, hasPressure: Boolean, hasScale: Boolean): JsonObject {
@@ -184,7 +186,7 @@ object GaggiMateProfile {
         return buildJsonObject {
             put("label", (LABEL_PREFIX + recipe.name).take(60))
             put("type", "pro")
-            put("description", String.format(Locale.US, "From BrewLog: %.1f g in, %.0f g out, about %.0f s.", dose, yieldGrams, recipe.targetTime))
+            put("description", String.format(Locale.US, "From BrewCurve: %.1f g in, %.0f g out, about %.0f s.", dose, yieldGrams, recipe.targetTime))
             put("temperature", roundHalfAway(temperature).coerceIn(80.0, 100.0))
             put("dose", dose.coerceIn(1.0, 100.0))
             put("phases", phases)

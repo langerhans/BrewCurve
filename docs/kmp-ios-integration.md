@@ -63,7 +63,7 @@ The `:shared` module is located at `android/shared` and is part of the Gradle pr
 The project uses [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`project.yml`).
 
 ### Option A (in use): Gradle build phase in `project.yml`
-The `BrewLog` target has a pre-build script that runs `./gradlew :shared:embedAndSignAppleFrameworkForXcode`
+The `BrewCurve` target has a pre-build script that runs `./gradlew :shared:embedAndSignAppleFrameworkForXcode`
 in `$SRCROOT/android` (`project.yml` lives in the repo root, so it is `$SRCROOT/android`, not `../android`).
 Gradle reads `CONFIGURATION`, `SDK_NAME` and `ARCHS` from Xcode and writes the static framework to
 `android/shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)`, which is on `FRAMEWORK_SEARCH_PATHS`;

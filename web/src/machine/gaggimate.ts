@@ -108,7 +108,9 @@ export const MACHINE_MODES = [
   { mode: 0, title: 'Standby' }, { mode: 1, title: 'Brew' }, { mode: 2, title: 'Steam' }, { mode: 3, title: 'Water' },
 ] as const
 
-export const PROFILE_LABEL_PREFIX = 'BrewLog · '
+export const PROFILE_LABEL_PREFIX = 'BrewCurve · '
+/** Profiles sent before the app was renamed (3.1.0) carry the old name. */
+export const PROFILE_LABEL_PREFIXES = [PROFILE_LABEL_PREFIX, 'BrewLog · ']
 
 /** Builds a GaggiMate profile (schema/profile.json in the GaggiMate repo) from an espresso recipe. */
 export function makeProfile(recipe: Recipe, dose: number, temperature: number, hasPressure: boolean, hasScale: boolean): Record<string, unknown> {
@@ -132,7 +134,7 @@ export function makeProfile(recipe: Recipe, dose: number, temperature: number, h
   return {
     label: (PROFILE_LABEL_PREFIX + recipe.name).slice(0, 60),
     type: 'pro',
-    description: `From BrewLog: ${dose.toFixed(1)} g in, ${yieldGrams.toFixed(0)} g out, about ${recipe.targetTime.toFixed(0)} s.`,
+    description: `From BrewCurve: ${dose.toFixed(1)} g in, ${yieldGrams.toFixed(0)} g out, about ${recipe.targetTime.toFixed(0)} s.`,
     temperature: Math.min(Math.max(roundHalfAway(temperature), 80), 100),
     dose: Math.min(Math.max(dose, 1), 100),
     phases,

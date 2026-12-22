@@ -25,7 +25,7 @@ struct ZipArchive {
             switch self {
             case .notAZip: return "This file isn't a ZIP archive."
             case .corrupt: return "The ZIP file is damaged or incomplete."
-            case .unsupportedMethod: return "The ZIP file uses a compression method BrewLog can't read."
+            case .unsupportedMethod: return "The ZIP file uses a compression method BrewCurve can't read."
             case .tooLarge: return "The ZIP file is too large."
             }
         }

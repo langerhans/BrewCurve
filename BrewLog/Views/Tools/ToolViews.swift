@@ -149,7 +149,7 @@ struct BrewExtractionCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Extraction")
+            SectionHeader(title: "Extraction", symbol: "drop.degreesign")
             Card {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
@@ -448,11 +448,15 @@ struct ToolNumberRow: View {
 
 /// Links to the tools, shown on the Gear tab.
 struct ToolsSection: View {
+    @AppStorage(SettingsKey.refractometer) private var refractometer = false
+
     var body: some View {
         Section {
-            NavigationLink { ExtractionCalculatorView() } label: { Label("Extraction calculator", systemImage: "drop.degreesign") }
-            NavigationLink { WaterCalculatorView() } label: { Label("Water recipes", systemImage: "drop.triangle") }
-            NavigationLink { GrindConverterView() } label: { Label("Grind converter", systemImage: "arrow.left.arrow.right") }
+            if refractometer {
+                NavigationLink { ExtractionCalculatorView() } label: { TileLabel(title: "Extraction calculator", symbol: "drop.degreesign") }
+            }
+            NavigationLink { WaterCalculatorView() } label: { TileLabel(title: "Water recipes", symbol: "flask.fill") }
+            NavigationLink { GrindConverterView() } label: { TileLabel(title: "Grind converter", symbol: "arrow.left.arrow.right") }
         } header: {
             Text("Tools")
         }

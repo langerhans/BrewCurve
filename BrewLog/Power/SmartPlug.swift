@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 
-/// How BrewLog reaches the espresso machine's smart plug (Settings → Power & smart plug).
+/// How BrewCurve reaches the espresso machine's smart plug (Settings → Power & smart plug).
 enum PlugKind: String, CaseIterable, Identifiable {
     case none
     /// Two shortcuts in the Shortcuts app that switch the plug (works with HomeKit, Home Assistant, any plug app).
@@ -29,7 +29,7 @@ protocol SmartPlug {
 
 /// Runs the user's shortcuts "Machine on" / "Machine off" (names in Settings). HomeKit itself isn't available to
 /// a SideStore install, so the Shortcuts app does the switching: it comes to the front for a moment and returns
-/// to BrewLog (x-success).
+/// to BrewCurve (x-success).
 struct ShortcutPlug: SmartPlug {
     var onName: String
     var offName: String
@@ -50,7 +50,7 @@ struct ShortcutPlug: SmartPlug {
     enum Done: String { case on, off }
 
     /// `shortcuts://x-callback-url/run-shortcut?name=…&x-success=brewlog://resume?done=on&x-error=brewlog://resume?failed=…`
-    /// On an error (e.g. no shortcut with that name) Shortcuts returns to BrewLog with `errorMessage` added.
+    /// On an error (e.g. no shortcut with that name) Shortcuts returns to BrewCurve with `errorMessage` added.
     static func url(name: String, done: Done? = nil) -> URL? {
         var error = URLComponents(url: AppLink.resume.url, resolvingAgainstBaseURL: false)
         error?.queryItems = [URLQueryItem(name: failedKey, value: name)]

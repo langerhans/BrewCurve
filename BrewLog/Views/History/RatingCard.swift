@@ -10,7 +10,7 @@ struct RatingCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 8) {
-                SectionHeader(title: "This cup")
+                SectionHeader(title: "This cup", symbol: "cup.and.saucer.fill")
                 Card { cup }
                     .overlay(alignment: .top) {
                         ParticleBurst(kind: .beans, trigger: celebrations).frame(width: 340, height: 380).offset(y: -150)
@@ -18,7 +18,7 @@ struct RatingCard: View {
             }
             if let bean = brew.bean {
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: "The coffee")
+                    SectionHeader(title: "The coffee", symbol: "leaf.fill")
                     Card { BeanVerdictEditor(bean: bean) }
                 }
             }
@@ -45,9 +45,10 @@ struct RatingCard: View {
             FlowLayout(spacing: 8) {
                 ForEach(TasteFeedback.allCases.filter { $0 != .perfect }) { item in
                     Button { toggle(item) } label: {
-                        Chip(title: item.title, symbol: item.emoji, isSelected: brew.feedback.contains(item))
+                        Chip(title: item.title, symbol: item.emoji, isSelected: brew.feedback.contains(item),
+                             tint: item.tint)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableButtonStyle())
                 }
             }
             if let selected = brew.feedback.first, brew.feedback.count == 1, selected != .perfect {
@@ -55,7 +56,7 @@ struct RatingCard: View {
             }
             Divider()
             Button {
-                withAnimation { showDetails.toggle() }
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) { showDetails.toggle() }
             } label: {
                 HStack {
                     Text("Rate in detail").font(.subheadline.weight(.semibold))
@@ -147,7 +148,8 @@ private struct AspectRow: View {
                         Haptics.tap()
                     } label: {
                         Capsule()
-                            .fill(index <= value ? Color.accentColor : Color(.tertiarySystemFill))
+                            .fill(index <= value ? aspect.tint : Color(.tertiarySystemFill))
+                            .animation(.spring(response: 0.3, dampingFraction: 0.6).delay(Double(index) * 0.02), value: value)
                             .frame(height: 12)
                             .frame(maxWidth: .infinity, minHeight: 40)
                             .contentShape(Rectangle())
@@ -196,7 +198,7 @@ struct BeanVerdictChips: View {
                 Text("Overall").font(.subheadline).foregroundStyle(.secondary)
                 FlowLayout(spacing: 8) {
                     ForEach(BeanVerdict.allCases) { item in
-                        chip(item.title, item.symbol, verdict == item, item == .standout ? .orange : .accentColor) {
+                        chip(item.title, item.symbol, verdict == item, item.tint) {
                             verdict = verdict == item ? nil : item
                         }
                     }
@@ -206,7 +208,7 @@ struct BeanVerdictChips: View {
                 Text("Would you buy it again?").font(.subheadline).foregroundStyle(.secondary)
                 FlowLayout(spacing: 8) {
                     ForEach(BuyAgain.allCases) { item in
-                        chip(item.title, item.symbol, buyAgain == item, item == .yes ? .green : .accentColor) {
+                        chip(item.title, item.symbol, buyAgain == item, item.tint) {
                             buyAgain = buyAgain == item ? nil : item
                         }
                     }
@@ -223,7 +225,7 @@ struct BeanVerdictChips: View {
         } label: {
             Chip(title: title, symbol: symbol, isSelected: selected, tint: tint)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

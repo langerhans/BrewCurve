@@ -1,6 +1,6 @@
-# BrewLog Import Test Samples
+# BrewCurve Import Test Samples
 
-This directory provides curated test files to test and verify the BrewLog import and restore functionality across Android, iOS, and Web.
+This directory provides curated test files to test and verify the BrewCurve import and restore functionality across Android, iOS, and Web.
 
 ## Available Sample Files
 
@@ -15,7 +15,7 @@ This directory provides curated test files to test and verify the BrewLog import
 ## How to Test in the App
 
 ### Option A: Via App UI
-1. Open BrewLog on your device or emulator.
+1. Open BrewCurve on your device or emulator.
 2. Navigate to **Journal** or **Recipes**.
 3. Tap the **⋮** options menu in the top right corner.
 4. Select **"Import backup / recipes…"**.

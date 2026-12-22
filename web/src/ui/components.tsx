@@ -1,7 +1,7 @@
 import {
   ArrowUp, BadgeCheck, CalendarDays, ChartLine, ChevronLeft, CircleCheck, CircleEqual, CircleHelp, CircleMinus, CircleX, Coffee, Crosshair, Droplet, Droplets, FileText, Flame,
-  FlaskConical, Grip, Hourglass, Info, Leaf, Lock, LockOpen, Minus, Plus, RefreshCw, ShoppingCart, SlidersHorizontal, Sparkles, Star, Thermometer,
-  ThumbsUp, Timer, TriangleAlert, Trophy, Wind, Zap, type LucideIcon,
+  FlaskConical, Gauge, Grip, Hourglass, Info, Leaf, Lock, LockOpen, Minus, Plus, RefreshCw, Scale, ShoppingCart, SlidersHorizontal, Sparkles, Star, Thermometer,
+  ThumbsUp, Timer, TriangleAlert, Trophy, Wind, Wrench, Zap, type LucideIcon,
 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import type { FindingLevel } from '../analysis/analyzer'
@@ -11,6 +11,7 @@ import {
 } from '../domain/models'
 import type { StepKind, TasteProfile } from '../domain/recipe'
 import { clamped } from '../domain/validation'
+import { FEEDBACK_TINT, IconTile } from './art'
 
 export function Card({ children, onClick, className = '', style }: { children: ReactNode; onClick?: () => void; className?: string; style?: React.CSSProperties }) {
   return (
@@ -22,10 +23,10 @@ export function Card({ children, onClick, className = '', style }: { children: R
   )
 }
 
-export function SectionHeader({ title, trailing }: { title: string; trailing?: string }) {
+export function SectionHeader({ title, trailing, icon: Icon, tint }: { title: string; trailing?: string; icon?: LucideIcon; tint?: string }) {
   return (
     <div className="section-header">
-      <span>{title}</span>
+      <span>{Icon && <Icon size={17} color={tint ?? 'var(--accent)'} />}{title}</span>
       {trailing && <span>{trailing}</span>}
     </div>
   )
@@ -41,16 +42,16 @@ export function TopBar({ title, onBack, actions, center }: { title: ReactNode; o
   )
 }
 
-export function Stat({ value, label, icon: Icon }: { value: string; label: string; icon?: LucideIcon }) {
+export function Stat({ value, label, icon: Icon, tint }: { value: string; label: string; icon?: LucideIcon; tint?: string }) {
   return (
     <div className="stat">
-      <div className="value">{Icon && <Icon size={14} className="muted" />}<span className="ellipsis tnum">{value}</span></div>
+      <div className="value">{Icon && <Icon size={15} color={tint ?? 'var(--muted)'} />}<span className="ellipsis tnum">{value}</span></div>
       <div className="label">{label}</div>
     </div>
   )
 }
 
-const TASTE_COLORS = { acidity: '#FFCC00', sweetness: '#FF9500', body: '#A2845E', clarity: '#30B0C7' }
+const TASTE_COLORS = { acidity: 'var(--honey)', sweetness: 'var(--rose)', body: 'var(--mocha)', clarity: 'var(--sky)' }
 
 export function TasteBars({ profile }: { profile: TasteProfile }) {
   const rows: [string, keyof TasteProfile][] = [['Acidity', 'acidity'], ['Sweetness', 'sweetness'], ['Body', 'body'], ['Clarity', 'clarity']]
@@ -120,10 +121,11 @@ export function Stars({ rating }: { rating: number }) {
   )
 }
 
-export function Chip({ title, selected, onClick, icon: Icon, green }: { title: string; selected: boolean; onClick: () => void; icon?: LucideIcon; green?: boolean }) {
+export function Chip({ title, selected, onClick, icon: Icon, green, tint }: { title: string; selected: boolean; onClick: () => void; icon?: LucideIcon; green?: boolean; tint?: string }) {
   return (
-    <button className={`chip ${selected ? 'selected' : ''} ${green ? 'green' : ''}`} onClick={onClick} aria-pressed={selected}>
-      {Icon && <Icon size={16} />}{title}
+    <button className={`chip ${selected ? 'selected' : ''} ${green ? 'green' : ''}`} onClick={onClick} aria-pressed={selected}
+      style={tint ? { ['--tint' as string]: tint } : undefined}>
+      {Icon && <Icon size={16} color={tint} />}{title}
     </button>
   )
 }
@@ -131,11 +133,11 @@ export function Chip({ title, selected, onClick, icon: Icon, green }: { title: s
 export interface Option { id: string; name: string }
 
 /** "Label ……… Selection ⌃⌄" using a native select (accessible, native picker on phones). */
-export function SelectRow({ label, icon: Icon, options, value, onChange, noneLabel = 'None' }:
+export function SelectRow({ label, icon, options, value, onChange, noneLabel = 'None' }:
   { label: string; icon: LucideIcon; options: Option[]; value: string | null; onChange: (id: string | null) => void; noneLabel?: string }) {
   return (
     <div className="select-row">
-      <span className="label"><Icon size={18} />{label}</span>
+      <span className="label"><IconTile icon={icon} tint={iconTint(icon)} />{label}</span>
       <select aria-label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
         <option value="">{noneLabel}</option>
         {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -147,7 +149,7 @@ export function SelectRow({ label, icon: Icon, options, value, onChange, noneLab
 export function Stepper({ label, value, onMinus, onPlus, icon: Icon }: { label: string; value: string; onMinus: () => void; onPlus: () => void; icon?: LucideIcon }) {
   return (
     <div className="row">
-      {Icon && <Icon size={18} className="muted" />}
+      {Icon && <IconTile icon={Icon} tint={iconTint(Icon)} />}
       <span className="grow">{label}</span>
       <div className="stepper">
         <button className="round" onClick={onMinus} aria-label={`Less ${label}`}><Minus size={18} /></button>
@@ -221,7 +223,7 @@ export function Sheet({ children, onClose }: { children: ReactNode; onClose: () 
 export function EmptyState({ icon: Icon, title, message, action }: { icon: LucideIcon; title: string; message: string; action?: ReactNode }) {
   return (
     <div className="empty">
-      <Icon size={40} className="muted" />
+      <span className="float"><IconTile icon={Icon} tint={iconTint(Icon)} size={76} /></span>
       <div className="headline">{title}</div>
       <div className="muted">{message}</div>
       {action}
@@ -241,11 +243,27 @@ export function confirmAction(message: string): boolean {
   return window.confirm(message)
 }
 
+/** The same thing has the same color everywhere. */
+export function iconTint(icon: LucideIcon): string {
+  switch (icon) {
+    case Scale: return 'var(--honey)'
+    case Droplet: case Droplets: return 'var(--sky)'
+    case Thermometer: case Flame: case Gauge: return 'var(--coral)'
+    case Leaf: return 'var(--leaf)'
+    case Coffee: return 'var(--mocha)'
+    case Timer: case CalendarDays: return 'var(--plum)'
+    case SlidersHorizontal: case Wrench: case FileText: return 'var(--slate)'
+    default: return 'var(--accent)'
+  }
+}
+
 // Icon mapping (SF Symbols on iOS → lucide)
 
 export const FEEDBACK_ICONS: Record<TasteFeedback, LucideIcon> = {
   perfect: BadgeCheck, sour: FlaskConical, bitter: Flame, weak: Droplet, strong: Zap, astringent: Leaf, flat: CircleMinus,
 }
+
+export { FEEDBACK_TINT }
 
 export const STEP_ICONS: Record<StepKind, LucideIcon> = {
   bloom: Sparkles, pour: Droplet, swirl: RefreshCw, stir: Wind, closeValve: Lock, openValve: LockOpen, remove: ArrowUp,

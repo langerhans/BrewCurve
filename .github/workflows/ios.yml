@@ -1,4 +1,4 @@
-# Builds BrewLog for iOS on every push to main, runs the unit tests and publishes the unsigned .ipa
+# Builds BrewCurve for iOS on every push to main, runs the unit tests and publishes the unsigned .ipa
 # for AltStore (a GitHub release + source.json). AltStore signs the app with your Apple ID when installing.
 # Setup: docs/altstore.md
 name: iOS
@@ -158,8 +158,8 @@ jobs:
 
       - uses: actions/upload-artifact@v6
         with:
-          name: BrewLog-${{ steps.version.outputs.version }}
-          path: build/BrewLog.ipa
+          name: BrewCurve-${{ steps.version.outputs.version }}
+          path: build/BrewCurve.ipa
           retention-days: 14
 
       - name: Publish the AltStore source
@@ -167,5 +167,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
-          scripts/sidestore-publish.sh release build/BrewLog.ipa \
+          scripts/sidestore-publish.sh release build/BrewCurve.ipa \
             "${{ steps.version.outputs.version }}" "${{ steps.version.outputs.build }}"

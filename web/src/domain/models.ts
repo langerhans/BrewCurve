@@ -451,6 +451,10 @@ export interface AppSettings {
   pressureEnabled: boolean
   pressureDemo: boolean
   brewMode: 'filter' | 'espresso'
+  /** Shows the TDS fields. null: never chosen, then only when a brew already has a reading (`showsRefractometer`). */
+  refractometer: boolean | null
+  /** The finished beans are folded away. */
+  finishedFolded: boolean
   autoStopShot: boolean
   shotStopLag: number
   voicePrompts: boolean
@@ -488,6 +492,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pressureEnabled: false,
   pressureDemo: false,
   brewMode: 'filter',
+  refractometer: null,
+  finishedFolded: false,
   autoStopShot: true,
   shotStopLag: 1.0,
   voicePrompts: false,

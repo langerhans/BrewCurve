@@ -72,6 +72,15 @@ final class DemoBrewFlowUITests: XCTestCase {
         XCTAssertTrue(button(containing: "Hold to finish").waitForExistence(timeout: 15))
         sleep(20)
         snapshot("s06-brewing")
+
+        // The full-screen chart turns into place and back.
+        app.buttons["Chart full screen"].tap()
+        let close = app.buttons["Close full screen chart"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        sleep(2)
+        snapshot("s07-full-screen-chart")
+        close.tap()
+        XCTAssertTrue(app.buttons["Chart full screen"].waitForExistence(timeout: 5))
     }
 
     func testEspressoScreens() throws {
@@ -222,7 +231,60 @@ final class DemoBrewFlowUITests: XCTestCase {
         // 5. Journal
         app.tabBars.buttons["Journal"].tap()
         XCTAssertTrue(app.staticTexts["Everyday 3-Pour"].firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
         snapshot("11-journal")
+        app.staticTexts["Everyday 3-Pour"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["brew.edit"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["brew.tds"].exists, "no refractometer, no TDS field")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // 6. Beans: the tile opens the coffee's page, Finished folds.
+        app.tabBars.buttons["Beans"].tap()
+        let bean = button(containing: "Ethiopia Guji")
+        XCTAssertTrue(bean.waitForExistence(timeout: 5))
+        sleep(1)
+        snapshot("12-beans")
+        bean.tap()
+        XCTAssertTrue(app.buttons["bean.edit"].waitForExistence(timeout: 5))
+        sleep(1)
+        snapshot("13-bean")
+        app.buttons["bean.edit"].tap()
+        let finished = app.buttons["Finished: bag empty, archive"]
+        XCTAssertTrue(finished.waitForExistence(timeout: 5))
+        finished.tap()
+        XCTAssertTrue(app.buttons["bean.edit"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        let fold = app.buttons["beans.finished"]
+        XCTAssertTrue(fold.waitForExistence(timeout: 5))
+        XCTAssertTrue(bean.exists)
+        fold.tap()
+        XCTAssertTrue(bean.waitForNonExistence(timeout: 5), "the finished beans fold away")
+        snapshot("14-beans-folded")
+
+        // 7. Recipes with the filter, and one recipe.
+        app.tabBars.buttons["Recipes"].tap()
+        let v60 = app.buttons["recipes.filter.v60"]
+        XCTAssertTrue(v60.waitForExistence(timeout: 5))
+        v60.tap()
+        sleep(1)
+        snapshot("15-recipes")
+        // The list builds its rows while scrolling.
+        let recipe = button(containing: "Everyday 3-Pour")
+        for _ in 0..<5 where !(recipe.exists && recipe.isHittable) { app.swipeUp(velocity: .slow) }
+        recipe.tap()
+        XCTAssertTrue(button(containing: "Brew this").waitForExistence(timeout: 5))
+        sleep(2)
+        snapshot("16-recipe")
+    }
+
+    /// The widgets' contents, drawn by the app (a test can't put widgets on the Home Screen).
+    func testWidgetGallery() throws {
+        for page in ["small", "medium", "large"] {
+            app.launchArguments = ["-widgetGallery", page]
+            app.launch()
+            XCTAssertTrue(app.staticTexts["Ultimate V60"].firstMatch.waitForExistence(timeout: 15))
+            snapshot("widgets-\(page)")
+        }
     }
 
     func testSkipSetupToQuickWeigh() throws {

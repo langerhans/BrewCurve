@@ -1,4 +1,4 @@
-import { CircleCheck, Copy, Droplet, Lightbulb, Pencil, Plus, Share2, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { CircleCheck, Copy, Droplet, Heart, LayoutGrid, Lightbulb, ListOrdered, Pencil, Plus, Scale, Share2, SlidersHorizontal, Thermometer, Timer, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { activeSetup, allRecipes, goBack, navigate, recipeFeed, repository, settings, setup } from '../app'
 import { useStore } from '../data/store'
@@ -11,6 +11,7 @@ import {
 } from '../domain/recipe'
 import { validatedRecipe } from '../domain/validation'
 import { Card, Chip, Field, NumberInput, STEP_ICONS, SectionHeader, Stat, Stepper, TasteBars, TextInput, TopBar } from '../ui/components'
+import { BrewerArt, BrewerTile, IconTile, METHOD_SHORT, METHOD_TINT, STEP_TINT, SegmentBar } from '../ui/art'
 
 function RecipeSections({ custom, onPick, selectedId, filterMethod = 'all' }: { custom: Recipe[]; onPick: (r: Recipe) => void; selectedId?: string; filterMethod?: BrewMethod | 'all' }) {
   const presets = useStore(recipeFeed.presets)
@@ -19,14 +20,14 @@ function RecipeSections({ custom, onPick, selectedId, filterMethod = 'all' }: { 
 
   return (
     <>
-      {filteredCustom.length > 0 && <SectionHeader title="My recipes" />}
+      {filteredCustom.length > 0 && <SectionHeader title="My recipes" icon={Heart} tint="var(--rose)" trailing={String(filteredCustom.length)} />}
       {filteredCustom.map((r) => <RecipeRow key={'c' + r.id} recipe={r} onClick={() => onPick(r)} selected={r.id === selectedId} />)}
       {methods.map((method) => {
         const recipes = presets.filter((r) => r.method === method)
         if (!recipes.length) return null
         return (
           <div key={method} style={{ display: 'contents' }}>
-            <SectionHeader title={METHOD_NAMES[method]} />
+            <SectionHeader title={METHOD_NAMES[method]} trailing={String(recipes.length)} />
             {recipes.map((r) => <RecipeRow key={r.id} recipe={r} onClick={() => onPick(r)} selected={r.id === selectedId} />)}
           </div>
         )
@@ -38,15 +39,29 @@ function RecipeSections({ custom, onPick, selectedId, filterMethod = 'all' }: { 
 function RecipeRow({ recipe, onClick, selected }: { recipe: Recipe; onClick: () => void; selected?: boolean }) {
   return (
     <Card onClick={onClick}>
-      <div className="row">
-        <span className="title grow">{recipe.name}</span>
-        <span className="small muted">{ratioText(recipe)}</span>
-        {selected && <CircleCheck size={20} className="accent" />}
+      <div className="row top" style={{ gap: 14 }}>
+        <BrewerTile method={recipe.method} size={64} />
+        <div className="grow">
+          <div className="row"><span className="title grow">{recipe.name}</span>{selected && <CircleCheck size={20} className="accent" />}</div>
+          {recipe.author && <div className="small muted">{recipe.author}</div>}
+          {recipe.tasteNotes && <div className="small muted clamp2" style={{ marginTop: 3 }}>{recipe.tasteNotes}</div>}
+          <div className="facts" style={{ marginTop: 7 }}>
+            <span><Scale size={13} color="var(--honey)" />{grams(recipe.dose)}</span>
+            <span><Droplet size={13} color="var(--sky)" />{grams(recipe.water)}</span>
+            <span><Thermometer size={13} color="var(--coral)" />{Math.round(recipe.temperature)}°</span>
+            <span><Timer size={13} color="var(--plum)" />{mmss(recipe.targetTime)}</span>
+          </div>
+        </div>
       </div>
-      <div className="small muted" style={{ marginTop: -6 }}>{recipe.author}</div>
-      <div className="small muted">{recipe.tasteNotes}</div>
-      <div className="tiny muted">{grams(recipe.dose)} · {grams(recipe.water)} · {Math.round(recipe.temperature)}° · {mmss(recipe.targetTime)}</div>
     </Card>
+  )
+}
+
+function MethodFilter({ selected, onSelect }: { selected: BrewMethod | 'all'; onSelect: (method: BrewMethod | 'all') => void }) {
+  return (
+    <SegmentBar<BrewMethod | 'all'> label="Brewer" selected={selected} onSelect={(id) => onSelect(id === selected ? 'all' : id)}
+      options={[{ id: 'all', title: 'All', icon: <LayoutGrid size={22} /> },
+        ...BREW_METHODS.map((m) => ({ id: m, title: METHOD_SHORT[m], icon: <BrewerArt method={m} size={26} />, tint: METHOD_TINT[m] }))]} />
   )
 }
 
@@ -65,12 +80,7 @@ export function RecipeList() {
         <button className="icon-btn" aria-label="New recipe" onClick={() => navigate('/recipe-edit/new')}><Plus size={24} /></button>
       </>} />
       <div className="content">
-        <div className="chips" style={{ marginBottom: 12 }}>
-          <Chip title="All" selected={filterMethod === 'all'} onClick={() => setFilterMethod('all')} />
-          {BREW_METHODS.map((m) => (
-            <Chip key={m} title={METHOD_NAMES[m]} selected={filterMethod === m} onClick={() => setFilterMethod(m)} />
-          ))}
-        </div>
+        <MethodFilter selected={filterMethod} onSelect={setFilterMethod} />
         <RecipeSections custom={data.customRecipes} filterMethod={filterMethod} onPick={(r) => navigate(`/recipe/${encodeURIComponent(r.id)}`)} />
       </div>
     </div>
@@ -88,12 +98,7 @@ export function RecipePicker() {
     <div className="screen">
       <TopBar title="Choose recipe" onBack={() => goBack()} />
       <div className="content">
-        <div className="chips" style={{ marginBottom: 12 }}>
-          <Chip title="All" selected={filterMethod === 'all'} onClick={() => setFilterMethod('all')} />
-          {BREW_METHODS.map((m) => (
-            <Chip key={m} title={METHOD_NAMES[m]} selected={filterMethod === m} onClick={() => setFilterMethod(m)} />
-          ))}
-        </div>
+        <MethodFilter selected={filterMethod} onSelect={setFilterMethod} />
         <RecipeSections
           custom={data.customRecipes}
           filterMethod={filterMethod}
@@ -125,13 +130,17 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
         }}><Trash2 size={20} /></button>}
       </>} />
       <div className="content">
-        <Card>
-          <div className="row"><span className="badge">{METHOD_NAMES[recipe.method]}</span><span className="grow" /><span className="small muted">{recipe.author}</span></div>
-          {recipe.summary && <div>{recipe.summary}</div>}
-        </Card>
-        <SectionHeader title="How it should taste" />
+        <div className="card hero" style={{ ['--tint' as string]: METHOD_TINT[recipe.method] }}>
+          <BrewerArt method={recipe.method} level={0.85} size={116} />
+          <div className="grow">
+            <span className="badge tinted">{METHOD_NAMES[recipe.method]}</span>
+            <div style={{ fontWeight: 600, marginTop: 8 }}>{recipe.author}</div>
+            {recipe.summary && <div className="small muted" style={{ marginTop: 4 }}>{recipe.summary}</div>}
+          </div>
+        </div>
+        <SectionHeader title="How it should taste" icon={Heart} tint="var(--rose)" />
         <Card>{recipe.tasteNotes && <div>{recipe.tasteNotes}</div>}<TasteBars profile={recipe.taste} /></Card>
-        <SectionHeader title="Parameters" />
+        <SectionHeader title="Parameters" icon={Scale} tint="var(--honey)" />
         <Card>
           <div className="stats"><Stat value={grams(recipe.dose)} label="Coffee" /><Stat value={grams(recipe.water)} label="Water" /><Stat value={ratioText(recipe)} label="Ratio" /></div>
           <div className="stats"><Stat value={`${Math.round(recipe.temperature)} °C`} label="Temp" /><Stat value={mmss(recipe.targetTime)} label="Total time" />
@@ -139,22 +148,22 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
           <div className="divider" />
           <div className="row small"><SlidersHorizontal size={16} />{recipe.grind}</div>
         </Card>
-        <SectionHeader title="Steps" />
+        <SectionHeader title="Steps" icon={ListOrdered} tint="var(--plum)" />
         <Card>
           {recipe.steps.map((step, i) => {
             const Icon = STEP_ICONS[step.kind]
             return (
-              <div key={i} className="row top">
-                <strong className="tnum" style={{ width: 48 }}>{mmss(step.time)}</strong>
-                <Icon size={20} className="accent" />
-                <div><div style={{ fontWeight: 600 }}>{stepHeadline(step)}</div>{step.note && <div className="small muted">{step.note}</div>}</div>
+              <div key={i} className="row top timeline" style={{ ['--tint' as string]: STEP_TINT[step.kind] }}>
+                <IconTile icon={Icon} tint={STEP_TINT[step.kind]} size={34} />
+                <div className="grow" style={{ paddingTop: step.note ? 0 : 7 }}><div style={{ fontWeight: 600 }}>{stepHeadline(step)}</div>{step.note && <div className="small muted">{step.note}</div>}</div>
+                <strong className="tnum" style={{ color: 'var(--tint)', paddingTop: 7 }}>{mmss(step.time)}</strong>
               </div>
             )
           })}
         </Card>
         {recipe.tips.length > 0 && (
           <>
-            <SectionHeader title="Tips" />
+            <SectionHeader title="Tips" icon={Lightbulb} tint="var(--honey)" />
             <Card>{recipe.tips.map((tip) => <div key={tip} className="row top small"><Lightbulb size={18} className="accent" style={{ flexShrink: 0 }} />{tip}</div>)}</Card>
           </>
         )}
@@ -240,9 +249,9 @@ export function RecipeEditor({ recipeId, duplicate }: { recipeId: string; duplic
             const lastTarget = [...draft.steps].reverse().find((s) => isPour(s.kind))?.target ?? 0
             set({ steps: [...draft.steps, { kind: 'pour', time: (last?.time ?? -30) + 30, target: Math.min(lastTarget + 50, draft.water) }] })
           }}><Plus size={16} />Add step</button>
-          <div className="small muted">Pour targets are cumulative scale weights. BrewLog pings a little before each target and chimes when each step starts.</div>
+          <div className="small muted">Pour targets are cumulative scale weights. BrewCurve pings a little before each target and chimes when each step starts.</div>
         </Card>
-        <SectionHeader title="How it should taste" />
+        <SectionHeader title="How it should taste" icon={Heart} tint="var(--rose)" />
         <Card>
           <TextInput label="Taste description" value={draft.tasteNotes} onChange={(tasteNotes) => set({ tasteNotes })} max={2000} multiline />
           {(['acidity', 'sweetness', 'body', 'clarity'] as const).map((key) => (

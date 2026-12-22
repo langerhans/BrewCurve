@@ -24,7 +24,7 @@ struct BrewLogApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            root
                 .environment(setup)
                 .environment(\.espressoSetup, espressoSetup)
                 .environment(router)
@@ -39,6 +39,19 @@ struct BrewLogApp: App {
                 .onChange(of: appearance) { _, new in AppearanceApplier.apply(accent: accent, mode: new) }
         }
         .modelContainer(container)
+    }
+
+    @ViewBuilder
+    private var root: some View {
+        #if DEBUG
+        if let page = UserDefaults.standard.string(forKey: "widgetGallery") {
+            WidgetGalleryView(page: page)
+        } else {
+            RootView()
+        }
+        #else
+        RootView()
+        #endif
     }
 }
 

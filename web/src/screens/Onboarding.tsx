@@ -1,12 +1,13 @@
 import { ChartLine, Check, ChevronLeft, Circle, CircleCheck, Coffee, Droplet, FileText, Gauge, Leaf, Scale, SlidersHorizontal, Sparkles, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
-import { espressoSetup, machine, navigate, repository, scale, settings, setup } from '../app'
+import { espressoSetup, machine, navigate, repository, scale, settings, setup, showsRefractometer } from '../app'
 import { useStore } from '../data/store'
 import { BREWER_PRESETS, FILTER_PRESETS, GRINDER_PRESETS, makeEquipment, specFor, type EquipmentPreset } from '../domain/library'
 import { FLOW_NAMES, GRIND_UNIT_NAMES, ROAST_LEVELS, ROAST_NAMES, formatGrind, newBean, suggestMachineKind, type Equipment, type GrindUnit, type RoastLevel } from '../domain/models'
 import { METHOD_NAMES } from '../domain/recipe'
 import { LIMITS, sanitized } from '../domain/validation'
-import { Card, Chip, SectionHeader, TextInput, Toggle } from '../ui/components'
+import { Card, Chip, SectionHeader, TextInput, Toggle, iconTint } from '../ui/components'
+import { IconTile } from '../ui/art'
 import { GrindInput, ScaleCard, ScaleSheet } from './BrewSetup'
 
 type Step = 'welcome' | 'brewer' | 'filter' | 'grinder' | 'beans' | 'scale' | 'done'
@@ -86,8 +87,8 @@ export function Onboarding() {
     return (
       <div className="onboarding">
         <div className="welcome">
-          <div className="logo"><Coffee size={52} /></div>
-          <h1 className="big-title" style={{ fontSize: 30 }}>Welcome to BrewLog</h1>
+          <img src="./icon.svg" width={112} height={112} alt="" />
+          <h1 className="big-title" style={{ fontSize: 30 }}>Welcome to BrewCurve</h1>
           <div className="muted">Brew better pour-overs with live guidance from your scale and simple tips after every cup.</div>
           <Feature icon={Droplet} title="Guided pours" text="Soft pings tell you when to stop and when the next pour starts." />
           <Feature icon={ChartLine} title="Every brew logged" text="Pour curve, grind, beans and how it tasted." />
@@ -126,7 +127,7 @@ export function Onboarding() {
         {step === 'filter' && <FilterStep brewers={brewers} filters={filters} onToggle={(n) => toggle(filters, setFilters, n)} />}
         {step === 'grinder' && (
           <>
-            <StepHeader title="Which grinder do you use?" subtitle="BrewLog learns your grinder's scale, so tips can say exactly how many clicks to change." />
+            <StepHeader title="Which grinder do you use?" subtitle="BrewCurve learns your grinder's scale, so tips can say exactly how many clicks to change." />
             {GRINDER_PRESETS.map((p) => (
               <ListRow key={p.name} name={p.name} selected={grinder === p.name}
                 detail={p.grinder ? (p.grinder.rangeNote ? `${GRIND_UNIT_NAMES[p.grinder.unit]} · pour-over ${p.grinder.rangeNote}` : GRIND_UNIT_NAMES[p.grinder.unit]) : ''}
@@ -145,7 +146,7 @@ export function Onboarding() {
         )}
         {step === 'beans' && (
           <>
-            <StepHeader title="Got a bag of beans open?" subtitle="Optional. Roast level and age help BrewLog explain sour or flat cups. You can also add beans after a brew." />
+            <StepHeader title="Got a bag of beans open?" subtitle="Optional. Roast level and age help BrewCurve explain sour or flat cups. You can also add beans after a brew." />
             <Card>
               <TextInput label="Coffee name, e.g. Ethiopia Guji" value={beanName} onChange={setBeanName} />
               <TextInput label="Roaster (optional)" value={roaster} onChange={setRoaster} />
@@ -182,7 +183,7 @@ export function Onboarding() {
 function Feature({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
   return (
     <div className="feature" style={{ alignSelf: 'stretch' }}>
-      <Icon size={26} className="accent" style={{ flexShrink: 0 }} />
+      <IconTile icon={Icon} tint={iconTint(Icon)} size={40} />
       <div><div style={{ fontWeight: 600 }}>{title}</div><div className="small muted">{text}</div></div>
     </div>
   )
@@ -235,7 +236,7 @@ function FilterStep({ brewers, filters, onToggle }: { brewers: string[]; filters
   const matching = shapes.size ? FILTER_PRESETS.filter((p) => !p.shape || shapes.has(p.shape)) : FILTER_PRESETS
   const others = shapes.size ? FILTER_PRESETS.filter((p) => !matching.includes(p)) : []
   return (
-    <TileStep title="Which filter papers do you use?" subtitle="Paper flow speed changes drawdown time, so BrewLog uses it in your tips."
+    <TileStep title="Which filter papers do you use?" subtitle="Paper flow speed changes drawdown time, so BrewCurve uses it in your tips."
       presets={[...matching, ...others]} selection={filters} onToggle={onToggle}
       sectionTitle={(i) => (!shapes.size ? null : i === 0 ? 'Fits your brewer' : i === matching.length && others.length ? 'Other papers' : null)}
       describe={(p) => [
@@ -256,12 +257,15 @@ function ListRow({ name, detail, selected, onClick }: { name: string; detail: st
 
 function ScaleStep({ onOpen }: { onOpen: () => void }) {
   const st = useStore(scale.state)
+  useStore(settings)
   return (
     <>
-      <StepHeader title="Connect your scale" subtitle="BrewLog works with Bluetooth scales (BOOKOO Themis Mini, Timemore Dot, Decent Scale). Switch it on and tap below. No scale? The timer works on its own." />
+      <StepHeader title="Connect your scale" subtitle="BrewCurve works with Bluetooth scales (BOOKOO Themis Mini, Timemore Dot, Decent Scale). Switch it on and tap below. No scale? The timer works on its own." />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <ScaleCard onClick={onOpen} />
-        <Card><Toggle label="Demo scale" detail="Simulated pours to try BrewLog without a scale" checked={st.isDemo} onChange={(v) => scale.setDemo(v)} /></Card>
+        <Card><Toggle label="Demo scale" detail="Simulated pours to try BrewCurve without a scale" checked={st.isDemo} onChange={(v) => scale.setDemo(v)} /></Card>
+        <Card><Toggle label="I have a refractometer" detail="Shows the TDS fields and the extraction of your brews" checked={showsRefractometer()}
+          onChange={(v) => settings.change((s) => ({ ...s, refractometer: v }))} /></Card>
         <div className="small muted">You can connect any time from the Brew tab. On iPhone, Bluetooth needs the free Bluefy browser.</div>
       </div>
     </>

@@ -39,7 +39,7 @@ extension MachineKind {
         }
     }
 
-    /// How BrewLog connects, for the setup assistant.
+    /// How BrewCurve connects, for the setup assistant.
     var connectionNote: String {
         switch self {
         case .none: return "Shots are timed with your scale"
@@ -51,7 +51,7 @@ extension MachineKind {
     }
 }
 
-/// What BrewLog can do with a kind of machine beyond reading its state.
+/// What BrewCurve can do with a kind of machine beyond reading its state.
 struct MachineCapabilities: OptionSet {
     let rawValue: Int
     /// Profiles stored on the machine: send a recipe as one, list and select them.
@@ -81,7 +81,7 @@ extension MachineKind {
 
 /// Connection to the espresso machine: live pressure, temperature and flow, and shot start/stop.
 ///
-/// GaggiMate is reached over its local WebSocket (`ws://gaggimate.local/ws`): BrewLog reads the telemetry, and on request
+/// GaggiMate is reached over its local WebSocket (`ws://gaggimate.local/ws`): BrewCurve reads the telemetry, and on request
 /// switches the mode, starts or stops a shot, nudges the temperature and saves a recipe as a profile.
 /// The demo machine simulates a shot for trying things without hardware.
 @Observable
@@ -122,8 +122,8 @@ final class MachineManager {
 
     var isConnected: Bool { state == .connected }
 
-    /// The machine measures the pressure itself (GaggiMate with its pressure sensor, the demo machine), so BrewLog
-    /// reads it from there and a separate pressure sensor isn't needed. That one is only for machines BrewLog
+    /// The machine measures the pressure itself (GaggiMate with its pressure sensor, the demo machine), so BrewCurve
+    /// reads it from there and a separate pressure sensor isn't needed. That one is only for machines BrewCurve
     /// can't connect to, or a GaggiMate without a pressure sensor.
     var readsPressure: Bool { kind != .none && kind != .laMarzocco && status.hasPressure != false }
 
@@ -203,14 +203,14 @@ final class MachineManager {
 
     // MARK: Control (GaggiMate)
 
-    /// BrewLog can start and stop shots on this machine.
+    /// BrewCurve can start and stop shots on this machine.
     var canControl: Bool { kind.capabilities.contains(.startStop) && isConnected }
 
-    /// BrewLog can switch this machine to steam after a shot: GaggiMate's steam mode heats the boiler for steaming.
+    /// BrewCurve can switch this machine to steam after a shot: GaggiMate's steam mode heats the boiler for steaming.
     /// Not the DE1 (its steam state opens the steam wand straight away) or La Marzocco (the cloud only does power).
     var canSwitchToSteam: Bool { isConnected && [.gaggimate, .demo].contains(kind) }
 
-    /// The machine keeps profiles that can be listed and selected from BrewLog.
+    /// The machine keeps profiles that can be listed and selected from BrewCurve.
     var canChooseProfile: Bool { kind.capabilities.contains(.profiles) && isConnected }
 
     func setMode(_ mode: MachineMode) {
@@ -251,7 +251,7 @@ final class MachineManager {
 
     // MARK: Flush
 
-    /// BrewLog can flush the group head (GaggiMate's flush: valve open, pump on for its flush time).
+    /// BrewCurve can flush the group head (GaggiMate's flush: valve open, pump on for its flush time).
     var canFlush: Bool { isConnected && [.gaggimate, .demo].contains(kind) }
 
     /// A flush (or another utility process) is running.
@@ -345,7 +345,7 @@ final class MachineManager {
         }
     }
 
-    /// Reads the profiles saved on the machine as espresso recipes. Profiles BrewLog sent itself are left out,
+    /// Reads the profiles saved on the machine as espresso recipes. Profiles BrewCurve sent itself are left out,
     /// they already are recipes here. `completion` gets nil if the machine didn't answer.
     func fetchProfiles(completion: @escaping ([Recipe]?) -> Void) {
         guard kind == .gaggimate else { completion(nil); return }
@@ -417,7 +417,7 @@ final class MachineManager {
         }
     }
 
-    /// Deletes a profile on the machine (and forgets which BrewLog recipe it was sent from).
+    /// Deletes a profile on the machine (and forgets which BrewCurve recipe it was sent from).
     func deleteProfile(_ id: String) {
         profiles.removeAll { $0.id == id }
         if let recipeID = recipeID(forProfile: id) {
@@ -438,7 +438,7 @@ final class MachineManager {
         }
     }
 
-    /// The BrewLog recipe a profile was sent from (`sendProfile` remembers the profile id per recipe).
+    /// The BrewCurve recipe a profile was sent from (`sendProfile` remembers the profile id per recipe).
     func recipeID(forProfile id: String) -> String? {
         let prefix = "machine.profile."
         return UserDefaults.standard.dictionaryRepresentation()

@@ -98,9 +98,9 @@ private fun StatusContent(context: Context, snapshot: WidgetSnapshot?) {
         Spacer(GlanceModifier.height(4.dp))
         val bean = snapshot?.bean
         if (bean == null) {
-            Text("BrewLog", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp, color = colors.onSurface))
+            Text("BrewCurve", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp, color = colors.onSurface))
             Text(
-                if (snapshot == null) "Open BrewLog once to see your beans here." else "No beans selected.",
+                if (snapshot == null) "Open BrewCurve once to see your beans here." else "No beans selected.",
                 style = TextStyle(fontSize = 12.sp, color = colors.onSurfaceVariant),
             )
         } else {
@@ -238,7 +238,7 @@ private fun StatsContent(context: Context, snapshot: WidgetSnapshot?) {
             Text(parts.joinToString(" · "), maxLines = 1, style = TextStyle(fontSize = 11.sp, color = colors.onSurfaceVariant))
         } else {
             Text(
-                if (snapshot == null) "Open BrewLog once to see your stats here." else "No brews logged yet.",
+                if (snapshot == null) "Open BrewCurve once to see your stats here." else "No brews logged yet.",
                 style = TextStyle(fontSize = 12.sp, color = colors.onSurfaceVariant),
             )
         }
@@ -328,7 +328,7 @@ private fun BeansLeftContent(context: Context, snapshot: WidgetSnapshot?) {
             }
         } else {
             Text(
-                if (snapshot == null) "Open BrewLog once to see your beans here." else "Pick beans on the Brew tab.",
+                if (snapshot == null) "Open BrewCurve once to see your beans here." else "Pick beans on the Brew tab.",
                 style = TextStyle(fontSize = 12.sp, color = colors.onSurfaceVariant),
             )
         }

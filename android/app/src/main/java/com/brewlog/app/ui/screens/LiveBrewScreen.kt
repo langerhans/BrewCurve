@@ -775,7 +775,7 @@ private fun PreparingCard(usesScale: Boolean, session: BrewSession) {
     val hint = when {
         !session.isEspresso -> if (usesScale) "Press Ready to tare. The timer starts by itself when you start pouring."
             else "No scale connected. Press Ready, then start the timer when you pour."
-        session.followsMachine -> "Press Ready to tare. BrewLog follows the machine: the timer starts and stops with the pump."
+        session.followsMachine -> "Press Ready to tare. BrewCurve follows the machine: the timer starts and stops with the pump."
         session.hasPressure -> "Press Ready to tare. The timer starts when the pressure sensor sees the pump."
         usesScale -> "Press Ready to tare, then start the shot. The timer starts with the first drops or when you tap Start."
         else -> "No scale connected. Press Ready, then tap Start when you start the shot."

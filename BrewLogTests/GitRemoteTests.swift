@@ -19,9 +19,9 @@ final class GitRemoteTests: XCTestCase {
         XCTAssertEqual(meta.value(forHTTPHeaderField: "Authorization"), "Bearer t0k")
         XCTAssertEqual(remote.rawRequest(token: "t")?.value(forHTTPHeaderField: "Accept"), "application/vnd.github.raw+json")
 
-        let write = remote.writeRequest(content: Data("{}".utf8), sha: "abc123", message: "BrewLog backup", token: "t")
+        let write = remote.writeRequest(content: Data("{}".utf8), sha: "abc123", message: "BrewCurve backup", token: "t")
         XCTAssertEqual(write?.httpMethod, "PUT")
-        XCTAssertEqual(try body(write), ["content": "e30=", "branch": "main", "message": "BrewLog backup", "sha": "abc123"])
+        XCTAssertEqual(try body(write), ["content": "e30=", "branch": "main", "message": "BrewCurve backup", "sha": "abc123"])
         XCTAssertNil(try body(remote.writeRequest(content: Data(), sha: nil, message: "m", token: "t"))["sha"])
 
         let enterprise = GitRemote(provider: .github, host: "git.corp.example", repository: "me/coffee")

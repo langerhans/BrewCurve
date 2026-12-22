@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">BrewLog</string>
+    <string name="app_name">BrewCurve</string>
     <string name="widget_status_title">Next brew</string>
     <string name="widget_status_description">Your beans with days off roast and what\'s left, and the grind and recipe for the next cup.</string>
     <string name="widget_quick_title">Quick start</string>

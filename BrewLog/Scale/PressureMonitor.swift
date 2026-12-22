@@ -3,7 +3,7 @@ import CoreBluetooth
 import Observation
 
 /// Connects to a BOOKOO Espresso Monitor (pressure sensor at the group head) or a demo sensor and publishes live
-/// pressure. Runs next to the scale connection: BrewLog then records weight and pressure for every shot.
+/// pressure. Runs next to the scale connection: BrewCurve then records weight and pressure for every shot.
 @Observable
 final class PressureMonitor: NSObject {
     static let shared = PressureMonitor()

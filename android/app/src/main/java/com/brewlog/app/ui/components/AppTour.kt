@@ -120,7 +120,7 @@ object AppTour {
                 "Temperature, pressure and mode, live from the machine. Connect it in the settings."))
         } else {
             add(TourStep("brew.scaleCard", "Connect the scale",
-                "Tap here to connect your Bluetooth scale. Without one, BrewLog runs as a timer."))
+                "Tap here to connect your Bluetooth scale. Without one, BrewCurve runs as a timer."))
         }
         add(TourStep("brew.recipe", "Pick a recipe",
             "Tap the recipe to see all recipes for your gear, choose one and come back.", tapToContinue = true))
@@ -128,8 +128,8 @@ object AppTour {
             if (espresso) "Set the dose; the yield follows the recipe's ratio."
             else "Set the coffee; the water and every pour scale with it."))
         add(TourStep("brew.start", if (espresso) "Start the shot" else "Start brewing",
-            if (espresso) "Tap Start and pull the shot. BrewLog weighs it and stops it at the yield."
-            else "Put the brewer on the scale and tap Start. BrewLog shows every pour, pings at the target and counts down to the next one."))
+            if (espresso) "Tap Start and pull the shot. BrewCurve weighs it and stops it at the yield."
+            else "Put the brewer on the scale and tap Start. BrewCurve shows every pour, pings at the target and counts down to the next one."))
         add(TourStep(null, "After every brew",
             "Rate how it tasted and get a tip for next time, like “grind 2 clicks finer”. Every brew lands in the Journal, your bags in Beans, your gear and backups in Gear."))
     }

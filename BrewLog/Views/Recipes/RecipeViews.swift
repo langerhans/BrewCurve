@@ -8,6 +8,7 @@ struct RecipeListView: View {
     @State private var newRecipe: Recipe?
     @State private var showImport = false
     @AppStorage(SettingsKey.recipeFilter) private var filterRaw = ""
+    @Namespace private var cards
 
     var body: some View {
         NavigationStack {
@@ -20,13 +21,20 @@ struct RecipeListView: View {
                 .listRowBackground(Color.clear)
                 ForEach(RecipeFilter.sections(custom: custom, presets: RecipeLibrary.presets,
                                               method: BrewMethod(rawValue: filterRaw)), id: \.title) { section in
-                    Section(section.title) {
+                    Section {
                         ForEach(section.recipes) { recipe in
-                            NavigationLink { RecipeDetailView(recipe: recipe) } label: { RecipeRow(recipe: recipe) }
+                            NavigationLink {
+                                RecipeDetailView(recipe: recipe).zoomTarget(recipe.id, in: cards)
+                            } label: {
+                                RecipeRow(recipe: recipe).zoomSource(recipe.id, in: cards)
+                            }
                         }
+                    } header: {
+                        RecipeSectionHeader(title: section.title, count: section.recipes.count)
                     }
                 }
             }
+            .animation(.spring(response: 0.4, dampingFraction: 0.8), value: filterRaw)
             .navigationTitle("Recipes")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -40,7 +48,7 @@ struct RecipeListView: View {
                         let custom = saved.compactMap(\.recipe)
                         if !custom.isEmpty {
                             ShareLink(item: RecipeExport(recipes: custom),
-                                      preview: SharePreview("My BrewLog recipes")) {
+                                      preview: SharePreview("My BrewCurve recipes")) {
                                 Label("Share my recipes", systemImage: "square.and.arrow.up")
                             }
                         }
@@ -60,24 +68,53 @@ struct RecipeRow: View {
     let recipe: Recipe
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                Text(recipe.name).font(.headline)
-                Spacer()
-                Text(recipe.ratioText).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        HStack(alignment: .top, spacing: 14) {
+            BrewerTile(method: recipe.method, size: 64)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(recipe.name).font(.headline).lineLimit(2)
+                if !recipe.author.isEmpty { Text(recipe.author).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                if !recipe.tasteNotes.isEmpty {
+                    Text(recipe.tasteNotes).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                }
+                HStack(spacing: 10) {
+                    fact(recipe.dose.grams, "circle.grid.3x3.fill")
+                    fact(recipe.water.grams, "drop.fill")
+                    fact("\(Int(recipe.temperature))°", "thermometer.medium")
+                    fact(recipe.targetTime.mmss, "timer")
+                }
+                .padding(.top, 3)
             }
-            Text(recipe.author).font(.caption).foregroundStyle(.secondary)
-            Text(recipe.tasteNotes).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-            HStack(spacing: 10) {
-                Label(recipe.dose.grams, systemImage: "circle.grid.3x3.fill")
-                Label(recipe.water.grams, systemImage: "drop.fill")
-                Label("\(Int(recipe.temperature))°", systemImage: "thermometer.medium")
-                Label(recipe.targetTime.mmss, systemImage: "timer")
-            }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func fact(_ text: String, _ symbol: String) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: symbol).foregroundStyle(Palette.tint(symbol))
+            Text(text).monospacedDigit()
+        }
+        .font(.caption.weight(.medium))
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+    }
+}
+
+/// "V60 · 6" with the brewer's color.
+private struct RecipeSectionHeader: View {
+    let title: String
+    let count: Int
+
+    var body: some View {
+        let method = BrewMethod.allCases.first { $0.displayName == title }
+        HStack(spacing: 6) {
+            Image(systemName: method?.symbol ?? "heart.fill").foregroundStyle(method?.tint ?? Palette.rose)
+            Text(title).foregroundStyle(Color.primary)
+            Spacer()
+            Text("\(count)").foregroundStyle(.secondary).monospacedDigit()
+        }
+        .font(.headline)
+        .textCase(nil)
     }
 }
 
@@ -94,7 +131,7 @@ struct RecipePickerView: View {
     @State private var appeared = false
     @Environment(MachineManager.self) private var machine
     @Environment(\.modelContext) private var context
-    /// Espresso with a GaggiMate: a BrewLog recipe was chosen, ask whether to send it to the machine.
+    /// Espresso with a GaggiMate: a BrewCurve recipe was chosen, ask whether to send it to the machine.
     @State private var deletingProfile: MachineProfileSummary?
     @State private var detailRecipe: Recipe?
 
@@ -150,7 +187,11 @@ struct RecipePickerView: View {
                 }
             }
             ForEach(RecipeFilter.sections(custom: custom, presets: presets, method: method), id: \.title) { section in
-                Section(section.title) { ForEach(section.recipes) { row($0) } }
+                Section {
+                    ForEach(section.recipes) { row($0) }
+                } header: {
+                    RecipeSectionHeader(title: section.title, count: section.recipes.count)
+                }
             }
         }
         .task { if showsMachineProfiles { machine.refreshProfiles() } }
@@ -164,7 +205,7 @@ struct RecipePickerView: View {
             }
             Button("Cancel", role: .cancel) { deletingProfile = nil }
         } message: {
-            Text("The profile is removed from the machine. Recipes in BrewLog stay.")
+            Text("The profile is removed from the machine. Recipes in BrewCurve stay.")
         }
         .navigationTitle("Choose recipe")
         .navigationBarTitleDisplayMode(.inline)
@@ -226,64 +267,21 @@ struct MethodFilterBar: View {
     let recipes: [Recipe]
     @Binding var selection: BrewMethod?
     var brewerMethod: BrewMethod? = nil
-    @Namespace private var highlight
 
     var body: some View {
-        HStack(spacing: 4) {
-            segment(title: "All", symbol: "square.grid.2x2", isSelected: selection == nil, isYours: false) {
-                selection = nil
-            }
-            .accessibilityIdentifier("recipes.filter.all")
-            ForEach(RecipeFilter.methods(in: recipes)) { method in
-                segment(title: method.displayName, symbol: method.symbol, isSelected: selection == method,
-                        isYours: method == brewerMethod) {
-                    selection = selection == method ? nil : method
-                }
-                .accessibilityIdentifier("recipes.filter.\(method.rawValue)")
-            }
+        SegmentBar(options: options, selection: selection, stacked: true) { picked in
+            // The chosen brewer again: back to all.
+            selection = picked == selection ? nil : picked
         }
-        .padding(4)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .padding(.horizontal, 16)
         .padding(.vertical, 6)
-        .animation(.snappy(duration: 0.25), value: selection)
     }
 
-    private func segment(title: String, symbol: String, isSelected: Bool, isYours: Bool,
-                         action: @escaping () -> Void) -> some View {
-        Button {
-            action()
-            Haptics.tap()
-        } label: {
-            VStack(spacing: 4) {
-                Image(systemName: symbol)
-                    .font(.body.weight(.semibold))
-                    .frame(height: 22)
-                    .overlay(alignment: .topTrailing) {
-                        if isYours {
-                            Circle().fill(Color.accentColor).frame(width: 7, height: 7).offset(x: 7, y: -2)
-                        }
-                    }
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-            .foregroundStyle(isSelected ? Color.accentColor : .secondary)
-            .background {
-                if isSelected {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color.accentColor.opacity(0.18))
-                        .matchedGeometryEffect(id: "selected", in: highlight)
-                }
-            }
-            .contentShape(Rectangle())
+    private var options: [SegmentOption<BrewMethod?>] {
+        let all = SegmentOption<BrewMethod?>(value: nil, title: "All", symbol: "square.grid.2x2", identifier: "recipes.filter.all")
+        return [all] + RecipeFilter.methods(in: recipes).map { method in
+            SegmentOption<BrewMethod?>(value: method, title: method.shortName, symbol: method.symbol, tint: method.tint,
+                                       marked: method == brewerMethod, identifier: "recipes.filter.\(method.rawValue)")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(isYours ? "\(title), your brewer" : title)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -311,22 +309,56 @@ struct RecipeDetailView: View {
 
     private var isCustom: Bool { recipe.isCustom == true }
 
+    /// The brewer filling up, on its color.
+    private var hero: some View {
+        HStack(spacing: 16) {
+            BrewerArt(method: recipe.method, level: 0.85, size: 124)
+            VStack(alignment: .leading, spacing: 8) {
+                MethodBadge(method: recipe.method)
+                if !recipe.author.isEmpty { Text(recipe.author).font(.subheadline.weight(.semibold)) }
+                if !recipe.summary.isEmpty { Text(recipe.summary).font(.subheadline).foregroundStyle(.secondary) }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(LinearGradient(colors: [recipe.method.tint.opacity(0.34), recipe.method.tint.opacity(0.08)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing))
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    /// One step on the line that runs from the first to the last.
+    private func stepRow(_ step: RecipeStep, isLast: Bool) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            IconTile(symbol: step.kind.symbol, tint: step.kind.tint, size: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(step.headline).font(.subheadline.weight(.semibold))
+                if let note = step.note { Text(note).font(.caption).foregroundStyle(.secondary) }
+            }
+            .padding(.top, step.note == nil ? 8 : 0)
+            Spacer(minLength: 8)
+            Text(step.time.mmss)
+                .font(.subheadline.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(step.kind.tint)
+                .padding(.top, 8)
+        }
+        .padding(.bottom, isLast ? 0 : 16)
+        .background(alignment: .topLeading) {
+            if !isLast {
+                Capsule().fill(step.kind.tint.opacity(0.3)).frame(width: 3).padding(.top, 36).padding(.leading, 15.5)
+            }
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Card {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            MethodBadge(method: recipe.method)
-                            Spacer()
-                            Text(recipe.author).font(.caption).foregroundStyle(.secondary)
-                        }
-                        if !recipe.summary.isEmpty { Text(recipe.summary).font(.subheadline) }
-                    }
-                }
+                hero
 
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: "How it should taste")
+                    SectionHeader(title: "How it should taste", symbol: "heart.fill")
                     Card {
                         VStack(alignment: .leading, spacing: 14) {
                             if !recipe.tasteNotes.isEmpty { Text(recipe.tasteNotes).font(.subheadline) }
@@ -336,20 +368,20 @@ struct RecipeDetailView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: "Parameters")
+                    SectionHeader(title: "Parameters", symbol: "scalemass.fill")
                     Card {
                         VStack(spacing: 12) {
                             HStack {
-                                StatView(value: recipe.dose.grams, label: "Coffee")
-                                StatView(value: recipe.water.grams, label: "Water")
+                                StatView(value: recipe.dose.grams, label: "Coffee", symbol: "circle.grid.3x3.fill")
+                                StatView(value: recipe.water.grams, label: "Water", symbol: "drop.fill")
                                 StatView(value: recipe.ratioText, label: "Ratio")
                             }
                             HStack {
-                                StatView(value: "\(Int(recipe.temperature)) °C", label: "Temp")
+                                StatView(value: "\(Int(recipe.temperature)) °C", label: "Temp", symbol: "thermometer.medium")
                                 if let milk = recipe.milk, milk > 0 {
                                     StatView(value: milk.grams, label: "Milk")
                                 }
-                                StatView(value: recipe.targetTime.mmss, label: "Total time")
+                                StatView(value: recipe.targetTime.mmss, label: "Total time", symbol: "timer")
                                 StatView(value: "\(Int(recipe.flowMin))–\(Int(recipe.flowMax))", label: "Pour g/s")
                             }
                             Divider()
@@ -361,21 +393,11 @@ struct RecipeDetailView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: "Steps")
+                    SectionHeader(title: "Steps", symbol: "list.number")
                     Card {
-                        VStack(alignment: .leading, spacing: 14) {
-                            ForEach(Array(recipe.steps.enumerated()), id: \.offset) { _, step in
-                                HStack(alignment: .top, spacing: 12) {
-                                    Text(step.time.mmss)
-                                        .font(.subheadline.weight(.bold))
-                                        .monospacedDigit()
-                                        .frame(width: 44, alignment: .leading)
-                                    Image(systemName: step.kind.symbol).foregroundStyle(Color.accentColor).frame(width: 20)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(step.headline).font(.subheadline.weight(.semibold))
-                                        if let note = step.note { Text(note).font(.caption).foregroundStyle(.secondary) }
-                                    }
-                                }
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(Array(recipe.steps.enumerated()), id: \.offset) { index, step in
+                                stepRow(step, isLast: index == recipe.steps.count - 1)
                             }
                         }
                     }
@@ -383,7 +405,7 @@ struct RecipeDetailView: View {
 
                 if !recipe.tips.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        SectionHeader(title: "Tips")
+                        SectionHeader(title: "Tips", symbol: "lightbulb.fill")
                         Card {
                             VStack(alignment: .leading, spacing: 10) {
                                 ForEach(recipe.tips, id: \.self) { tip in
@@ -414,7 +436,7 @@ struct RecipeDetailView: View {
                         .background(Color.accentColor.gradient, in: RoundedRectangle(cornerRadius: 18))
                         .foregroundStyle(.white)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle())
             }
             .padding()
         }
@@ -514,7 +536,7 @@ struct RecipeEditorView: View {
             } header: {
                 Text("Steps")
             } footer: {
-                Text("Pour targets are cumulative scale weights. BrewLog pings a little before each target and chimes when each step starts.")
+                Text("Pour targets are cumulative scale weights. BrewCurve pings a little before each target and chimes when each step starts.")
             }
             Section("How it should taste") {
                 TextField("Taste description", text: $draft.tasteNotes, axis: .vertical).lineLimit(2...5)

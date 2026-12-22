@@ -149,7 +149,7 @@ struct Recipe: Codable, Hashable, Identifiable {
     /// Espresso: peak brew pressure in bar the recipe is designed for (e.g. 9, or 6 for turbo shots).
     var pressure: Double?
     /// Espresso: milk in grams for a milk drink (cappuccino, flat white …); nil = espresso only.
-    /// After the shot BrewLog switches the machine to steam and weighs the milk.
+    /// After the shot BrewCurve switches the machine to steam and weighs the milk.
     var milk: Double?
     /// Espresso: an exact pressure curve for machines with pressure control (GaggiMate). Nil = built from
     /// `pressure` and the pre-infusion step.

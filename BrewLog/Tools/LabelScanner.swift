@@ -33,7 +33,7 @@ enum BeanPhoto {
     static let maxPixels: CGFloat = 1024
     static let quality: CGFloat = 0.8
 
-    static func jpeg(from image: UIImage) -> Data? {
+    static func jpeg(from image: UIImage, maxPixels: CGFloat = BeanPhoto.maxPixels) -> Data? {
         let size = image.size
         let scale = min(1, maxPixels / max(size.width, size.height, 1))
         let target = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())

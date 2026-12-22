@@ -1,9 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#B86D3C"/>
-  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M206 150c-12-18 12-30 0-48M256 150c-12-18 12-30 0-48M306 150c-12-18 12-30 0-48" stroke-width="16"/>
-    <path d="M330 222h22a38 38 0 0 1 0 76h-26" stroke-width="22"/>
-  </g>
-  <path d="M152 192h184v74c0 51-41 92-92 92s-92-41-92-92z" fill="#fff"/>
-  <path d="M120 386h272c0 15-12 27-27 27H147c-15 0-27-12-27-27z" fill="#fff"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A866FF"/><stop offset="1" stop-color="#4A1FB8"/></linearGradient>
+<linearGradient id="co" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC46B"/><stop offset="1" stop-color="#FF7A3D"/></linearGradient></defs><rect width="1024" height="1024" rx="224" fill="url(#bg)"/><g transform="translate(512 512) scale(1.06) translate(-512 -536)"><clipPath id="c"><path d="M400 300 C400 400 236 470 236 640 C236 760 316 820 420 820 H604 C708 820 788 760 788 640 C788 470 624 400 624 300 Z"/></clipPath>
+<path d="M400 300 C400 400 236 470 236 640 C236 760 316 820 420 820 H604 C708 820 788 760 788 640 C788 470 624 400 624 300 Z" fill="#fff" fill-opacity=".2"/>
+<g clip-path="url(#c)"><path d="M200 730 C360 730 400 700 480 610 S620 500 840 490 V840 H200Z" fill="url(#co)"/></g>
+<path d="M236 727 C370 727 400 700 480 610 S620 500 752 492" clip-path="url(#c)" fill="none" stroke="#FFE3C4" stroke-width="22"/>
+<path d="M400 300 C400 400 236 470 236 640 C236 760 316 820 420 820 H604 C708 820 788 760 788 640 C788 470 624 400 624 300 Z" fill="none" stroke="#fff" stroke-width="40" stroke-linejoin="round"/><path d="M352 268H672" stroke="#fff" stroke-width="52" stroke-linecap="round"/></g></svg>

@@ -139,6 +139,11 @@ class AppContainer(context: Context) {
             brewMode = "espresso"
         }
         pressure.setEnabled(settings.current.espressoPressureEnabled)
+        // Whoever logged a TDS reading before that setting existed keeps the fields.
+        if (settings.current.refractometer == null) {
+            val used = repository.data.value.brews.any { it.tds != null }
+            settings.update { it.copy(refractometer = used) }
+        }
         machine.start()
         scope.launch {
             repository.data.collect {

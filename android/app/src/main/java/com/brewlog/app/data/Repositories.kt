@@ -70,6 +70,7 @@ class SettingsRepository(private val prefs: SharedPreferences) {
             .putString("steamAfterShot", next.steamAfterShot.raw)
             .putString("pressureFocus", next.pressureFocus.raw)
             .putBoolean("landscapeChart", next.landscapeChart)
+            .apply { next.refractometer?.let { putBoolean("refractometer", it) } }
             .apply()
     }
 
@@ -111,6 +112,7 @@ class SettingsRepository(private val prefs: SharedPreferences) {
             pressureFocus = com.brewlog.app.analysis.PressureFocusMode.entries.firstOrNull { it.raw == prefs.getString("pressureFocus", null) }
                 ?: d.pressureFocus,
             landscapeChart = prefs.getBoolean("landscapeChart", d.landscapeChart),
+            refractometer = if (prefs.contains("refractometer")) prefs.getBoolean("refractometer", false) else null,
         )
     }
 }

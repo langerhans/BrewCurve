@@ -2,7 +2,7 @@ import { blankRecipe } from '../domain/library'
 import type { MachineProfileSummary } from '../domain/models'
 import type { Recipe, RecipeStep } from '../domain/recipe'
 import { LIMITS, validatedRecipe } from '../domain/validation'
-import { PROFILE_LABEL_PREFIX } from './gaggimate'
+import { PROFILE_LABEL_PREFIXES } from './gaggimate'
 
 export type { MachineProfileSummary }
 
@@ -119,7 +119,7 @@ function isProfile(v: unknown): v is Obj {
   if (!isObj(v)) return false
   if (!Array.isArray(v.phases)) return false
   if (typeof v.label !== 'string') return false
-  // BrewLog recipes have "steps", GaggiMate profiles have "label" and "phases".
+  // BrewCurve recipes have "steps", GaggiMate profiles have "label" and "phases".
   return v.steps === undefined
 }
 
@@ -169,8 +169,9 @@ export const GaggiMateProfileImport = {
       if (!id) continue
       let label = str(profile.label).slice(0, LIMITS.maxNameLength).trim()
       if (!label) continue
-      const isBrewLogs = label.startsWith(PROFILE_LABEL_PREFIX)
-      if (isBrewLogs) label = label.slice(PROFILE_LABEL_PREFIX.length)
+      const prefix = PROFILE_LABEL_PREFIXES.find((p) => label.startsWith(p))
+      const isBrewLogs = prefix != null
+      if (prefix) label = label.slice(prefix.length)
       all.push({
         id,
         label,
@@ -193,7 +194,8 @@ export const GaggiMateProfileImport = {
     if (!Array.isArray(profile.phases) || profile.phases.length === 0) return null
     let label = str(profile.label).trim()
     if (!label) return null
-    if (label.startsWith(PROFILE_LABEL_PREFIX)) label = label.slice(PROFILE_LABEL_PREFIX.length)
+    const prefix = PROFILE_LABEL_PREFIXES.find((p) => label.startsWith(p))
+    if (prefix) label = label.slice(prefix.length)
 
     const phases = profile.phases
       .slice(0, LIMITS.maxSteps)

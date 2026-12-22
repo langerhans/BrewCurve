@@ -924,7 +924,7 @@
   {
     "id": "orea-v4-big-bloom",
     "name": "Orea V4 Big Bloom",
-    "author": "BrewLog Barista",
+    "author": "BrewCurve Barista",
     "method": "kalita",
     "summary": "Demonstrating a 4× bloom on flat-bottom Orea V4 with open bottom plug for high extraction and clarity.",
     "tasteNotes": "Very clean, bright berry acidity, transparent floral notes.",
@@ -968,7 +968,7 @@
   {
     "id": "origami-wave-flow",
     "name": "Origami Wave Pulse",
-    "author": "BrewLog Barista",
+    "author": "BrewCurve Barista",
     "method": "universal",
     "summary": "Using Kalita Wave 185 papers inside the Origami dripper for enhanced sweetness and velvety body.",
     "tasteNotes": "Honey sweetness, stone fruit, mellow orange acidity and velvety body.",
@@ -1018,7 +1018,7 @@
   {
     "id": "switch-blooming-immersion",
     "name": "Switch Blooming Immersion",
-    "author": "BrewLog Barista",
+    "author": "BrewCurve Barista",
     "method": "switch",
     "summary": "Switch recipe combining an open-valve bloom for vibrant acidity with a closed full immersion steep for body.",
     "tasteNotes": "Rich cocoa, plum sweetness and round syrupy mouthfeel.",
@@ -1252,6 +1252,6 @@
       { "name": "Ramp to 9 bar", "seconds": 5, "pressure": 9, "ramp": 3 },
       { "name": "Decline to 6 bar", "seconds": 40, "pressure": 6, "ramp": 20 }
     ],
-    "tips": ["Needs pressure control. On a GaggiMate, BrewLog sends the whole pressure curve when you pick the recipe.", "First drops before 15 s: grind finer. After 20 s: grind coarser."]
+    "tips": ["Needs pressure control. On a GaggiMate, BrewCurve sends the whole pressure curve when you pick the recipe.", "First drops before 15 s: grind finer. After 20 s: grind coarser."]
   }
 ]

@@ -2,6 +2,14 @@
 
 package com.brewlog.app.ui.screens
 
+import com.brewlog.app.ui.components.BeanPicture
+import com.brewlog.app.ui.components.RemainingBar
+import com.brewlog.app.ui.components.Palette
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -43,7 +51,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -93,6 +100,12 @@ fun BeanListScreen(nav: NavHostController) {
     // Tiles (two columns, more beans at once) or the list with swipe actions; remembered on this device.
     val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
     var asTiles by remember { mutableStateOf(prefs.getBoolean("beansAsTiles", true)) }
+    // Finished beans can be folded away; remembered too.
+    var folded by remember { mutableStateOf(prefs.getBoolean("finishedFolded", false)) }
+    val fold = {
+        folded = !folded
+        prefs.edit().putBoolean("finishedFolded", folded).apply()
+    }
     BrewScreen(
         title = "Beans",
         actions = {
@@ -139,12 +152,13 @@ fun BeanListScreen(nav: NavHostController) {
             CardList(padding) {
                 if (asTiles) {
                     listOf("On the shelf" to active, "Finished" to archived).filter { it.second.isNotEmpty() }.forEach { (title, list) ->
-                        item(key = "h-$title") { SectionHeader(title) }
+                        item(key = "h-$title") { ShelfHeader(title, list.size, folded.takeIf { title == "Finished" }, fold) }
+                        if (title == "Finished" && folded) return@forEach
                         items(list.chunked(2), key = { row -> "t-" + row.first().id }) { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.animateItem(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 row.forEach { bean ->
                                     BeanTile(bean, data.brews.filter { it.beanId == bean.id }.map { it.score }, Modifier.weight(1f),
-                                        onClick = { nav.navigate(Routes.bean(bean.id)) },
+                                        onClick = { nav.navigate(Routes.beanPage(bean.id)) },
                                         onToggleFinished = { if (bean.isArchived) restore(bean) else finish(bean) })
                                 }
                                 if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -154,18 +168,18 @@ fun BeanListScreen(nav: NavHostController) {
                     return@CardList
                 }
                 if (active.isNotEmpty()) {
-                    item { SectionHeader("On the shelf") }
+                    item { ShelfHeader("On the shelf", active.size, null, fold) }
                     items(active, key = { it.id }) { bean ->
                         SwipeRight("Finished", Icons.Filled.CheckCircleOutline, com.brewlog.app.ui.theme.GoodGreen, onSwipe = { finish(bean) }) {
-                            BeanRow(bean, data.brews.filter { it.beanId == bean.id }.map { it.score }) { nav.navigate(Routes.bean(bean.id)) }
+                            BeanRow(bean, data.brews.filter { it.beanId == bean.id }.map { it.score }) { nav.navigate(Routes.beanPage(bean.id)) }
                         }
                     }
                 }
                 if (archived.isNotEmpty()) {
-                    item { SectionHeader("Finished") }
-                    items(archived, key = { it.id }) { bean ->
+                    item { ShelfHeader("Finished", archived.size, folded, fold) }
+                    if (!folded) items(archived, key = { it.id }) { bean ->
                         SwipeRight("Restore", Icons.AutoMirrored.Filled.Undo, MaterialTheme.colorScheme.primary, onSwipe = { restore(bean) }) {
-                            BeanRow(bean, data.brews.filter { it.beanId == bean.id }.map { it.score }) { nav.navigate(Routes.bean(bean.id)) }
+                            BeanRow(bean, data.brews.filter { it.beanId == bean.id }.map { it.score }) { nav.navigate(Routes.beanPage(bean.id)) }
                         }
                     }
                 }
@@ -191,6 +205,22 @@ fun BeanListScreen(nav: NavHostController) {
                 }
             }
         }
+    }
+}
+
+/** "Finished 12 ⌄": the section with its count; [folded] (null = can't be folded) turns the arrow, a tap folds it. */
+@Composable
+private fun ShelfHeader(title: String, count: Int, folded: Boolean?, onFold: () -> Unit) {
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (folded == true) -90f else 0f, label = "fold")
+    Row(
+        if (folded == null) Modifier else Modifier.clip(RoundedCornerShape(12.dp))
+            .clickable(onClickLabel = if (folded) "Show finished beans" else "Hide finished beans", onClick = onFold).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f)) {
+            SectionHeader(title, "$count", if (folded == null) Icons.Filled.Eco else Icons.Filled.CheckCircleOutline, if (folded == null) null else Palette.slate)
+        }
+        if (folded != null) Icon(Icons.Filled.ExpandMore, null, Modifier.rotate(turn), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -221,7 +251,7 @@ private fun SwipeRight(label: String, icon: androidx.compose.ui.graphics.vector.
 
 /** A finished bean: the average rating of its rated brews instead of age and what's left. */
 @Composable
-private fun BeanRatingLine(ratings: List<Double>) {
+internal fun BeanRatingLine(ratings: List<Double>) {
     val rated = ratings.filter { it > 0 }
     val count = ratings.size
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -245,42 +275,39 @@ private fun BeanRatingLine(ratings: List<Double>) {
 private fun BeanTile(bean: Bean, ratings: List<Double>, modifier: Modifier, onClick: () -> Unit, onToggleFinished: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box(modifier) {
-        androidx.compose.material3.Surface(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface)
                 .combinedClickable(onClick = onClick, onLongClick = { menu = true }),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
         ) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.Top) {
-                    com.brewlog.app.ui.components.BeanThumbnail(bean.id, bean.roastLevel, size = 44.dp)
-                    Spacer(Modifier.weight(1f))
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(bean.roastLevel.displayName, style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        BeanVerdictIcons(bean)
-                    }
+            Box {
+                BeanPicture(bean.id, bean.roastLevel, bean.process, Modifier.fillMaxWidth().height(128.dp).alpha(if (bean.isArchived) 0.7f else 1f))
+                if (bean.verdict == com.brewlog.app.domain.BeanVerdict.STANDOUT ||
+                    (bean.buyAgain != null && bean.buyAgain != com.brewlog.app.domain.BuyAgain.MAYBE)) {
+                    Box(Modifier.align(Alignment.TopEnd).padding(8.dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)).padding(horizontal = 8.dp, vertical = 5.dp)) { BeanVerdictIcons(bean) }
                 }
-                Text(bean.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, minLines = 2)
+                val days = bean.daysOffRoast()
+                if (!bean.isArchived && days != null) {
+                    Text("$days d", Modifier.align(Alignment.BottomStart).padding(8.dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)).padding(horizontal = 8.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                        color = if (days < 4 || days > 45) WarnOrange else MaterialTheme.colorScheme.onSurface)
+                }
+            }
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(bean.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text(bean.roaster.ifEmpty { bean.origin }, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 if (bean.isArchived) {
                     BeanRatingLine(ratings)
                 } else {
-                    val days = bean.daysOffRoast()
                     Row {
-                        days?.let {
-                            Text("$it d", style = MaterialTheme.typography.labelSmall,
-                                color = if (it < 4 || it > 45) WarnOrange else MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Text(bean.remaining.grams() + " left", style = MaterialTheme.typography.labelSmall,
+                        Text(bean.remaining.grams() + " left", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        Text(bean.roastLevel.displayName, style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
-                    LinearProgressIndicator(
-                        progress = { if (bean.bagWeight > 0) (bean.remaining / bean.bagWeight).coerceIn(0.0, 1.0).toFloat() else 0f },
-                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                    )
+                    RemainingBar(bean.remaining, bean.bagWeight)
                 }
             }
         }
@@ -299,7 +326,7 @@ private fun BeanRow(bean: Bean, ratings: List<Double>, onClick: () -> Unit) {
     val brewCount = ratings.size
     BrewCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            com.brewlog.app.ui.components.BeanThumbnail(bean.id, bean.roastLevel, size = 40.dp, zoomable = true)
+            com.brewlog.app.ui.components.BeanThumbnail(bean.id, bean.roastLevel, size = 64.dp, zoomable = true)
             Spacer(Modifier.width(12.dp))
             Text(bean.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             BeanVerdictIcons(bean)
@@ -316,7 +343,7 @@ private fun BeanRow(bean: Bean, ratings: List<Double>, onClick: () -> Unit) {
         )
         if (bean.bagWeight > 0 && !bean.isArchived) {
             Spacer(Modifier.height(6.dp))
-            LinearProgressIndicator(progress = { (bean.remaining / bean.bagWeight).coerceIn(0.0, 1.0).toFloat() }, modifier = Modifier.fillMaxWidth())
+            RemainingBar(bean.remaining, bean.bagWeight)
         }
     }
 }
@@ -528,7 +555,7 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
 }
 
 /**
- * Photo of the bag and label scan: system camera app or photo picker, so BrewLog needs no camera or storage
+ * Photo of the bag and label scan: system camera app or photo picker, so BrewCurve needs no camera or storage
  * permission. The label text is read with Tesseract on the phone, nothing is uploaded.
  */
 @Composable

@@ -30,7 +30,7 @@ object BookooPressureProtocol {
 
     val PLAUSIBLE_PRESSURE_BAR = 0.0..20.0
 
-    /** The only commands BrewLog ever writes to the sensor. */
+    /** The only commands BrewCurve ever writes to the sensor. */
     enum class Command(private val bytes: ByteArray) {
         START_MONITOR(byteArrayOf(0x02, 0x0C, 0x01, 0x00, 0x00, 0x00, 0x0F)),
         STOP_MONITOR(byteArrayOf(0x02, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x0E));

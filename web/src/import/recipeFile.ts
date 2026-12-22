@@ -24,7 +24,7 @@ export function encodeRecipes(recipes: Recipe[]): string {
 }
 
 export function recipeFileName(recipes: Recipe[]): string {
-  const base = recipes.length === 1 ? recipes[0].name : 'BrewLog recipes'
+  const base = recipes.length === 1 ? recipes[0].name : 'BrewCurve recipes'
   const cleaned = base.replace(/[^\p{L}\p{N} _-]/gu, '').trim()
   return `${cleaned || 'Recipe'}.json`
 }

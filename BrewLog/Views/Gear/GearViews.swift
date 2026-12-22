@@ -13,14 +13,14 @@ struct GearListView: View {
             List {
                 Section {
                     Button { router.present(.onboarding) } label: {
-                        Label("Setup assistant", systemImage: "wand.and.stars")
+                        TileLabel(title: "Setup assistant", symbol: "wand.and.stars")
                     }
                     .accessibilityIdentifier("gear.setupAssistant")
                     Button { router.startTour() } label: {
-                        Label("Tour of the Brew tab", systemImage: "hand.point.up.left.fill")
+                        TileLabel(title: "Tour of the Brew tab", symbol: "hand.point.up.left.fill")
                     }
                     .accessibilityIdentifier("gear.tour")
-                    NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape") }
+                    NavigationLink { SettingsView() } label: { TileLabel(title: "Settings", symbol: "gearshape") }
                 }
                 ToolsSection()
                 ForEach(GearGroup.all) { group in
@@ -41,7 +41,7 @@ struct GearListView: View {
                     Button { showPresets = true } label: { Label("Add from presets", systemImage: "square.grid.2x2") }
                     Button { showCustom = true } label: { Label("Add custom gear", systemImage: "plus") }
                 } footer: {
-                    Text("Your grinder's scale (clicks, numbers, dial) lets BrewLog suggest exact grind changes. Filter flow speed and roast suitability are used in the analysis.")
+                    Text("Your grinder's scale (clicks, numbers, dial) lets BrewCurve suggest exact grind changes. Filter flow speed and roast suitability are used in the analysis.")
                 }
             }
             .navigationTitle("Gear")
@@ -78,9 +78,12 @@ private struct EquipmentRow: View {
     let item: Equipment
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: item.isEspressoMachine ? "cup.and.heat.waves.fill" : item.type.symbol)
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 28)
+            // Brewers as their drawing, the rest with its icon.
+            if let method = item.method, item.type == .brewer {
+                BrewerTile(method: method, size: 44)
+            } else {
+                IconTile(symbol: item.type.symbol, size: 38)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
                 if !item.subtitle.isEmpty {
@@ -185,7 +188,7 @@ struct EquipmentEditorView: View {
             switch type {
             case .brewer:
                 if item?.isEspressoMachine == true {
-                    // An espresso machine has no pour-over method to pick; what matters is how BrewLog reaches it.
+                    // An espresso machine has no pour-over method to pick; what matters is how BrewCurve reaches it.
                     EspressoMachineConnectionSection(machineName: name)
                 } else {
                     Section("Brewer") {
@@ -220,7 +223,7 @@ struct EquipmentEditorView: View {
                 } header: {
                     Text("Grind scale")
                 } footer: {
-                    Text("Example: with a typical adjustment of 2, BrewLog suggests going from 24 to 22 clicks when your brew tastes sour and ran fast.")
+                    Text("Example: with a typical adjustment of 2, BrewCurve suggests going from 24 to 22 clicks when your brew tastes sour and ran fast.")
                 }
                 Section {
                     optionalRow("Filter starting point", value: $spec.defaultGrind)
@@ -228,7 +231,7 @@ struct EquipmentEditorView: View {
                 } header: {
                     Text("Calibration")
                 } footer: {
-                    Text("Your setting for a medium-fine pour-over and how far one smallest step moves the burrs (from the manufacturer). With both, BrewLog translates recipe grind sizes and other grinders' settings to this grinder.")
+                    Text("Your setting for a medium-fine pour-over and how far one smallest step moves the burrs (from the manufacturer). With both, BrewCurve translates recipe grind sizes and other grinders' settings to this grinder.")
                 }
             case .water:
                 Section {
@@ -366,7 +369,7 @@ struct MachineProfileImportRow: View {
                 return
             }
             guard !recipes.isEmpty else {
-                message = "No brew profiles on the machine besides the ones BrewLog sent."
+                message = "No brew profiles on the machine besides the ones BrewCurve sent."
                 return
             }
             do {
@@ -379,7 +382,7 @@ struct MachineProfileImportRow: View {
     }
 }
 
-/// Gear editor of an espresso machine: how BrewLog connects to it (the same setting as Settings → Espresso machine).
+/// Gear editor of an espresso machine: how BrewCurve connects to it (the same setting as Settings → Espresso machine).
 private struct EspressoMachineConnectionSection: View {
     let machineName: String
     @Environment(MachineManager.self) private var machine
@@ -408,7 +411,7 @@ private struct EspressoMachineConnectionSection: View {
         } header: {
             Text("Espresso machine")
         } footer: {
-            Text("BrewLog connects one machine at a time. GaggiMate's address, the DE1 pairing and the La Marzocco account are under Machine settings.")
+            Text("BrewCurve connects one machine at a time. GaggiMate's address, the DE1 pairing and the La Marzocco account are under Machine settings.")
         }
     }
 

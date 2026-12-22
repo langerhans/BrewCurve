@@ -24,9 +24,9 @@ class GitRemoteTest {
         assertEquals("Bearer t0k", meta.headers["Authorization"])
         assertEquals("application/vnd.github.raw+json", remote.rawRequest("t")!!.headers["Accept"])
 
-        val write = remote.writeRequest("{}".toByteArray(), "abc123", "BrewLog backup", "t")
+        val write = remote.writeRequest("{}".toByteArray(), "abc123", "BrewCurve backup", "t")
         assertEquals("PUT", write!!.method)
-        assertEquals(mapOf("content" to "e30=", "branch" to "main", "message" to "BrewLog backup", "sha" to "abc123"), body(write))
+        assertEquals(mapOf("content" to "e30=", "branch" to "main", "message" to "BrewCurve backup", "sha" to "abc123"), body(write))
         assertTrue("sha" !in body(remote.writeRequest(ByteArray(0), null, "m", "t")))
 
         val enterprise = GitRemote(Provider.GITHUB, host = "git.corp.example", repository = "me/coffee")

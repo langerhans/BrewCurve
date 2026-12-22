@@ -5,12 +5,15 @@ import Charts
 struct WeeklyBrewsChart: View {
     let weeks: [BrewStats.Week]
     @State private var selected: Date?
+    /// The bars grow once when the chart shows.
+    @State private var grown = false
 
     var body: some View {
         Chart(weeks, id: \.start) { week in
-            BarMark(x: .value("Week", week.start, unit: .weekOfYear), y: .value("Brews", week.brews), width: .ratio(0.6))
-                .foregroundStyle(Color.accentColor.opacity(selectedWeek == nil || selectedWeek?.start == week.start ? 1 : 0.35))
-                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
+            BarMark(x: .value("Week", week.start, unit: .weekOfYear), y: .value("Brews", grown ? week.brews : 0), width: .ratio(0.6))
+                .foregroundStyle(LinearGradient(colors: [Palette.sky, Palette.lagoon], startPoint: .top, endPoint: .bottom))
+                .opacity(selectedWeek == nil || selectedWeek?.start == week.start ? 1 : 0.35)
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 6, topTrailingRadius: 6))
             if let week = selectedWeek {
                 RuleMark(x: .value("Week", week.start, unit: .weekOfYear))
                     .foregroundStyle(.clear)
@@ -23,7 +26,9 @@ struct WeeklyBrewsChart: View {
         .chartXSelection(value: $selected)
         .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine().foregroundStyle(.quaternary); AxisValueLabel() } }
         .chartXAxis { AxisMarks(values: .stride(by: .weekOfYear, count: 3)) { _ in AxisValueLabel(format: .dateTime.day().month()) } }
+        .chartYScale(domain: 0...max(weeks.map(\.brews).max() ?? 1, 1))
         .frame(height: 140)
+        .onAppear { withAnimation(.spring(response: 0.7, dampingFraction: 0.7).delay(0.15)) { grown = true } }
         .accessibilityLabel("Brews per week")
     }
 
@@ -57,7 +62,7 @@ struct RatingTrendChart: View {
                     PointMark(x: .value("Week", week.start, unit: .weekOfYear), y: .value("Rating", week.averageRating ?? 0))
                         .symbolSize(40)
                 }
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Palette.honey)
                 if let week = selectedWeek, let rating = week.averageRating {
                     RuleMark(x: .value("Week", week.start, unit: .weekOfYear))
                         .foregroundStyle(.secondary.opacity(0.4))

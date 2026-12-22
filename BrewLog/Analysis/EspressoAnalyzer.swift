@@ -301,7 +301,7 @@ enum EspressoAnalyzer {
             suggestions.removeAll()
             let grindText = input.grinder.flatMap { g in g.currentValue.map { " at \(g.spec.format($0))" } } ?? ""
             add("repeat", "Repeat it",
-                "This shot is saved as your reference\(grindText). BrewLog will suggest the same settings next time you use this bean.",
+                "This shot is saved as your reference\(grindText). BrewCurve will suggest the same settings next time you use this bean.",
                 priority: 100, symbol: "checkmark.seal.fill")
         }
 
@@ -313,11 +313,11 @@ enum EspressoAnalyzer {
         let headline: String
         if feedback.isEmpty {
             switch lean {
-            case .balanced: headline = "The shot went to plan. Now taste it and tell BrewLog how it was."
+            case .balanced: headline = "The shot went to plan. Now taste it and tell BrewCurve how it was."
             case .under: headline = "The shot ran fast: watch for sourness."
             case .over: headline = "The shot ran slow: watch for bitterness."
-            case .uneven: headline = "The data hints at channeling. Taste it and tell BrewLog how it was."
-            case .unknown: headline = "Taste it and tell BrewLog how it was to get tailored tips."
+            case .uneven: headline = "The data hints at channeling. Taste it and tell BrewCurve how it was."
+            case .unknown: headline = "Taste it and tell BrewCurve how it was to get tailored tips."
             }
         } else if feedback.contains(.perfect) {
             headline = "Nailed it. These settings are your reference for this coffee."

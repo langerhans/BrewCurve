@@ -1,34 +1,41 @@
-import { Leaf, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, CircleCheck, Leaf, Plus, Star, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { goBack, navigate, repository, setup } from '../app'
+import { goBack, navigate, repository, settings, setup } from '../app'
 import { useStore } from '../data/store'
-import { formatDate, grams, mmss } from '../domain/format'
+import { fmt1, formatDate, grams, mmss } from '../domain/format'
 import {
   PROCESS_METHODS, PROCESS_NAMES, ROAST_LEVELS, ROAST_NAMES, type Bean, brewScore, daysOffRoast, grindDisplay, newBean,
 } from '../domain/models'
 import { LIMITS, clamped, sanitized } from '../domain/validation'
 import { BeanVerdictChips, BeanVerdictIcons, Card, Chip, EmptyState, Field, NumberInput, SectionHeader, Stars, TextInput, Toggle, TopBar } from '../ui/components'
+import { BeanBagArt, RemainingBar } from '../ui/art'
 
 export function BeanList() {
   const data = useStore(repository.data)
   const beans = [...data.beans].sort((a, b) => b.createdAt - a.createdAt)
   const active = beans.filter((b) => !b.isArchived)
   const archived = beans.filter((b) => b.isArchived)
-  const row = (bean: Bean) => {
+  const folded = useStore(settings).finishedFolded
+  const tile = (bean: Bean) => {
     const days = daysOffRoast(bean)
+    const rated = data.brews.filter((b) => b.beanId === bean.id && b.rating > 0).map(brewScore)
+    const average = rated.length ? rated.reduce((sum, r) => sum + r, 0) / rated.length : null
     return (
-      <Card key={bean.id} onClick={() => navigate(`/bean/${bean.id}`)}>
-        <div className="row"><span className="title">{bean.name}</span><BeanVerdictIcons bean={bean} /><span className="grow" /><span className="small muted">{ROAST_NAMES[bean.roastLevel]}</span></div>
-        {(bean.roaster || bean.origin) && <div className="muted small" style={{ marginTop: -6 }}>{[bean.roaster, bean.origin].filter(Boolean).join(' · ')}</div>}
-        <div className="small" style={{ color: days != null && (days < 4 || days > 45) ? 'var(--warn)' : 'var(--muted)' }}>
-          {[days != null ? `${days} days` : null, `${grams(bean.remaining)} left`, `${data.brews.filter((b) => b.beanId === bean.id).length} brews`].filter(Boolean).join(' · ')}
+      <div key={bean.id} className={`card clickable bean-tile ${bean.isArchived ? 'finished' : ''}`} role="button" tabIndex={0}
+        onClick={() => navigate(`/bean/${bean.id}`)} onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/bean/${bean.id}`) }}>
+        <div className="picture">
+          <BeanBagArt bean={bean} height={118} />
+          {(bean.verdict === 'standout' || bean.buyAgain === 'yes' || bean.buyAgain === 'no') && <span className="pill verdict"><BeanVerdictIcons bean={bean} /></span>}
+          {!bean.isArchived && days != null && <span className="pill age" style={{ color: days < 4 || days > 45 ? 'var(--warn)' : undefined }}>{days} d</span>}
         </div>
-        {bean.bagWeight > 0 && (
-          <div className="progress" style={{ height: 6 }}>
-            <div className="fill" style={{ width: `${Math.min(Math.max(bean.remaining / bean.bagWeight, 0), 1) * 100}%`, background: 'var(--good)' }} />
-          </div>
-        )}
-      </Card>
+        <div className="text">
+          <div className="clamp2 name">{bean.name}</div>
+          <div className="small muted ellipsis">{bean.roaster || bean.origin || ROAST_NAMES[bean.roastLevel]}</div>
+          {bean.isArchived
+            ? <div className="small muted row" style={{ gap: 5 }}><Star size={13} fill="var(--star)" color="var(--star)" />{average != null ? fmt1(average) : 'Not rated'}</div>
+            : <><div className="row small" style={{ fontWeight: 600 }}><span className="grow">{grams(bean.remaining)} left</span><span className="muted">{ROAST_NAMES[bean.roastLevel]}</span></div><RemainingBar bean={bean} /></>}
+        </div>
+      </div>
     )
   }
   return (
@@ -39,10 +46,15 @@ export function BeanList() {
           action={<button className="btn tinted" onClick={() => navigate('/bean/new')}>Add beans</button>} />
       ) : (
         <div className="content">
-          {active.length > 0 && <SectionHeader title="On the shelf" />}
-          {active.map(row)}
-          {archived.length > 0 && <SectionHeader title="Finished" />}
-          {archived.map(row)}
+          {active.length > 0 && <SectionHeader title="On the shelf" icon={Leaf} tint="var(--leaf)" trailing={String(active.length)} />}
+          <div className="bean-grid">{active.map(tile)}</div>
+          {archived.length > 0 && (
+            <button className="fold" aria-expanded={!folded} onClick={() => settings.change((s) => ({ ...s, finishedFolded: !folded }))}>
+              <CircleCheck size={17} color="var(--slate)" /><span>Finished</span><span className="muted">{archived.length}</span>
+              <span className="grow" /><ChevronDown size={20} className={folded ? 'closed' : ''} />
+            </button>
+          )}
+          {archived.length > 0 && !folded && <div className="bean-grid">{archived.map(tile)}</div>}
         </div>
       )}
     </div>

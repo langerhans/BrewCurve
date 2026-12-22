@@ -33,20 +33,26 @@ enum WidgetSync {
         // Enough history for the streak and the 7-day chart.
         let since = Date().addingTimeInterval(-120 * 86_400)
         let history = (try? context.fetch(FetchDescriptor<Brew>(predicate: #Predicate { $0.date >= since }))) ?? []
+        // The open bags, the shown one first.
+        var open = FetchDescriptor<Bean>(predicate: #Predicate { !$0.isArchived }, sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        open.fetchLimit = 12
+        var shelf = (try? context.fetch(open)) ?? []
+        if let bean, !bean.isArchived { shelf = [bean] + shelf.filter { $0.id != bean.id } }
+        let photos = copyPhotos(of: shelf + (bean.map { [$0] } ?? []))
+        let best = history.filter { $0.score > 0 }.max { ($0.score, $0.date) < ($1.score, $1.date) }
+        let accent = AccentChoice.current.hex
         let snapshot = WidgetSnapshot(
-            lastBrew: brew.map {
-                WidgetSnapshot.LastBrew(recipeName: $0.recipeName, date: $0.date, rating: $0.score,
-                                        grind: $0.grindDisplay, ratio: $0.ratio)
-            },
-            bean: bean.map {
-                WidgetSnapshot.BeanInfo(name: $0.name, roaster: $0.roaster, roastDate: $0.roastDate,
-                                        remaining: $0.remaining, bagWeight: $0.bagWeight,
-                                        lastDose: ($0.brews ?? []).max(by: { $0.date < $1.date })?.dose)
-            },
+            lastBrew: brew.map(cup),
+            bean: bean.map { info($0, photo: photos[$0.id]) },
             next: bean.flatMap(nextBrew),
             brewsThisWeek: (try? context.fetchCount(recent)) ?? 0,
             activity: history.sorted { $0.date > $1.date }.prefix(400).map { WidgetSnapshot.Activity(date: $0.date, rating: $0.score) },
-            setup: WidgetSnapshot.Setup(recipeName: setup.recipe.name, dose: setup.dose))
+            setup: WidgetSnapshot.Setup(recipeName: setup.recipe.name, dose: setup.dose, method: setup.recipe.method.rawValue,
+                                        water: setup.recipe.dose > 0 ? setup.recipe.water * setup.dose / setup.recipe.dose : nil,
+                                        temperature: setup.waterTemp),
+            best: best.map(cup),
+            shelf: shelf.map { info($0, photo: photos[$0.id]) },
+            accent: WidgetSnapshot.Accent(light: accent.light, dark: accent.dark))
 
         // Widget reloads are budgeted by iOS: only when something changed.
         if var previous = SharedStore.load() {
@@ -55,6 +61,47 @@ enum WidgetSync {
         }
         SharedStore.save(snapshot)
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    private static func cup(_ brew: Brew) -> WidgetSnapshot.LastBrew {
+        let curve = SparklineCache.reduce(brew.samples)
+        return WidgetSnapshot.LastBrew(recipeName: brew.recipeName, date: brew.date, rating: brew.score,
+                                       grind: brew.grindDisplay, ratio: brew.ratio, method: brew.recipe?.method.rawValue,
+                                       dose: brew.dose, water: brew.finalWeight, time: brew.totalTime,
+                                       beanName: brew.bean?.name, curve: curve.isEmpty ? nil : curve)
+    }
+
+    private static func info(_ bean: Bean, photo: String?) -> WidgetSnapshot.BeanInfo {
+        WidgetSnapshot.BeanInfo(name: bean.name, roaster: bean.roaster, roastDate: bean.roastDate,
+                                remaining: bean.remaining, bagWeight: bean.bagWeight,
+                                lastDose: (bean.brews ?? []).max(by: { $0.date < $1.date })?.dose,
+                                id: bean.id.uuidString, process: bean.process.rawValue,
+                                roastColor: BeanPlaceholder.hex(bean.roastLevel), photo: photo)
+    }
+
+    /// Puts a small copy of each photo where the widgets can read it (they can't open the app's database) and
+    /// removes copies no bean uses anymore. Returns the file names by bean.
+    private static func copyPhotos(of beans: [Bean]) -> [UUID: String] {
+        guard let folder = SharedStore.photoFolder else { return [:] }
+        let files = FileManager.default
+        try? files.createDirectory(at: folder, withIntermediateDirectories: true)
+        var names: [UUID: String] = [:]
+        for bean in beans where names[bean.id] == nil {
+            guard let photo = bean.photo else { continue }
+            // The size in the name: a changed photo gets a new file.
+            let name = "\(bean.id.uuidString)-\(photo.count).jpg"
+            let url = folder.appendingPathComponent(name)
+            if !files.fileExists(atPath: url.path) {
+                guard let image = BeanPhoto.image(from: photo), let small = BeanPhoto.jpeg(from: image, maxPixels: 360) else { continue }
+                do { try small.write(to: url, options: .atomic) } catch { continue }
+            }
+            names[bean.id] = name
+        }
+        let used = Set(names.values)
+        for old in (try? files.contentsOfDirectory(atPath: folder.path)) ?? [] where !used.contains(old) {
+            try? files.removeItem(at: folder.appendingPathComponent(old))
+        }
+        return names
     }
 
     /// The bean's last brew: its recipe and the grind to use next (the review's suggestion, else the same grind).

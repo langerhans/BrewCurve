@@ -92,6 +92,8 @@ jobs:
           for test in json.load(open("shots/manifest.json")):
               for a in test["attachments"]:
                   name = re.sub(r"_\d+_[0-9A-F-]{36}", "", a["suggestedHumanReadableName"])
+                  # A failed test adds files named after its query; upload-artifact refuses quotes and the like.
+                  name = re.sub(r"[^\w.\- ]", "_", name)
                   os.rename(f"shots/{a['exportedFileName']}", f"shots/{name}")
           PY
 

@@ -18,19 +18,31 @@ final class AppTour {
 
     private(set) var steps: [TourStep] = []
     private(set) var index = 0
-    /// Where each visible element is, in window coordinates.
-    private(set) var frames: [String: CGRect] = [:]
+    /// Where each visible element is, in window coordinates. While a screen is rebuilt (a new tour, the other mode) the
+    /// old copy of an element is still around next to the new one, so every copy keeps its own entry, the newest last.
+    private var places: [String: [Place]] = [:]
+
+    /// Elements in the navigation bar. The bar is there as long as the Brew tab is, but the system rebuilds its items and
+    /// may say they disappeared while they are still shown. So they keep their last place, and a step for one never waits.
+    static let barAnchors: Set<String> = ["brew.mode", "brew.scale"]
+
+    private struct Place: Equatable {
+        let owner: UUID
+        var frame: CGRect
+    }
+
+    func frame(of anchor: String) -> CGRect? { places[anchor]?.last?.frame }
 
     var isRunning: Bool { index < steps.count }
     var current: TourStep? { isRunning ? steps[index] : nil }
 
     /// The frame of the current step's element, if it is on screen.
-    var currentFrame: CGRect? { current?.anchor.flatMap { frames[$0] } }
+    var currentFrame: CGRect? { current?.anchor.flatMap(frame(of:)) }
 
     /// The step waits for its element: after tapping into another screen the tour hides until you're back.
     var isWaiting: Bool {
-        guard let current, let anchor = current.anchor else { return false }
-        return frames[anchor] == nil
+        guard let current, let anchor = current.anchor, !Self.barAnchors.contains(anchor) else { return false }
+        return frame(of: anchor) == nil
     }
 
     func start(espresso: Bool) {
@@ -55,14 +67,21 @@ final class AppTour {
         index += 1
     }
 
-    func report(_ anchor: String, frame: CGRect) {
+    func report(_ anchor: String, frame: CGRect, from owner: UUID) {
         guard frame.width > 1, frame.height > 1 else { return }
-        if frames[anchor] != frame { frames[anchor] = frame }
+        let place = Place(owner: owner, frame: frame)
+        if let index = places[anchor]?.firstIndex(where: { $0.owner == owner }) {
+            if places[anchor]?[index] != place { places[anchor]?[index] = place }
+        } else {
+            places[anchor, default: []].append(place)
+        }
     }
 
-    /// The element went away. Only its own frame is removed: the other mode's copy may have taken the id over.
-    func remove(_ anchor: String, frame: CGRect) {
-        if frames[anchor] == frame { frames[anchor] = nil }
+    /// This copy of the element went away; others with the same id stay, and so does the last one of a bar item.
+    func remove(_ anchor: String, from owner: UUID) {
+        if Self.barAnchors.contains(anchor), places[anchor]?.count == 1 { return }
+        guard places[anchor]?.contains(where: { $0.owner == owner }) == true else { return }
+        places[anchor]?.removeAll { $0.owner == owner }
     }
 
     static func steps(espresso: Bool) -> [TourStep] {
@@ -77,7 +96,7 @@ final class AppTour {
                                   text: "Temperature, pressure and mode, live from the machine. Flush and nudge the temperature here. Tap the gear to connect it."))
         } else {
             steps.append(TourStep(anchor: "brew.scaleCard", title: "Connect the scale",
-                                  text: "Tap here to connect your Bluetooth scale. Without one, BrewLog runs as a timer."))
+                                  text: "Tap here to connect your Bluetooth scale. Without one, BrewCurve runs as a timer."))
         }
         steps += [
             TourStep(anchor: "brew.recipe", title: "Pick a recipe",
@@ -86,8 +105,8 @@ final class AppTour {
                      text: espresso ? "Set the dose; the yield follows the recipe's ratio."
                                     : "Set the coffee; the water and every pour scale with it."),
             TourStep(anchor: "brew.start", title: espresso ? "Pull the shot" : "Start brewing",
-                     text: espresso ? "Tap Pull shot and start the machine. BrewLog weighs the shot and stops it at the yield."
-                                    : "Put the brewer on the scale and tap Start. BrewLog shows every pour, pings at the target and counts down to the next one."),
+                     text: espresso ? "Tap Pull shot and start the machine. BrewCurve weighs the shot and stops it at the yield."
+                                    : "Put the brewer on the scale and tap Start. BrewCurve shows every pour, pings at the target and counts down to the next one."),
             TourStep(anchor: nil, title: "After every brew",
                      text: "Rate how it tasted and get a tip for next time, like “grind 2 clicks finer”. Every brew lands in the Journal, your bags in Beans, your gear and backups in Gear."),
         ]
@@ -107,19 +126,16 @@ private struct TourAnchorModifier: ViewModifier {
     let active: Bool
     /// Whether the element is on screen; a pushed page's slide animation still moves it after it disappeared.
     @State private var visible = false
-    /// The frame this element last reported, so it removes exactly that one when it goes away.
-    @State private var reported: CGRect?
+    @State private var owner = UUID()
     private var tour: AppTour { .shared }
 
     private func report(_ frame: CGRect) {
-        guard visible, active else { return }
-        reported = frame
-        tour.report(id, frame: frame)
+        guard active, visible || AppTour.barAnchors.contains(id) else { return }
+        tour.report(id, frame: frame, from: owner)
     }
 
     private func withdraw() {
-        if let reported { tour.remove(id, frame: reported) }
-        reported = nil
+        tour.remove(id, from: owner)
     }
 
     func body(content: Content) -> some View {
@@ -160,10 +176,13 @@ struct AppTourOverlay: View {
                 let screen = CGRect(origin: .zero, size: proxy.size).insetBy(dx: 4, dy: 4)
                 // The element plus a margin, but never past the screen's edges.
                 let raw = tour.currentFrame.map { $0.offsetBy(dx: -origin.x, dy: -origin.y).insetBy(dx: -8, dy: -8) }
-                let hole = raw.map { $0.intersection(screen) }.flatMap { $0.isNull || $0.isEmpty ? nil : $0 }
+                let visible = raw.map { $0.intersection(screen) }.flatMap { $0.isNull || $0.isEmpty ? nil : $0 }
+                let offscreen = raw.map { r in (visible?.width ?? 0) < r.width * 0.6 } ?? false
+                // A bar item in an odd place gets no highlight, but its card still shows.
+                let inBar = step.anchor.map(AppTour.barAnchors.contains) ?? false
+                let hole = offscreen ? nil : visible
                 // Mostly off screen (a page sliding in or out): wait until it's back.
-                let offscreen = raw.map { r in (hole?.width ?? 0) < r.width * 0.6 } ?? false
-                if !offscreen {
+                if !offscreen || inBar {
                 ZStack(alignment: .topLeading) {
                     TourDim(hole: hole)
                         .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))

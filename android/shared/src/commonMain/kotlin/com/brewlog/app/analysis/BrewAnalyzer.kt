@@ -49,7 +49,7 @@ data class AnalysisInput(
     val feedback: Set<TasteFeedback>,
     /** Earlier brews with the same bean and grinder, newest first (excluding the analysed brew). */
     val history: List<PastBrew>,
-    /** Recipes BrewLog may point to (built-in list); the brewed recipe itself is never suggested. */
+    /** Recipes BrewCurve may point to (built-in list); the brewed recipe itself is never suggested. */
     val alternatives: List<Recipe> = emptyList(),
     /** Espresso: pressure, temperature and flow from the machine or pressure sensor. */
     val machine: List<com.brewlog.app.domain.MachineSample> = emptyList(),
@@ -634,7 +634,7 @@ object BrewAnalyzer {
             suggestions.clear()
             val grindText = grinderContext?.let { g -> g.currentValue?.let { " at ${g.spec.format(it)}" } } ?: ""
             add("repeat", "Repeat it",
-                "This brew is saved as your reference$grindText. BrewLog will suggest the same settings next time you brew this bean.", 100)
+                "This brew is saved as your reference$grindText. BrewCurve will suggest the same settings next time you brew this bean.", 100)
         }
 
         val sorted = suggestions.values.sortedByDescending { it.priority }
@@ -647,10 +647,10 @@ object BrewAnalyzer {
 
         val headline = when {
             feedback.isEmpty() -> when (lean) {
-                ExtractionLean.BALANCED -> "Everything went to plan. Now taste it and tell BrewLog how it was."
+                ExtractionLean.BALANCED -> "Everything went to plan. Now taste it and tell BrewCurve how it was."
                 ExtractionLean.OVER -> "The data leans over-extracted: watch for bitterness."
                 ExtractionLean.UNDER -> "The data leans under-extracted: watch for sourness."
-                else -> "Taste it and tell BrewLog how it was to get tailored tips."
+                else -> "Taste it and tell BrewCurve how it was to get tailored tips."
             }
             TasteFeedback.PERFECT in feedback -> "Nailed it. These settings are your reference for this coffee."
             lean == ExtractionLean.UNEVEN -> "Sour and bitter at the same time points to uneven extraction."

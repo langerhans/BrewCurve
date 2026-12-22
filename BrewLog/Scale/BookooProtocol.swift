@@ -21,7 +21,7 @@ enum BookooProtocol {
     static let plausibleWeightRange: ClosedRange<Double> = -3_000...5_000
     static let plausibleFlowRange: ClosedRange<Double> = -200...200
 
-    /// The only commands BrewLog ever sends (write allowlist).
+    /// The only commands BrewCurve ever sends (write allowlist).
     enum Command: CaseIterable {
         case tare, startTimer, stopTimer, resetTimer
 
@@ -71,7 +71,7 @@ enum BookooProtocol {
 }
 
 /// Decides whether to enforce checksums. If the scale's firmware follows the documented XOR checksum,
-/// it is enforced after a short learning phase. If not, BrewLog falls back to the plausibility checks only.
+/// it is enforced after a short learning phase. If not, BrewCurve falls back to the plausibility checks only.
 struct BookooPacketValidator {
     enum Policy: Equatable { case learning, enforced, ignored }
 

@@ -8,6 +8,7 @@ struct HistoryListView: View {
     @State private var filter = JournalFilter()
     @State private var showImport = false
     @AppStorage("journal.view") private var view = "journal"
+    @Namespace private var cards
 
     private var filtered: [Brew] {
         let chosen = filter.isActive
@@ -29,7 +30,7 @@ struct HistoryListView: View {
         NavigationStack {
             Group {
                 if view == "stats" && !brews.isEmpty {
-                    StatsView()
+                    StatsView().transition(.move(edge: .trailing).combined(with: .opacity))
                 } else if brews.isEmpty {
                     ContentUnavailableView {
                         Label("No coffee here yet", systemImage: "cup.and.saucer")
@@ -61,18 +62,37 @@ struct HistoryListView: View {
                             }
                             .listRowBackground(Color.clear)
                         }
-                        ForEach(filtered) { brew in
-                            NavigationLink {
-                                BrewDetailView(brew: brew)
-                            } label: {
-                                BrewRow(brew: brew)
+                        if !filter.isActive && search.isEmpty {
+                            Section { LastWeekCard(brews: brews) }
+                        }
+                        ForEach(JournalSections.group(filtered, date: \.date)) { section in
+                            Section {
+                                ForEach(section.items) { brew in
+                                    NavigationLink {
+                                        BrewDetailView(brew: brew).zoomTarget(brew.id, in: cards)
+                                    } label: {
+                                        BrewRow(brew: brew).zoomSource(brew.id, in: cards)
+                                    }
+                                }
+                                .onDelete { delete(section.items, at: $0) }
+                            } header: {
+                                HStack {
+                                    Text(section.title).foregroundStyle(Color.primary)
+                                    Spacer()
+                                    Text("\(section.items.count)").foregroundStyle(.secondary).monospacedDigit()
+                                }
+                                .font(.headline)
+                                .textCase(nil)
                             }
                         }
-                        .onDelete(perform: delete)
                     }
+                    .listSectionSpacing(.compact)
+                    .animation(.spring(response: 0.4, dampingFraction: 0.8), value: filter)
                     .searchable(text: $search, prompt: "Recipe, bean, roaster, notes")
+                    .transition(.move(edge: .leading).combined(with: .opacity))
                 }
             }
+            .animation(.spring(response: 0.4, dampingFraction: 0.85), value: view)
             .navigationTitle("Journal")
             .toolbar {
                 if !brews.isEmpty {
@@ -96,8 +116,7 @@ struct HistoryListView: View {
         }
     }
 
-    private func delete(at offsets: IndexSet) {
-        let shown = filtered
+    private func delete(_ shown: [Brew], at offsets: IndexSet) {
         for index in offsets { context.delete(shown[index]) }
         try? context.save()
     }
@@ -112,13 +131,7 @@ private struct JournalFilterBar: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Picker("Brews", selection: $filter.kind) {
-                ForEach(JournalFilter.Kind.allCases) { kind in
-                    Text(kind.title).tag(kind)
-                }
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("journal.filter.kind")
+            SegmentBar(options: JournalFilter.Kind.allCases.map(Self.option), selection: filter.kind) { filter.kind = $0 }
             HStack(spacing: 8) {
                 if !beans.isEmpty {
                     beanMenu.accessibilityIdentifier("journal.filter.bean")
@@ -135,9 +148,18 @@ private struct JournalFilterBar: View {
                 }
             }
         }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 16)
+        .buttonStyle(PressableButtonStyle())
         .padding(.vertical, 6)
+    }
+
+    private static func option(_ kind: JournalFilter.Kind) -> SegmentOption<JournalFilter.Kind> {
+        let id = "journal.filter.\(kind.rawValue)"
+        switch kind {
+        case .all: return SegmentOption(value: kind, title: kind.title, symbol: "square.grid.2x2", identifier: id)
+        case .filter: return SegmentOption(value: kind, title: kind.title, symbol: "drop.fill", tint: Palette.sky, identifier: id)
+        case .espresso:
+            return SegmentOption(value: kind, title: kind.title, symbol: "cup.and.saucer.fill", tint: Palette.mocha, identifier: id)
+        }
     }
 
     /// The beans grouped under their roaster; the chip shows just the bean's name.
@@ -189,7 +211,9 @@ private struct FilterField: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: symbol).font(.caption.weight(.semibold))
+            Image(systemName: symbol)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(isActive ? Color.accentColor : Palette.tint(symbol))
             Text(title).lineLimit(1).truncationMode(.tail)
             if showsChevron {
                 Spacer(minLength: 0)
@@ -197,30 +221,89 @@ private struct FilterField: View {
             }
         }
         .font(.subheadline.weight(.medium))
-        .padding(.horizontal, 10)
-        .frame(maxWidth: .infinity, minHeight: 36)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, minHeight: 42)
         .foregroundStyle(isActive ? Color.accentColor : .primary)
-        .background(isActive ? Color.accentColor.opacity(0.16) : Color(.tertiarySystemFill),
-                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+        .background(isActive ? Color.accentColor.opacity(0.16) : Color(.secondarySystemGroupedBackground),
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
             .strokeBorder(isActive ? Color.accentColor : .clear, lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
+/// The last seven days as coffee beans, with the number of cups and their average rating.
+private struct LastWeekCard: View {
+    let brews: [Brew]
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let days = LastWeek.days(brews.prefix(80).map(\.date))
+        let cups = days.map(\.cups).reduce(0, +)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("\(cups)").font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit()
+                Text(cups == 1 ? "cup in 7 days" : "cups in 7 days").font(.subheadline).foregroundStyle(.secondary)
+                Spacer()
+                if let average = averageRating(since: days.first?.date) {
+                    Image(systemName: "star.fill").foregroundStyle(Palette.honey)
+                    Text(String(format: "%.1f", average)).font(.headline).monospacedDigit()
+                }
+            }
+            HStack(spacing: 0) {
+                ForEach(Array(days.enumerated()), id: \.offset) { index, day in
+                    column(day, index: index).frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(cups) cups in the last 7 days")
+        .onAppear { shown = true }
+    }
+
+    private func column(_ day: LastWeek.Day, index: Int) -> some View {
+        let visible = shown || reduceMotion
+        return VStack(spacing: 5) {
+            BeanGlyph(filled: day.cups > 0)
+                .frame(width: 26, height: 32)
+                .overlay(alignment: .topTrailing) {
+                    if day.cups > 1 {
+                        Text("\(day.cups)")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .background(Color.accentColor, in: Capsule())
+                            .offset(x: 8, y: -4)
+                    }
+                }
+                .scaleEffect(visible ? 1 : 0.2)
+                .rotationEffect(.degrees(visible ? 0 : -80))
+                .animation(.spring(response: 0.45, dampingFraction: 0.55).delay(Double(index) * 0.05), value: shown)
+            Text(day.date.formatted(.dateTime.weekday(.narrow)))
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(index == 6 ? Color.accentColor : Color.secondary)
+        }
+    }
+
+    private func averageRating(since start: Date?) -> Double? {
+        guard let start else { return nil }
+        let scores = brews.prefix(80).filter { $0.date >= start && $0.score > 0 }.map(\.score)
+        return scores.isEmpty ? nil : scores.reduce(0, +) / Double(scores.count)
+    }
+}
+
+/// One brew: the bag's photo or the brewer filled to its rating, what it was, and the curve of the pour.
 private struct BrewRow: View {
     let brew: Brew
 
     var body: some View {
-        HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(tint.opacity(0.15))
-                    .frame(width: 46, height: 46)
-                Image(systemName: icon).foregroundStyle(tint)
-            }
+        let method = brew.recipe?.method ?? .universal
+        HStack(spacing: 14) {
+            picture(method)
             VStack(alignment: .leading, spacing: 3) {
-                Text(brew.recipeName).font(.headline)
+                Text(brew.recipeName).font(.headline).lineLimit(1)
                 // The bean, then its roaster a shade lighter, so the two don't run together.
                 Group {
                     if let bean = brew.bean {
@@ -232,38 +315,80 @@ private struct BrewRow: View {
                 }
                 .font(.subheadline)
                 .lineLimit(1)
-                HStack(spacing: 8) {
-                    Text(brew.date.formatted(.relative(presentation: .named)))
-                    Text("·")
-                    Text(brew.totalTime.mmss)
-                    if !brew.grindDisplay.isEmpty {
-                        Text("·")
-                        Text(brew.grindDisplay)
-                    }
+                // Too narrow for everything: the time of day goes, not the grind.
+                ViewThatFits(in: .horizontal) {
+                    facts(withClock: true)
+                    facts(withClock: false)
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
             }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 4) {
-                if brew.score > 0 { StarsLabel(score: brew.score) }
-                if !brew.isReviewed {
-                    Text("Review").font(.caption2.weight(.bold)).foregroundStyle(Color.accentColor)
+            Spacer(minLength: 4)
+            VStack(alignment: .trailing, spacing: 6) {
+                if brew.score > 0 {
+                    StarsLabel(score: brew.score)
+                } else if !brew.isReviewed {
+                    Text("Review")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.accentColor.opacity(0.16), in: Capsule())
+                }
+                BrewSparkline(id: brew.id, data: brew.samplesData, tint: method.tint)
+                    .frame(width: 52, height: 24)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func facts(withClock: Bool) -> some View {
+        HStack(spacing: 8) {
+            if withClock { Text(brew.date.formatted(date: .omitted, time: .shortened)) }
+            HStack(spacing: 3) {
+                Image(systemName: "timer").foregroundStyle(Palette.plum)
+                Text(brew.totalTime.mmss)
+            }
+            if !brew.grindDisplay.isEmpty {
+                HStack(spacing: 3) {
+                    Image(systemName: "dial.medium").foregroundStyle(Palette.slate)
+                    Text(brew.grindDisplay)
                 }
             }
         }
-        .padding(.vertical, 2)
     }
 
-    private var icon: String {
-        if brew.feedback.contains(.perfect) { return "checkmark.seal.fill" }
-        if let first = brew.feedback.sorted(by: { $0.rawValue < $1.rawValue }).first { return first.emoji }
-        return "cup.and.saucer.fill"
+    @ViewBuilder
+    private func picture(_ method: BrewMethod) -> some View {
+        if let bean = brew.bean, bean.photo != nil {
+            BeanThumbnail(photo: bean.photo, roast: bean.roastLevel, process: bean.process, size: 60)
+                .overlay(alignment: .bottomTrailing) { badge(method) }
+        } else {
+            BrewerTile(method: method, level: brew.score > 0 ? brew.score / 5 : 0.5, size: 60)
+                .overlay(alignment: .bottomTrailing) { badge(nil) }
+        }
     }
 
-    private var tint: Color {
-        if brew.feedback.contains(.perfect) { return .green }
-        if !brew.feedback.isEmpty { return .orange }
-        return .accentColor
+    /// What stood out: got the best out of it, a taste to fix, or (on a photo) the brewer.
+    @ViewBuilder
+    private func badge(_ method: BrewMethod?) -> some View {
+        let taste = brew.feedback.contains(.perfect) ? TasteFeedback.perfect
+            : brew.feedback.sorted { $0.rawValue < $1.rawValue }.first
+        if let taste {
+            badgeIcon(taste.emoji, taste.tint)
+        } else if let method {
+            badgeIcon(method.symbol, method.tint)
+        }
+    }
+
+    private func badgeIcon(_ symbol: String, _ tint: Color) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 10, weight: .bold))
+            .foregroundStyle(tint)
+            .frame(width: 22, height: 22)
+            .background(Color(.secondarySystemGroupedBackground), in: Circle())
+            .overlay(Circle().strokeBorder(tint.opacity(0.5), lineWidth: 1))
+            .offset(x: 5, y: 5)
     }
 }

@@ -4,7 +4,7 @@ import { sanitized } from '../domain/validation'
 import { COMMAND_CHAR_UUID, type Command, PacketValidator, SERVICE_UUID, WEIGHT_CHAR_UUID, commandPacket } from './bookoo'
 import { DOT_COMMAND_CHAR_UUID, DOT_INIT_SEQUENCE, DOT_NOTIFY_CHAR_UUID, DOT_SERVICE_UUID, DotParser, dotPacket } from './timemoreDot'
 
-/** The scales BrewLog can connect to. */
+/** The scales BrewCurve can connect to. */
 export type ScaleModel = 'bookoo' | 'timemoreDot'
 
 /** Monotonic clock in milliseconds (shared by scale readings and the brew engine). */

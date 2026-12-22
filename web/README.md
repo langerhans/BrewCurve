@@ -1,6 +1,6 @@
-# BrewLog for the web (PWA)
+# BrewCurve for the web (PWA)
 
-The web version of BrewLog: a **Progressive Web App** with the same features and the same analysis rules as the iOS and Android apps. It runs in the browser, can be added to the home screen, works offline, and can be hosted **for free**. You don't need an Apple or Google developer account.
+The web version of BrewCurve: a **Progressive Web App** with the same features and the same analysis rules as the iOS and Android apps. It runs in the browser, can be added to the home screen, works offline, and can be hosted **for free**. You don't need an Apple or Google developer account.
 
 - Bluetooth scales (BOOKOO Themis Mini, Timemore Black Mirror Dot, Decent Scale) over **Web Bluetooth**, or the built-in demo scale
 - Guided brewing: auto-start on the first pour, a soft ping just before each target, a chime when each step starts, and a countdown ring
@@ -59,7 +59,7 @@ Both Cloudflare Pages and Netlify also apply the extra security headers from `pu
 
 **iPhone** (with the scale):
 1. Install **Bluefy** from the App Store.
-2. Open your BrewLog address in Bluefy and add it to Bluefy's favourites.
+2. Open your BrewCurve address in Bluefy and add it to Bluefy's favourites.
 
 Safari's *Add to Home Screen* also works, but only for the timer and demo scale, because Safari has no Bluetooth. Safari and Bluefy keep **separate data**; use the backup to move it.
 
@@ -71,12 +71,12 @@ Safari's *Add to Home Screen* also works, but only for the timer and demo scale,
 
 Switch the scale on. Brew tab → tap the scale card → **Search for scale** → pick it in the browser's list.
 
-- If the connection drops while the app is open (e.g. the scale went to sleep), BrewLog reconnects by itself.
+- If the connection drops while the app is open (e.g. the scale went to sleep), BrewCurve reconnects by itself.
 - After reopening the app, tap **Search** again. Browsers don't let websites reconnect to a Bluetooth device silently.
 
 ## Sounds, vibration and screen
 
-- **Sounds** start working after your first tap (a browser rule). On iPhone the silent switch can mute websites; BrewLog asks for "playback" audio where the browser supports it. Test the sounds in **Settings → Sound & vibration**.
+- **Sounds** start working after your first tap (a browser rule). On iPhone the silent switch can mute websites; BrewCurve asks for "playback" audio where the browser supports it. Test the sounds in **Settings → Sound & vibration**.
 - **Vibration** works on Android only. iPhone browsers don't support it.
 - The **screen stays on** while brewing (Screen Wake Lock), if the browser supports it.
 
@@ -84,7 +84,7 @@ Switch the scale on. Brew tab → tap the scale card → **Search for scale** �
 
 - Everything is stored **in this browser on this device** (IndexedDB). There's no server, no account and no analytics.
 - **Settings → Backup → Export backup** saves a JSON file with all brews (including weight curves), beans, gear and your recipes. **Import** replaces all data on the device with a backup.
-- Browsers can delete website data, e.g. when you clear browsing data, and Safari after 7 days without a visit. BrewLog asks the browser to keep its storage, but **export a backup now and then**.
+- Browsers can delete website data, e.g. when you clear browsing data, and Safari after 7 days without a visit. BrewCurve asks the browser to keep its storage, but **export a backup now and then**.
 
 ## Project structure
 

@@ -1,5 +1,9 @@
 package com.brewlog.app.ui.screens
 
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -144,7 +148,7 @@ fun StatsContent(
 
         // Section: Activity
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader("Activity")
+            SectionHeader("Activity", icon = Icons.Filled.BarChart)
             BrewCard {
                 if (summary.brews == 0) {
                     EmptyRangeNotice()
@@ -156,7 +160,7 @@ fun StatsContent(
 
         // Section: Rating
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader("Rating")
+            SectionHeader("Rating", icon = Icons.Filled.Star)
             BrewCard {
                 if (summary.brews == 0) {
                     EmptyRangeNotice()
@@ -168,7 +172,7 @@ fun StatsContent(
 
         // Section: Shots or Brewing
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader(if (espresso) "Shots" else "Brewing")
+            SectionHeader(if (espresso) "Shots" else "Brewing", icon = if (espresso) Icons.Filled.Coffee else Icons.Filled.WaterDrop)
             BrewCard {
                 if (summary.brews == 0) {
                     EmptyRangeNotice()
@@ -182,7 +186,7 @@ fun StatsContent(
 
         // Section: Beans
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader("Beans")
+            SectionHeader("Beans", icon = Icons.Filled.Eco)
             BrewCard {
                 GroupsList(summary.beans, showsBest = true)
             }
@@ -190,7 +194,7 @@ fun StatsContent(
 
         // Section: Recipes
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader("Recipes")
+            SectionHeader("Recipes", icon = Icons.AutoMirrored.Filled.MenuBook)
             BrewCard {
                 GroupsList(summary.recipes, showsBest = false)
             }
@@ -206,7 +210,7 @@ private fun PourOverStatsRows(summary: BrewStats.Summary) {
         StatRow("Average time", summary.averageTime?.let { it.mmss() } ?: "–")
         StatRow("Against the recipe", summary.averageTimeDelta?.let { BrewStats.signedSeconds(it) } ?: "–")
         StatRow("Average ratio", summary.averageRatio?.let { String.format(Locale.US, "1:%.1f", it) } ?: "–")
-        StatRow(
+        if (summary.extractionCount > 0 || com.brewlog.app.LocalContainer.current.settings.current.refractometer == true) StatRow(
             title = "Extraction",
             value = summary.averageExtraction?.let { String.format(Locale.US, "%.1f %%", it) } ?: "–",
             detail = if (summary.extractionCount > 0) "${summary.extractionCount} with TDS" else "Log TDS to see it",

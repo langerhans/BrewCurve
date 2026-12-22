@@ -71,8 +71,8 @@ object ReviewReminder {
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val content = PendingIntent.getActivity(context, brewId.hashCode(), open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val text = if (name.isEmpty()) "Rate your brew while you still taste it. BrewLog turns it into a tip for next time."
-        else "Rate your $name while you still taste it. BrewLog turns it into a tip for next time."
+        val text = if (name.isEmpty()) "Rate your brew while you still taste it. BrewCurve turns it into a tip for next time."
+        else "Rate your $name while you still taste it. BrewCurve turns it into a tip for next time."
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("How was it?")

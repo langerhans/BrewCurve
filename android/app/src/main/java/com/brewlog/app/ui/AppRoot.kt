@@ -1,5 +1,19 @@
 package com.brewlog.app.ui
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.unit.IntOffset
+import androidx.navigation.NavBackStackEntry
+import com.brewlog.app.ui.screens.BeanDetailScreen
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -91,6 +105,7 @@ object Routes {
     fun recipe(id: String) = "recipe/$id"
     fun recipeEditor(id: String, duplicate: Boolean = false) = "recipeEditor/$id?duplicate=$duplicate"
     fun bean(id: String) = "bean/$id"
+    fun beanPage(id: String) = "beanPage/$id"
     fun equipment(id: String) = "equipment/$id"
     fun beanAdvice(id: String) = "beanAdvice/$id"
 }
@@ -197,7 +212,34 @@ fun AppRoot() {
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = startDestination, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
+        NavHost(
+            nav, startDestination = startDestination, modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            // Tabs slide a little towards the one you tap, pages push in from the right, the brew comes up from below.
+            enterTransition = {
+                val by = tabStep(initialState, targetState)
+                when {
+                    by != 0 -> slideInHorizontally(pageSpring) { by * it / 5 } + fadeIn(tween(200)) + scaleIn(pageScale, 0.97f)
+                    isBrewing(targetState) -> slideInVertically(pageSpring) { it / 3 } + fadeIn(tween(220))
+                    else -> slideInHorizontally(pageSpring) { it } + fadeIn(tween(200))
+                }
+            },
+            exitTransition = {
+                val by = tabStep(initialState, targetState)
+                when {
+                    by != 0 -> slideOutHorizontally(pageSpring) { -by * it / 5 } + fadeOut(tween(120))
+                    isBrewing(targetState) -> fadeOut(tween(200)) + scaleOut(pageScale, 0.94f)
+                    else -> slideOutHorizontally(pageSpring) { -it / 4 } + fadeOut(tween(200))
+                }
+            },
+            popEnterTransition = {
+                if (isBrewing(initialState)) fadeIn(tween(200)) + scaleIn(pageScale, 0.94f)
+                else slideInHorizontally(pageSpring) { -it / 4 } + fadeIn(tween(200))
+            },
+            popExitTransition = {
+                if (isBrewing(initialState)) slideOutVertically(pageSpring) { it / 3 } + fadeOut(tween(180))
+                else slideOutHorizontally(pageSpring) { it } + fadeOut(tween(200))
+            },
+        ) {
             composable(Routes.ONBOARDING) {
                 OnboardingScreen(
                     onFinish = { showTour ->
@@ -243,6 +285,7 @@ fun AppRoot() {
                 RecipeEditorScreen(nav, entry.arguments?.getString("id").orEmpty(), entry.arguments?.getBoolean("duplicate") ?: false)
             }
             composable("bean/{id}") { entry -> BeanEditorScreen(nav, entry.arguments?.getString("id").orEmpty()) }
+            composable("beanPage/{id}") { entry -> BeanDetailScreen(nav, entry.arguments?.getString("id").orEmpty()) }
             composable("equipment/{id}") { entry -> EquipmentEditorScreen(nav, entry.arguments?.getString("id").orEmpty()) }
         }
     }
@@ -250,6 +293,18 @@ fun AppRoot() {
     AppTourOverlay()
     }
 }
+
+private val pageSpring = spring(0.86f, 420f, IntOffset.VisibilityThreshold)
+private val pageScale = spring<Float>(0.86f, 420f)
+
+/** How many tabs to the right (or left) a switch goes; 0 when it isn't between two tabs. */
+private fun tabStep(from: NavBackStackEntry, to: NavBackStackEntry): Int {
+    val a = tabs.indexOfFirst { it.route == from.destination.route }
+    val b = tabs.indexOfFirst { it.route == to.destination.route }
+    return if (a < 0 || b < 0) 0 else (b - a).coerceIn(-1, 1)
+}
+
+private fun isBrewing(entry: NavBackStackEntry) = entry.destination.route == Routes.LIVE || entry.destination.route == Routes.WEIGH
 
 /** Bottom-tab navigation that keeps one copy of each tab on the back stack (Brew is always the root). */
 fun NavHostController.switchTab(route: String) {

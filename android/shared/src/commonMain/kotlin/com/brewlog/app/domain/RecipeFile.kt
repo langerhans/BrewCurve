@@ -116,7 +116,7 @@ object RecipeFile {
 """.trimIndent()
 
     fun fileName(recipes: List<Recipe>): String {
-        val base = if (recipes.size == 1) recipes[0].name else "BrewLog recipes"
+        val base = if (recipes.size == 1) recipes[0].name else "BrewCurve recipes"
         val cleaned = base.filter { it.isLetterOrDigit() || it in " -_" }.trim()
         return (if (cleaned.isEmpty()) "Recipe" else cleaned) + ".json"
     }

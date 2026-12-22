@@ -3,7 +3,7 @@ import Foundation
 /// A parsed Beanconqueror backup (`Beanconqueror.zip` or the older `Beanconqueror.json`).
 ///
 /// Pure Foundation, no SwiftData, so it is easy to test and to port to the Android and web apps.
-/// Only the fields BrewLog can use are read. Everything is decoded leniently, because Beanconqueror's
+/// Only the fields BrewCurve can use are read. Everything is decoded leniently, because Beanconqueror's
 /// export format has changed over the years (numbers stored as strings, missing fields, nulls).
 struct BeanconquerorBackup {
     struct Bean: Equatable {
@@ -174,7 +174,7 @@ struct BeanconquerorBackup {
 
     // MARK: Mapping helpers (shared with the importer)
 
-    /// Converts a rating on Beanconqueror's scale to BrewLog's 0–5 stars (0 = not rated).
+    /// Converts a rating on Beanconqueror's scale to BrewCurve's 0–5 stars (0 = not rated).
     func stars(for rating: Double) -> Int {
         guard rating > 0, ratingScale > 0 else { return 0 }
         return Int((rating / ratingScale * 5).rounded().clamped(1, 5))
@@ -187,7 +187,7 @@ struct BeanconquerorBackup {
         return value
     }
 
-    /// Beanconqueror roast names (`ROASTS_ENUM`) to BrewLog roast levels.
+    /// Beanconqueror roast names (`ROASTS_ENUM`) to BrewCurve roast levels.
     static func roastLevel(from roast: String) -> RoastLevel? {
         switch roast.lowercased() {
         case "cinnamon roast", "new england roast", "half city roast": return .light
@@ -209,7 +209,7 @@ struct BeanconquerorBackup {
         return .other
     }
 
-    /// Beanconqueror preparation types (`PREPARATION_TYPES`) to BrewLog brew methods.
+    /// Beanconqueror preparation types (`PREPARATION_TYPES`) to BrewCurve brew methods.
     static func method(from type: String) -> BrewMethod? {
         switch type.uppercased() {
         case "V60", "ORIGAMI", "KONO", "CAFEC_FLOWER", "HARIO_WOODNECK", "TORNADO_DUO": return .v60

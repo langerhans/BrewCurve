@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds an unsigned build/BrewLog.ipa for sideloading with SideStore / AltStore.
+# Builds an unsigned build/BrewCurve.ipa for sideloading with SideStore / AltStore.
 # Needs Xcode and XcodeGen, but no Apple ID. Run from anywhere: ./scripts/build-ipa.sh
 # Extra arguments go to xcodebuild, e.g. MARKETING_VERSION=1.0.5 (used by GitHub Actions).
 set -euo pipefail
@@ -26,7 +26,7 @@ xcodebuild build \
   -quiet \
   "$@"
 
-rm -rf build/Payload build/BrewLog.ipa
+rm -rf build/Payload build/BrewCurve.ipa
 mkdir -p build/Payload
 cp -R build/DerivedData/Build/Products/Release-iphoneos/BrewLog.app build/Payload/
 
@@ -54,7 +54,7 @@ PLIST
 else
   echo "warning: ldid not found, widgets will show no data (brew install ldid)"
 fi
-(cd build && zip -qry BrewLog.ipa Payload)
+(cd build && zip -qry BrewCurve.ipa Payload)
 
-echo "Built $(pwd)/build/BrewLog.ipa"
-if [ -z "${CI:-}" ]; then open -R build/BrewLog.ipa; fi
+echo "Built $(pwd)/build/BrewCurve.ipa"
+if [ -z "${CI:-}" ]; then open -R build/BrewCurve.ipa; fi

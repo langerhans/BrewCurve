@@ -93,7 +93,7 @@ export class BrewSession {
   private readonly pourIndices: number[]
   private machineSamples: MachineSample[] = []
   private lastMachineSampleT = -1
-  /** The weight comes from the scale connected to the espresso machine instead of BrewLog's own connection. */
+  /** The weight comes from the scale connected to the espresso machine instead of BrewCurve's own connection. */
   private weighsViaMachine = false
   private weighedDose: number | null = null
   private dosePinged = false
@@ -182,7 +182,7 @@ export class BrewSession {
     return this.weighedDose ?? this.plannedDose
   }
 
-  /** Weighing the beans needs BrewLog's own scale. */
+  /** Weighing the beans needs BrewCurve's own scale. */
   get canWeighBeans(): boolean {
     return this.scale.isReady && (this.phase === 'preparing' || this.phase === 'dosing')
   }

@@ -52,12 +52,12 @@ targets:
         # Live Activities, background modes and the recipe feed URL (merged with the generated keys)
         INFOPLIST_FILE: BrewLog/Info.plist
         BREWLOG_APP_GROUP: group.$(PRODUCT_BUNDLE_IDENTIFIER)
-        INFOPLIST_KEY_CFBundleDisplayName: BrewLog
-        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "BrewLog connects to your Bluetooth coffee scale to read the weight live while you brew."
-        INFOPLIST_KEY_NSCameraUsageDescription: "BrewLog uses the camera to photograph your coffee bag and read the details from its label. The photo stays on this device."
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "BrewLog connects to your espresso machine (GaggiMate) in your Wi-Fi to record pressure and temperature and to start shots."
+        INFOPLIST_KEY_CFBundleDisplayName: BrewCurve
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "BrewCurve connects to your Bluetooth coffee scale to read the weight live while you brew."
+        INFOPLIST_KEY_NSCameraUsageDescription: "BrewCurve uses the camera to photograph your coffee bag and read the details from its label. The photo stays on this device."
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "BrewCurve connects to your espresso machine (GaggiMate) in your Wi-Fi to record pressure and temperature and to start shots."
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        # Portrait app; the full-screen brew chart turns to landscape (OrientationLock in BrewLog/App/Orientation.swift).
+        # Portrait app; the full-screen brew chart is turned inside the app (LandscapeChartView).
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
@@ -94,7 +94,7 @@ targets:
         INFOPLIST_FILE: BrewLogWidgets/Info.plist
         # The app's group: the extension's bundle id without ".LiveActivity".
         BREWLOG_APP_GROUP: group.$(PRODUCT_BUNDLE_IDENTIFIER:base)
-        INFOPLIST_KEY_CFBundleDisplayName: BrewLog
+        INFOPLIST_KEY_CFBundleDisplayName: BrewCurve
         CODE_SIGN_STYLE: Automatic
         SKIP_INSTALL: YES
         DEAD_CODE_STRIPPING: YES

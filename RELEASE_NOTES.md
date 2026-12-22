@@ -3,46 +3,46 @@
      subjects. Write a line under every platform it applies to: a line that is the same for several platforms is
      shown once ("iOS & Android", "All platforms"), so identical lines are never repeated. -->
 iOS
-• A carafe fills up while you pour, with the countdown inside; it turns green with a small splash at the target. It replaces the ring and the progress bar
-• A slightly more playful look: rounded type, buttons that spring back, and a few coffee beans for a five-star cup. Everything stands still with Reduce Motion
-• Ratings moved to the top of the review, with half stars and optional scores for aroma, sweetness, acidity, body and aftertaste
-• "Got the best out of it" is separate from the stars now, so a well brewed but unexciting coffee can be rated as just that
-• Rate the coffee itself: standout, solid or nothing special, and whether you'd buy it again; shown in your bean list
-• Your existing ratings are kept: stars stay as they were, "Perfect" becomes "Got the best out of it"
-• Live brew: Tare, Skip, Back and the other secondary actions are big buttons now, easy to hit with wet hands
-• Before the pour, the recipe's steps fill the free space as a list with times, targets and notes
-• Best cup: the curve of your best rated brew with the same recipe and beans (4 stars or more) is drawn next to the live one, and in the review
-• Quick weigh: keep the coffee as the dose and see the live ratio while pouring; the buttons moved to the bottom
-• Bigger Tare buttons on the Brew tab, in the scale sheet and when weighing milk
-• While brewing, the instruction and the recipe's own text are clearly apart: the amount to pour is marked as adjusted to your dose, the text below as written for the recipe's dose
-• Five sounds to choose from: Chime, Marimba, Singing bowl, Soft and Digital (Settings)
-• Live Activity redesigned in your accent color: weight against target, "Stop pouring", step count, the next step with countdown, and the ratio at the end
-• Voice prompts no longer read out the old amount from the recipe text after the right one
+• The app is called BrewCurve now. Your brews, beans, settings and backups stay as they are
+• New icon: a carafe with your brew curve in it
+• More color: every brewer, ingredient and taste has its own, and brewers are drawn with coffee in them on the Brew tab, in Recipes and in the Journal
+• Brew tab: a greeting with today's cups, and the recipe big at the top
+• Recipes and Journal: filters with icon and name, the highlight slides to the one you pick
+• Journal: grouped by day and month, your last seven days in beans, and the pour curve of every brew
+• Beans: large photos, and a page for each bean with photo, verdict and grind log
+• Finished beans can be folded away
+• Tap a bean or a recipe and it grows into its page (iOS 18 and later)
+• The full-screen chart turns smoothly instead of stuttering
+• Settings are grouped into fewer, clearer pages
+• The refractometer fields only show when you turn them on, in Settings → Brew assistant or in the setup. If you have logged a TDS reading before, they stay on
+• Fixed: the taste chips ran over "Rate in detail" in the review
+• Fixed: the guided tour could get stuck at the scale
+• Widgets redrawn in the new look, and each can be set up: hold it, then Edit Widget. Choose what it shows, its color and what a tap opens
+• New widget "Last cup": the pour curve and rating of your latest cup, or of your best one
+• Next brew, Beans left, Coffee stats and Quick start now also come in medium size
+• The small Quick start widget has one button, which you choose. The medium one has three
 
 Android
-• A carafe fills up while you pour, with the countdown inside; it turns green with a small splash at the target. It replaces the ring and the progress bar
-• A slightly more playful look: rounded type, buttons that spring back, and a few coffee beans for a five-star cup. Everything stands still when animations are turned off
-• Ratings moved to the top of the review, with half stars and optional scores for aroma, sweetness, acidity, body and aftertaste
-• "Got the best out of it" is separate from the stars now, so a well brewed but unexciting coffee can be rated as just that
-• Rate the coffee itself: standout, solid or nothing special, and whether you'd buy it again; shown in your bean list
-• Your existing ratings are kept: stars stay as they were, "Perfect" becomes "Got the best out of it"
-• Live brew: Tare, Skip, Back and the other secondary actions are big buttons now, easy to hit with wet hands
-• Before the pour, the recipe's steps fill the free space as a list with times, targets and notes
-• Best cup: the curve of your best rated brew with the same recipe and beans (4 stars or more) is drawn next to the live one, and in the review
-• Quick weigh: keep the coffee as the dose and see the live ratio while pouring; the buttons moved to the bottom
-• Bigger Tare buttons on the Brew tab and in the scale sheet
-• While brewing, the instruction and the recipe's own text are clearly apart: the amount to pour is marked as adjusted to your dose, the text below as written for the recipe's dose
-• Five sounds to choose from: Chime, Marimba, Singing bowl, Soft and Digital (Settings)
-• Voice prompts and the brew notification no longer name amounts that do not match your dose
+• The app is called BrewCurve now. Your brews, beans, settings and backups stay as they are
+• New icon: a carafe with your brew curve in it
+• More color: every brewer, ingredient and taste has its own, and brewers are drawn with coffee in them on the Brew tab, in Recipes and in the Journal
+• Brew tab: a greeting with today's cups, and the recipe big at the top
+• Recipes and Journal: filters with icon and name, the highlight slides to the one you pick
+• Journal: grouped by day and month, your last seven days in beans, and the pour curve of every brew
+• Beans: large photos, and a page for each bean with photo, verdict and grind log
+• Finished beans can be folded away
+• Screens slide and spring into each other
+• The refractometer fields only show when you turn them on, in Settings → Brew assistant or in the setup. If you have logged a TDS reading before, they stay on
 
 Web
-• A carafe fills up while you pour, with the countdown inside; it turns green with a small splash at the target. It replaces the ring and the progress bar
-• A slightly more playful look: buttons that spring back and a few coffee beans for a five-star cup. Everything stands still with reduced motion
-• Ratings moved to the top of the review, with half stars and optional scores for aroma, sweetness, acidity, body and aftertaste
-• "Got the best out of it" is separate from the stars now, so a well brewed but unexciting coffee can be rated as just that
-• Rate the coffee itself: standout, solid or nothing special, and whether you'd buy it again; shown in your bean list
-• Your existing ratings are kept: stars stay as they were, "Perfect" becomes "Got the best out of it"
-• Live brew: Tare, Skip and the other secondary actions are big buttons now
-• Before the pour, the recipe's steps fill the free space as a list with times, targets and notes
-• While brewing, the instruction and the recipe's own text are clearly apart: the amount to pour is marked as adjusted to your dose, the text below as written for the recipe's dose
-• Five sounds to choose from: Chime, Marimba, Singing bowl, Soft and Digital (Settings)
+• The app is called BrewCurve now. Your brews, beans, settings and backups stay as they are
+• New icon: a carafe with your brew curve in it
+• More color: every brewer, ingredient and taste has its own, and brewers are drawn with coffee in them on the Brew tab, in Recipes and in the Journal
+• Brew tab: a greeting with today's cups, and the recipe big at the top
+• Recipes and Journal: filters with icon and name, the highlight slides to the one you pick
+• Journal: grouped by day and month, your last seven days in beans, and the pour curve of every brew
+• Beans: large tiles, each in the color of its process and roast
+• Finished beans can be folded away
+• Screens slide and spring into each other
+• The refractometer fields only show when you turn them on, in Settings → Brew assistant or in the setup. If you have logged a TDS reading before, they stay on
+• Fixed: TDS reading, drink weight, water and machine profile of a brew were lost when the page was loaded again

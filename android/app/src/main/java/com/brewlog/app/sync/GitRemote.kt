@@ -95,7 +95,7 @@ data class GitRemote(
             Provider.GITLAB -> map["PRIVATE-TOKEN"] = token
             Provider.GITEA -> map["Authorization"] = "token $token"
         }
-        map["User-Agent"] = "BrewLog"
+        map["User-Agent"] = "BrewCurve"
         map["Accept"] = accept
         map["Cache-Control"] = "no-cache"
         return map

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Learns how long coffee keeps arriving after BrewLog stops a shot, so the next stop lands on the yield.
+/// Learns how long coffee keeps arriving after BrewCurve stops a shot, so the next stop lands on the yield.
 ///
 /// When the app stops the machine it remembers the weight and the flow at that moment. Once the cup has settled,
 /// what arrived after the stop divided by that flow is the lead that would have been right. The stored lead moves

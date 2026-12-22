@@ -47,7 +47,7 @@ struct AnalysisInput {
     var history: [PastBrew]
     /// Espresso: pressure, temperature and flow recorded from the machine.
     var machine: [MachineSample] = []
-    /// Recipes BrewLog may point to (built-in list); the brewed recipe itself is never suggested.
+    /// Recipes BrewCurve may point to (built-in list); the brewed recipe itself is never suggested.
     var alternatives: [Recipe] = []
 }
 
@@ -784,7 +784,7 @@ enum BrewAnalyzer {
             suggestions.removeAll()
             let grindText = input.grinder.flatMap { g in g.currentValue.map { " at \(g.spec.format($0))" } } ?? ""
             add("repeat", "Repeat it",
-                "This brew is saved as your reference\(grindText). BrewLog will suggest the same settings next time you brew this bean.",
+                "This brew is saved as your reference\(grindText). BrewCurve will suggest the same settings next time you brew this bean.",
                 priority: 100, symbol: "checkmark.seal.fill")
         }
 
@@ -802,10 +802,10 @@ enum BrewAnalyzer {
         let headline: String
         if feedback.isEmpty {
             switch lean {
-            case .balanced: headline = "Everything went to plan. Now taste it and tell BrewLog how it was."
+            case .balanced: headline = "Everything went to plan. Now taste it and tell BrewCurve how it was."
             case .over: headline = "The data leans over-extracted: watch for bitterness."
             case .under: headline = "The data leans under-extracted: watch for sourness."
-            default: headline = "Taste it and tell BrewLog how it was to get tailored tips."
+            default: headline = "Taste it and tell BrewCurve how it was to get tailored tips."
             }
         } else if feedback.contains(.perfect) {
             headline = "Nailed it. These settings are your reference for this coffee."

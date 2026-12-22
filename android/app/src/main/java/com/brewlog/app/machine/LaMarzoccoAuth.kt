@@ -19,7 +19,7 @@ import java.util.UUID
 
 /**
  * La Marzocco's request signing for their cloud API (see docs/la-marzocco-protocol.md, from pylamarzocco v2.5.6).
- * Each BrewLog install has its own key: a P-256 key pair, a 32-byte secret derived from it and a random id.
+ * Each BrewCurve install has its own key: a P-256 key pair, a 32-byte secret derived from it and a random id.
  */
 object LaMarzoccoAuth {
 

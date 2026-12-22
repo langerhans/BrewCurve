@@ -211,8 +211,19 @@ export function parseEquipment(raw: unknown): Equipment | null {
     filterFlow: optOneOf(raw.filterFlow, FILTER_FLOWS),
     idealRoast: optOneOf(raw.idealRoast, ROAST_LEVELS),
     grinder: parseGrinderSpec(raw.grinder),
+    waterProfile: parseWaterProfile(raw.waterProfile),
     createdAt: time(raw.createdAt),
     externalId: externalId(raw.externalId),
+  }
+}
+
+function parseWaterProfile(raw: unknown): Equipment['waterProfile'] {
+  if (!isObj(raw)) return null
+  return {
+    id: id(raw.id), name: str(raw.name, LIMITS.maxNameLength),
+    hardness: num(raw.hardness, 0, 2000, 0), alkalinity: num(raw.alkalinity, 0, 2000, 0),
+    magnesiumShare: optNum(raw.magnesiumShare, 0, 1) ?? undefined,
+    notes: str(raw.notes, LIMITS.maxLongText) || undefined,
   }
 }
 
@@ -260,6 +271,12 @@ export function parseBrew(raw: unknown): Brew | null {
       ? [...new Set(raw.feedback.filter((f): f is (typeof TASTE_FEEDBACK)[number] => TASTE_FEEDBACK.includes(f as never)))]
       : [],
     notes: str(raw.notes, LIMITS.maxLongText),
+    tds: optNum(raw.tds, 0, 30),
+    drinkWeight: optNum(raw.drinkWeight, 0, LIMITS.maxWater),
+    waterId: optId(raw.waterId),
+    waterName: str(raw.waterName, LIMITS.maxNameLength) || null,
+    profileId: str(raw.profileId, 120) || null,
+    profileName: str(raw.profileName, LIMITS.maxNameLength) || null,
     externalId: externalId(raw.externalId),
   }
 }

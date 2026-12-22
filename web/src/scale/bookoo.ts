@@ -11,7 +11,7 @@ export const WEIGHT_PACKET_LENGTH = 20
 /** Anything longer than this is rejected outright. */
 export const MAX_PACKET_LENGTH = 64
 
-/** The only commands BrewLog ever sends (write allowlist). Timer checksums don't match a plain XOR, so they're kept verbatim. */
+/** The only commands BrewCurve ever sends (write allowlist). Timer checksums don't match a plain XOR, so they're kept verbatim. */
 export type Command = 'tare' | 'startTimer' | 'stopTimer' | 'resetTimer'
 const COMMANDS: Record<Command, readonly number[]> = {
   tare: [0x03, 0x0a, 0x01, 0x00, 0x00, 0x08],

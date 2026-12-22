@@ -160,7 +160,7 @@ final class GitSync {
         // GitHub's and GitLab's file APIs take files up to about 100 MB, base64 makes them a third larger.
         if content.count > 70_000_000 { throw SyncError.tooLarge }
         let brews = (try? context.fetchCount(FetchDescriptor<Brew>())) ?? 0
-        let message = "BrewLog backup: \(brews) brew\(brews == 1 ? "" : "s")"
+        let message = "BrewCurve backup: \(brews) brew\(brews == 1 ? "" : "s")"
         guard let write = remote.writeRequest(content: content, sha: sha, message: message, token: token) else {
             throw SyncError.notConfigured
         }

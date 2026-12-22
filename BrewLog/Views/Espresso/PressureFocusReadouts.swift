@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The live pressure of a shot: while the shot runs the session's reading; before that the machine's, or the
-/// sensor's for machines BrewLog can't connect to.
+/// sensor's for machines BrewCurve can't connect to.
 func liveShotPressure(session: BrewSession, machine: MachineManager, monitor: PressureMonitor) -> Double? {
     if session.phase == .brewing, let current = session.currentPressure { return current }
     if machine.readsPressure { return machine.isConnected ? machine.status.pressure : nil }

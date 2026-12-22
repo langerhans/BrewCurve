@@ -46,6 +46,8 @@ export function loadSettings(): AppSettings {
     machineHost: typeof raw.machineHost === 'string' && raw.machineHost.length <= 253 ? raw.machineHost : d.machineHost,
     pressureEnabled: bool('pressureEnabled'),
     pressureDemo: bool('pressureDemo'),
+    refractometer: typeof raw.refractometer === 'boolean' ? raw.refractometer : null,
+    finishedFolded: bool('finishedFolded'),
     brewMode: raw.brewMode === 'espresso' ? 'espresso' : 'filter',
     autoStopShot: bool('autoStopShot'),
     shotStopLag: num('shotStopLag', 0.5, 2.5),

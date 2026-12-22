@@ -9,7 +9,7 @@ struct DiscoveredScale: Identifiable, Equatable {
     var model: ScaleModel = .bookoo
 }
 
-/// What BrewLog asks a scale to do. Each model translates it into its own packet.
+/// What BrewCurve asks a scale to do. Each model translates it into its own packet.
 enum ScaleCommand: CaseIterable {
     case tare, startTimer, stopTimer, resetTimer
 

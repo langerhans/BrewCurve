@@ -1,6 +1,6 @@
 # Cross-Platform Parity & AI Maintenance Guide (for Claude, Gemini & Developers)
 
-> **Audience:** Claude, Gemini, coding agents, and human contributors working on BrewLog.  
+> **Audience:** Claude, Gemini, coding agents, and human contributors working on BrewCurve.  
 > **Mission:** Ensure complete feature parity, architectural symmetry, and high-quality maintenance across **iOS (Swift/SwiftUI)**, **Android (Kotlin/Jetpack Compose)**, and **Web (TypeScript/React)**.
 
 ---
@@ -14,11 +14,11 @@ Before writing or modifying any code in this repository, Claude and Gemini must 
    - **Zero Unnecessary Permissions:** On Android, Bluetooth permissions must use `android:usesPermissionFlags="neverForLocation"`. Network access is permitted **only** for reading the read-only public recipe feed, querying GitHub releases for self-updating APKs, and the user's own espresso machine (GaggiMate) in the local network.
    - **Opt-in network features (iOS and Android):** Git backup (the user's own repository and token), "Ask Claude" (the user's own Anthropic API key, sends only the chosen bean, gear and that bean's brews), and La Marzocco machines through the user's own La Marzocco account (their cloud, `lion.lamarzocco.io`; machine state, power and brew temperature only). All of them do nothing until set up and are never used in the background except the Git auto-sync the user turned on and, while La Marzocco is the chosen machine, its live dashboard connection.
    - **Camera (iOS):** only for bean photos and the label scan. Text recognition runs on the device (Vision); photos never leave the device except inside the user's own backup file.
-   - **Camera (Android):** BrewLog has no camera or storage permission: photos come from the system camera app or photo picker. The label scan runs Tesseract on the device (no Google services, no ML Kit, nothing uploaded).
+   - **Camera (Android):** BrewCurve has no camera or storage permission: photos come from the system camera app or photo picker. The label scan runs Tesseract on the device (no Google services, no ML Kit, nothing uploaded).
 2. **Offline-First & Local Sovereignty:**
    - All user data (brews, beans, gear, recipes) is stored locally on the user's device (SwiftData on iOS, atomic JSON on Android, IndexedDB on Web; settings in `UserDefaults` / `SharedPreferences` / `localStorage`).
 3. **Format Interchangeability:**
-   - A backup JSON exported from iOS **must** import flawlessly into Android and Web, and vice versa. The format is specified in `docs/data-formats.md` ("BrewLog backup").
+   - A backup JSON exported from iOS **must** import flawlessly into Android and Web, and vice versa. The format is specified in `docs/data-formats.md` ("BrewCurve backup").
    - Any model field added to one platform must have a safe default on the other platforms so older backups never crash newer app versions.
 4. **Mandatory Pre-Compilation Testing:**
    - Always write and run unit tests and linters **before** compiling binaries or finalizing tasks.
@@ -55,7 +55,7 @@ Use this reference table to find the corresponding implementation files across p
 | **Grind Converter** | `Tools/GrindConverter.swift`, `Views/Tools/ToolViews.swift` (`GrindConverterView`) | `domain/GrindConverter.kt`, `ui/screens/ToolsScreens.kt` (`GrindConverterScreen`) | `domain/grindConverter.ts`, `screens/Tools.tsx` |
 | **Recipe Filter by Brewer** | `Recipes/RecipeFilter.swift`, `MethodFilterBar` in `Views/Recipes/RecipeViews.swift` | `domain/RecipeFilter.kt` (matching + clearer alternative only) | `domain/recipeFilter.ts` (matching + clearer alternative only) |
 | **Weigh the Beans** | `Brewing/BeanDosing.swift`, `BrewSession` (`.dosing`), `DoseCard` in `Views/Brew/BrewSessionView.swift` | `brewing/BeanDosing.kt`, `BrewSession.kt`, `DoseCard` in `ui/screens/LiveBrewScreen.kt` | `brewing/dosing.ts`, `brewSession.ts`, `DoseCard` in `screens/LiveBrew.tsx` |
-| **Home & Lock Screen Widgets** | `ActivityShared/WidgetSnapshot.swift` (shared), `App/WidgetSync.swift`, `BrewLogWidgets/HomeWidgets.swift`, `StatsWidgets.swift` | `domain/WidgetSnapshot.kt`, `widget/Widgets.kt` (Glance) | – Android: Jetpack Glance ("Next brew", "Quick start", "Coffee stats", "Beans left"). |
+| **Home & Lock Screen Widgets** | `ActivityShared/WidgetSnapshot.swift` (shared), `App/WidgetSync.swift`, `ActivityShared/WidgetViews.swift`, `BrewLogWidgets/HomeWidgets.swift`, `WidgetIntents.swift` | `domain/WidgetSnapshot.kt`, `widget/Widgets.kt` (Glance) | – Android: Jetpack Glance ("Next brew", "Quick start", "Coffee stats", "Beans left"). |
 | **Git Backup** | `Import/GitRemote.swift` (requests), `Import/GitSync.swift` (sync, Keychain), `Views/Gear/GitBackupView.swift` | `sync/GitRemote.kt`, `sync/GitSync.kt`, `sync/SecretStore.kt`, `ui/screens/GitBackupScreen.kt` | – Android: token encrypted with an Android Keystore key (`sync/SecretStore.kt`), no photos in the sync. |
 | **Ask Claude (bean advice)** | `Tools/BeanAdvisor.swift`, `Views/Beans/BeanAdviceView.swift` | `ai/BeanAdvisor.kt`, `ui/screens/AskClaudeScreens.kt` | – Android: official Java SDK (`anthropic-java`), key in `SecretStore`; sources only from citations. |
 | **Bean Photos & Label Scan** | `Tools/LabelParser.swift`, `Tools/LabelScanner.swift` (Vision, `BeanPhoto`), `Views/Beans/BeanPhotoViews.swift` | `domain/LabelParser.kt`, `tools/LabelScanner.kt` (Tesseract), `tools/BeanPhoto.kt`, `ui/components/BeanPhotoViews.kt` | – |
@@ -92,7 +92,7 @@ Use this reference table to find the corresponding implementation files across p
 | **BOOKOO Scale** | Yes | Yes | Yes | Web: Web Bluetooth (Chromium browsers, not iOS Safari). |
 | **Live Activity / Timer** | Yes | Yes | No | iOS: ActivityKit / Dynamic Island. Android: ongoing notification. |
 | **Valve Countdown (Hario Switch)** | Yes | Yes | Yes | 3-2-1 ticks with haptics before every step that opens or closes the valve (`Recipe.valveChange(at:)`), on by default, independent of the ticks before every step. |
-| **Home & Lock Screen Widgets** | Yes | Yes | No | iOS: "Next brew", "Coffee stats" (today, week, 7-day bars, streak, avg rating; computed at render time from `activity` in the snapshot; also systemLarge), "Beans left" (cups left from the last dose, freshness: resting < 5 d, prime 5–30 d, past peak after), "Quick start" (today's cups / the Brew tab's recipe). `brewlog://start` opens Brew and starts the brew. Data via App Group (`ALTAppGroups`, entitlement added with `ldid` in `scripts/build-ipa.sh`), links `brewlog://brew|start|weigh|journal|beans`. Android: Jetpack Glance widgets matching iOS: "Next brew", "Quick start", "Coffee stats", "Beans left". |
+| **Home & Lock Screen Widgets** | Yes | Yes | No | iOS (configurable with App Intents; "Last cup" is iOS only): "Next brew", "Last cup", "Coffee stats" (today, week, 7-day bars, streak, avg rating; computed at render time from `activity` in the snapshot; also systemLarge), "Beans left" (cups left from the last dose, freshness: resting < 5 d, prime 5–30 d, past peak after), "Quick start" (today's cups / the Brew tab's recipe). `brewlog://start` opens Brew and starts the brew. Data via App Group (`ALTAppGroups`, entitlement added with `ldid` in `scripts/build-ipa.sh`), links `brewlog://brew|start|weigh|journal|beans`. Android: Jetpack Glance widgets matching iOS: "Next brew", "Quick start", "Coffee stats", "Beans left". |
 | **Brew Analysis & Grind Suggestions** | Yes | Yes | Yes | Pour-over analysis and history-based grind recommendation. "Flat" suggests a clearer recipe for the same brewer via `RecipeFilter.clearerAlternative` (never the brewed recipe, a same-name copy, a template or espresso; clarity ≥ max(current, 4), then sweetness), plus a fast paper unless one was used. The analysis input gets the preset list as `alternatives`. |
 | **TDS & Extraction Yield** | Yes | Yes | Yes | TDS (and optional drink weight) on a brew, EY %, verdict and control chart; standalone calculator under Gear → Tools. Beanconqueror `tds` is imported on iOS and web. |
 | **Water Recipes & Profiles** | Yes | Yes | Yes | Calculator for distilled water + Epsom salt / calcium chloride / baking soda (dry or Barista Hustle concentrates), presets, saved as gear of type water with GH/KH; water chosen per brew. |
@@ -183,7 +183,7 @@ JAVA_HOME=/home/proelio/.local/share/jdk-17 ./scripts/build-apk.sh
 
 ## 5. How to Update Both Platforms Simultaneously ("Double-Barreled Protocol")
 
-When adding a brand-new feature to BrewLog across both platforms at once:
+When adding a brand-new feature to BrewCurve across both platforms at once:
 
 ```
                   Simultaneous Multi-Platform Protocol

@@ -119,8 +119,10 @@ fun GearScreen(nav: NavHostController) {
                 SectionHeader("Tools")
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
-                    LinkRow("Extraction (TDS)", Icons.Filled.Science) { nav.navigate(Routes.TOOLS_EXTRACTION) }
-                    HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                    if (container.settings.current.refractometer == true) {
+                        LinkRow("Extraction (TDS)", Icons.Filled.Science) { nav.navigate(Routes.TOOLS_EXTRACTION) }
+                        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                    }
                     LinkRow("Water recipes", Icons.Filled.WaterDrop) { nav.navigate(Routes.TOOLS_WATER) }
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                     LinkRow("Grind converter", Icons.Filled.SwapHoriz) { nav.navigate(Routes.TOOLS_GRIND) }
@@ -143,7 +145,7 @@ fun GearScreen(nav: NavHostController) {
             sections.forEach { section ->
                 val items = data.equipment.filter(section.filter).sortedBy { it.name }
                 if (items.isNotEmpty()) {
-                    item { SectionHeader(section.title) }
+                    item { SectionHeader(section.title, "${items.size}", section.icon) }
                     items(items, key = { it.id }) { item ->
                         BrewCard {
                             Row(
@@ -172,7 +174,7 @@ fun GearScreen(nav: NavHostController) {
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                     LinkRow("Add custom gear", Icons.Filled.AddCircleOutline) { nav.navigate(Routes.equipment(Routes.NEW)) }
                 }
-                Text("Your grinder's scale (clicks, numbers, dial) lets BrewLog suggest exact grind changes. Filter flow speed and roast " +
+                Text("Your grinder's scale (clicks, numbers, dial) lets BrewCurve suggest exact grind changes. Filter flow speed and roast " +
                     "suitability are used in the analysis. Long-press an item to delete it.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(4.dp))
@@ -195,7 +197,7 @@ fun GearScreen(nav: NavHostController) {
 @Composable
 private fun LinkRow(title: String, icon: ImageVector, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+        com.brewlog.app.ui.components.IconTile(icon, size = 34.dp)
         Spacer(Modifier.width(12.dp))
         Text(title, fontWeight = FontWeight.Medium)
     }
@@ -320,7 +322,7 @@ fun EquipmentEditorScreen(nav: NavHostController, itemId: String) {
             when (type) {
                 EquipmentType.BREWER -> item {
                     if (existing?.method == BrewMethod.ESPRESSO) {
-                        // An espresso machine has no pour-over method to pick; what matters is how BrewLog reaches it.
+                        // An espresso machine has no pour-over method to pick; what matters is how BrewCurve reaches it.
                         EspressoMachineSettingsCard()
                     } else {
                         SectionHeader("Brewer")
@@ -376,7 +378,7 @@ fun EquipmentEditorScreen(nav: NavHostController, itemId: String) {
                         }
                         Text("Starting point and µm per step calibrate the grind converter and show recipe grind sizes on this grinder.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Example: with a typical adjustment of 2, BrewLog suggests going from 24 to 22 clicks when your brew tastes sour and ran fast.",
+                        Text("Example: with a typical adjustment of 2, BrewCurve suggests going from 24 to 22 clicks when your brew tastes sour and ran fast.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
                     }
                 }
@@ -567,6 +569,9 @@ fun SettingsScreen(nav: NavHostController) {
                     SwitchRow("Weigh the beans first", settings.weighBeansFirst) { v -> update { it.copy(weighBeansFirst = v) } }
                     SwitchRow("Chime at target brew time", settings.finishPing) { v -> update { it.copy(finishPing = v) } }
                     SwitchRow("Keep screen on while brewing", settings.keepAwake) { v -> update { it.copy(keepAwake = v) } }
+                    SwitchRow("I have a refractometer", settings.refractometer == true) { v -> update { it.copy(refractometer = v) } }
+                    Text("Adds the TDS reading to each brew, the extraction to the stats and a calculator to the tools.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     ReminderRow(settings.reviewReminderMinutes) { v -> update { it.copy(reviewReminderMinutes = v) } }
                     Text("Automatic buffer = your pour rate × reaction time + 1 g, so you hear the ping early enough to stop right on target. " +
                         "Increase the reaction time if you often overpour. Valve ticks (Hario Switch) count down to the moment you open or close the valve. " +
@@ -680,7 +685,7 @@ fun SettingsScreen(nav: NavHostController) {
                         }
                         is com.brewlog.app.data.AppUpdater.UpdateState.UpToDate -> {
                             Spacer(Modifier.height(8.dp))
-                            Text("BrewLog is up to date.", style = MaterialTheme.typography.bodySmall, color = GoodGreen)
+                            Text("BrewCurve is up to date.", style = MaterialTheme.typography.bodySmall, color = GoodGreen)
                         }
                         is com.brewlog.app.data.AppUpdater.UpdateState.Available -> {
                             Spacer(Modifier.height(10.dp))
@@ -722,7 +727,7 @@ fun SettingsScreen(nav: NavHostController) {
 
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "BrewLog has no accounts or ads. Network access is used exclusively for online recipes and app update checks. All brew data stays on this device.",
+                        "BrewCurve has no accounts or ads. Network access is used exclusively for online recipes and app update checks. All brew data stays on this device.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

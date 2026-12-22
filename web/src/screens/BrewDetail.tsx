@@ -2,7 +2,7 @@ import {
   BadgeCheck, CheckCircle2, ChevronDown, Coffee, Droplet, FileText, Leaf, Pencil, PlusCircle, RotateCcw, Sparkles, Thermometer, Timer, SlidersHorizontal, TriangleAlert, Wrench,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { allRecipes, goBack, navigate, presetRecipes, repository, setup } from '../app'
+import { allRecipes, goBack, navigate, presetRecipes, repository, setup, showsRefractometer } from '../app'
 import { weightDelta, type BrewAnalysis } from '../analysis/analyzer'
 import { analyzeBrew } from '../analysis/recommender'
 import { useStore } from '../data/store'
@@ -16,7 +16,7 @@ import { METHOD_NAMES } from '../domain/recipe'
 import { sanitized } from '../domain/validation'
 import { BrewChart, MachineChart } from '../ui/chart'
 import {
-  BeanVerdictChips, Card, Chip, FEEDBACK_ICONS, FINDING_STYLE, NumberInput, SectionHeader, SelectRow, StarRating, Stat, TopBar,
+  BeanVerdictChips, Card, Chip, FEEDBACK_ICONS, FEEDBACK_TINT, FINDING_STYLE, NumberInput, SectionHeader, SelectRow, StarRating, Stat, TopBar,
 } from '../ui/components'
 import { ExtractionChart } from './Tools'
 
@@ -88,7 +88,7 @@ export function BrewDetail({ brewId, isNew }: { brewId: string; isNew: boolean }
         {analysis && <Suggestions brew={brew} analysis={analysis} />}
         {analysis && <Findings analysis={analysis} />}
         {analysis && analysis.pours.length > 0 && <Pours analysis={analysis} />}
-        <BrewExtractionCard brew={brew} espresso={espresso} />
+        {(showsRefractometer() || brew.tds != null) && <BrewExtractionCard brew={brew} espresso={espresso} />}
         <Details brew={brew} />
 
         {!isNew && (
@@ -129,7 +129,7 @@ function Rating({ brew, bean }: { brew: Brew; bean: Bean | null }) {
         </button>
         <div className="chips">
           {TASTE_FEEDBACK.filter((item) => item !== 'perfect').map((item) => (
-            <Chip key={item} title={FEEDBACK_INFO[item].title} icon={FEEDBACK_ICONS[item]} selected={brew.feedback.includes(item)} onClick={() => toggle(item)} />
+            <Chip key={item} title={FEEDBACK_INFO[item].title} icon={FEEDBACK_ICONS[item]} tint={FEEDBACK_TINT[item]} selected={brew.feedback.includes(item)} onClick={() => toggle(item)} />
           ))}
         </div>
         {brew.feedback.length === 1 && !best && <div className="small muted">{FEEDBACK_INFO[brew.feedback[0]].subtitle}</div>}
@@ -282,7 +282,7 @@ function Suggestions({ brew, analysis }: { brew: Brew; analysis: BrewAnalysis })
         )}
         {next != null && brew.grinderSpec && brew.feedback.length > 0 && (
           <div className="row small accent" style={{ gap: 6 }}>
-            <Sparkles size={16} />Next time BrewLog will pre-fill {formatGrind(brew.grinderSpec, next)} for {brew.beanId ? 'this bean' : 'this recipe'}.
+            <Sparkles size={16} />Next time BrewCurve will pre-fill {formatGrind(brew.grinderSpec, next)} for {brew.beanId ? 'this bean' : 'this recipe'}.
           </div>
         )}
       </Card>

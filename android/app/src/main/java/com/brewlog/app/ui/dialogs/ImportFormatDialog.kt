@@ -110,7 +110,7 @@ fun ImportFormatDialog(
                     .verticalScroll(rememberScrollState()),
             ) {
                 Text(
-                    text = "BrewLog supports importing custom recipes, multi-recipe packs, full app backups, and Beanconqueror files.",
+                    text = "BrewCurve supports importing custom recipes, multi-recipe packs, full app backups, and Beanconqueror files.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

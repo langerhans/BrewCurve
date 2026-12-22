@@ -1,6 +1,6 @@
 import Foundation
 
-/// When BrewLog switches the espresso machine and its smart plug: the countdown before the plug goes off,
+/// When BrewCurve switches the espresso machine and its smart plug: the countdown before the plug goes off,
 /// auto-off after idling, switching on and "ready", the follow-up question after steaming.
 /// Pure state machine (no timers, no I/O) so it can be tested with a fake clock; `MachinePower` drives it.
 struct PowerRules {
@@ -111,7 +111,7 @@ struct PowerRules {
         return actions
     }
 
-    /// "Switch off" from BrewLog: standby is sent and the plug countdown starts right away.
+    /// "Switch off" from BrewCurve: standby is sent and the plug countdown starts right away.
     mutating func switchOff(settings: Settings, now: Date) {
         waitingForReady = false
         steamFollowUp = false

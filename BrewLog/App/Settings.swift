@@ -3,6 +3,7 @@ import Foundation
 enum SettingsKey {
     /// Beans tab: tiles (true) or the list.
     static let beansAsTiles = "beansAsTiles"
+    static let finishedBeansFolded = "beans.finishedFolded"
     static let demoScale = "demoScale"
     static let autoStartThreshold = "autoStartThreshold"
     static let pingLeadMode = "pingLeadMode"
@@ -51,6 +52,8 @@ enum SettingsKey {
     static let shotStopLag = "shotStopLag"
     /// Learn the stop lead from each shot the app stops (`StopLagLearner`).
     static let shotStopLearn = "shotStopLearn"
+    /// Shows the TDS fields and the extraction tools. Not registered as a default: unset means never asked.
+    static let refractometer = "refractometer"
     static let brewMode = "brewMode"
     /// Minutes after a brew until the reminder to review it; 0 = off.
     static let reviewReminder = "reviewReminder"
@@ -190,13 +193,13 @@ enum MilkTiming: String, CaseIterable, Identifiable {
     }
 }
 
-/// What BrewLog does with the machine when a shot is done.
+/// What BrewCurve does with the machine when a shot is done.
 enum AfterShot: Equatable {
     /// Milk drink: switch to steam and weigh the milk.
     case steamAndMilk
     /// Milk drink whose milk was weighed before the shot: only switch to steam.
     case steam
-    /// Milk drink on a machine BrewLog can't switch: only weigh the milk.
+    /// Milk drink on a machine BrewCurve can't switch: only weigh the milk.
     case milk
     case askSwitchOff
     case switchOff

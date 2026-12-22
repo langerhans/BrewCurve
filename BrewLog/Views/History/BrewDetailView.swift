@@ -17,6 +17,7 @@ struct BrewDetailView: View {
     @Query(filter: #Predicate<Bean> { !$0.isArchived }, sort: \Bean.createdAt, order: .reverse) private var beans: [Bean]
     @Query(sort: \Equipment.name) private var equipment: [Equipment]
 
+    @AppStorage(SettingsKey.refractometer) private var refractometer = false
     @State private var showNewBean = false
     @State private var showEditor = false
     @State private var showAllSuggestions = false
@@ -65,7 +66,8 @@ struct BrewDetailView: View {
                     findingsSection(analysis)
                     if !analysis.pours.isEmpty { poursSection(analysis) }
                 }
-                BrewExtractionCard(brew: brew, focus: $focused)
+                // Only for those with a refractometer (Settings → Brew assistant), or when this brew has a reading.
+                if refractometer || brew.tds != nil { BrewExtractionCard(brew: brew, focus: $focused) }
                 detailsCard
                 if !isNew { brewAgainButton(analysis) }
                 if isNew && mistake == nil { discardButton }
@@ -197,7 +199,7 @@ struct BrewDetailView: View {
                     }
                     Spacer()
                     if let bean = brew.bean, bean.photo != nil {
-                        BeanThumbnail(photo: bean.photo, roast: bean.roastLevel, size: 40, zoomable: true)
+                        BeanThumbnail(photo: bean.photo, roast: bean.roastLevel, process: bean.process, size: 56, zoomable: true)
                     }
                     if let method = brew.recipe?.method { MethodBadge(method: method) }
                 }
@@ -224,7 +226,7 @@ struct BrewDetailView: View {
 
     private func chartCard(_ recipe: Recipe) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Pour curve")
+            SectionHeader(title: "Pour curve", symbol: "chart.xyaxis.line")
             Card {
                 BrewChart(samples: brew.samples, recipe: recipe, height: 230, showFlowRange: true, reference: bestCup)
             }
@@ -253,7 +255,7 @@ struct BrewDetailView: View {
 
     private var machineCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Pressure & flow")
+            SectionHeader(title: "Pressure & flow", symbol: "gauge.with.needle")
             Card {
                 MachineChart(samples: brew.machineSamples, targetPressure: brew.recipe?.pressure, height: 160)
             }
@@ -264,12 +266,12 @@ struct BrewDetailView: View {
 
     private func suggestionsSection(_ analysis: BrewAnalysis) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: brew.feedback.isEmpty ? "Analysis" : "What to try next", trailing: analysis.lean.title)
+            SectionHeader(title: brew.feedback.isEmpty ? "Analysis" : "What to try next", trailing: analysis.lean.title, symbol: "wand.and.stars")
             Card {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(analysis.headline).font(.headline)
                     if brew.feedback.isEmpty {
-                        Text("Choose how it tasted above. BrewLog compares your taste with the pour data and suggests what to change.")
+                        Text("Choose how it tasted above. BrewCurve compares your taste with the pour data and suggests what to change.")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                     let visible = showAllSuggestions ? analysis.suggestions : Array(analysis.suggestions.prefix(3))
@@ -284,7 +286,7 @@ struct BrewDetailView: View {
                         .font(.subheadline.weight(.semibold))
                     }
                     if let next = analysis.suggestedGrind, let spec = brew.grinderSpec, !brew.feedback.isEmpty {
-                        Label("Next time BrewLog will pre-fill \(spec.format(next)) for \(brew.bean == nil ? "this recipe" : "this bean").",
+                        Label("Next time BrewCurve will pre-fill \(spec.format(next)) for \(brew.bean == nil ? "this recipe" : "this bean").",
                               systemImage: "wand.and.stars")
                             .font(.caption)
                             .foregroundStyle(Color.accentColor)
@@ -296,7 +298,7 @@ struct BrewDetailView: View {
 
     private func findingsSection(_ analysis: BrewAnalysis) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Brew data")
+            SectionHeader(title: "Brew data", symbol: "chart.bar.fill")
             Card {
                 VStack(alignment: .leading, spacing: 12) {
                     let visible = showAllFindings ? analysis.findings : Array(analysis.findings.prefix(5))
@@ -322,7 +324,7 @@ struct BrewDetailView: View {
 
     private func poursSection(_ analysis: BrewAnalysis) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Pours")
+            SectionHeader(title: "Pours", symbol: "drop.fill")
             Card {
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
                     GridRow {
@@ -358,7 +360,7 @@ struct BrewDetailView: View {
 
     private var detailsCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Details")
+            SectionHeader(title: "Details", symbol: "list.bullet")
             Card {
                 VStack(spacing: 12) {
                     HStack(spacing: 10) {
@@ -374,7 +376,8 @@ struct BrewDetailView: View {
                     Divider()
                     if let spec = brew.grinderSpec {
                         HStack {
-                            Label(brew.grinderName, systemImage: "gearshape.2.fill").foregroundStyle(.secondary)
+                            IconTile(symbol: "gearshape.2.fill")
+                            Text(brew.grinderName).lineLimit(1)
                             Spacer()
                             TextField("–", value: $brew.grindValue, format: .number.precision(.fractionLength(0...2)))
                                 .keyboardType(.decimalPad)
@@ -385,7 +388,8 @@ struct BrewDetailView: View {
                         }
                     } else {
                         HStack {
-                            Label("Grind", systemImage: "dial.medium").foregroundStyle(.secondary)
+                            IconTile(symbol: "dial.medium")
+                            Text("Grind")
                             Spacer()
                             TextField("e.g. medium-fine", text: $brew.grindSetting)
                                 .multilineTextAlignment(.trailing)
@@ -410,7 +414,10 @@ struct BrewDetailView: View {
 
     private func row(_ title: String, _ value: String, _ symbol: String) -> some View {
         HStack {
-            Label(title, systemImage: symbol).foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                IconTile(symbol: symbol)
+                Text(title)
+            }
             Spacer()
             Text(value.isEmpty ? "–" : value)
         }

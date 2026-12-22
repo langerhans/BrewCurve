@@ -147,7 +147,7 @@ export async function parseBeanconqueror(bytes: Uint8Array): Promise<Beanconquer
 
 // MARK: Mapping helpers (same rules as iOS and Android)
 
-/** Rating on Beanconqueror's scale → BrewLog's 0–5 stars (0 = not rated). */
+/** Rating on Beanconqueror's scale → BrewCurve's 0–5 stars (0 = not rated). */
 export function stars(backup: BeanconquerorBackup, rating: number): number {
   if (!(rating > 0) || !(backup.ratingScale > 0)) return 0
   return Math.round(Math.min(Math.max((rating / backup.ratingScale) * 5, 1), 5))

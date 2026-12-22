@@ -112,6 +112,7 @@ private struct SetupScreen: View {
     private var screen: some View {
         ScrollView {
             VStack(spacing: 18) {
+                greeting
                 if equipment.isEmpty && !setupBannerDismissed { setupBanner }
                 if espresso {
                     // Two cards: the machine's live state, then everything set for this shot (recipe and profile,
@@ -240,6 +241,26 @@ private struct SetupScreen: View {
 
     // MARK: Cards
 
+    /// The time of day and today's cups, where the screen's title would be.
+    private var greeting: some View {
+        let greeting = Greeting(hour: Calendar.current.component(.hour, from: Date()))
+        let today = brews.prefix(20).filter { Calendar.current.isDateInToday($0.date) }.count
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(greeting.title).font(.title.bold())
+                Text(Greeting.subtitle(cupsToday: today)).font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            Image(systemName: greeting.symbol)
+                .font(.system(size: 34))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(greeting.tint)
+                .symbolEffect(.bounce, value: isActive)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 4)
+    }
+
     private var setupBanner: some View {
         Card {
             HStack(alignment: .top, spacing: 12) {
@@ -324,10 +345,13 @@ private struct SetupScreen: View {
             RecipePickerView(espresso: espresso)
                 .environment(setup)
         } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(espresso ? "SHOT" : "BREW").font(.caption2.weight(.semibold)).foregroundStyle(Color.accentColor)
-                    Text(recipe.name).font(.title3.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+            HStack(spacing: 14) {
+                BrewerArt(method: recipe.method, level: 0.7, size: 72)
+                    .id(recipe.method)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(recipe.name).font(.title3.weight(.bold)).foregroundStyle(.primary).lineLimit(2)
+                        .minimumScaleFactor(0.85)
                     Text(summary)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -340,15 +364,18 @@ private struct SetupScreen: View {
                     }
                 }
                 Spacer(minLength: 8)
-                if !espresso { MethodBadge(method: recipe.method) }
                 Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.accentColor.opacity(0.08))
+            .background {
+                LinearGradient(colors: [recipe.method.tint.opacity(0.32), recipe.method.tint.opacity(0.08)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
+            .animation(.spring(response: 0.45, dampingFraction: 0.7), value: recipe.method)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
         .accessibilityIdentifier("brew.recipeHeader")
     }
 
@@ -357,14 +384,11 @@ private struct SetupScreen: View {
         @Bindable var setup = setup
         let recipe = setup.scaledRecipe
         return VStack(spacing: 12) {
-            Stepper(value: $setup.dose, in: 5...60, step: 0.5) {
-                ValueLabel(title: "Coffee", value: setup.dose.grams1, symbol: "scalemass")
-            }
+            AmountStepper(title: "Coffee", symbol: "circle.grid.3x3.fill", text: setup.dose.grams1, value: $setup.dose,
+                          range: 5...60, step: 0.5)
             ValueLabel(title: "Water", value: "\(recipe.water.grams) · \(recipe.ratioText)", symbol: "drop.fill")
-                .padding(.trailing, 4)
-            Stepper(value: $setup.waterTemp, in: 70...100, step: 1) {
-                ValueLabel(title: "Temperature", value: "\(Int(setup.waterTemp)) °C", symbol: "thermometer.medium")
-            }
+            AmountStepper(title: "Temperature", symbol: "thermometer.medium", text: "\(Int(setup.waterTemp)) °C",
+                          value: $setup.waterTemp, range: 70...100, step: 1)
         }
     }
 
@@ -381,20 +405,34 @@ private struct SetupScreen: View {
                 .accessibilityLabel("Add beans")
             }
             if let bean = selectedBean {
-                HStack(spacing: 12) {
-                    BeanThumbnail(photo: bean.photo, roast: bean.roastLevel, size: 36, zoomable: true)
-                    Label(bean.roastLevel.displayName, systemImage: "flame")
-                    if let days = bean.daysOffRoast { Label("\(days) d off roast", systemImage: "calendar") }
-                    Label(bean.remaining.grams + " left", systemImage: "bag")
+                HStack(spacing: 14) {
+                    BeanThumbnail(photo: bean.photo, roast: bean.roastLevel, process: bean.process, size: 72, zoomable: true)
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(spacing: 12) {
+                            beanFact(bean.roastLevel.displayName, "flame")
+                            if let days = bean.daysOffRoast { beanFact("\(days) d off roast", "calendar") }
+                        }
+                        beanFact(bean.remaining.grams + " left", "bag")
+                        RemainingBar(remaining: bean.remaining, bag: bean.bagWeight)
+                    }
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .id(bean.id)
+                .transition(.scale(scale: 0.92).combined(with: .opacity))
             } else {
                 Text("Optional. You can also add the beans after brewing.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         }
+        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: setup.beanID)
+    }
+
+    private func beanFact(_ text: String, _ symbol: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol).foregroundStyle(Palette.tint(symbol))
+            Text(text).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .font(.caption.weight(.medium))
     }
 
     private var gearSection: some View {
@@ -508,7 +546,9 @@ private struct SetupScreen: View {
             .padding(.vertical, 16)
             .background(Color.accentColor.gradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .foregroundStyle(.white)
+            .shadow(color: Color.accentColor.opacity(0.35), radius: 10, y: 4)
         }
+        .buttonStyle(PressableButtonStyle())
         // Only the button itself, not its margins: the tour's highlight stays on screen.
         .tourAnchor("brew.start", active: isActive)
         .padding(.horizontal)
@@ -581,7 +621,7 @@ struct GrindInputView: View {
                     Spacer()
                     VStack(spacing: 0) {
                         TextField("–", value: $value, format: .number.precision(.fractionLength(0...2)))
-                            .font(.system(size: 40, weight: .semibold, design: .rounded))
+                            .font(.system(size: 40, weight: .bold, design: .rounded))
                             .monospacedDigit()
                             .multilineTextAlignment(.center)
                             .keyboardType(.decimalPad)
@@ -645,12 +685,13 @@ struct GrindInputView: View {
             VStack(spacing: 4) {
                 Image(systemName: symbol)
                     .font(.title3.weight(.semibold))
-                    .frame(width: 48, height: 48)
+                    .frame(width: 52, height: 52)
                     .background(Color(.tertiarySystemFill), in: Circle())
                 Text(title).font(.caption2).foregroundStyle(.secondary)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
+        .buttonRepeatBehavior(.enabled)
     }
 }
 
@@ -661,10 +702,11 @@ struct ValueLabel: View {
     let symbol: String
 
     var body: some View {
-        HStack {
-            Label(title, systemImage: symbol)
+        HStack(spacing: 10) {
+            IconTile(symbol: symbol)
+            Text(title)
             Spacer(minLength: 8)
-            Text(value).fontWeight(.semibold).monospacedDigit()
+            Text(value).font(.headline).monospacedDigit().contentTransition(.numericText())
         }
     }
 }
@@ -705,5 +747,41 @@ private struct ScaleToolbarButton: View {
         }
         .accessibilityLabel(scale.isReady ? "Scale, \(scale.weight.grams1). Weigh" : "Weigh, scale not connected")
         .sheet(isPresented: $showConnect) { ScaleConnectSheet() }
+    }
+}
+
+/// "Good morning", with the sky of that hour.
+struct Greeting {
+    let title: String
+    let symbol: String
+    let tint: Color
+
+    init(hour: Int) {
+        switch hour {
+        case 5..<11:
+            title = "Good morning"
+            symbol = "sun.horizon.fill"
+            tint = Palette.coral
+        case 11..<17:
+            title = "Good afternoon"
+            symbol = "sun.max.fill"
+            tint = Palette.honey
+        case 17..<22:
+            title = "Good evening"
+            symbol = "cloud.moon.fill"
+            tint = Palette.plum
+        default:
+            title = "Still up?"
+            symbol = "moon.stars.fill"
+            tint = Palette.plum
+        }
+    }
+
+    static func subtitle(cupsToday: Int) -> String {
+        switch cupsToday {
+        case 0: return "Ready for the first cup of the day?"
+        case 1: return "One cup down today. Another?"
+        default: return "\(cupsToday) cups today. Going strong."
+        }
     }
 }

@@ -158,7 +158,7 @@ class MachineManager(
     val isConnected: Boolean get() = _state.value.isConnected
     val canControl: Boolean get() = _state.value.canControl
     /**
-     * BrewLog can switch this machine to steam after a shot: GaggiMate's steam mode heats the boiler for steaming.
+     * BrewCurve can switch this machine to steam after a shot: GaggiMate's steam mode heats the boiler for steaming.
      * Not the DE1 (its steam state opens the steam wand straight away) or La Marzocco (the cloud only does power).
      */
     val canSwitchToSteam: Boolean get() = isConnected && (kind == MachineKind.GAGGIMATE || kind == MachineKind.DEMO)
@@ -319,7 +319,7 @@ class MachineManager(
     }
 
     /**
-     * Reads the profiles saved on the machine as espresso recipes. Profiles BrewLog sent itself are left out.
+     * Reads the profiles saved on the machine as espresso recipes. Profiles BrewCurve sent itself are left out.
      * `completion` gets null if the machine didn't answer.
      */
     fun fetchProfiles(completion: (List<Recipe>?) -> Unit) {
@@ -388,7 +388,7 @@ class MachineManager(
         }
     }
 
-    /** Deletes a profile on the machine (and forgets which BrewLog recipe it was sent from). */
+    /** Deletes a profile on the machine (and forgets which BrewCurve recipe it was sent from). */
     fun deleteProfile(id: String) {
         _state.update { s -> s.copy(profiles = s.profiles.filterNot { it.id == id }) }
         recipeIdForProfile(id)?.let { prefs.edit().remove("machine.profile.$it").apply() }
@@ -405,7 +405,7 @@ class MachineManager(
         }
     }
 
-    /** The BrewLog recipe a profile was sent from (`sendProfile` remembers the profile id per recipe). */
+    /** The BrewCurve recipe a profile was sent from (`sendProfile` remembers the profile id per recipe). */
     fun recipeIdForProfile(id: String): String? {
         val prefix = "machine.profile."
         return prefs.all.entries.firstOrNull { it.key.startsWith(prefix) && it.value == id }?.key?.removePrefix(prefix)

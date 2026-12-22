@@ -243,7 +243,7 @@ object EspressoAnalyzer {
         if (TasteFeedback.PERFECT in feedback) {
             suggestions.clear()
             val grindText = grinderContext?.currentValue?.let { " at ${grinderContext.spec.format(it)}" } ?: ""
-            add("repeat", "Repeat it", "This shot is saved as your reference$grindText. BrewLog will suggest the same settings next time you use this bean.", 100)
+            add("repeat", "Repeat it", "This shot is saved as your reference$grindText. BrewCurve will suggest the same settings next time you use this bean.", 100)
         }
 
         val sorted = suggestions.values.sortedByDescending { it.priority }
@@ -251,11 +251,11 @@ object EspressoAnalyzer {
 
         val headline = when {
             feedback.isEmpty() -> when (lean) {
-                ExtractionLean.BALANCED -> "The shot went to plan. Now taste it and tell BrewLog how it was."
+                ExtractionLean.BALANCED -> "The shot went to plan. Now taste it and tell BrewCurve how it was."
                 ExtractionLean.UNDER -> "The shot ran fast: watch for sourness."
                 ExtractionLean.OVER -> "The shot ran slow: watch for bitterness."
-                ExtractionLean.UNEVEN -> "The data hints at channeling. Taste it and tell BrewLog how it was."
-                ExtractionLean.UNKNOWN -> "Taste it and tell BrewLog how it was to get tailored tips."
+                ExtractionLean.UNEVEN -> "The data hints at channeling. Taste it and tell BrewCurve how it was."
+                ExtractionLean.UNKNOWN -> "Taste it and tell BrewCurve how it was to get tailored tips."
             }
             TasteFeedback.PERFECT in feedback -> "Nailed it. These settings are your reference for this coffee."
             lean == ExtractionLean.UNEVEN -> "Sour and bitter together points to channeling. Start with the puck prep."

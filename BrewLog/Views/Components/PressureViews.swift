@@ -12,7 +12,7 @@ struct PressureMonitorSheet: View {
                 Section {
                     Toggle("Use a pressure sensor", isOn: $monitor.isEnabled)
                 } footer: {
-                    Text("The BOOKOO Espresso Monitor measures the pressure at the group head. BrewLog records it with every shot, next to the weight from your scale, and starts the shot timer when the pressure rises.")
+                    Text("The BOOKOO Espresso Monitor measures the pressure at the group head. BrewCurve records it with every shot, next to the weight from your scale, and starts the shot timer when the pressure rises.")
                 }
                 if monitor.isEnabled {
                     Section {

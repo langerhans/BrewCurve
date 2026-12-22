@@ -55,10 +55,8 @@ fun roastTint(roast: RoastLevel): Color = when (roast) {
 /** The bean's photo, or a drawn bean tinted by the roast level when there is none. */
 @Composable
 fun BeanThumbnail(beanId: String?, roast: RoastLevel, size: Dp = 44.dp, photo: ByteArray? = null, zoomable: Boolean = false) {
-    val repo = LocalContainer.current.repository
-    val version by repo.photoVersion.collectAsStateWithLifecycle()
-    val bytes = photo ?: remember(beanId, version) { beanId?.let(repo::beanPhoto) }
-    val image = remember(bytes) { bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
+    val stored = rememberBeanPhoto(if (photo == null) beanId else null)
+    val image = if (photo == null) stored else remember(photo) { BitmapFactory.decodeByteArray(photo, 0, photo.size)?.asImageBitmap() }
     val shape = RoundedCornerShape(size * 0.22f)
     var showFull by remember { mutableStateOf(false) }
     if (image != null) {

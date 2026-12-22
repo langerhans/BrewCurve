@@ -7,7 +7,7 @@ import kotlinx.serialization.json.Json
 import kotlin.math.max
 
 /**
- * Learns how long coffee keeps arriving after BrewLog stops a shot, so the next stop lands on the yield.
+ * Learns how long coffee keeps arriving after BrewCurve stops a shot, so the next stop lands on the yield.
  * What arrived after the stop divided by the flow at the stop is the lead that would have been right; the stored
  * lead moves halfway towards it. Kept per machine and scale. Port of Brewing/StopLagLearner.swift.
  */

@@ -87,7 +87,7 @@ struct ScaleConnectSheet: View {
                         Button("Tare") { scale.tare() }
                     }
                 } footer: {
-                    Text("Turn on your scale (BOOKOO Themis Mini, Timemore Dot, Decent Scale; Dot: long-press the button until the white light flashes). BrewLog reconnects to it automatically next time.")
+                    Text("Turn on your scale (BOOKOO Themis Mini, Timemore Dot, Decent Scale; Dot: long-press the button until the white light flashes). BrewCurve reconnects to it automatically next time.")
                 }
 
                 if !scale.isDemo && scale.state != .connected {
@@ -117,7 +117,7 @@ struct ScaleConnectSheet: View {
                 Section {
                     Toggle("Demo scale", isOn: $scale.isDemo)
                 } footer: {
-                    Text("Simulates pours that follow the recipe. Use it to try BrewLog without a scale or in the Simulator.")
+                    Text("Simulates pours that follow the recipe. Use it to try BrewCurve without a scale or in the Simulator.")
                 }
             }
             .navigationTitle("Scale")
@@ -144,9 +144,7 @@ struct ScaleCard: View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
-                    Image(systemName: "scalemass.fill")
-                        .font(.title3)
-                        .foregroundStyle(Color.accentColor)
+                    IconTile(symbol: "scalemass.fill", size: 40)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(scale.isReady ? scale.displayName : "Scale")
                             .font(.headline)
@@ -171,8 +169,10 @@ struct ScaleCard: View {
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 0) {
                             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                                Text(String(format: "%.1f", scale.weight))
-                                    .font(.system(size: 34, weight: .semibold, design: .rounded))
+                                Text(scale.weight.scaleReadout)
+                                    .font(.system(size: 38, weight: .bold, design: .rounded))
+                                    .contentTransition(.numericText(value: scale.weight))
+                                    .animation(.snappy(duration: 0.2), value: scale.weight)
                                 Text("g").font(.title3).foregroundStyle(.secondary)
                             }
                             .monospacedDigit()

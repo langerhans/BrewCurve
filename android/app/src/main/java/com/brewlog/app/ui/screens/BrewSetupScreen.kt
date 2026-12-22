@@ -2,6 +2,25 @@
 
 package com.brewlog.app.ui.screens
 
+import com.brewlog.app.ui.components.BrewerArt
+import com.brewlog.app.ui.components.IconTile
+import com.brewlog.app.ui.components.Palette
+import com.brewlog.app.ui.components.riseIn
+import com.brewlog.app.ui.components.tint
+import androidx.compose.material.icons.filled.WbTwilight
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.Brush
+import com.brewlog.app.ui.JournalSections
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -92,7 +111,6 @@ import com.brewlog.app.ui.components.CapsuleOption
 import com.brewlog.app.ui.components.CapsuleSwitch
 import com.brewlog.app.ui.components.FilterIcon
 import com.brewlog.app.ui.components.MenuPickerRow
-import com.brewlog.app.ui.components.MethodBadge
 import com.brewlog.app.ui.components.PickerOption
 import com.brewlog.app.ui.components.ScaleIcon
 import com.brewlog.app.ui.components.SectionHeader
@@ -224,7 +242,7 @@ fun BrewSetupScreen(nav: NavHostController) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     selectedBean?.let {
-                        com.brewlog.app.ui.components.BeanThumbnail(it.id, it.roastLevel, size = 36.dp, zoomable = true)
+                        com.brewlog.app.ui.components.BeanThumbnail(it.id, it.roastLevel, size = 52.dp, zoomable = true)
                         Spacer(Modifier.width(10.dp))
                     }
                     Box(Modifier.weight(1f)) {
@@ -276,6 +294,7 @@ fun BrewSetupScreen(nav: NavHostController) {
         }
 
         CardList(padding) {
+            item { GreetingRow(data.brews.count { JournalSections.day(it.date) == java.time.LocalDate.now() }) }
             if (data.equipment.isEmpty() && !settings.setupBannerDismissed) {
                 item { SetupBanner(onStart = { nav.navigate(Routes.ONBOARDING) }, onDismiss = { container.settings.update { it.copy(setupBannerDismissed = true) } }) }
             }
@@ -337,6 +356,31 @@ fun BrewSetupScreen(nav: NavHostController) {
     if (showProfiles) MachineProfilesSheet { showProfiles = false }
 }
 
+/** The time of day and today's cups, as on iOS. */
+@Composable
+private fun GreetingRow(cupsToday: Int) {
+    val (title, icon, tint) = when (java.time.LocalTime.now().hour) {
+        in 5..10 -> Triple("Good morning", Icons.Filled.WbTwilight, Palette.honey)
+        in 11..16 -> Triple("Good afternoon", Icons.Filled.WbSunny, Palette.honey)
+        in 17..21 -> Triple("Good evening", Icons.Filled.NightsStay, Palette.plum)
+        else -> Triple("Still up?", Icons.Filled.Bedtime, Palette.sky)
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(
+                when (cupsToday) {
+                    0 -> "Ready for the first cup of the day?"
+                    1 -> "One cup down today. Another?"
+                    else -> "$cupsToday cups today. Going strong."
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Box(Modifier.riseIn(2)) { IconTile(icon, tint, size = 48.dp) }
+    }
+}
+
 /** One card split into sections by thin lines: the shot / brew card of the Brew tab. */
 @Composable
 private fun SectionedCard(vararg sections: @Composable () -> Unit) {
@@ -355,7 +399,7 @@ private fun SectionedCard(vararg sections: @Composable () -> Unit) {
 @Composable
 private fun DeviceRow(name: String, icon: ImageVector, live: Boolean, value: String, onClick: () -> Unit, onTare: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        IconTile(icon)
         Spacer(Modifier.width(8.dp))
         Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Box(Modifier.size(6.dp).clip(CircleShape).background(
@@ -376,12 +420,15 @@ private fun RecipeSection(setup: BrewSetupState, espresso: Boolean, machine: Mac
     val recipe = setup.scaledRecipe
     val machineState by machine.state.collectAsStateWithLifecycle()
     val profile = if (espresso && machine.canChooseProfile) machineState.status.profile else null
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))) {
+    val tint by animateColorAsState(recipe.method.tint, label = "recipe")
+    Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(tint.copy(alpha = 0.34f), tint.copy(alpha = 0.08f))))) {
         Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            AnimatedContent(recipe.method, transitionSpec = {
+                (scaleIn(spring(0.6f, 300f), 0.6f) + fadeIn()) togetherWith (scaleOut(targetScale = 0.6f) + fadeOut())
+            }, label = "brewer") { BrewerArt(it, level = 0.7f, size = 76.dp) }
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(if (espresso) "SHOT" else "BREW", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary)
-                Text(recipe.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(recipe.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2)
                 Text(
                     if (espresso) "${setup.dose.grams1()} → ${recipe.water.grams()} · ${recipe.ratioText} · ${recipe.targetTime.mmss()}"
                     else "${setup.dose.grams1()} : ${recipe.water.grams()} · ${recipe.targetTime.mmss()} · ${setup.waterTemp.toInt()} °C",
@@ -389,7 +436,6 @@ private fun RecipeSection(setup: BrewSetupState, espresso: Boolean, machine: Mac
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (!espresso) MethodBadge(recipe.method)
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (profile != null) {
@@ -464,16 +510,16 @@ private fun DoseCard(setup: BrewSetupState) {
 @Composable
 private fun ValueStepperRow(label: String, icon: ImageVector, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        IconTile(icon)
         Spacer(Modifier.width(10.dp))
         Text(label, Modifier.weight(1f))
         Text(value, style = MaterialTheme.typography.titleMedium.merge(tabular), fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.width(8.dp))
-        androidx.compose.material3.OutlinedIconButton(onClick = onMinus, modifier = Modifier.size(36.dp)) {
+        androidx.compose.material3.OutlinedIconButton(onClick = onMinus, modifier = Modifier.size(40.dp)) {
             Icon(Icons.Filled.Remove, contentDescription = "Less")
         }
         Spacer(Modifier.width(4.dp))
-        androidx.compose.material3.OutlinedIconButton(onClick = onPlus, modifier = Modifier.size(36.dp)) {
+        androidx.compose.material3.OutlinedIconButton(onClick = onPlus, modifier = Modifier.size(40.dp)) {
             Icon(Icons.Filled.Add, contentDescription = "More")
         }
     }
@@ -483,7 +529,7 @@ private fun ValueStepperRow(label: String, icon: ImageVector, value: String, onM
 @Composable
 private fun ValueRow(label: String, icon: ImageVector, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        IconTile(icon)
         Spacer(Modifier.width(10.dp))
         Text(label, Modifier.weight(1f))
         Text(value, style = MaterialTheme.typography.titleMedium.merge(tabular), fontWeight = FontWeight.SemiBold)
@@ -495,7 +541,7 @@ private fun GearRow(title: String, icon: androidx.compose.ui.graphics.vector.Ima
                     selectedId: String?, onSelect: (String?) -> Unit, onAdd: () -> Unit) {
     if (items.isEmpty()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            IconTile(icon)
             Spacer(Modifier.width(8.dp))
             Text(title, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = onAdd) { Text("Add ${title.lowercase()}") }

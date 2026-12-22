@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 
 /**
- * Imports files picked by the user: BrewLog recipe files and Beanconqueror backups.
+ * Imports files picked by the user: BrewCurve recipe files and Beanconqueror backups.
  * Matches iOS DataImporter.swift.
  */
 object DataImporter {

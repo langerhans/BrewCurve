@@ -1,5 +1,24 @@
 package com.brewlog.app.ui.screens
 
+import com.brewlog.app.ui.components.BrewerArt
+import com.brewlog.app.ui.components.BrewerTile
+import com.brewlog.app.ui.components.IconTile
+import com.brewlog.app.ui.components.Palette
+import com.brewlog.app.ui.components.Segment
+import com.brewlog.app.ui.components.SegmentBar
+import com.brewlog.app.ui.components.riseIn
+import com.brewlog.app.ui.components.shortName
+import com.brewlog.app.ui.components.tint
+import androidx.compose.material.icons.filled.Scale
+import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -214,7 +233,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.recipeSections(
 ) {
     RecipeFilter.sections(custom, presets, method).forEach { section ->
         val prefix = if (section.title == "My recipes") "c-" else ""
-        item(key = "h-" + section.title) { SectionHeader(section.title) }
+        item(key = "h-" + section.title) {
+            val method = BrewMethod.entries.firstOrNull { it.displayName == section.title }
+            SectionHeader(section.title, "${section.recipes.size}", method?.filterIcon ?: Icons.Filled.Favorite, method?.tint)
+        }
         items(section.recipes, key = { prefix + it.id }) { row(it) }
     }
 }
@@ -224,44 +246,13 @@ private fun brewerMethod(container: com.brewlog.app.AppContainer): BrewMethod? =
     container.repository.data.value.equipment
         .firstOrNull { it.id == container.activeSetup.brewerId && it.type == EquipmentType.BREWER }?.method
 
-/** "All" plus one segment per brewer type, side by side over the full width so every option is visible at once.
- *  A dot marks the type of your brewer. Tapping the selected segment again shows all recipes. */
+/** "All" plus one segment per brewer type, all visible at once; a dot marks the type of your brewer.
+ *  Tapping the selected segment again shows all recipes. */
 @Composable
 private fun MethodFilterBar(recipes: List<Recipe>, selection: BrewMethod?, brewerMethod: BrewMethod?, onSelect: (BrewMethod?) -> Unit) {
-    val haptics = LocalContainer.current.haptics
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        MethodSegment("All", Icons.Filled.GridView, selection == null, false) { onSelect(null); haptics.tap() }
-        RecipeFilter.methods(recipes).forEach { method ->
-            MethodSegment(method.displayName, method.filterIcon, selection == method, method == brewerMethod) {
-                onSelect(if (selection == method) null else method); haptics.tap()
-            }
-        }
-    }
-}
-
-@Composable
-private fun RowScope.MethodSegment(title: String, icon: ImageVector, selected: Boolean, yours: Boolean, onClick: () -> Unit) {
-    val primary = MaterialTheme.colorScheme.primary
-    val color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
-        Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-            .background(if (selected) primary.copy(alpha = 0.18f) else Color.Transparent)
-            .clickable(onClick = onClick).padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box {
-            Icon(icon, null, tint = color, modifier = Modifier.size(22.dp))
-            if (yours) {
-                Box(Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-2).dp).size(7.dp).clip(CircleShape).background(primary))
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = color,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+    val options = listOf(Segment<BrewMethod?>(null, "All", Icons.Filled.GridView, MaterialTheme.colorScheme.primary)) +
+        RecipeFilter.methods(recipes).map { Segment<BrewMethod?>(it, it.shortName, it.filterIcon, it.tint, marked = it == brewerMethod) }
+    SegmentBar(options, selection, stacked = true) { onSelect(if (it == selection) null else it) }
 }
 
 private val BrewMethod.filterIcon: ImageVector
@@ -273,23 +264,44 @@ private val BrewMethod.filterIcon: ImageVector
         BrewMethod.ESPRESSO -> Icons.Filled.Coffee
     }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RecipeRow(recipe: Recipe, selected: Boolean = false, onClick: () -> Unit) {
     BrewCard(onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(recipe.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(recipe.ratioText, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (selected) {
-                Spacer(Modifier.width(8.dp))
-                Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+        Row(verticalAlignment = Alignment.Top) {
+            BrewerTile(recipe.method, size = 64.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(recipe.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (selected) Icon(Icons.Filled.CheckCircle, "Selected", tint = MaterialTheme.colorScheme.primary)
+                }
+                if (recipe.author.isNotEmpty()) {
+                    Text(recipe.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+                if (recipe.tasteNotes.isNotEmpty()) {
+                    Text(recipe.tasteNotes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.height(6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    RecipeFact(recipe.dose.grams(), Icons.Filled.Scale)
+                    RecipeFact(recipe.water.grams(), Icons.Filled.WaterDrop)
+                    RecipeFact("${recipe.temperature.toInt()}°", Icons.Filled.Thermostat)
+                    RecipeFact(recipe.targetTime.mmss(), Icons.Filled.Timer)
+                }
             }
         }
-        Text(recipe.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(4.dp))
-        Text(recipe.tasteNotes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-        Spacer(Modifier.height(4.dp))
-        Text("${recipe.dose.grams()} · ${recipe.water.grams()} · ${recipe.temperature.toInt()}° · ${recipe.targetTime.mmss()}",
-            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun RecipeFact(text: String, icon: ImageVector) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(14.dp), tint = Palette.tint(icon))
+        Spacer(Modifier.width(3.dp))
+        Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
     }
 }
 
@@ -343,20 +355,27 @@ fun RecipeDetailScreen(nav: NavHostController, recipeId: String) {
     ) { padding ->
         CardList(padding) {
             item {
-                BrewCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                val tint = recipe.method.tint
+                Row(
+                    Modifier.fillMaxWidth().riseIn().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)
+                        .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.34f), tint.copy(alpha = 0.08f)))).padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BrewerArt(recipe.method, level = 0.75f, size = 108.dp)
+                    Spacer(Modifier.width(16.dp))
+                    Column {
                         MethodBadge(recipe.method)
-                        Spacer(Modifier.weight(1f))
-                        Text(recipe.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (recipe.summary.isNotEmpty()) {
-                        Spacer(Modifier.height(10.dp))
-                        Text(recipe.summary, style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.height(6.dp))
+                        Text(recipe.author, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        if (recipe.summary.isNotEmpty()) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(recipe.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
             item {
-                SectionHeader("How it should taste")
+                SectionHeader("How it should taste", icon = Icons.Filled.Favorite)
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     if (recipe.tasteNotes.isNotEmpty()) {
@@ -367,7 +386,7 @@ fun RecipeDetailScreen(nav: NavHostController, recipeId: String) {
                 }
             }
             item {
-                SectionHeader("Parameters")
+                SectionHeader("Parameters", icon = Icons.Filled.Scale)
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     Row {
@@ -390,30 +409,36 @@ fun RecipeDetailScreen(nav: NavHostController, recipeId: String) {
                 }
             }
             item {
-                SectionHeader("Steps")
+                SectionHeader("Steps", icon = Icons.Filled.FormatListNumbered)
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
-                    recipe.steps.forEach { step ->
-                        Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
-                            Text(step.time.mmss(), Modifier.width(48.dp), fontWeight = FontWeight.Bold)
-                            Icon(step.kind.icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(10.dp))
-                            Column {
+                    recipe.steps.forEachIndexed { index, step ->
+                        val tint = step.kind.tint
+                        val next = recipe.steps.getOrNull(index + 1)?.kind?.tint
+                        // The icons on a line running from one step's color into the next.
+                        Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.Top) {
+                            Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                IconTile(step.kind.icon, tint, size = 34.dp)
+                                if (next != null) Box(Modifier.width(3.dp).weight(1f).background(Brush.verticalGradient(listOf(tint, next)), alpha = 0.45f))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f).padding(top = 6.dp, bottom = 16.dp)) {
                                 Text(step.headline, fontWeight = FontWeight.SemiBold)
                                 step.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
+                            Text(step.time.mmss(), Modifier.padding(start = 8.dp, top = 6.dp), color = tint, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
             if (recipe.tips.isNotEmpty()) {
                 item {
-                    SectionHeader("Tips")
+                    SectionHeader("Tips", icon = Icons.Filled.Lightbulb)
                     Spacer(Modifier.height(8.dp))
                     BrewCard {
                         recipe.tips.forEach { tip ->
                             Row(Modifier.padding(vertical = 4.dp)) {
-                                Icon(Icons.Filled.Lightbulb, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.Filled.Lightbulb, null, Modifier.size(18.dp), tint = Palette.honey)
                                 Spacer(Modifier.width(8.dp))
                                 Text(tip, style = MaterialTheme.typography.bodyMedium)
                             }
@@ -541,7 +566,7 @@ fun RecipeEditorScreen(nav: NavHostController, recipeId: String, duplicate: Bool
                         },
                         enabled = steps.size < 30,
                     ) { Text("Add step") }
-                    Text("Pour targets are cumulative scale weights. BrewLog pings a little before each target and chimes when each step starts.",
+                    Text("Pour targets are cumulative scale weights. BrewCurve pings a little before each target and chimes when each step starts.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

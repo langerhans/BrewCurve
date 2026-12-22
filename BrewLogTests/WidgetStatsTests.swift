@@ -1,7 +1,7 @@
 import XCTest
 @testable import BrewLog
 
-/// Stats, cups left and freshness for the widgets. Foundation only, so these also run on Linux.
+/// Stats, cups left, freshness and texts for the widgets.
 final class WidgetStatsTests: XCTestCase {
     private var calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
@@ -59,5 +59,40 @@ final class WidgetStatsTests: XCTestCase {
         XCTAssertNil(snapshot.stats())
         XCTAssertNil(snapshot.bean?.cupsLeft)
         XCTAssertEqual(AppLink(url: URL(string: "brewlog://start")!), .start)
+    }
+
+    func testSnapshotKeepsTheNewFields() throws {
+        let snapshot = WidgetSnapshot.placeholder
+        let copy = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
+        XCTAssertEqual(copy, snapshot)
+        XCTAssertEqual(copy.best?.shape, .hybrid)
+        XCTAssertEqual(copy.shelf?.count, 3)
+    }
+
+    func testAgo() {
+        let now = date(10, 12)
+        func ago(_ seconds: Double) -> String { WidgetSnapshot.ago(now.addingTimeInterval(-seconds), now: now, calendar: calendar) }
+        XCTAssertEqual(ago(20), "Just now")
+        XCTAssertEqual(ago(25 * 60), "25 min ago")
+        XCTAssertEqual(ago(3 * 3600), "3 h ago")
+        XCTAssertEqual(ago(26 * 3600), "Yesterday")
+        XCTAssertEqual(ago(4 * 86_400), "4 days ago")
+        XCTAssertEqual(ago(21 * 86_400), "3 weeks ago")
+    }
+
+    func testSetupGrindOnlyForTheSameRecipe() {
+        var snapshot = WidgetSnapshot(next: .init(recipeName: "Ultimate V60", grind: "23 clicks"),
+                                      setup: .init(recipeName: "Ultimate V60", dose: 15))
+        XCTAssertEqual(snapshot.setupGrind, "23 clicks")
+        snapshot.setup?.recipeName = "4:6 Method"
+        XCTAssertNil(snapshot.setupGrind, "the grind belongs to another recipe")
+    }
+
+    func testTimelineIsRedrawnAfterMidnight() {
+        let now = date(10, 21)
+        let dates = WidgetTimes.dates(from: now, calendar: calendar)
+        XCTAssertEqual(dates.first, now)
+        XCTAssertEqual(dates, dates.sorted())
+        XCTAssertTrue(dates.contains { $0 > date(11, 0) && $0 < date(11, 0).addingTimeInterval(60) })
     }
 }

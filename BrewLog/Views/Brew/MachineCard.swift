@@ -13,7 +13,7 @@ struct MachineCard: View {
             VStack(alignment: .leading, spacing: 14) {
                 header
                 if machine.kind == .none {
-                    Text("Connect a GaggiMate, a Decent DE1 or a La Marzocco to record pressure and temperature and start shots from here. Without one, BrewLog times the shot with your scale.")
+                    Text("Connect a GaggiMate, a Decent DE1 or a La Marzocco to record pressure and temperature and start shots from here. Without one, BrewCurve times the shot with your scale.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Button("Set up machine", action: onOpenSettings)
@@ -36,9 +36,7 @@ struct MachineCard: View {
     /// Name with a status line ("Ready", "Heating", "Offline"), the power switch and the settings.
     private var header: some View {
         HStack(spacing: 10) {
-            Image(systemName: "cup.and.saucer.fill")
-                .font(.title3)
-                .foregroundStyle(Color.accentColor)
+            IconTile(symbol: "cup.and.saucer.fill", size: 40)
             VStack(alignment: .leading, spacing: 1) {
                 Text(machine.kind == .none ? "Espresso machine" : machine.displayName)
                     .font(.headline)
@@ -234,8 +232,9 @@ struct EspressoScaleRow: View {
         let machineWeight = machine.isConnected && machine.status.hasWeight ? machine.status.weight : nil
         HStack {
             Button { showScale = true } label: {
-                HStack(spacing: 8) {
-                    Label("Scale", systemImage: "scalemass.fill")
+                HStack(spacing: 10) {
+                    IconTile(symbol: "scalemass.fill")
+                    Text("Scale")
                     Spacer(minLength: 8)
                     Circle().fill(scale.isReady || machineWeight != nil ? Color.green : Color.secondary.opacity(0.5))
                         .frame(width: 6, height: 6)

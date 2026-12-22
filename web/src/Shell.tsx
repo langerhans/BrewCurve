@@ -1,6 +1,6 @@
 import { BookOpen, Droplet, Leaf, List, Wrench } from 'lucide-react'
-import { useEffect, useLayoutEffect, useState } from 'react'
-import { espressoSetup, machine, navigate, recipeFeed, repository, restoredScrollY, settings, setup, useRoute } from './app'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { espressoSetup, historyDepth, machine, navigate, recipeFeed, repository, restoredScrollY, settings, setup, useRoute } from './app'
 import { requestPersistentStorage } from './data/db'
 import { BeanEditor, BeanList } from './screens/Beans'
 import { BrewDetail } from './screens/BrewDetail'
@@ -48,6 +48,13 @@ export function Shell() {
     window.scrollTo(0, restoredScrollY())
   }, [route, loaded])
 
+  // Tabs come in from their side, a deeper screen from the right and Back from the left.
+  const position = historyDepth() * 10 + TABS.findIndex((t) => t.path === route.path)
+  const last = useRef({ path: route.path, position, direction: 'none' })
+  if (last.current.path !== route.path) {
+    last.current = { path: route.path, position, direction: position >= last.current.position ? 'forward' : 'back' }
+  }
+
   if (!loaded) return <div className="app" />
 
   const [first, second] = route.segments
@@ -81,7 +88,7 @@ export function Shell() {
 
   return (
     <div className="app">
-      {screen}
+      <div key={route.path} className={`page ${last.current.direction}`}>{screen}</div>
       {isTab && (
         <nav className="tabbar" aria-label="Main">
           {TABS.map((tab) => {
@@ -89,7 +96,7 @@ export function Shell() {
             return (
               <button key={tab.path} className={route.path === tab.path ? 'active' : ''} onClick={() => navigate(tab.path, true)}
                 aria-current={route.path === tab.path ? 'page' : undefined}>
-                <Icon size={22} />
+                <Icon size={22} fill={route.path === tab.path ? 'currentColor' : 'none'} fillOpacity={0.25} />
                 {tab.label}
               </button>
             )

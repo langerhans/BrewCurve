@@ -41,7 +41,7 @@ struct LaMarzoccoAccountSheet: View {
                             machine.laMarzoccoChanged()
                         }
                     } footer: {
-                        Text("Signing out deletes your login and BrewLog's key from this phone. Nothing is sent to La Marzocco afterwards.")
+                        Text("Signing out deletes your login and BrewCurve's key from this phone. Nothing is sent to La Marzocco afterwards.")
                     }
                     Section("Machine") {
                         if cloud.machines.isEmpty, let current = cloud.machine {
@@ -86,7 +86,7 @@ struct LaMarzoccoAccountSheet: View {
                     } header: {
                         Text("Your La Marzocco account")
                     } footer: {
-                        Text("BrewLog talks to La Marzocco's servers with your La Marzocco account, like their app does. Your login stays in this phone's Keychain. BrewLog reads whether the machine is on and brewing and its brew temperature, and can switch it on or to standby and change the temperature.")
+                        Text("BrewCurve talks to La Marzocco's servers with your La Marzocco account, like their app does. Your login stays in this phone's Keychain. BrewCurve reads whether the machine is on and brewing and its brew temperature, and can switch it on or to standby and change the temperature.")
                     }
                 }
                 if let error {

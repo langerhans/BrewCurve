@@ -52,7 +52,7 @@ struct SettingsView: View {
                 }
             }
             Section("Brewing") {
-                SettingsLink(title: "Brew assistant", symbol: "bell", summary: "Pings, ticks, rinsing, weighing the beans") {
+                SettingsLink(title: "Brew assistant", symbol: "bell", summary: "Pings, rinsing, weighing, refractometer") {
                     SettingsBrewView()
                 }
                 SettingsLink(title: "Sound, haptics & voice", symbol: "speaker.wave.2",
@@ -79,8 +79,8 @@ struct SettingsView: View {
                 Text("About")
             } footer: {
                 Text((RecipeFeed.feedURL == nil
-                      ? "BrewLog has no account, no analytics and no network access of its own. Everything stays on this device"
-                      : "BrewLog has no account and no analytics. Its own network access is downloading the recipe list. Everything else stays on this device")
+                      ? "BrewCurve has no account, no analytics and no network access of its own. Everything stays on this device"
+                      : "BrewCurve has no account and no analytics. Its own network access is downloading the recipe list. Everything else stays on this device")
                      + (Features.askAI ? ", unless you turn on Git backup or ask Claude about a bean."
                                        : ", unless you turn on Git backup."))
             }
@@ -113,9 +113,7 @@ private struct SettingsLink<Destination: View>: View {
             destination()
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 26)
+                IconTile(symbol: symbol, size: 32)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                     if let summary {
@@ -142,7 +140,7 @@ struct SettingsScaleView: View {
                 }
                 Toggle("Demo scale (simulated pours)", isOn: $scale.isDemo)
             } footer: {
-                Text("A scale connected to GaggiMate can stay there: BrewLog then reads the weight from the machine.")
+                Text("A scale connected to GaggiMate can stay there: BrewCurve then reads the weight from the machine.")
             }
         }
         .navigationTitle("Scale")
@@ -153,7 +151,7 @@ struct SettingsScaleView: View {
 
 // MARK: - Machine
 
-/// Which machine BrewLog connects to and how. `showsDone` when it opens as its own sheet (the gear on the machine card).
+/// Which machine BrewCurve connects to and how. `showsDone` when it opens as its own sheet (the gear on the machine card).
 struct SettingsMachineView: View {
     var showsDone = false
     @Environment(\.dismiss) private var dismiss
@@ -206,14 +204,14 @@ struct SettingsMachineView: View {
                 Text(connectionHelp)
             }
 
-            // GaggiMate measures the pressure itself; the sensor is for machines BrewLog can't connect to.
+            // GaggiMate measures the pressure itself; the sensor is for machines BrewCurve can't connect to.
             if !machine.readsPressure {
                 Section {
                     PressureMonitorRow()
                 } header: {
                     Text("Pressure sensor")
                 } footer: {
-                    Text("For a machine BrewLog can't connect to: a BOOKOO Espresso Monitor over Bluetooth.")
+                    Text("For a machine BrewCurve can't connect to: a BOOKOO Espresso Monitor over Bluetooth.")
                 }
             }
         }
@@ -239,7 +237,7 @@ struct SettingsMachineView: View {
         case .demo:
             return "A simulated machine for trying things out."
         case .none:
-            return "BrewLog connects one machine at a time. Without one it times the shot with your scale."
+            return "BrewCurve connects one machine at a time. Without one it times the shot with your scale."
         }
     }
 }
@@ -287,7 +285,7 @@ struct SettingsShotView: View {
             } header: {
                 Text("Stop at the yield")
             } footer: {
-                Text("BrewLog stops the shot when the weight plus the flow times the lead reaches the yield. Learning measures what still drips in after each stop it made and moves the lead halfway towards the right value, per machine and scale.")
+                Text("BrewCurve stops the shot when the weight plus the flow times the lead reaches the yield. Learning measures what still drips in after each stop it made and moves the lead halfway towards the right value, per machine and scale.")
             }
             .onAppear { learnedLags = StopLagLearner.all() }
 
@@ -373,7 +371,7 @@ struct SettingsPowerView: View {
                 } header: {
                     Text("Smart plug")
                 } footer: {
-                    Text("Make two shortcuts in the Shortcuts app that switch the plug on and off (from Home, Home Assistant or the plug's app) and enter their names. The Shortcuts app opens for a moment when BrewLog runs one. When the machine goes to standby, the plug goes off after the time you set, with a Cancel button.")
+                    Text("Make two shortcuts in the Shortcuts app that switch the plug on and off (from Home, Home Assistant or the plug's app) and enter their names. The Shortcuts app opens for a moment when BrewCurve runs one. When the machine goes to standby, the plug goes off after the time you set, with a Cancel button.")
                 }
                 Section {
                     Picker("Auto-off", selection: $powerAutoOff) {
@@ -383,7 +381,7 @@ struct SettingsPowerView: View {
                         Text("60 min").tag(3600.0)
                     }
                 } footer: {
-                    Text("Puts the machine into standby after that long without a shot. The plug and auto-off only work while BrewLog is open: a locked phone can't switch anything.")
+                    Text("Puts the machine into standby after that long without a shot. The plug and auto-off only work while BrewCurve is open: a locked phone can't switch anything.")
                 }
             } else {
                 Section {
@@ -411,6 +409,7 @@ struct SettingsBrewView: View {
     @AppStorage(SettingsKey.finishPing) private var finishPing = true
     @AppStorage(SettingsKey.keepAwake) private var keepAwake = true
     @AppStorage(SettingsKey.reviewReminder) private var reviewReminder = 30
+    @AppStorage(SettingsKey.refractometer) private var refractometer = false
 
     var body: some View {
         Form {
@@ -467,6 +466,15 @@ struct SettingsBrewView: View {
                 Text("Review")
             } footer: {
                 Text("A notification after the brew if you haven't rated it yet. Tap it to open the brew.")
+            }
+
+            Section {
+                Toggle("I have a refractometer", isOn: $refractometer)
+                    .accessibilityIdentifier("settings.refractometer")
+            } header: {
+                Text("Extraction")
+            } footer: {
+                Text("Adds a field for the TDS reading to each brew, the extraction to the stats and a calculator to the tools.")
             }
         }
         .navigationTitle("Brew assistant")
@@ -613,7 +621,7 @@ struct SettingsDataView: View {
                 } header: {
                     Text("Recipes")
                 } footer: {
-                    Text("BrewLog checks for new and updated recipes every few hours. Your own recipes are never changed.")
+                    Text("BrewCurve checks for new and updated recipes every few hours. Your own recipes are never changed.")
                 }
             }
 

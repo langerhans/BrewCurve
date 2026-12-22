@@ -2,6 +2,8 @@
 
 package com.brewlog.app.ui.screens
 
+import androidx.compose.material.icons.filled.Star
+import com.brewlog.app.ui.components.tint
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -188,7 +190,7 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean) {
             if (bean != null) item { CoffeeVerdictCard(bean) }
             if (brew.usedScale && brew.recipe != null && samples.isNotEmpty()) {
                 item {
-                    SectionHeader("Pour curve")
+                    SectionHeader("Pour curve", icon = Icons.AutoMirrored.Filled.ShowChart)
                     Spacer(Modifier.height(8.dp))
                     BrewCard { BrewChart(samples, brew.recipe, height = 230.dp, showFlowRange = true, pressureSamples = machineSamples.map { PressureSample(it.t, it.p) }, reference = bestCurve) }
                 }
@@ -199,7 +201,8 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean) {
                 item { FindingsCard(analysis) }
                 if (analysis.pours.isNotEmpty()) item { PoursCard(analysis) }
             }
-            item {
+            // Only for those with a refractometer (Settings → Brew assistant), or when this brew has a reading.
+            if (container.settings.current.refractometer == true || brew.tds != null) item {
                 BrewExtractionCard(brew) { tds, beverage ->
                     repo.updateBrew(brew.id) { it.copy(tds = tds, beverageWeight = beverage) }
                 }
@@ -326,7 +329,7 @@ private fun CupRatingCard(brew: Brew) {
         repo.updateBrew(brew.id) { current -> toggleFeedback(current, item) }
         haptics.tap()
     }
-    SectionHeader("This cup")
+    SectionHeader("This cup", icon = Icons.Filled.Star)
     Spacer(Modifier.height(8.dp))
     BrewCard {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -350,7 +353,7 @@ private fun CupRatingCard(brew: Brew) {
         Spacer(Modifier.height(14.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TasteFeedback.entries.filter { it != TasteFeedback.PERFECT }.forEach { item ->
-                PillChip(item.title, item in brew.feedback, item.icon) { toggle(item) }
+                PillChip(item.title, item in brew.feedback, item.icon, tint = item.tint) { toggle(item) }
             }
         }
         val only = brew.feedback.singleOrNull()
@@ -386,7 +389,7 @@ private fun CoffeeVerdictCard(bean: com.brewlog.app.domain.Bean) {
         repo.data.value.beans.firstOrNull { it.id == bean.id }?.let { repo.upsertBean(change(it)) }
         haptics.tap()
     }
-    SectionHeader("The coffee")
+    SectionHeader("The coffee", icon = Icons.Filled.Eco)
     Spacer(Modifier.height(8.dp))
     BrewCard {
         Text(bean.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -416,13 +419,13 @@ private fun toggleFeedback(brew: Brew, item: TasteFeedback): Brew {
 @Composable
 private fun SuggestionsCard(brew: Brew, analysis: BrewAnalysis) {
     var showAll by remember { mutableStateOf(false) }
-    SectionHeader(if (brew.feedback.isEmpty()) "Analysis" else "What to try next", analysis.lean.title)
+    SectionHeader(if (brew.feedback.isEmpty()) "Analysis" else "What to try next", analysis.lean.title, Icons.Filled.AutoAwesome)
     Spacer(Modifier.height(8.dp))
     BrewCard {
         Text(analysis.headline, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         if (brew.feedback.isEmpty()) {
             Spacer(Modifier.height(6.dp))
-            Text("Choose how it tasted above. BrewLog compares your taste with the pour data and suggests what to change.",
+            Text("Choose how it tasted above. BrewCurve compares your taste with the pour data and suggests what to change.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val visible = if (showAll) analysis.suggestions else analysis.suggestions.take(3)
@@ -457,7 +460,7 @@ private fun SuggestionsCard(brew: Brew, analysis: BrewAnalysis) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.AutoAwesome, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(6.dp))
-                Text("Next time BrewLog will pre-fill ${spec.format(next)} for ${if (brew.beanId == null) "this recipe" else "this bean"}.",
+                Text("Next time BrewCurve will pre-fill ${spec.format(next)} for ${if (brew.beanId == null) "this recipe" else "this bean"}.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
         }

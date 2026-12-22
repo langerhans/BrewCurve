@@ -136,7 +136,7 @@ describe('GaggiMate', () => {
 
   it('builds profiles like iOS', () => {
     const p = makeProfile(classic(), 18, 93, true, true) as { label: string; type: string; phases: Record<string, unknown>[] }
-    expect(p.label).toBe('BrewLog · Classic Espresso 1:2')
+    expect(p.label).toBe('BrewCurve · Classic Espresso 1:2')
     expect(p.type).toBe('pro')
     expect(p.phases.map((x) => x.phase)).toEqual(['preinfusion', 'brew'])
     expect(p.phases[0].duration).toBe(5)

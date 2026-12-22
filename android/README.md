@@ -1,6 +1,6 @@
-# BrewLog for Android
+# BrewCurve for Android
 
-The Android version of BrewLog: native **Kotlin + Jetpack Compose**, with the same features and the same analysis rules as the iOS app. The folder is self-contained, so you can copy just `android/` to any PC and build it there.
+The Android version of BrewCurve: native **Kotlin + Jetpack Compose**, with the same features and the same analysis rules as the iOS app. The folder is self-contained, so you can copy just `android/` to any PC and build it there.
 
 - Bluetooth scales (BOOKOO Themis Mini, Timemore Black Mirror Dot, Decent Scale) over Bluetooth LE, or the built-in demo scale
 - Guided brewing: auto-start on the first pour, a soft ping just before each target, a chime when each step starts, and a countdown ring
@@ -31,7 +31,7 @@ You can run the full test suite and build the APK in one command:
 # Build release APK (R8-minified)
 ./scripts/build-apk.sh --release
 ```
-The resulting APK is copied to `build/BrewLog-debug.apk` (or `build/BrewLog.apk`).
+The resulting APK is copied to `build/BrewCurve-debug.apk` (or `build/BrewCurve.apk`).
 
 ## Continuous Integration via GitHub Actions
 

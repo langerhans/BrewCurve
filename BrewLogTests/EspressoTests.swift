@@ -212,7 +212,7 @@ final class EspressoTests: XCTestCase {
         let profile = GaggiMateProfile.make(recipe: try classic(), dose: 18, temperature: 93, hasPressure: true, hasScale: true)
         XCTAssertNoThrow(try JSONSerialization.data(withJSONObject: profile))
         XCTAssertEqual(profile["type"] as? String, "pro")
-        XCTAssertEqual(profile["label"] as? String, "BrewLog · Classic Espresso 1:2")
+        XCTAssertEqual(profile["label"] as? String, "BrewCurve · Classic Espresso 1:2")
         XCTAssertEqual(profile["temperature"] as? Double, 93)
         let phases = try XCTUnwrap(profile["phases"] as? [[String: Any]])
         XCTAssertEqual(phases.map { $0["phase"] as? String }, ["preinfusion", "brew"])

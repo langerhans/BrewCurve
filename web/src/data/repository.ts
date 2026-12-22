@@ -143,7 +143,7 @@ export class Repository {
   // Backup
 
   /**
-   * Everything as one JSON document, the BrewLog backup format shared by iOS, Android and web (docs/data-formats.md):
+   * Everything as one JSON document, the BrewCurve backup format shared by iOS, Android and web (docs/data-formats.md):
    * `{ app: "BrewLog", format: 1, exportedAt, data, samples: {brewId: [[t, w], …]}, machine: {brewId: [{t, p, c, f}, …]} }`.
    */
   async exportBackup(): Promise<string> {
@@ -161,7 +161,7 @@ export class Repository {
   }
 
   /**
-   * Applies an imported file. BrewLog backups are merged: what isn't there yet (by id) is added, nothing is replaced.
+   * Applies an imported file. BrewCurve backups are merged: what isn't there yet (by id) is added, nothing is replaced.
    * The file is untrusted: everything is parsed, validated and limited.
    */
   async applyImport(parsed: ParsedImport, presetIds: Set<string>): Promise<ImportSummary> {

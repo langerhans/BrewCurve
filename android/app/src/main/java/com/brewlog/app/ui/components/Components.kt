@@ -114,17 +114,15 @@ fun BrewCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, conte
 }
 
 @Composable
-fun SectionHeader(title: String, trailing: String? = null) {
+fun SectionHeader(title: String, trailing: String? = null, icon: ImageVector? = null, tint: Color? = null) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            title.uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 0.6.sp,
-        )
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(18.dp), tint = tint ?: Palette.tint(icon))
+            Spacer(Modifier.width(7.dp))
+        }
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.weight(1f))
-        if (trailing != null) Text(trailing, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (trailing != null) Text(trailing, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -133,7 +131,7 @@ fun RowScope.StatView(value: String, label: String, icon: ImageVector? = null) {
     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                Icon(icon, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(icon, null, Modifier.size(14.dp), tint = Palette.tint(icon))
                 Spacer(Modifier.width(3.dp))
             }
             Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -145,10 +143,10 @@ fun RowScope.StatView(value: String, label: String, icon: ImageVector? = null) {
 @Composable
 fun TasteProfileBars(profile: TasteProfile) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TasteRow("Acidity", profile.acidity, Color(0xFFFFCC00))
-        TasteRow("Sweetness", profile.sweetness, Color(0xFFFF9500))
-        TasteRow("Body", profile.body, Color(0xFFA2845E))
-        TasteRow("Clarity", profile.clarity, Color(0xFF30B0C7))
+        TasteRow("Acidity", profile.acidity, Palette.honey)
+        TasteRow("Sweetness", profile.sweetness, Palette.rose)
+        TasteRow("Body", profile.body, Palette.mocha)
+        TasteRow("Clarity", profile.clarity, Palette.sky)
     }
 }
 
@@ -180,7 +178,7 @@ fun PillChip(title: String, selected: Boolean, icon: ImageVector? = null, tint: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, null, Modifier.size(16.dp), tint = if (selected) tint else MaterialTheme.colorScheme.onSurface)
+            Icon(icon, null, Modifier.size(16.dp), tint = if (tint == MaterialTheme.colorScheme.primary && !selected) Palette.tint(icon) else tint)
             Spacer(Modifier.width(6.dp))
         }
         Text(
@@ -223,9 +221,9 @@ fun MenuPickerRow(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.width(8.dp))
-        Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        IconTile(icon)
+        Spacer(Modifier.width(10.dp))
+        Text(title)
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
             Row(
@@ -270,8 +268,8 @@ fun MethodBadge(method: BrewMethod) {
         method.displayName,
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+        color = method.tint,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(method.tint.copy(alpha = 0.17f))
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }

@@ -1,7 +1,7 @@
 import XCTest
 @testable import BrewLog
 
-/// The BrewLog backup format shared with Android and the web app. No SwiftData, so these also run on Linux.
+/// The BrewCurve backup format shared with Android and the web app. No SwiftData, so these also run on Linux.
 final class BackupTests: XCTestCase {
     static let beanID = "6f1c2b9e-3d4a-4c5b-8e7f-0a1b2c3d4e5f"
     static let grinderID = "0d9e8f7a-6b5c-4d3e-9f2a-1b0c9d8e7f6a"

@@ -1,4 +1,4 @@
-# La Marzocco cloud protocol (as BrewLog uses it)
+# La Marzocco cloud protocol (as BrewCurve uses it)
 
 Source: pylamarzocco **v2.5.6** (GitHub zweckj/pylamarzocco, commit 4c639ee, 2026-11-05), the library behind the Home
 Assistant `lamarzocco` integration. Files: `src/pylamarzocco/const.py`, `clients/_cloud.py`,
@@ -7,14 +7,14 @@ Assistant `lamarzocco` integration. Files: `src/pylamarzocco/const.py`, `clients
 switch, local API on port 8081 removed) and may change again.
 
 The local WebSocket (`ws://<ip>:8081/api/v1/streaming`) is gone on current firmware. Bluetooth needs a token that also
-comes from the cloud. So BrewLog talks to La Marzocco's servers with the user's own La Marzocco account (opt-in).
+comes from the cloud. So BrewCurve talks to La Marzocco's servers with the user's own La Marzocco account (opt-in).
 
 ## Hosts
 
 - REST: `https://lion.lamarzocco.io/api/customer-app`
 - WebSocket: `wss://lion.lamarzocco.io/ws/connect` (STOMP over WebSocket)
 
-## Installation key (once per BrewLog install)
+## Installation key (once per BrewCurve install)
 
 - `installationId`: random UUID, lower-case.
 - Key pair: ECDSA P-256 (`SECP256R1`). Public key as DER SubjectPublicKeyInfo (91 bytes), base64 = `pk`.
@@ -55,7 +55,7 @@ Test vectors (computed with the library's own function):
   about 1 h; refresh 10 min before: `POST /auth/refreshtoken` `{"username", "refreshToken"}`.
 - Authenticated calls add `Authorization: Bearer <accessToken>`.
 - `401` → wrong login. `403` with `{"code": "USER_MUST_ACCEPT_POLICY"}` → the user has to accept La Marzocco's privacy
-  policy in their app (`PUT /users/policy` exists, but BrewLog leaves that decision to the user and their app).
+  policy in their app (`PUT /users/policy` exists, but BrewCurve leaves that decision to the user and their app).
 - **Machines**: `GET /things` → `[{serialNumber, type ("CoffeeMachine" …), name, modelName, connected, …}]`.
 - **Dashboard**: `GET /things/<serial>/dashboard` → `{connected, widgets: [{code, index, output}], …}`.
 - **Commands**: `POST /things/<serial>/command/<Command>` → `[{id, status}]`; the result arrives later in the
@@ -64,13 +64,13 @@ Test vectors (computed with the library's own function):
   - Brew temperature: `CoffeeMachineSettingCoffeeBoilerTargetTemperature` `{"boilerIndex": 1, "targetTemperature": 93.5}`
     (rounded to 0.1).
 
-## Widgets BrewLog reads
+## Widgets BrewCurve reads
 
 - `CMMachineStatus.output`: `status` (`StandBy`, `PoweredOn`, `Brewing`, `EcoMode`, `Off`), `mode`
   (`BrewingMode`, `EcoMode`, `StandBy`), `availableModes`, `brewingStartTime` (ms or null).
 - `CMCoffeeBoiler.output`: `status` (`StandBy`, `HeatingUp`, `Ready`, `NoWater`, `EcoMode`, `Off`), `targetTemperature`,
   `targetTemperatureMin`/`Max`/`Step`, `readyStartTime`.
-- No pressure, flow or live temperature on Micra / Mini / GS3: BrewLog keeps offering the BOOKOO pressure sensor.
+- No pressure, flow or live temperature on Micra / Mini / GS3: BrewCurve keeps offering the BOOKOO pressure sensor.
 
 ## WebSocket (STOMP)
 

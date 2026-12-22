@@ -19,7 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** The wrapped backup from iOS / web (docs/data-formats.md, "BrewLog backup") with weight and pressure curves. */
+/** The wrapped backup from iOS / web (docs/data-formats.md, "BrewCurve backup") with weight and pressure curves. */
 class BrewLogBackupTest {
     @get:Rule val tempFolder = TemporaryFolder()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)

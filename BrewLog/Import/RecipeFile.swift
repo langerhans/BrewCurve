@@ -53,7 +53,7 @@ enum RecipeFile {
 
     /// File name without characters that are awkward in file systems.
     static func fileName(for recipes: [Recipe]) -> String {
-        let base = recipes.count == 1 ? recipes[0].name : "BrewLog recipes"
+        let base = recipes.count == 1 ? recipes[0].name : "BrewCurve recipes"
         let allowed = CharacterSet.alphanumerics.union(.init(charactersIn: " -_"))
         let cleaned = String(base.unicodeScalars.filter { allowed.contains($0) }).trimmingCharacters(in: .whitespaces)
         return (cleaned.isEmpty ? "Recipe" : cleaned) + ".json"

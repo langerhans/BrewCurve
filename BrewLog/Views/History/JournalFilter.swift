@@ -65,3 +65,56 @@ struct JournalFilter: Equatable {
             }
     }
 }
+
+/// The journal by time: Today, Yesterday, This week, then month by month.
+enum JournalSections {
+    struct Group<Item>: Identifiable {
+        let title: String
+        var items: [Item]
+        var id: String { title }
+    }
+
+    /// Expects the items newest first and keeps their order.
+    static func group<Item>(_ items: [Item], date: (Item) -> Date, now: Date = Date(),
+                            calendar: Calendar = .current) -> [Group<Item>] {
+        var groups: [Group<Item>] = []
+        for item in items {
+            let title = title(date(item), now: now, calendar: calendar)
+            if let index = groups.firstIndex(where: { $0.title == title }) {
+                groups[index].items.append(item)
+            } else {
+                groups.append(Group(title: title, items: [item]))
+            }
+        }
+        return groups
+    }
+
+    static func title(_ date: Date, now: Date, calendar: Calendar) -> String {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 0
+        if days <= 0 { return "Today" }
+        if days == 1 { return "Yesterday" }
+        if days < 7 { return "Last 7 days" }
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = calendar.isDate(date, equalTo: now, toGranularity: .year) ? "MMMM" : "MMMM yyyy"
+        return formatter.string(from: date)
+    }
+}
+
+/// Cups per day over the last seven days, oldest first, today last.
+enum LastWeek {
+    struct Day: Equatable {
+        let date: Date
+        let cups: Int
+    }
+
+    static func days(_ dates: [Date], now: Date = Date(), calendar: Calendar = .current) -> [Day] {
+        let today = calendar.startOfDay(for: now)
+        return (0..<7).reversed().compactMap { back in
+            guard let day = calendar.date(byAdding: .day, value: -back, to: today) else { return nil }
+            return Day(date: day, cups: dates.filter { calendar.isDate($0, inSameDayAs: day) }.count)
+        }
+    }
+}

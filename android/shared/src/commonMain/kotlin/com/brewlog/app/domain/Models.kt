@@ -1,5 +1,7 @@
 package com.brewlog.app.domain
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -212,6 +214,7 @@ object StarScore {
     }
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class Bean(
     val id: String = newId(),
@@ -232,7 +235,7 @@ data class Bean(
     val verdict: BeanVerdict? = null,
     val buyAgain: BuyAgain? = null,
     val externalId: String? = null,
-    val createdAt: Long = currentTimeMillis(),
+    @EncodeDefault val createdAt: Long = currentTimeMillis(),
 ) {
     val displayName: String get() = if (roaster.isEmpty()) name else "$name · $roaster"
 
@@ -240,6 +243,7 @@ data class Bean(
         roastDate?.let { ((now - it) / 86_400_000L).toInt() }
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class Equipment(
     val id: String = newId(),
@@ -258,7 +262,7 @@ data class Equipment(
     /** Grinders only: adjustment scale. */
     val grinder: GrinderSpec = GrinderSpec(),
     val externalId: String? = null,
-    val createdAt: Long = currentTimeMillis(),
+    @EncodeDefault val createdAt: Long = currentTimeMillis(),
 ) {
     val subtitle: String
         get() = when (type) {
@@ -273,10 +277,12 @@ data class Equipment(
         }
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class Brew(
     val id: String = newId(),
-    val date: Long = currentTimeMillis(),
+    /** Always written: left out as a default (saved in the millisecond it was made), it would be read back as "now". */
+    @EncodeDefault val date: Long = currentTimeMillis(),
     val recipeId: String = "",
     val recipeName: String = "",
     /** Snapshot of the (scaled) recipe used. */
@@ -439,6 +445,8 @@ data class AppSettings(
     val pressureFocus: com.brewlog.app.analysis.PressureFocusMode = com.brewlog.app.analysis.PressureFocusMode.AUTOMATIC,
     /** A button on the live chart, and turning the phone, show the charts full screen in landscape. */
     val landscapeChart: Boolean = true,
+    /** The TDS reading and extraction are off unless you say you have a refractometer; null = never asked. */
+    val refractometer: Boolean? = null,
 )
 
 /** Settings → After the shot: switch GaggiMate to steam for the milk. */

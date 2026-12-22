@@ -99,7 +99,7 @@ export function MachineCard({ recipe, dose, temperature }: { recipe: Recipe; dos
 }
 
 const httpsHint =
-  'Browsers block unencrypted connections to local devices from https pages. Open BrewLog via localhost or http to connect to local hardware.'
+  'Browsers block unencrypted connections to local devices from https pages. Open BrewCurve via localhost or http to connect to local hardware.'
 
 function PressureRow() {
   const state = useStore(pressure.state)
@@ -362,7 +362,7 @@ export function MachineProfilesSheet({ onClose }: { onClose: () => void }) {
       )}
 
       <div className="small muted">
-        Selecting a profile sets it on the machine and uses its target yield, time, and pressure in BrewLog.
+        Selecting a profile sets it on the machine and uses its target yield, time, and pressure in BrewCurve.
       </div>
     </Sheet>
   )

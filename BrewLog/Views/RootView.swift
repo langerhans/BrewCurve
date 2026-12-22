@@ -17,18 +17,23 @@ struct RootView: View {
         @Bindable var router = router
         TabView(selection: $router.tab) {
             BrewSetupView()
+                .tabEntrance(router.tab == .brew)
                 .tabItem { Label("Brew", systemImage: "drop.circle.fill") }
                 .tag(AppTab.brew)
             RecipeListView()
+                .tabEntrance(router.tab == .recipes)
                 .tabItem { Label("Recipes", systemImage: "book.closed.fill") }
                 .tag(AppTab.recipes)
             HistoryListView()
+                .tabEntrance(router.tab == .history)
                 .tabItem { Label("Journal", systemImage: "list.bullet.rectangle.portrait.fill") }
                 .tag(AppTab.history)
             BeanListView()
+                .tabEntrance(router.tab == .beans)
                 .tabItem { Label("Beans", systemImage: "leaf.fill") }
                 .tag(AppTab.beans)
             GearListView()
+                .tabEntrance(router.tab == .gear)
                 .tabItem { Label("Gear", systemImage: "wrench.and.screwdriver.fill") }
                 .tag(AppTab.gear)
         }
@@ -81,6 +86,7 @@ struct RootView: View {
             guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
             restoreCustomRecipe()
             GearMigrations.apply(context: context)
+            showRefractometerIfUsed()
             BrewLiveActivity.endAll()
             ScaleManager.shared.start()
             MachineManager.shared.start()
@@ -145,6 +151,15 @@ struct RootView: View {
                                        onboardingDone: d.bool(forKey: SettingsKey.onboardingDone))
         d.set(version, forKey: WhatsNew.seenKey)
         return pending != nil
+    }
+
+    /// The TDS fields are off unless asked for. Whoever logged a reading before that setting existed keeps them.
+    private func showRefractometerIfUsed() {
+        guard UserDefaults.standard.object(forKey: SettingsKey.refractometer) == nil else { return }
+        var descriptor = FetchDescriptor<Brew>(predicate: #Predicate { $0.tds != nil })
+        descriptor.fetchLimit = 1
+        let used = ((try? context.fetchCount(descriptor)) ?? 0) > 0
+        UserDefaults.standard.set(used, forKey: SettingsKey.refractometer)
     }
 
     /// Own recipes aren't presets, so each setup (pour-over and espresso) gets its own back from the store.

@@ -115,7 +115,7 @@ object TimemoreDotProtocol {
     }
 }
 
-/** The scales BrewLog can connect to. */
+/** The scales BrewCurve can connect to. */
 enum class ScaleModel(val defaultName: String, val serviceUuid: UUID, val notifyUuid: UUID, val commandUuid: UUID) {
     BOOKOO("BOOKOO scale", BookooProtocol.SERVICE_UUID, BookooProtocol.WEIGHT_CHAR_UUID, BookooProtocol.COMMAND_CHAR_UUID),
     TIMEMORE_DOT("Timemore Dot", TimemoreDotProtocol.SERVICE_UUID, TimemoreDotProtocol.NOTIFY_CHAR_UUID, TimemoreDotProtocol.COMMAND_CHAR_UUID);
@@ -134,7 +134,7 @@ enum class ScaleModel(val defaultName: String, val serviceUuid: UUID, val notify
     }
 }
 
-/** What BrewLog asks a scale to do. Each model translates it into its own packet. */
+/** What BrewCurve asks a scale to do. Each model translates it into its own packet. */
 enum class ScaleCommand {
     TARE, START_TIMER, STOP_TIMER, RESET_TIMER;
 

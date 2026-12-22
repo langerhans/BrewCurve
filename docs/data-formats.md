@@ -48,7 +48,7 @@ Optional `pressureProfile`: the exact pressure curve sent to a GaggiMate, a list
 
 Export (iOS): a recipe's **⋯ → Share as file**, or **Recipes → + → Share my recipes**.
 
-## BrewLog backup
+## BrewCurve backup
 
 One JSON file with everything: **Settings → Backup & import → Export backup** (iOS, web). Importing it on any
 device merges: what isn't there yet (by `id`) is added, nothing is replaced or deleted, so importing the same file
@@ -126,7 +126,7 @@ twice adds nothing. The same **Import** also reads recipe files and Beanconquero
 
 ## Git backup (iOS)
 
-The same BrewLog backup file, written pretty-printed (one field per line) to a repository with the provider's file
+The same BrewCurve backup file, written pretty-printed (one field per line) to a repository with the provider's file
 API, one commit per change (`GitRemote.swift`):
 
 | | Read (blob sha) | Read (file) | Write |
@@ -145,10 +145,12 @@ with the current blob sha (409/422 = someone else wrote in between → once more
 
 ## Widgets (iOS)
 
-The app writes `WidgetSnapshot` (last brew: recipe, date, rating, grind, ratio; current bean: name, roaster, roast
-date, remaining, bag weight; brews in the last 7 days) as JSON to the App Group's `UserDefaults` (key
+The app writes `WidgetSnapshot` (last and best rated brew: recipe, brewer, date, rating, dose, water, time, grind,
+ratio, weight curve in 0…1; current bean and up to 12 open bags: name, roaster, roast date, remaining, bag weight,
+process; what's set up on the Brew tab; brews of the last 120 days; accent color) as JSON to the App Group's `UserDefaults` (key
 `widget.snapshot`) when it goes to the background and after a brew is saved, and reloads the widgets only when it
-changed. The group id comes from `ALTAppGroups` / `BrewLogAppGroup` in Info.plist (`group.<app bundle id>`;
+changed. Fields added later are optional, so older snapshots still decode. Small copies of the bean photos are in the
+group's `widget-photos` folder. The group id comes from `ALTAppGroups` / `BrewLogAppGroup` in Info.plist (`group.<app bundle id>`;
 AltStore rewrites `ALTAppGroups` to the group it registered). Widget links: `brewlog://brew`, `brewlog://weigh`
 (Quick weigh), `brewlog://journal`, `brewlog://beans`.
 
@@ -183,7 +185,7 @@ WebSocket `ws://<host>/ws` (default host `gaggimate.local`), JSON messages with 
 - Control: `req:change-mode {mode}`, `req:process:activate {ignoreWarnings}`, `req:process:deactivate`,
   `req:raise-temp` / `req:lower-temp`, `req:scale:tare`. A blocked start answers with `evt:brew:confirm {warn}`.
 - Profiles: `req:profiles:save {rid, profile}` → `res:profiles:save {rid, profile.id}`, then
-  `req:profiles:select {rid, id}`. BrewLog's profiles are named `BrewLog · <recipe>`: a pre-infusion phase at 3 bar
+  `req:profiles:select {rid, id}`. BrewCurve's profiles are named `BrewCurve · <recipe>`: a pre-infusion phase at 3 bar
   (needs a pressure sensor), then the recipe's pressure with a 2 s linear ramp, stopped by a volumetric target at the
   yield when GaggiMate has a scale, otherwise by time. The profile id per recipe is remembered to update it next time.
 - Profile import (iOS): `req:profiles:list {rid}` → `res:profiles:list {rid, profiles}`, or a profile `.json` exported
@@ -192,12 +194,12 @@ WebSocket `ws://<host>/ws` (default host `gaggimate.local`), JSON messages with 
   summary, `temperature`, `dose` (default 18 g), the last `volumetric` target → yield (default 1:2), the summed
   `preinfusion` phases → pre-infusion step, the highest brew-phase pressure → pressure (default 9 bar). Every phase is
   kept as a tip, e.g. `Phase 2: Extraction · 30 s · 2 ml/s, max 9 bar · to 36 g`. Utility profiles and, from the
-  machine, BrewLog's own `BrewLog · …` profiles are skipped.
+  machine, BrewCurve's own `BrewCurve · …` profiles are skipped.
 - Profile picker (iOS, espresso screen → "Profile"): `req:profiles:list` lists them (selected first, then favorites;
   utility profiles hidden); tapping one sends `req:profiles:select {rid, id}` → `res:profiles:select {rid, error?}` and
-  brews with it: a profile BrewLog sent selects its BrewLog recipe again (found through the remembered profile id),
-  any other is imported as a recipe once (as above) and selected; picking it again uses the recipe in BrewLog as it
-  is, so your changes stay (Settings → "Import profiles as recipes" updates from the machine on purpose). A BrewLog
+  brews with it: a profile BrewCurve sent selects its BrewCurve recipe again (found through the remembered profile id),
+  any other is imported as a recipe once (as above) and selected; picking it again uses the recipe in BrewCurve as it
+  is, so your changes stay (Settings → "Import profiles as recipes" updates from the machine on purpose). A BrewCurve
   profile whose recipe is gone is brewed with but not added as a copy. Yields keep 0.1 g, they aren't rounded. `evt:status.p` carries the selected profile's label only.
   Pump `pressure`/`flow` `-1` means "hold the current value" and is not read as a pressure; a `ratio` target sets the
   yield to dose × ratio when there is no `volumetric` target.
@@ -210,19 +212,19 @@ Bluetooth LE, service `0000A000-0000-1000-8000-00805F9B34FB`, characteristics `0
 
 - ShotSample, 19 bytes: SampleTime U16 (half-cycles), GroupPressure U16 /4096 bar, GroupFlow U16 /4096 ml/s, MixTemp
   U16 /256 °C, HeadTemp U24 /65536 °C, SetMixTemp U16 /256, SetHeadTemp U16 /256, SetGroupPressure U8 /16,
-  SetGroupFlow U8 /16, FrameNumber U8, SteamTemp U8. BrewLog uses head temperature as "temperature".
+  SetGroupFlow U8 /16, FrameNumber U8, SteamTemp U8. BrewCurve uses head temperature as "temperature".
 - StateInfo: state, substate. States 0 sleep, 2 idle, 4 espresso, 5 steam, 6 hot water, 11 fatal error, 15 hot water
   rinse (flush), 16 steam rinse, 18 clean, 10 descale … Substates 4 pre-infuse, 5 pour, 6 flush, 7 steaming, ≥ 200
   errors (204 temperature sensor, 205 pressure sensor, 206 water level).
 - A shot runs while state 4 with substate 4 or 5. Flush, hot water, steam, clean and descale are never shots.
 - Commands (RequestedState): 0 sleep (standby), 2 idle (brew mode / stop a shot), 4 espresso (start), 5 steam,
-  6 hot water. A DE1 with a group head controller ignores app-started shots; BrewLog then says "Start the shot on the
+  6 hot water. A DE1 with a group head controller ignores app-started shots; BrewCurve then says "Start the shot on the
   machine." No profile upload yet.
 
 ### La Marzocco (cloud, opt-in)
 
 Through the user's own La Marzocco account; protocol, signing and test vectors in
-[`docs/la-marzocco-protocol.md`](la-marzocco-protocol.md). BrewLog reads `CMMachineStatus` (`Brewing` = a shot runs,
+[`docs/la-marzocco-protocol.md`](la-marzocco-protocol.md). BrewCurve reads `CMMachineStatus` (`Brewing` = a shot runs,
 `StandBy`/`Off` = standby) and `CMCoffeeBoiler` (target temperature, `HeatingUp`/`Ready`/`NoWater`) and sends
 `CoffeeMachineChangeMode` and `CoffeeMachineSettingCoffeeBoilerTargetTemperature`. No pressure: the BOOKOO pressure
 sensor stays available. Login, password and the installation key are in the Keychain (`lm.username`, `lm.password`,
@@ -246,7 +248,7 @@ Beanconqueror's **Settings → Export** produces `Beanconqueror.zip` (older vers
 The ZIP contains `Beanconqueror.json` plus chunks `Beanconqueror_Brews_<n>.json` / `Beanconqueror_Beans_<n>.json`
 for large backups (stored or deflated entries). Mapping:
 
-| Beanconqueror | BrewLog |
+| Beanconqueror | BrewCurve |
 |---|---|
 | `BEANS[]` name, roaster, roastingDate, weight, aromatics, note, finished | Bean (finished → archived, remaining = weight − doses used) |
 | `bean_information[0]` country, region, variety, processing | origin, varietal, process (text match: washed / natural / honey / anaerobic / other) |
@@ -270,7 +272,7 @@ no pour curve; choosing a recipe via **Edit** enables the analysis.
 
 Android still needs:
 
-- [ ] BrewLog backup in the wrapped format above: export with `samples`/`machine`, import that detects
+- [ ] BrewCurve backup in the wrapped format above: export with `samples`/`machine`, import that detects
   `"app": "BrewLog"` (today Android exports and reads only the bare `data` object, without curves)
 - [ ] Espresso: shot screen, espresso analysis, GaggiMate (started on branch `wip/android-espresso-parity`)
 

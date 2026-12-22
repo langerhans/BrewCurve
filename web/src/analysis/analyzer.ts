@@ -41,7 +41,7 @@ export interface AnalysisInput {
   history: PastBrew[]
   /** Espresso: pressure, temperature and flow from the machine or pressure sensor. */
   machine?: MachineSample[]
-  /** Recipes BrewLog may point to (built-in list); the brewed recipe itself is never suggested. */
+  /** Recipes BrewCurve may point to (built-in list); the brewed recipe itself is never suggested. */
   alternatives?: Recipe[]
 }
 
@@ -616,7 +616,7 @@ export function analyze(input: AnalysisInput): BrewAnalysis {
   if (feedback.has('perfect')) {
     suggestions.clear()
     const grindText = grinderContext?.currentValue != null ? ` at ${formatGrind(grinderContext.spec, grinderContext.currentValue)}` : ''
-    add('repeat', 'Repeat it', `This brew is saved as your reference${grindText}. BrewLog will suggest the same settings next time you brew this bean.`, 100)
+    add('repeat', 'Repeat it', `This brew is saved as your reference${grindText}. BrewCurve will suggest the same settings next time you brew this bean.`, 100)
   }
 
   const sorted = [...suggestions.values()].sort((a, b) => b.priority - a.priority)
@@ -626,10 +626,10 @@ export function analyze(input: AnalysisInput): BrewAnalysis {
 
   let headline: string
   if (feedback.size === 0) {
-    headline = lean === 'balanced' ? 'Everything went to plan. Now taste it and tell BrewLog how it was.'
+    headline = lean === 'balanced' ? 'Everything went to plan. Now taste it and tell BrewCurve how it was.'
       : lean === 'over' ? 'The data leans over-extracted: watch for bitterness.'
         : lean === 'under' ? 'The data leans under-extracted: watch for sourness.'
-          : 'Taste it and tell BrewLog how it was to get tailored tips.'
+          : 'Taste it and tell BrewCurve how it was to get tailored tips.'
   } else if (feedback.has('perfect')) headline = 'Nailed it. These settings are your reference for this coffee.'
   else if (lean === 'uneven') headline = 'Sour and bitter at the same time points to uneven extraction.'
   else if (sour && lean === 'under') headline = 'Under-extracted: the brew data agrees with the sourness.'

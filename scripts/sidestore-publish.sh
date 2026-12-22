@@ -1,5 +1,5 @@
 #!/bin/bash
-# Publishes BrewLog for SideStore (run by GitHub Actions):
+# Publishes BrewCurve for SideStore (run by GitHub Actions):
 #   release <ipa> <version> <build>  GitHub release with the .ipa + source.json, recipes.json and icon.png
 #   recipes                          only recipes.json (online recipe updates, no app update needed)
 # The files live on the "sidestore" branch of $RELEASE_REPO and are served by raw.githubusercontent.com,
@@ -34,7 +34,7 @@ checkout_branch() {
     git -C "$WORK" checkout -q -B "$BRANCH" FETCH_HEAD
   else
     git -C "$WORK" checkout -q --orphan "$BRANCH"
-    printf '# BrewLog for SideStore\n\nAdd this source in SideStore: %s/source.json\n' "$RAW" > "$WORK/README.md"
+    printf '# BrewCurve for SideStore\n\nAdd this source in SideStore: %s/source.json\n' "$RAW" > "$WORK/README.md"
   fi
   git -C "$WORK" config user.name "github-actions[bot]"
   git -C "$WORK" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -77,7 +77,7 @@ case "${1:-}" in
     if ! gh release view "v$version" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
       # The hidden commit line lets scripts/next-version.sh give a re-run the same version.
       gh release create "v$version" --repo "$RELEASE_REPO" --target "$BRANCH" \
-        --title "BrewLog $version" --notes "$notes"$'\n\n'"<!-- commit: ${GITHUB_SHA:-unknown} -->" || true
+        --title "BrewCurve $version" --notes "$notes"$'\n\n'"<!-- commit: ${GITHUB_SHA:-unknown} -->" || true
     fi
     gh release upload "v$version" "$ipa" --repo "$RELEASE_REPO" --clobber
     update_source() {
@@ -88,7 +88,7 @@ case "${1:-}" in
         --download-url "https://github.com/$RELEASE_REPO/releases/download/v$version/$(basename "$ipa")" \
         --source-url "$RAW/source.json" --icon-url "$RAW/icon.png" --notes "$notes"
     }
-    push_branch "BrewLog $version" update_source
+    push_branch "BrewCurve $version" update_source
     echo "SideStore source: $RAW/source.json"
     ;;
   *)

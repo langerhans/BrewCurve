@@ -26,7 +26,7 @@ object BookooProtocol {
     private val PLAUSIBLE_FLOW = -200.0..200.0
 
     /**
-     * The only commands BrewLog ever sends (write allowlist). Fixed, field-tested byte sequences.
+     * The only commands BrewCurve ever sends (write allowlist). Fixed, field-tested byte sequences.
      * Note: the timer checksums don't match a plain XOR, so they're kept verbatim instead of computed.
      */
     enum class Command(private val bytes: ByteArray) {

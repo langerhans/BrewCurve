@@ -18,7 +18,7 @@ import kotlinx.serialization.json.putJsonObject
 import java.time.Instant
 
 /**
- * The wrapped BrewLog backup shared by iOS, Android and web (docs/data-formats.md, "BrewLog backup"):
+ * The wrapped BrewCurve backup shared by iOS, Android and web (docs/data-formats.md, "BrewCurve backup"):
  * `{ app, format, exportedAt, data, samples, machine }`. Port of BrewLogBackup.swift.
  */
 data class BrewLogBackup(

@@ -138,7 +138,7 @@ fun MachineCard(recipe: Recipe, dose: Double, temperature: Double, onOpenSetting
         when {
             state.kind == MachineKind.NONE -> {
                 Spacer(Modifier.height(8.dp))
-                Text("Connect a GaggiMate to record pressure and temperature, start shots from here and send recipes as profiles. Without one, BrewLog times the shot with your scale.",
+                Text("Connect a GaggiMate to record pressure and temperature, start shots from here and send recipes as profiles. Without one, BrewCurve times the shot with your scale.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = onOpenSettings) { Text("Set up machine") }
             }
@@ -274,7 +274,7 @@ fun EspressoMachineSettingsCard() {
                             if (recipes == null) {
                                 importMessage = "The machine didn't send its profiles. Check the connection and try again."
                             } else if (recipes.isEmpty()) {
-                                importMessage = "No brew profiles on the machine besides the ones BrewLog sent."
+                                importMessage = "No brew profiles on the machine besides the ones BrewCurve sent."
                             } else {
                                 val summary = DataImporter.importRecipes(recipes, container.repository, container.presets)
                                 importMessage = summary.message + " They're with the espresso recipes."
@@ -351,11 +351,11 @@ fun EspressoMachineSettingsCard() {
             }
         }
         val explText = when (state.kind) {
-            MachineKind.GAGGIMATE -> "GaggiMate: BrewLog connects over your Wi-Fi, records pressure, temperature and flow, follows the shot and can start it, switch modes and send recipes as profiles. Use the address from GaggiMate's web interface (the IP address works if your phone can't resolve gaggimate.local). Your scale can stay connected to GaggiMate; BrewLog then reads the weight from there."
-            MachineKind.DECENT -> "Decent DE1: BrewLog connects over Bluetooth, records live pressure, flow and head temperature, follows the shot and can start and stop it. Close the Decent tablet app first: the DE1 talks to one app at a time."
-            MachineKind.LA_MARZOCCO -> "La Marzocco: BrewLog connects through your La Marzocco account, turns the machine on and off and sets boiler temperatures."
+            MachineKind.GAGGIMATE -> "GaggiMate: BrewCurve connects over your Wi-Fi, records pressure, temperature and flow, follows the shot and can start it, switch modes and send recipes as profiles. Use the address from GaggiMate's web interface (the IP address works if your phone can't resolve gaggimate.local). Your scale can stay connected to GaggiMate; BrewCurve then reads the weight from there."
+            MachineKind.DECENT -> "Decent DE1: BrewCurve connects over Bluetooth, records live pressure, flow and head temperature, follows the shot and can start and stop it. Close the Decent tablet app first: the DE1 talks to one app at a time."
+            MachineKind.LA_MARZOCCO -> "La Marzocco: BrewCurve connects through your La Marzocco account, turns the machine on and off and sets boiler temperatures."
             MachineKind.DEMO -> "Demo machine: simulated espresso machine with realistic pressure, temperature and flow curves."
-            MachineKind.NONE -> "Without a machine, BrewLog times your espresso shots with your scale."
+            MachineKind.NONE -> "Without a machine, BrewCurve times your espresso shots with your scale."
         }
         Text(explText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -411,7 +411,7 @@ fun MachineProfilesSheet(onDismiss: () -> Unit) {
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("Delete ${profile.label} from ${machine.displayName}?") },
-            text = { Text("The profile is removed from the machine. Recipes in BrewLog stay.") },
+            text = { Text("The profile is removed from the machine. Recipes in BrewCurve stay.") },
             confirmButton = {
                 TextButton(onClick = { machine.deleteProfile(profile.id); deleting = null }) {
                     Text("Delete", color = Color(0xFFD32F2F))
@@ -680,7 +680,7 @@ fun LaMarzoccoAccountSheet(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Signing out deletes your login and BrewLog's key from this phone. Nothing is sent to La Marzocco afterwards.",
+                    "Signing out deletes your login and BrewCurve's key from this phone. Nothing is sent to La Marzocco afterwards.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -795,7 +795,7 @@ fun LaMarzoccoAccountSheet(
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "BrewLog talks to La Marzocco's servers with your La Marzocco account, like their app does. Your login stays in this phone's Keychain. BrewLog reads whether the machine is on and brewing and its brew temperature, and can switch it on or to standby and change the temperature.",
+                    "BrewCurve talks to La Marzocco's servers with your La Marzocco account, like their app does. Your login stays in this phone's Keychain. BrewCurve reads whether the machine is on and brewing and its brew temperature, and can switch it on or to standby and change the temperature.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

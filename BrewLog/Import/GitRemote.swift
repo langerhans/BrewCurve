@@ -134,7 +134,7 @@ struct GitRemote: Codable, Equatable {
         case .gitlab: request.setValue(token, forHTTPHeaderField: "PRIVATE-TOKEN")
         case .gitea: request.setValue("token \(token)", forHTTPHeaderField: "Authorization")
         }
-        request.setValue("BrewLog", forHTTPHeaderField: "User-Agent")
+        request.setValue("BrewCurve", forHTTPHeaderField: "User-Agent")
         request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         request.timeoutInterval = 30
     }

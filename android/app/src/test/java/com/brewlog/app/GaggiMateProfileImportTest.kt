@@ -57,14 +57,14 @@ class GaggiMateProfileImportTest {
         val jsonStr = """
         { "profiles": [
           { "id": "f1", "label": "Flush", "utility": true, "phases": [ { "phase": "brew", "duration": 5, "pump": 100 } ] },
-          { "label": "BrewLog · Classic", "type": "standard",
+          { "label": "BrewCurve · Classic", "type": "standard",
             "phases": [ { "name": "Brew", "phase": "brew", "duration": 28, "pump": 100 } ] }
         ] }
         """
         val element = json.parseToJsonElement(jsonStr)
         assertTrue(GaggiMateProfileImport.looksLikeProfiles(element))
         val recipes = GaggiMateProfileImport.recipes(element)
-        assertEquals(listOf("Classic"), recipes.map { it.name }) // utility profile skipped, BrewLog prefix removed
+        assertEquals(listOf("Classic"), recipes.map { it.name }) // utility profile skipped, BrewCurve prefix removed
         val recipe = recipes.first()
         assertEquals("gaggimate-classic", recipe.id)
         assertEquals(18.0, recipe.dose, 0.001)

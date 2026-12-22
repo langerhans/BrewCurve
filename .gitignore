@@ -40,7 +40,7 @@ keystore.properties
 captures/
 .cxx/
 *.apk
-!BrewLog.apk
+!BrewCurve.apk
 *.aab
 *.hprof
 # Android Studio / IntelliJ / VSCode
@@ -52,3 +52,4 @@ captures/
 node_modules/
 dist/
 *.tsbuildinfo
+__pycache__/

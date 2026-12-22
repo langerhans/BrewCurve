@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /// What the Home and Lock Screen widgets show. The app writes it to the shared App Group, the widgets read it.
 /// Compiled into both the app and the BrewLogWidgets extension.
@@ -10,6 +11,19 @@ struct WidgetSnapshot: Codable, Equatable {
         /// e.g. "24 clicks", empty without a grind.
         var grind: String
         var ratio: Double
+        // Added in 3.1, so optional: an older snapshot has none of these.
+        /// `BrewMethod` raw value.
+        var method: String? = nil
+        var dose: Double? = nil
+        /// What the scale read at the end, in grams.
+        var water: Double? = nil
+        /// Seconds.
+        var time: Double? = nil
+        var beanName: String? = nil
+        /// The weight curve in 0…1, at most about 40 points.
+        var curve: [CGPoint]? = nil
+
+        var shape: BrewerShape { method.flatMap(BrewerShape.init(rawValue:)) ?? .v60 }
     }
 
     struct BeanInfo: Codable, Equatable {
@@ -20,6 +34,13 @@ struct WidgetSnapshot: Codable, Equatable {
         var bagWeight: Double
         /// Dose of this bean's last brew, for "cups left".
         var lastDose: Double? = nil
+        var id: String? = nil
+        /// `ProcessMethod` raw value.
+        var process: String? = nil
+        /// The bean's color for its roast, 0xRRGGBB.
+        var roastColor: UInt32? = nil
+        /// File name of its photo in the App Group (see `SharedStore.photo`).
+        var photo: String? = nil
 
         /// About how many more cups the bag makes at the last dose.
         var cupsLeft: Int? {
@@ -99,6 +120,17 @@ struct WidgetSnapshot: Codable, Equatable {
     struct Setup: Codable, Equatable {
         var recipeName: String
         var dose: Double
+        var method: String? = nil
+        var water: Double? = nil
+        var temperature: Double? = nil
+
+        var shape: BrewerShape { method.flatMap(BrewerShape.init(rawValue:)) ?? .v60 }
+    }
+
+    /// The accent color chosen in the app, 0xRRGGBB.
+    struct Accent: Codable, Equatable {
+        var light: UInt32
+        var dark: UInt32
     }
 
     var lastBrew: LastBrew?
@@ -108,6 +140,11 @@ struct WidgetSnapshot: Codable, Equatable {
     /// Date and rating of the recent brews (newest first, at most 400), so the widget counts days at render time.
     var activity: [Activity]? = nil
     var setup: Setup? = nil
+    /// The best rated brew of the last months.
+    var best: LastBrew? = nil
+    /// The open bags, the one on the Brew tab first.
+    var shelf: [BeanInfo]? = nil
+    var accent: Accent? = nil
 
     struct Activity: Codable, Equatable {
         var date: Date
@@ -120,15 +157,62 @@ struct WidgetSnapshot: Codable, Equatable {
     }
     var updated: Date = Date()
 
+    /// "Just now", "25 min ago", "3 h ago", "Yesterday", "4 days ago".
+    static func ago(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+        let seconds = now.timeIntervalSince(date)
+        if seconds < 60 { return "Just now" }
+        if seconds < 3600 { return "\(Int(seconds / 60)) min ago" }
+        if seconds < 86_400 { return "\(Int(seconds / 3600)) h ago" }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 1
+        if days <= 1 { return "Yesterday" }
+        return days < 14 ? "\(days) days ago" : "\(days / 7) weeks ago"
+    }
+
+    /// The grind for the recipe that's set up, when the bean was last brewed with it.
+    var setupGrind: String? {
+        guard let next, !next.grind.isEmpty, setup == nil || setup?.recipeName == next.recipeName else { return nil }
+        return next.grind
+    }
+
     static let placeholder = WidgetSnapshot(
         lastBrew: LastBrew(recipeName: "Ultimate V60", date: Date().addingTimeInterval(-3 * 3600), rating: 4,
-                           grind: "24 clicks", ratio: 16.7),
-        bean: BeanInfo(name: "Ethiopia Guji", roaster: "Roaster", roastDate: Date().addingTimeInterval(-9 * 86_400),
-                       remaining: 160, bagWeight: 250, lastDose: 15),
+                           grind: "24 clicks", ratio: 16.7, method: "v60", dose: 15, water: 250, time: 182,
+                           beanName: "Ethiopia Guji", curve: sampleCurve),
+        bean: sampleShelf[0],
         next: NextBrew(recipeName: "Ultimate V60", grind: "23 clicks"),
         brewsThisWeek: 5,
-        activity: [0, 0.4, 1, 2, 2.3, 4, 6].map { Activity(date: Date().addingTimeInterval(-$0 * 86_400), rating: 4) },
-        setup: Setup(recipeName: "Ultimate V60", dose: 15))
+        activity: [0, 0.01, 1, 2, 2.01, 4, 6].map { Activity(date: Date().addingTimeInterval(-$0 * 86_400), rating: 4) },
+        setup: Setup(recipeName: "Ultimate V60", dose: 15, method: "v60", water: 250, temperature: 94),
+        best: LastBrew(recipeName: "Coffee Chronicler Switch", date: Date().addingTimeInterval(-6 * 86_400), rating: 5,
+                       grind: "26 clicks", ratio: 16, method: "switch", dose: 20, water: 320, time: 205,
+                       beanName: "Honey Cake", curve: sampleCurve),
+        shelf: sampleShelf)
+
+    private static let sampleShelf = [
+        BeanInfo(name: "Ethiopia Guji", roaster: "Roaster", roastDate: Date().addingTimeInterval(-9 * 86_400),
+                 remaining: 160, bagWeight: 250, lastDose: 15, id: "sample-1", process: "natural", roastColor: 0xDBAB66),
+        BeanInfo(name: "Honey Cake", roaster: "Roaster", roastDate: Date().addingTimeInterval(-16 * 86_400),
+                 remaining: 40, bagWeight: 250, lastDose: 18, id: "sample-2", process: "honey", roastColor: 0xC2874A),
+        BeanInfo(name: "El Diviso", roaster: "Roaster", roastDate: Date().addingTimeInterval(-3 * 86_400),
+                 remaining: 240, bagWeight: 250, lastDose: 15, id: "sample-3", process: "anaerobic", roastColor: 0xA36B38),
+    ]
+
+    private static let sampleCurve: [CGPoint] = [
+        CGPoint(x: 0, y: 0), CGPoint(x: 0.07, y: 0.2), CGPoint(x: 0.25, y: 0.2), CGPoint(x: 0.35, y: 0.46),
+        CGPoint(x: 0.45, y: 0.46), CGPoint(x: 0.6, y: 0.74), CGPoint(x: 0.68, y: 0.74), CGPoint(x: 0.82, y: 1), CGPoint(x: 1, y: 1),
+    ]
+}
+
+/// When a widget is drawn again without the app: the texts say how long ago the last cup was.
+enum WidgetTimes {
+    /// Every 10 minutes for an hour, then hourly for a day, plus just after midnight (days off roast, cups today).
+    static func dates(from now: Date, calendar: Calendar = .current) -> [Date] {
+        var dates = (0...6).map { now.addingTimeInterval(Double($0) * 600) } + (2...24).map { now.addingTimeInterval(Double($0) * 3600) }
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) {
+            dates.append(tomorrow.addingTimeInterval(5))
+        }
+        return dates.sorted()
+    }
 }
 
 /// The App Group both the app and the widgets can read.
@@ -155,6 +239,17 @@ enum SharedStore {
         defaults.set(data, forKey: snapshotKey)
     }
 
+    /// Small copies of the bean photos for the widgets.
+    static var photoFolder: URL? {
+        groupIdentifier
+            .flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }?
+            .appendingPathComponent("widget-photos", isDirectory: true)
+    }
+
+    static func photo(_ name: String) -> UIImage? {
+        photoFolder.flatMap { UIImage(contentsOfFile: $0.appendingPathComponent(name).path) }
+    }
+
     static func load() -> WidgetSnapshot? {
         guard let data = defaults?.data(forKey: snapshotKey) else { return nil }
         return try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
@@ -164,7 +259,7 @@ enum SharedStore {
 /// Links the widgets open (URL scheme `brewlog://`).
 enum AppLink: String {
     /// `start` opens the Brew tab and starts the brew right away with what's set up there.
-    /// `resume` only brings BrewLog back (the Shortcuts app returns there after switching the machine's plug).
+    /// `resume` only brings BrewCurve back (the Shortcuts app returns there after switching the machine's plug).
     case brew, start, weigh, journal, beans, resume
 
     var url: URL { URL(string: "brewlog://\(rawValue)")! }

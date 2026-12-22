@@ -72,7 +72,12 @@ struct BrewSessionView: View {
         } message: {
             Text("Standby, and the smart plug if you set one up. Settings → Shot → After an espresso changes this.")
         }
-        .fullScreenCover(isPresented: $showLandscapeChart) { LandscapeChartView(session: session, bestCup: bestCup, isPresented: $showLandscapeChart) }
+        .overlay {
+            if showLandscapeChart, savedBrew == nil {
+                LandscapeChartView(session: session, bestCup: bestCup, isPresented: $showLandscapeChart)
+            }
+        }
+        .statusBarHidden(showLandscapeChart && savedBrew == nil)
         // Turning the phone during a brew opens the charts full screen (Settings → Landscape chart).
         .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
             guard landscapeChart, !showLandscapeChart, savedBrew == nil,
@@ -100,7 +105,10 @@ struct BrewSessionView: View {
             stepCard
             if session.phase == .brewing || session.phase == .finished {
                 // The charts take the room that is left, so the screen never runs past its edges.
-                GeometryReader { proxy in liveCharts(height: proxy.size.height) }
+                GeometryReader { proxy in
+                    // Not drawn twice while the full-screen chart shows them.
+                    if !showLandscapeChart { liveCharts(height: proxy.size.height) }
+                }
                     .frame(minHeight: 80)
                 stepsStrip
             } else {
@@ -169,17 +177,16 @@ struct BrewSessionView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Chart full screen")
+                // Left of the flow axis, so its top number stays readable.
+                .padding(.trailing, 32)
             }
         }
     }
 
-    /// Turns the screen first, then shows the full-screen chart without the slide-up, so it doesn't appear
-    /// in portrait and turn afterwards.
+    /// The full-screen chart turns itself into place, the brew screen below stays as it is.
     private func openLandscapeChart() {
-        OrientationLock.set(.landscape, rotateTo: .landscape)
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { showLandscapeChart = true }
+        Haptics.tap()
+        showLandscapeChart = true
     }
 
     private var header: some View {
@@ -325,10 +332,10 @@ struct BrewSessionView: View {
     private var preparingHint: String {
         if session.isEspresso {
             if session.appStopsShot {
-                return "Press Ready to tare. BrewLog follows the machine and stops the shot at \(session.recipe.water.grams)."
+                return "Press Ready to tare. BrewCurve follows the machine and stops the shot at \(session.recipe.water.grams)."
             }
             if session.followsMachine {
-                return "Press Ready to tare. BrewLog follows the machine: the timer starts and stops with the pump."
+                return "Press Ready to tare. BrewCurve follows the machine: the timer starts and stops with the pump."
             }
             return session.usesScale ? "Press Ready to tare, then start the shot. The timer starts with the first drops or when you tap Start."
                                      : "No scale connected. Press Ready, then tap Start when you start the shot."

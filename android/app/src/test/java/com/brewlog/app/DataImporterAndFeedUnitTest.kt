@@ -230,7 +230,7 @@ class DataImporterAndFeedUnitTest {
     ) = Recipe(
         id = id,
         name = name,
-        author = "BrewLog",
+        author = "BrewCurve",
         method = method,
         summary = "Summary for $name",
         tasteNotes = "Balanced and clean",

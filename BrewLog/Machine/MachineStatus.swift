@@ -119,7 +119,9 @@ enum MachineMode: Int, CaseIterable, Identifiable {
 
 /// Builds a GaggiMate profile (schema `profile.json` in the GaggiMate repo) from an espresso recipe.
 enum GaggiMateProfile {
-    static let labelPrefix = "BrewLog · "
+    static let labelPrefix = "BrewCurve · "
+    /// Profiles sent before the app was renamed (3.1.0) carry the old name.
+    static let labelPrefixes = [labelPrefix, "BrewLog · "]
 
     /// - Parameters:
     ///   - hasPressure: the machine has a pressure sensor, so pressure-controlled phases are possible.
@@ -180,7 +182,7 @@ enum GaggiMateProfile {
         return [
             "label": String((labelPrefix + recipe.name).prefix(60)),
             "type": "pro",
-            "description": String(format: "From BrewLog: %.1f g in, %.0f g out, about %.0f s.", dose, yield, recipe.targetTime),
+            "description": String(format: "From BrewCurve: %.1f g in, %.0f g out, about %.0f s.", dose, yield, recipe.targetTime),
             "temperature": min(max(temperature.rounded(), 80), 100),
             "dose": min(max(dose, 1), 100),
             "phases": phases,

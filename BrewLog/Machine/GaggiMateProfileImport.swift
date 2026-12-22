@@ -1,11 +1,11 @@
 import Foundation
 
-/// Turns GaggiMate profiles (schema `profile.json` in the GaggiMate repo) into BrewLog espresso recipes.
+/// Turns GaggiMate profiles (schema `profile.json` in the GaggiMate repo) into BrewCurve espresso recipes.
 ///
 /// Reads a profile exported from GaggiMate's web interface (one object), a list of them, or the machine's
 /// `res:profiles:list` answer (`{ "profiles": [...] }`). Pre-infusion phases become the pre-infusion step,
 /// the volumetric target the yield, the highest pressure the recipe's pressure. Every phase is listed in the tips,
-/// so nothing of the profile is lost even where BrewLog has no field for it.
+/// so nothing of the profile is lost even where BrewCurve has no field for it.
 extension GaggiMateProfile {
     static let recipeIDPrefix = "gaggimate-"
 
@@ -21,7 +21,7 @@ extension GaggiMateProfile {
 
     private static func isProfile(_ object: Any) -> Bool {
         guard let profile = object as? [String: Any], profile["phases"] is [Any] else { return false }
-        // BrewLog recipes have "steps", GaggiMate profiles "label" and "phases".
+        // BrewCurve recipes have "steps", GaggiMate profiles "label" and "phases".
         return profile["label"] is String && profile["steps"] == nil
     }
 
@@ -46,8 +46,9 @@ extension GaggiMateProfile {
                   let id = profile["id"] as? String, !id.isEmpty,
                   var label = (profile["label"] as? String)?.sanitized(maxLength: InputLimits.maxNameLength),
                   !label.isEmpty else { return nil }
-            let isBrewLogs = label.hasPrefix(labelPrefix)
-            if isBrewLogs { label.removeFirst(labelPrefix.count) }
+            let prefix = labelPrefixes.first { label.hasPrefix($0) }
+            let isBrewLogs = prefix != nil
+            if let prefix { label.removeFirst(prefix.count) }
             return MachineProfileSummary(id: id, label: label,
                                          isSelected: (profile["selected"] as? Bool) == true,
                                          isFavorite: (profile["favorite"] as? Bool) == true,
@@ -64,7 +65,7 @@ extension GaggiMateProfile {
               let rawPhases = profile["phases"] as? [Any], !rawPhases.isEmpty,
               var label = (profile["label"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
               !label.isEmpty else { return nil }
-        if label.hasPrefix(labelPrefix) { label.removeFirst(labelPrefix.count) }
+        if let prefix = labelPrefixes.first(where: { label.hasPrefix($0) }) { label.removeFirst(prefix.count) }
         let phases = rawPhases.prefix(InputLimits.maxSteps).compactMap { ($0 as? [String: Any]).map(Phase.init) }
         guard !phases.isEmpty else { return nil }
 
@@ -115,7 +116,7 @@ extension GaggiMateProfile {
         return recipe.validated()
     }
 
-    /// One phase of a profile, reduced to what BrewLog shows.
+    /// One phase of a profile, reduced to what BrewCurve shows.
     private struct Phase {
         var name: String
         var isPreinfusion: Bool
@@ -207,11 +208,11 @@ extension GaggiMateProfile {
 struct MachineProfileSummary: Identifiable, Equatable {
     /// GaggiMate's profile id, used to select it.
     let id: String
-    /// Without BrewLog's "BrewLog · " prefix.
+    /// Without BrewCurve's "BrewCurve · " prefix.
     let label: String
     let isSelected: Bool
     let isFavorite: Bool
-    /// A profile BrewLog sent (its recipe is already in BrewLog).
+    /// A profile BrewCurve sent (its recipe is already in BrewCurve).
     let isBrewLogs: Bool
     /// The profile as an espresso recipe; nil if it can't be read as one.
     let recipe: Recipe?

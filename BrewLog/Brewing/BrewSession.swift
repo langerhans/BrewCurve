@@ -63,7 +63,7 @@ final class BrewSession {
     @ObservationIgnored private var previewed: Set<Int> = []
     @ObservationIgnored private let machine: MachineManager
     @ObservationIgnored private let monitor: PressureMonitor
-    /// The weight comes from the scale connected to the espresso machine instead of BrewLog's own scale connection.
+    /// The weight comes from the scale connected to the espresso machine instead of BrewCurve's own scale connection.
     @ObservationIgnored private var weighsViaMachine = false
     @ObservationIgnored private var lastMachineSampleT: Double = -1
     @ObservationIgnored private var startDate: Date?
@@ -157,7 +157,7 @@ final class BrewSession {
     /// The dose to save with the brew.
     var dose: Double { weighedDose ?? plannedDose }
 
-    /// Weighing the beans needs BrewLog's own scale.
+    /// Weighing the beans needs BrewCurve's own scale.
     var canWeighBeans: Bool { scale.isReady && (phase == .preparing || phase == .dosing) }
 
     var doseStatus: BeanDosing.Status { BeanDosing.status(weight: weight, dose: plannedDose) }
@@ -280,7 +280,7 @@ final class BrewSession {
     /// scale or pressure sensor may start the timer too.
     private var machineStartsShot: Bool { followsMachine && machine.kind.capabilities.contains(.startStop) }
 
-    /// Espresso with live pressure, from the machine or (for machines BrewLog can't connect to) the BOOKOO Espresso Monitor.
+    /// Espresso with live pressure, from the machine or (for machines BrewCurve can't connect to) the BOOKOO Espresso Monitor.
     var hasPressure: Bool { isEspresso && (usesSensor || (machine.isConnected && machine.status.hasPressure != false)) }
 
     /// The BOOKOO Espresso Monitor gives the pressure: only when the machine doesn't measure it itself.
@@ -696,7 +696,7 @@ final class BrewSession {
                                                flowAtStop: flowAtStop, finalWeight: finalWeight)
     }
 
-    /// Whether BrewLog stops the shot at the yield itself (scale on the app, machine it can control).
+    /// Whether BrewCurve stops the shot at the yield itself (scale on the app, machine it can control).
     var appStopsShot: Bool {
         isEspresso && followsMachine && machine.canControl && usesScale && !weighsViaMachine && AppSettings.autoStopShot
     }

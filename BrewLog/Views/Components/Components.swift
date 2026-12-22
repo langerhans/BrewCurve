@@ -17,13 +17,16 @@ struct Card<Content: View>: View {
 struct SectionHeader: View {
     let title: String
     var trailing: String?
+    var symbol: String?
 
     var body: some View {
-        HStack {
-            Text(title.uppercased())
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .tracking(0.6)
+        HStack(spacing: 6) {
+            if let symbol {
+                Image(systemName: symbol).font(.subheadline.weight(.bold)).foregroundStyle(Palette.tint(symbol))
+            }
+            Text(title)
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
             Spacer()
             if let trailing {
                 Text(trailing).font(.caption).foregroundStyle(.secondary)
@@ -43,7 +46,7 @@ struct StatView: View {
     var body: some View {
         VStack(spacing: 2) {
             HStack(spacing: 4) {
-                if let symbol { Image(systemName: symbol).font(.caption).foregroundStyle(.secondary) }
+                if let symbol { Image(systemName: symbol).font(.caption).foregroundStyle(Palette.tint(symbol)) }
                 Text(value)
                     .font(.headline)
                     .monospacedDigit()
@@ -60,14 +63,17 @@ struct StatView: View {
 
 struct TasteProfileView: View {
     let profile: TasteProfile
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: 8) {
-            row("Acidity", profile.acidity, .yellow)
-            row("Sweetness", profile.sweetness, .orange)
-            row("Body", profile.body, .brown)
-            row("Clarity", profile.clarity, .teal)
+        VStack(spacing: 10) {
+            row("Acidity", profile.acidity, Palette.honey)
+            row("Sweetness", profile.sweetness, Palette.rose)
+            row("Body", profile.body, Palette.mocha)
+            row("Clarity", profile.clarity, Palette.lagoon)
         }
+        .onAppear { shown = true }
     }
 
     private func row(_ label: String, _ value: Int, _ color: Color) -> some View {
@@ -76,8 +82,15 @@ struct TasteProfileView: View {
             HStack(spacing: 4) {
                 ForEach(1...5, id: \.self) { index in
                     Capsule()
-                        .fill(index <= value ? color.gradient : Color(.tertiarySystemFill).gradient)
-                        .frame(height: 8)
+                        .fill(Color(.tertiarySystemFill))
+                        .overlay {
+                            if index <= value {
+                                Capsule().fill(color.gradient)
+                                    .scaleEffect(x: shown || reduceMotion ? 1 : 0, anchor: .leading)
+                                    .animation(.spring(response: 0.4, dampingFraction: 0.7).delay(0.15 + Double(index) * 0.06), value: shown)
+                            }
+                        }
+                        .frame(height: 10)
                 }
             }
         }
@@ -163,7 +176,9 @@ struct Chip: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if let symbol { Image(systemName: symbol) }
+            if let symbol {
+                Image(systemName: symbol).foregroundStyle(tint).symbolEffect(.bounce, value: isSelected)
+            }
             Text(title)
         }
         .font(.subheadline.weight(.medium))
@@ -178,13 +193,15 @@ struct Chip: View {
 /// Simple wrapping layout for chips.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
+    /// Rounding differences must not start a new row that `sizeThatFits` didn't count.
+    private static var slack: CGFloat { 0.5 }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let maxWidth = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, widest: CGFloat = 0
         for subview in subviews {
             let size = subview.sizeThatFits(.unspecified)
-            if x + size.width > maxWidth, x > 0 {
+            if x + size.width > maxWidth + Self.slack, x > 0 {
                 x = 0
                 y += rowHeight + spacing
                 rowHeight = 0
@@ -193,14 +210,15 @@ struct FlowLayout: Layout {
             widest = max(widest, x - spacing)
             rowHeight = max(rowHeight, size.height)
         }
-        return CGSize(width: min(widest, maxWidth), height: y + rowHeight)
+        // The full width: placed in only the widest row, a chip that just fit would wrap and run over what's below.
+        return CGSize(width: maxWidth.isFinite ? maxWidth : widest, height: y + rowHeight)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
         for subview in subviews {
             let size = subview.sizeThatFits(.unspecified)
-            if x + size.width > bounds.maxX, x > bounds.minX {
+            if x + size.width > bounds.maxX + Self.slack, x > bounds.minX {
                 x = bounds.minX
                 y += rowHeight + spacing
                 rowHeight = 0
@@ -258,10 +276,9 @@ struct MenuPickerRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            Label(title, systemImage: symbol)
-                .foregroundStyle(.secondary)
-                .fixedSize()
+        HStack(spacing: 10) {
+            IconTile(symbol: symbol)
+            Text(title).fixedSize()
             Spacer(minLength: 8)
             Menu {
                 Picker(title, selection: $selection) {
@@ -289,7 +306,10 @@ struct MenuPickerRow: View {
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.caption2.weight(.semibold))
                 }
+                .fontWeight(.medium)
                 .foregroundStyle(Color.accentColor)
+                .frame(minHeight: 32)
+                .contentShape(Rectangle())
             }
             .accessibilityIdentifier("picker.\(title)")
         }
@@ -390,8 +410,8 @@ struct MethodBadge: View {
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(Color.accentColor.opacity(0.12), in: Capsule())
-            .foregroundStyle(Color.accentColor)
+            .background(method.tint.opacity(0.16), in: Capsule())
+            .foregroundStyle(method.tint)
     }
 }
 

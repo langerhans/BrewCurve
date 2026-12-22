@@ -417,7 +417,7 @@ const SPLASH = [-46, -30, -17, -5, 8, 21, 34, 48]
 
 function preparingHint(session: BrewSession, usesScale: boolean): string {
   if (session.isEspresso) {
-    if (session.followsMachine) return 'Press Ready to tare. BrewLog follows the machine: the timer starts and stops with the pump.'
+    if (session.followsMachine) return 'Press Ready to tare. BrewCurve follows the machine: the timer starts and stops with the pump.'
     return usesScale ? 'Press Ready to tare, then start the shot. The timer starts with the first drops or when you tap Start.'
       : 'No scale connected. Press Ready, then tap Start when you start the shot.'
   }

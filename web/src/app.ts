@@ -47,6 +47,10 @@ export const presetRecipes = (): Recipe[] => recipeFeed.presets.get()
 export const allRecipes = (): Recipe[] => [...repository.data.get().customRecipes, ...presetRecipes()]
 export const setup = new BrewSetup(allRecipes, 'filter')
 export const espressoSetup = new BrewSetup(allRecipes, 'espresso')
+/** Extraction fields only for those who own a refractometer: switched on in Settings or the setup, or already used. */
+export const showsRefractometer = (): boolean =>
+  settings.get().refractometer ?? repository.data.get().brews.some((b) => b.tds != null)
+
 export const activeSetup = (): BrewSetup => (settings.get().brewMode === 'espresso' ? espressoSetup : setup)
 
 /** The live brew survives re-renders and navigation because it lives here. */
@@ -103,6 +107,8 @@ export function goBack(fallback = '/brew'): void {
   if (historyState().depth > 0) window.history.back()
   else navigate(fallback, true)
 }
+
+export const historyDepth = (): number => historyState().depth
 
 /** Scroll position to show after a route change: top for new screens, the remembered spot after Back. */
 export const restoredScrollY = (): number => historyState().scrollY

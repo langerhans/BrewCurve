@@ -116,14 +116,14 @@ Charts: Compose Canvas or Vico; keep the same buckets and trend rule.
   `{profiles:[…]}`) and from the machine (`req:profiles:list`; Settings → Espresso machine → "Import profiles as
   recipes").
 - Mapping (exactly as `data-formats.md` → GaggiMate): id `gaggimate-<profile id>` (or a slug of the label), label
-  without the "BrewLog · " prefix, dose (default 18), yield = last `volumetric` target, else last `ratio` × dose, else
+  without the "BrewCurve · " prefix, dose (default 18), yield = last `volumetric` target, else last `ratio` × dose, else
   1:2 — **to 0.1 g, never rounded to whole grams**; pre-infusion phases → pre-infusion step; time = pre-infusion + 25 s
   when a weight/ratio target ends the shot, else the sum of durations (15–120 s); pressure = highest brew-phase
   pressure (default 9); pump pressure/flow `-1` = "hold" (tip says "hold pressure" / "hold flow", never counts as 0);
   every phase as a tip "Phase n: Name · 8 s · 3 bar · to 36 g". Utility profiles are skipped.
 - **Profile picker:** espresso screen → "Profile ›" lists the machine's profiles (selected first, favorites starred,
   check mark from `selected`, selection by `id`). Tapping one sends `req:profiles:select` and brews with it: a
-  BrewLog-sent profile selects its BrewLog recipe again (via the remembered `machine.profile.<recipeId>` → profile id),
+  BrewCurve-sent profile selects its BrewCurve recipe again (via the remembered `machine.profile.<recipeId>` → profile id),
   any other is imported **once** (picking it again keeps the user's edits). The sheet stays open and says "The machine
   isn't connected." when the connection drops.
 - iOS: `Machine/GaggiMateProfileImport.swift`, `Views/Espresso/MachineProfilesSheet.swift`,
@@ -226,5 +226,5 @@ Port to the shared Compose UI (Android + web). iOS reference: `BrewLog/Brewing/P
 
 - **Brew tab:** a compact recipe row at the very top (RECIPE, name, "dose : water · time · °C", method badge, chevron → recipe picker). The full recipe card stays at the bottom.
 - **Brewer follows the recipe:** when the selected recipe changes, and its method isn't "Any pour-over", select the first brewer of that method unless the current brewer already has it. ("Brew this" from the Recipes tab already switches Filter/Espresso.)
-- **Stop at the yield:** with the scale on the app and a machine the app can start/stop (GaggiMate, DE1), the shot monitor's stop sends the machine's stop without waiting for the status to call the phase a shot. Any active process that isn't a utility (flush/descale) or grind counts as a shot (`isPullingShot`); a GaggiMate profile's phases ("Prefill", "Fill", "Compressing") may report a phase type other than "brew". If the pump still runs 1.5 s later, send stop again; after another 1.5 s show "Stop now". The armed hint says "BrewLog follows the machine and stops the shot at 38 g".
+- **Stop at the yield:** with the scale on the app and a machine the app can start/stop (GaggiMate, DE1), the shot monitor's stop sends the machine's stop without waiting for the status to call the phase a shot. Any active process that isn't a utility (flush/descale) or grind counts as a shot (`isPullingShot`); a GaggiMate profile's phases ("Prefill", "Fill", "Compressing") may report a phase type other than "brew". If the pump still runs 1.5 s later, send stop again; after another 1.5 s show "Stop now". The armed hint says "BrewCurve follows the machine and stops the shot at 38 g".
 - **After the shot → steam:** setting "After the shot" (`machine.steamAfterShot`: ask (default) / steam / off), shown for GaggiMate and demo (not the DE1: its steam state opens the wand at once). When an espresso brew finishes and the machine is connected: "steam" switches the machine to steam mode, "ask" shows a dialog on the rating screen: "Switch to steam?" with Steam / Always after a shot (sets the setting to steam) / Not now. La Marzocco can't switch to steam from the app.

@@ -1,10 +1,32 @@
 package com.brewlog.app.ui.screens
 
+import com.brewlog.app.ui.components.BeanGlyph
+import com.brewlog.app.ui.components.BrewSparkline
+import com.brewlog.app.ui.components.BrewerTile
+import com.brewlog.app.ui.components.Palette
+import com.brewlog.app.ui.components.Segment
+import com.brewlog.app.ui.components.SegmentBar
+import com.brewlog.app.ui.components.SectionHeader
+import com.brewlog.app.ui.components.rememberBeanPhoto
+import com.brewlog.app.ui.components.riseIn
+import com.brewlog.app.ui.components.tint
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import com.brewlog.app.domain.BrewMethod
+import com.brewlog.app.ui.JournalSections
+import com.brewlog.app.ui.theme.RoundedFont
 import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.ExperimentalFoundationApi
 import com.brewlog.app.domain.JournalFilter
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.SegmentedButton
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Eco
@@ -57,7 +79,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.brewlog.app.LocalContainer
 import com.brewlog.app.domain.Brew
-import com.brewlog.app.domain.TasteFeedback
 import com.brewlog.app.domain.fmt1
 import com.brewlog.app.domain.formatDate
 import com.brewlog.app.domain.mmss
@@ -66,10 +87,7 @@ import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.CapsuleOption
 import com.brewlog.app.ui.components.CapsuleSwitch
 import com.brewlog.app.ui.components.StarsLabel
-import com.brewlog.app.ui.components.StatView
 import com.brewlog.app.ui.components.icon
-import com.brewlog.app.ui.theme.GoodGreen
-import com.brewlog.app.ui.theme.WarnOrange
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -155,7 +173,7 @@ fun JournalScreen(nav: NavHostController) {
                                 putExtra(android.content.Intent.EXTRA_TEXT, jsonStr)
                                 type = "application/json"
                             }
-                            context.startActivity(android.content.Intent.createChooser(sendIntent, "Export BrewLog Backup"))
+                            context.startActivity(android.content.Intent.createChooser(sendIntent, "Export BrewCurve Backup"))
                         },
                     )
                 }
@@ -206,27 +224,18 @@ fun JournalScreen(nav: NavHostController) {
                     }
                 }
             }
-            if (search.isBlank() && !filter.isActive) {
-                item {
-                    val rated = brews.filter { it.rating > 0 }
-                    val weekAgo = System.currentTimeMillis() - 7 * 86_400_000L
-                    BrewCard {
-                        Row {
-                            StatView("${brews.size}", "Brews")
-                            StatView("${brews.count { it.date > weekAgo }}", "This week")
-                            StatView(if (rated.isEmpty()) "–" else fmt1(rated.map { it.score }.average()) + "★", "Avg rating")
-                        }
+            if (search.isBlank() && !filter.isActive) item { LastWeekCard(brews) }
+            JournalSections.group(filtered) { JournalSections.day(it.date) }.forEach { (title, list) ->
+                item(key = "h-$title") { SectionHeader(title, "${list.size}") }
+                items(list, key = { it.id }) { brew ->
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.animateItem().fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                            .combinedClickable(onClick = { nav.navigate(Routes.brewDetail(brew.id)) }, onLongClick = { toDelete = brew }),
+                    ) {
+                        BrewRow(brew, beans[brew.beanId])
                     }
-                }
-            }
-            items(filtered, key = { it.id }) { brew ->
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                        .combinedClickable(onClick = { nav.navigate(Routes.brewDetail(brew.id)) }, onLongClick = { toDelete = brew }),
-                ) {
-                    BrewRow(brew, beans[brew.beanId])
                 }
             }
             item {
@@ -278,17 +287,14 @@ fun JournalScreen(nav: NavHostController) {
 private fun JournalFilterBar(filter: JournalFilter, beans: List<com.brewlog.app.domain.Bean>, recipes: List<String>, onChange: (JournalFilter) -> Unit) {
     val haptics = LocalContainer.current.haptics
     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val kinds = JournalFilter.Kind.entries.toList()
-        androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            kinds.forEachIndexed { index, kind ->
-                SegmentedButton(
-                    selected = filter.kind == kind,
-                    onClick = { onChange(filter.copy(kind = kind)); haptics.tap() },
-                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index, kinds.size),
-                    icon = {},
-                ) { Text(kind.title, maxLines = 1) }
-            }
-        }
+        SegmentBar(
+            listOf(
+                Segment(JournalFilter.Kind.ALL, "All", Icons.Filled.GridView, MaterialTheme.colorScheme.primary),
+                Segment(JournalFilter.Kind.FILTER, "Filter", Icons.Filled.WaterDrop, Palette.sky),
+                Segment(JournalFilter.Kind.ESPRESSO, "Espresso", Icons.Filled.Coffee, Palette.mocha),
+            ),
+            filter.kind,
+        ) { onChange(filter.copy(kind = it)) }
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (beans.isNotEmpty()) BeanChip(beans, filter.bean, Modifier.weight(1f)) { onChange(filter.copy(bean = it)) }
             if (recipes.size > 1) ChoiceChip("Recipe", recipes, filter.recipe, Modifier.weight(1f)) { onChange(filter.copy(recipe = it)) }
@@ -305,16 +311,17 @@ private fun JournalFilterBar(filter: JournalFilter, beans: List<com.brewlog.app.
 @Composable
 private fun FilterField(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, active: Boolean, chevron: Boolean = true,
                         modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    val accent = Palette.tint(icon)
+    val color = if (active) accent else MaterialTheme.colorScheme.onSurface
     androidx.compose.material3.Surface(
         onClick = onClick,
         modifier = modifier.height(38.dp),
         shape = RoundedCornerShape(10.dp),
-        color = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
-        border = if (active) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+        color = if (active) accent.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surface,
+        border = if (active) androidx.compose.foundation.BorderStroke(1.dp, accent) else null,
     ) {
         androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = color, modifier = Modifier.size(16.dp))
+            Icon(icon, null, tint = accent, modifier = Modifier.size(16.dp))
             androidx.compose.foundation.layout.Spacer(Modifier.width(5.dp))
             Text(title, Modifier.weight(1f), color = color, style = MaterialTheme.typography.labelLarge, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -366,21 +373,65 @@ private fun ChoiceChip(title: String, options: List<String>, selection: String?,
     }
 }
 
+/** The last seven days as beans, one per day with coffee, next to the week's cups and average rating. */
+@Composable
+private fun LastWeekCard(brews: List<Brew>) {
+    val week = JournalSections.lastWeek(brews.map { JournalSections.day(it.date) })
+    val cups = week.sumOf { it.second }
+    val rated = brews.filter { it.rating > 0 && JournalSections.day(it.date) >= week.first().first }
+    BrewCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("$cups", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, fontFamily = RoundedFont)
+            Spacer(Modifier.width(6.dp))
+            Text(if (cups == 1) "cup in 7 days" else "cups in 7 days", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (rated.isNotEmpty()) {
+                Icon(Icons.Filled.Star, "Average rating", tint = Palette.honey, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(3.dp))
+                Text(fmt1(rated.map { it.score }.average()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row {
+            week.forEachIndexed { index, (day, count) ->
+                Column(Modifier.weight(1f).riseIn(index), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box {
+                        BeanGlyph(Modifier.size(26.dp, 32.dp), filled = count > 0)
+                        if (count > 1) Text("$count", Modifier.align(Alignment.TopEnd).offset(8.dp, (-4).dp).clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.primary).padding(horizontal = 5.dp),
+                            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(day.dayOfWeek.name.take(1), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
+                        color = if (index == 6) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+/** A brew with the bean's photo (or its brewer drawn, as full as it was good), its numbers and a small pour curve. */
 @Composable
 private fun BrewRow(brew: Brew, bean: com.brewlog.app.domain.Bean?) {
-    val tint = when {
-        TasteFeedback.PERFECT in brew.feedback -> GoodGreen
-        brew.feedback.isNotEmpty() -> WarnOrange
-        else -> MaterialTheme.colorScheme.primary
-    }
-    val icon = brew.feedback.minByOrNull { it.ordinal }?.icon ?: Icons.Filled.Coffee
+    val method = brew.recipe?.method ?: BrewMethod.UNIVERSAL
+    val photo = rememberBeanPhoto(bean?.id)
     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = tint)
+        Box {
+            if (photo != null) {
+                Image(photo, null, Modifier.size(60.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
+            } else {
+                BrewerTile(method, level = if (brew.score > 0) (brew.score / 5).toFloat() else 0.5f, size = 60.dp)
+            }
+            // What stood out in the taste.
+            brew.feedback.minByOrNull { it.ordinal }?.let { taste ->
+                Box(Modifier.align(Alignment.BottomEnd).offset(5.dp, 5.dp).size(22.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface).border(1.dp, taste.tint.copy(alpha = 0.5f), CircleShape),
+                    contentAlignment = Alignment.Center) { Icon(taste.icon, taste.title, Modifier.size(13.dp), tint = taste.tint) }
+            }
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(brew.recipeName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(brew.recipeName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
             // The bean, then its roaster a shade lighter, so the two don't run together.
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
@@ -392,17 +443,34 @@ private fun BrewRow(brew: Brew, bean: com.brewlog.app.domain.Bean?) {
                     }
                 },
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                listOfNotNull(formatDate(brew.date), brew.totalTime.mmss(), brew.grindDisplay.ifEmpty { null }).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            if (brew.rating > 0) StarsLabel(brew.score)
-            if (!brew.isReviewed) {
-                Text("Review", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BrewFact(formatDate(brew.date), Icons.Filled.CalendarToday)
+                BrewFact(brew.totalTime.mmss(), Icons.Filled.Timer)
+                if (brew.grindDisplay.isNotEmpty()) BrewFact(brew.grindDisplay, Icons.Filled.Tune)
             }
         }
+        Spacer(Modifier.width(8.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            if (brew.rating > 0) {
+                StarsLabel(brew.score)
+            } else if (!brew.isReviewed) {
+                Text("Review", Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
+            Spacer(Modifier.height(6.dp))
+            BrewSparkline(brew.id, method.tint, Modifier.size(52.dp, 24.dp))
+        }
     }
+}
+
+@Composable
+private fun BrewFact(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Icon(icon, null, Modifier.size(12.dp), tint = Palette.tint(icon))
+    Spacer(Modifier.width(3.dp))
+    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+        overflow = TextOverflow.Ellipsis)
+    Spacer(Modifier.width(8.dp))
 }

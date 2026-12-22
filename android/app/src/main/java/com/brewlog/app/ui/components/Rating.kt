@@ -155,7 +155,7 @@ fun AspectRow(aspect: TasteAspect, value: Int, onChange: (Int) -> Unit) {
             ) {
                 Box(
                     Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(50))
-                        .background(if (i <= value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant),
+                        .background(if (i <= value) aspect.tint else MaterialTheme.colorScheme.surfaceVariant),
                 )
             }
         }
@@ -166,12 +166,11 @@ fun AspectRow(aspect: TasteAspect, value: Int, onChange: (Int) -> Unit) {
 /** Is the coffee a standout or nothing special, and would you buy it again? Kept with the bean, not the brew. */
 @Composable
 fun BeanVerdictChips(verdict: BeanVerdict?, buyAgain: BuyAgain?, onVerdict: (BeanVerdict?) -> Unit, onBuyAgain: (BuyAgain?) -> Unit) {
-    val primary = MaterialTheme.colorScheme.primary
     Text("Overall", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(8.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BeanVerdict.entries.forEach { item ->
-            PillChip(item.title, verdict == item, tint = if (item == BeanVerdict.STANDOUT) StarOrange else primary) {
+            PillChip(item.title, verdict == item, tint = item.tint) {
                 onVerdict(if (verdict == item) null else item)
             }
         }
@@ -181,7 +180,7 @@ fun BeanVerdictChips(verdict: BeanVerdict?, buyAgain: BuyAgain?, onVerdict: (Bea
     Spacer(Modifier.height(8.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BuyAgain.entries.forEach { item ->
-            PillChip(item.title, buyAgain == item, tint = if (item == BuyAgain.YES) GoodGreen else primary) {
+            PillChip(item.title, buyAgain == item, tint = item.tint) {
                 onBuyAgain(if (buyAgain == item) null else item)
             }
         }

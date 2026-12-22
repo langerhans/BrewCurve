@@ -2,7 +2,7 @@
   {
     "id": "sample-orea-v4-big-bloom",
     "name": "Orea V4 Big Bloom",
-    "author": "BrewLog Test Lab",
+    "author": "BrewCurve Test Lab",
     "method": "kalita",
     "summary": "Sample test recipe demonstrating a 4× bloom on flat-bottom Orea V4 with open bottom plug.",
     "tasteNotes": "Very clean, bright berry acidity, transparent floral notes.",
@@ -24,7 +24,7 @@
   {
     "id": "sample-origami-wave-flow",
     "name": "Origami Wave Pulse",
-    "author": "BrewLog Test Lab",
+    "author": "BrewCurve Test Lab",
     "method": "universal",
     "summary": "Sample recipe using Kalita Wave 185 papers inside the Origami dripper for enhanced sweetness.",
     "tasteNotes": "Honey sweetness, stone fruit, mellow orange acidity and velvety body.",
@@ -47,7 +47,7 @@
   {
     "id": "sample-switch-blooming-immersion",
     "name": "Switch Blooming Immersion",
-    "author": "BrewLog Test Lab",
+    "author": "BrewCurve Test Lab",
     "method": "switch",
     "summary": "Sample Switch recipe with open bloom and closed full immersion steep.",
     "tasteNotes": "Rich cocoa, plum sweetness and round syrupy mouthfeel.",

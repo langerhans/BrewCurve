@@ -1,6 +1,6 @@
 import Foundation
 
-/// The BrewLog backup file, the same format on iOS, Android and the web app (docs/data-formats.md):
+/// The BrewCurve backup file, the same format on iOS, Android and the web app (docs/data-formats.md):
 /// `{"app": "BrewLog", "format": 1, "exportedAt", "data": {"version": 1, "beans", "equipment", "brews", "customRecipes"},
 ///   "samples": {brewId: [[t, w], …]}, "machine": {brewId: [{t, p, c, f}, …]}, "photos": {beanId: base64 JPEG}}`.
 /// Android exports (so far) the bare `data` object. Dates are milliseconds since 1970.
@@ -30,7 +30,7 @@ struct BrewLogBackup: Equatable {
         static let maxDate = Date(timeIntervalSince1970: 4_102_444_800)
     }
 
-    /// A BrewLog backup or the bare app data of an Android export.
+    /// A BrewCurve backup or the bare app data of an Android export.
     static func looksLikeBackup(_ object: Any) -> Bool {
         guard let dict = object as? [String: Any] else { return false }
         return dict["app"] as? String == "BrewLog" || dict["brews"] is [Any] || dict["beans"] is [Any]

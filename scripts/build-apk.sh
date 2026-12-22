@@ -52,20 +52,20 @@ fi
 
 if [ "$BUILD_TYPE" == "Release" ]; then
   # Clean up old release builds
-  rm -f build/*release*.apk build/BrewLog.apk build/BrewLog-[0-9]*.apk BrewLog.apk
+  rm -f build/*release*.apk build/BrewCurve.apk build/BrewCurve-[0-9]*.apk BrewCurve.apk
   if [ -f "android/app/build/outputs/apk/release/app-release.apk" ]; then
-    cp "android/app/build/outputs/apk/release/app-release.apk" "build/BrewLog-${VERSION}.apk"
-    cp "android/app/build/outputs/apk/release/app-release.apk" "BrewLog.apk"
-    echo "==> Successfully built: $(pwd)/build/BrewLog-${VERSION}.apk and $(pwd)/BrewLog.apk"
+    cp "android/app/build/outputs/apk/release/app-release.apk" "build/BrewCurve-${VERSION}.apk"
+    cp "android/app/build/outputs/apk/release/app-release.apk" "BrewCurve.apk"
+    echo "==> Successfully built: $(pwd)/build/BrewCurve-${VERSION}.apk and $(pwd)/BrewCurve.apk"
   elif [ -f "android/app/build/outputs/apk/release/app-release-unsigned.apk" ]; then
-    cp "android/app/build/outputs/apk/release/app-release-unsigned.apk" "build/BrewLog-${VERSION}-release-unsigned.apk"
-    cp "android/app/build/outputs/apk/release/app-release-unsigned.apk" "BrewLog.apk"
-    echo "==> Successfully built: $(pwd)/build/BrewLog-${VERSION}-release-unsigned.apk (unsigned) and $(pwd)/BrewLog.apk"
+    cp "android/app/build/outputs/apk/release/app-release-unsigned.apk" "build/BrewCurve-${VERSION}-release-unsigned.apk"
+    cp "android/app/build/outputs/apk/release/app-release-unsigned.apk" "BrewCurve.apk"
+    echo "==> Successfully built: $(pwd)/build/BrewCurve-${VERSION}-release-unsigned.apk (unsigned) and $(pwd)/BrewCurve.apk"
   fi
 else
   # Clean up old debug builds
-  rm -f build/*debug*.apk BrewLog.apk
-  cp "android/app/build/outputs/apk/debug/app-debug.apk" "build/BrewLog-${VERSION}-debug.apk"
-  cp "android/app/build/outputs/apk/debug/app-debug.apk" "BrewLog.apk"
-  echo "==> Successfully built: $(pwd)/build/BrewLog-${VERSION}-debug.apk and $(pwd)/BrewLog.apk"
+  rm -f build/*debug*.apk BrewCurve.apk
+  cp "android/app/build/outputs/apk/debug/app-debug.apk" "build/BrewCurve-${VERSION}-debug.apk"
+  cp "android/app/build/outputs/apk/debug/app-debug.apk" "BrewCurve.apk"
+  echo "==> Successfully built: $(pwd)/build/BrewCurve-${VERSION}-debug.apk and $(pwd)/BrewCurve.apk"
 fi

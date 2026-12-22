@@ -1,8 +1,8 @@
 import Foundation
 import SwiftData
 
-/// Imports files the user picks: BrewLog backups, recipe files, GaggiMate profiles and Beanconqueror backups,
-/// and exports the BrewLog backup. The file type is detected from the contents, so one "Import" button handles all.
+/// Imports files the user picks: BrewCurve backups, recipe files, GaggiMate profiles and Beanconqueror backups,
+/// and exports the BrewCurve backup. The file type is detected from the contents, so one "Import" button handles all.
 @MainActor
 enum DataImporter {
     struct Summary: Equatable {
@@ -80,7 +80,7 @@ enum DataImporter {
         return try importRecipes(RecipeFile.decode(data), into: context)
     }
 
-    // MARK: BrewLog backup
+    // MARK: BrewCurve backup
 
     /// Merges a backup: what isn't there yet (by id) is added, nothing is replaced or deleted.
     static func importBackup(_ backup: BrewLogBackup, into context: ModelContext) throws -> Summary {
@@ -197,7 +197,7 @@ enum DataImporter {
         return summary
     }
 
-    /// Everything as one BrewLog backup file, the format shared with Android and the web app.
+    /// Everything as one BrewCurve backup file, the format shared with Android and the web app.
     static func exportBackup(from context: ModelContext, exportedAt: Date = Date(), includePhotos: Bool = true,
                              pretty: Bool = false) throws -> Data {
         let id = BrewLogBackup.idString
@@ -296,7 +296,7 @@ enum DataImporter {
             if let id = item.externalID { gear[id] = item }
         }
 
-        /// Gear with the same name that is already in BrewLog is reused instead of added twice.
+        /// Gear with the same name that is already in BrewCurve is reused instead of added twice.
         func existing(_ type: EquipmentType, named name: String) -> Equipment? {
             existingGear.first { $0.type == type && $0.name.caseInsensitiveCompare(name) == .orderedSame }
         }

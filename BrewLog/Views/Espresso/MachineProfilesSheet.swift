@@ -56,7 +56,7 @@ struct MachineProfilesSheet: View {
                 }
                 Button("Cancel", role: .cancel) { deleting = nil }
             } message: {
-                Text("The profile is removed from the machine. Recipes in BrewLog stay.")
+                Text("The profile is removed from the machine. Recipes in BrewCurve stay.")
             }
             .task { machine.refreshProfiles() }
         }
@@ -86,7 +86,7 @@ struct MachineProfileRow: View {
                     .accessibilityLabel("Favorite")
             }
             if profile.isBrewLogs {
-                Text("BrewLog").font(.caption2).foregroundStyle(.secondary)
+                Text("BrewCurve").font(.caption2).foregroundStyle(.secondary)
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(Color(.tertiarySystemFill), in: Capsule())
             }
@@ -103,8 +103,8 @@ struct MachineProfileRow: View {
 
 /// The recipe that goes with a profile on the machine (machine profiles sheet, recipe picker).
 enum MachineProfileRecipe {
-    /// The recipe to brew with. A profile BrewLog sent brings back its BrewLog recipe. Any other profile is imported
-    /// once; after that the recipe in BrewLog is used as it is, so changes you made to it aren't overwritten
+    /// The recipe to brew with. A profile BrewCurve sent brings back its BrewCurve recipe. Any other profile is imported
+    /// once; after that the recipe in BrewCurve is used as it is, so changes you made to it aren't overwritten
     /// (Settings → "Import profiles as recipes" updates them from the machine on purpose).
     @MainActor
     static func recipe(for profile: MachineProfileSummary, machine: MachineManager, context: ModelContext) -> Recipe? {
@@ -115,7 +115,7 @@ enum MachineProfileRecipe {
                 if let preset = RecipeLibrary.preset(id: id) { return preset }
                 if let recipe = savedRecipe(id) { return recipe }
             }
-            // Its BrewLog recipe is gone (or it came from another phone): brew with it, but don't add a copy.
+            // Its BrewCurve recipe is gone (or it came from another phone): brew with it, but don't add a copy.
             return profile.recipe
         }
         guard let recipe = profile.recipe else { return nil }

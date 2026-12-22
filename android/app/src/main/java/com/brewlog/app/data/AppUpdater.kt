@@ -60,7 +60,7 @@ object AppUpdater {
                 connectTimeout = 10_000
                 readTimeout = 15_000
                 setRequestProperty("Accept", "application/vnd.github.v3+json")
-                setRequestProperty("User-Agent", "BrewLog-Android")
+                setRequestProperty("User-Agent", "BrewCurve-Android")
             }
 
             val body = conn.inputStream.use { it.readBytes().decodeToString() }
@@ -81,7 +81,7 @@ object AppUpdater {
 
             val assets = root["assets"]?.jsonArray ?: emptyList()
             var apkUrl = ""
-            var apkName = "BrewLog-$remoteVersion.apk"
+            var apkName = "BrewCurve-$remoteVersion.apk"
             var apkSize = 0L
 
             for (item in assets) {
@@ -129,7 +129,7 @@ object AppUpdater {
                 instanceFollowRedirects = true
                 connectTimeout = 15_000
                 readTimeout = 30_000
-                setRequestProperty("User-Agent", "BrewLog-Android")
+                setRequestProperty("User-Agent", "BrewCurve-Android")
             }
 
             val totalBytes = conn.contentLengthLong.takeIf { it > 0 } ?: info.apkSize
