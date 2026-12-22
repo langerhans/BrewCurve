@@ -15,7 +15,9 @@ final class BrewLiveActivity {
 
     func start(recipe: Recipe, state: State) {
         guard activity == nil, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        let attributes = BrewActivityAttributes(recipeName: recipe.name, water: recipe.water)
+        let attributes = BrewActivityAttributes(recipeName: recipe.name, stepCount: recipe.steps.count, dose: recipe.dose,
+                                                accentLight: AccentChoice.current.hex.light, accentDark: AccentChoice.current.hex.dark,
+                                                water: recipe.water)
         activity = try? Activity.request(attributes: attributes,
                                          content: ActivityContent(state: state, staleDate: nil),
                                          pushType: nil)
@@ -26,6 +28,7 @@ final class BrewLiveActivity {
     func update(_ state: State) {
         guard let activity, state != lastState else { return }
         let stepChanged = state.stepTitle != lastState?.stepTitle || state.nextDate != lastState?.nextDate
+            || state.targetReached != lastState?.targetReached
         guard stepChanged || Date().timeIntervalSince(lastUpdate) >= 1 else { return }
         lastState = state
         lastUpdate = Date()

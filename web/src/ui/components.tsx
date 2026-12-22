@@ -1,12 +1,14 @@
 import {
-  ArrowUp, BadgeCheck, CalendarDays, ChartLine, ChevronLeft, CircleCheck, CircleMinus, Coffee, Crosshair, Droplet, Droplets, FileText, Flame,
-  FlaskConical, Grip, Hourglass, Info, Leaf, Lock, LockOpen, Minus, Plus, RefreshCw, SlidersHorizontal, Sparkles, Star, Thermometer,
-  Timer, TriangleAlert, Wind, Zap, type LucideIcon,
+  ArrowUp, BadgeCheck, CalendarDays, ChartLine, ChevronLeft, CircleCheck, CircleEqual, CircleHelp, CircleMinus, CircleX, Coffee, Crosshair, Droplet, Droplets, FileText, Flame,
+  FlaskConical, Grip, Hourglass, Info, Leaf, Lock, LockOpen, Minus, Plus, RefreshCw, ShoppingCart, SlidersHorizontal, Sparkles, Star, Thermometer,
+  ThumbsUp, Timer, TriangleAlert, Trophy, Wind, Zap, type LucideIcon,
 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import type { FindingLevel } from '../analysis/analyzer'
 import { formatNumber, parseNumber } from '../domain/format'
-import type { TasteFeedback } from '../domain/models'
+import {
+  BEAN_VERDICTS, BUY_AGAIN, BUY_AGAIN_NAMES, VERDICT_NAMES, type Bean, type BeanVerdict, type BuyAgain, type TasteFeedback,
+} from '../domain/models'
 import type { StepKind, TasteProfile } from '../domain/recipe'
 import { clamped } from '../domain/validation'
 
@@ -66,13 +68,45 @@ export function TasteBars({ profile }: { profile: TasteProfile }) {
   )
 }
 
-export function StarRating({ rating, onChange }: { rating: number; onChange: (rating: number) => void }) {
+/** One star, filled to the half or fully. */
+function StarIcon({ index, score, size }: { index: number; score: number; size: number }) {
+  const share = score >= index ? 1 : score >= index - 0.5 ? 0.5 : 0
   return (
-    <div className="row" style={{ justifyContent: 'center', gap: 10 }}>
+    <span className="star" style={{ width: size, height: size }}>
+      <Star size={size} color="var(--muted)" strokeWidth={1.5} />
+      {share > 0 && <span className="lit" style={{ width: `${share * 100}%` }}><Star size={size} fill="var(--star)" color="var(--star)" strokeWidth={1.5} /></span>}
+    </span>
+  )
+}
+
+/** Five stars in half steps: tap the left half of a star for the half. The same value again clears the rating. */
+/** Coffee beans for a five-star cup. */
+function BeanBurst() {
+  return (
+    <span className="bean-burst" aria-hidden>
+      {Array.from({ length: 20 }, (_, i) => (
+        <i key={i} style={{ ['--x' as string]: `${Math.round(((i * 0.618) % 1) * 300 - 150)}px`, ['--y' as string]: `${Math.round(-40 - ((i * 0.755) % 1) * 110)}px`, ['--r' as string]: `${Math.round(((i * 0.57) % 1) * 500 - 250)}deg` }} />
+      ))}
+    </span>
+  )
+}
+
+export function StarRating({ rating, onChange }: { rating: number; onChange: (rating: number) => void }) {
+  const [bursts, setBursts] = useState(0)
+  const choose = (value: number) => {
+    if (value === 5) setBursts((n) => n + 1)
+    onChange(value)
+  }
+  return (
+    <div className="star-rating">
+      {bursts > 0 && <BeanBurst key={bursts} />}
       {[1, 2, 3, 4, 5].map((i) => (
-        <button key={i} aria-label={`${i} stars`} onClick={() => onChange(rating === i ? 0 : i)}>
-          <Star size={32} fill={i <= rating ? 'var(--star)' : 'none'} color={i <= rating ? 'var(--star)' : 'var(--muted)'} strokeWidth={1.5} />
-        </button>
+        <div key={i} className="star-slot">
+          <span key={i - 0.5 <= rating ? rating : 0} className={i - 0.5 <= rating ? 'pop' : ''} style={{ lineHeight: 0 }}><StarIcon index={i} score={rating} size={36} /></span>
+          {[i - 0.5, i].map((value) => (
+            <button key={value} aria-label={`${value} stars`} aria-pressed={rating === value} onClick={() => choose(rating === value ? 0 : value)} />
+          ))}
+        </div>
       ))}
     </div>
   )
@@ -80,8 +114,8 @@ export function StarRating({ rating, onChange }: { rating: number; onChange: (ra
 
 export function Stars({ rating }: { rating: number }) {
   return (
-    <span className="row" style={{ gap: 1 }}>
-      {[1, 2, 3, 4, 5].map((i) => <Star key={i} size={11} fill={i <= rating ? 'var(--star)' : 'none'} color={i <= rating ? 'var(--star)' : 'var(--muted)'} />)}
+    <span className="row" style={{ gap: 1 }} role="img" aria-label={`${rating} of 5 stars`}>
+      {[1, 2, 3, 4, 5].map((i) => <StarIcon key={i} index={i} score={rating} size={11} />)}
     </span>
   )
 }
@@ -309,3 +343,35 @@ export function CapsuleSwitch<T extends string>({
   )
 }
 
+
+/** Is the coffee a standout or nothing special, and would you buy it again? Kept with the bean, not the brew. */
+export function BeanVerdictChips({ bean, onChange }: { bean: Pick<Bean, 'verdict' | 'buyAgain'>; onChange: (patch: Pick<Bean, 'verdict' | 'buyAgain'>) => void }) {
+  return (
+    <>
+      <div className="small muted">Overall</div>
+      <div className="chips">
+        {BEAN_VERDICTS.map((v) => <Chip key={v} title={VERDICT_NAMES[v]} icon={VERDICT_ICONS[v]} selected={bean.verdict === v}
+          onClick={() => onChange({ verdict: bean.verdict === v ? null : v })} />)}
+      </div>
+      <div className="small muted">Would you buy it again?</div>
+      <div className="chips">
+        {BUY_AGAIN.map((v) => <Chip key={v} title={BUY_AGAIN_NAMES[v]} icon={BUY_AGAIN_ICONS[v]} green={v === 'yes'} selected={bean.buyAgain === v}
+          onClick={() => onChange({ buyAgain: bean.buyAgain === v ? null : v })} />)}
+      </div>
+    </>
+  )
+}
+
+const VERDICT_ICONS: Record<BeanVerdict, LucideIcon> = { standout: Trophy, solid: ThumbsUp, ordinary: CircleEqual }
+const BUY_AGAIN_ICONS: Record<BuyAgain, LucideIcon> = { yes: ShoppingCart, maybe: CircleHelp, no: CircleX }
+
+/** The verdict as small icons for the bean list. */
+export function BeanVerdictIcons({ bean }: { bean: Bean }) {
+  return (
+    <>
+      {bean.verdict === 'standout' && <Trophy size={16} color="var(--star)" aria-label={VERDICT_NAMES.standout} />}
+      {bean.buyAgain === 'yes' && <ShoppingCart size={16} color="var(--good)" aria-label={BUY_AGAIN_NAMES.yes} />}
+      {bean.buyAgain === 'no' && <CircleX size={16} color="var(--muted)" aria-label={BUY_AGAIN_NAMES.no} />}
+    </>
+  )
+}

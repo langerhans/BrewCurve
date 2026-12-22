@@ -141,7 +141,7 @@ class BrewAnalyzerTest {
 
     @Test fun historyBracketsTheGrind() {
         val recipe = fastCase()
-        val history = listOf(PastBrew(0, recipe.id, 18.0, 2, setOf(TasteFeedback.BITTER), 240.0))
+        val history = listOf(PastBrew(0, recipe.id, 18.0, 2.0, setOf(TasteFeedback.BITTER), 240.0))
         val analysis = BrewAnalyzer.analyze(input(recipe, simulate(recipe, until = 205.0), 205.0,
             grinder = GrinderContext("Comandante C40", comandante, 24.0), feedback = setOf(TasteFeedback.SOUR), history = history))
         assertEquals(21.0, analysis.suggestedGrind!!, 0.0)

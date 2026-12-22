@@ -1,5 +1,5 @@
 import {
-  CheckCircle2, Coffee, Droplet, FileText, Leaf, Pencil, PlusCircle, RotateCcw, Sparkles, Thermometer, Timer, SlidersHorizontal, TriangleAlert, Wrench,
+  BadgeCheck, CheckCircle2, ChevronDown, Coffee, Droplet, FileText, Leaf, Pencil, PlusCircle, RotateCcw, Sparkles, Thermometer, Timer, SlidersHorizontal, TriangleAlert, Wrench,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { allRecipes, goBack, navigate, presetRecipes, repository, setup } from '../app'
@@ -8,12 +8,15 @@ import { analyzeBrew } from '../analysis/recommender'
 import { useStore } from '../data/store'
 import { Extraction } from '../domain/extraction'
 import { fmt1, formatDate, grams, grams1, mmss, roundHalfAway } from '../domain/format'
-import { FEEDBACK_INFO, TASTE_FEEDBACK, type Brew, type MachineSample, type TasteFeedback, type WeightSample, beanDisplayName, brewRatio, formatGrind, grindDisplay } from '../domain/models'
+import {
+  ASPECT_NAMES, FEEDBACK_INFO, TASTE_ASPECTS, TASTE_FEEDBACK, type Bean, type Brew, type MachineSample, type TasteAspect, type TasteFeedback, type WeightSample,
+  beanDisplayName, brewRatio, brewScore, formatGrind, grindDisplay, scoreWord, withScore,
+} from '../domain/models'
 import { METHOD_NAMES } from '../domain/recipe'
 import { sanitized } from '../domain/validation'
 import { BrewChart, MachineChart } from '../ui/chart'
 import {
-  Card, Chip, FEEDBACK_ICONS, FINDING_STYLE, NumberInput, SectionHeader, SelectRow, StarRating, Stat, TopBar,
+  BeanVerdictChips, Card, Chip, FEEDBACK_ICONS, FINDING_STYLE, NumberInput, SectionHeader, SelectRow, StarRating, Stat, TopBar,
 } from '../ui/components'
 import { ExtractionChart } from './Tools'
 
@@ -67,6 +70,8 @@ export function BrewDetail({ brewId, isNew }: { brewId: string; isNew: boolean }
           </div>
         </Card>
 
+        <Rating brew={brew} bean={bean} />
+
         {brew.usedScale && brew.recipe && samples.length > 0 && (
           <>
             <SectionHeader title="Pour curve" />
@@ -79,18 +84,6 @@ export function BrewDetail({ brewId, isNew }: { brewId: string; isNew: boolean }
             <Card><MachineChart samples={machineSamples} targetPressure={brew.recipe?.pressure} height={160} /></Card>
           </>
         )}
-
-        <SectionHeader title="Taste" />
-        <Card>
-          <StarRating rating={brew.rating} onChange={(rating) => repository.updateBrew(brew.id, (b) => ({ ...b, rating }))} />
-          <div className="chips">
-            {TASTE_FEEDBACK.map((item) => (
-              <Chip key={item} title={FEEDBACK_INFO[item].title} icon={FEEDBACK_ICONS[item]} selected={brew.feedback.includes(item)} green={item === 'perfect'}
-                onClick={() => repository.updateBrew(brew.id, (b) => toggleFeedback(b, item))} />
-            ))}
-          </div>
-          {brew.feedback.length === 1 && <div className="small muted">{FEEDBACK_INFO[brew.feedback[0]].subtitle}</div>}
-        </Card>
 
         {analysis && <Suggestions brew={brew} analysis={analysis} />}
         {analysis && <Findings analysis={analysis} />}
@@ -106,6 +99,71 @@ export function BrewDetail({ brewId, isNew }: { brewId: string; isNew: boolean }
         )}
       </div>
     </div>
+  )
+}
+
+/** How this cup was, and what you think of the coffee itself. Kept apart: a cup can be the best this bean gives. */
+function Rating({ brew, bean }: { brew: Brew; bean: Bean | null }) {
+  const scores = brew.tasteScores ?? {}
+  const [details, setDetails] = useState(Object.keys(scores).length > 0)
+  const score = brewScore(brew)
+  const best = brew.feedback.includes('perfect')
+  const toggle = (item: TasteFeedback) => repository.updateBrew(brew.id, (b) => toggleFeedback(b, item))
+  const setAspect = (aspect: TasteAspect, value: number) => repository.updateBrew(brew.id, (b) => {
+    const next = { ...b.tasteScores }
+    if (next[aspect] === value) delete next[aspect]
+    else next[aspect] = value
+    return { ...b, tasteScores: Object.keys(next).length ? next : null }
+  })
+  return (
+    <>
+      <SectionHeader title="This cup" />
+      <Card>
+        <StarRating rating={score} onChange={(value) => repository.updateBrew(brew.id, (b) => withScore(b, value))} />
+        <div className={`small ${score ? '' : 'muted'}`} style={{ textAlign: 'center', fontWeight: 600 }}>
+          {score ? `${score} · ${scoreWord(score)}` : scoreWord(0)}
+        </div>
+        <button className={`best-button ${best ? 'selected' : ''}`} aria-pressed={best} onClick={() => toggle('perfect')}>
+          <BadgeCheck size={24} />
+          <span><strong>{FEEDBACK_INFO.perfect.title}</strong><span className="small muted">{FEEDBACK_INFO.perfect.subtitle}</span></span>
+        </button>
+        <div className="chips">
+          {TASTE_FEEDBACK.filter((item) => item !== 'perfect').map((item) => (
+            <Chip key={item} title={FEEDBACK_INFO[item].title} icon={FEEDBACK_ICONS[item]} selected={brew.feedback.includes(item)} onClick={() => toggle(item)} />
+          ))}
+        </div>
+        {brew.feedback.length === 1 && !best && <div className="small muted">{FEEDBACK_INFO[brew.feedback[0]].subtitle}</div>}
+        <div className="divider" />
+        <button className="link row" aria-expanded={details} onClick={() => setDetails(!details)}>
+          <span className="grow" style={{ textAlign: 'left' }}>Rate in detail</span>
+          <ChevronDown size={18} style={{ transform: details ? 'rotate(180deg)' : undefined }} />
+        </button>
+        {details && (
+          <div>
+            {TASTE_ASPECTS.map((aspect) => (
+              <div key={aspect} className="aspect">
+                <span className="name">{ASPECT_NAMES[aspect]}</span>
+                {[1, 2, 3, 4, 5].map((value) => (
+                  <button key={value} className={value <= (scores[aspect] ?? 0) ? 'on' : ''} aria-label={`${ASPECT_NAMES[aspect]} ${value} of 5`}
+                    aria-pressed={scores[aspect] === value} onClick={() => setAspect(aspect, value)}><span /></button>
+                ))}
+                <span className="value tnum">{scores[aspect] ?? '–'}</span>
+              </div>
+            ))}
+            <div className="small muted">1 = barely there, 5 = very strong. Tap the same value again to clear it.</div>
+          </div>
+        )}
+      </Card>
+      {bean && (
+        <>
+          <SectionHeader title="The coffee" />
+          <Card>
+            <div className="title">{bean.name}</div>
+            <BeanVerdictChips bean={bean} onChange={(patch) => repository.upsertBean({ ...bean, ...patch })} />
+          </Card>
+        </>
+      )}
+    </>
   )
 }
 
@@ -174,18 +232,15 @@ function BrewExtractionCard({ brew, espresso }: { brew: Brew; espresso: boolean 
 
 function toggleFeedback(brew: Brew, item: TasteFeedback): Brew {
   let set = new Set(brew.feedback)
-  let rating = brew.rating
   if (set.has(item)) set.delete(item)
-  else if (item === 'perfect') {
-    set = new Set(['perfect'])
-    if (rating < 4) rating = 5
-  } else {
+  else if (item === 'perfect') set = new Set(['perfect'])
+  else {
     set.delete('perfect')
     set.add(item)
     if (item === 'weak') set.delete('strong')
     if (item === 'strong') set.delete('weak')
   }
-  return { ...brew, feedback: [...set], rating }
+  return { ...brew, feedback: [...set] }
 }
 
 function brewAgain(brew: Brew): void {

@@ -7,8 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import com.brewlog.app.BrewConfig
 import com.brewlog.app.MainActivity
+import com.brewlog.app.domain.Recipe
 
 /**
  * Ongoing notification for active brew sessions.
@@ -18,7 +18,7 @@ object BrewNotificationManager {
     private const val CHANNEL_ID = "brew_session"
     private const val NOTIFICATION_ID = 1001
 
-    fun show(context: Context, config: BrewConfig, snapshot: BrewSnapshot) {
+    fun show(context: Context, recipe: Recipe, snapshot: BrewSnapshot) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -43,14 +43,14 @@ object BrewNotificationManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val currentStep = snapshot.currentStepIndex?.let { config.recipe.steps.getOrNull(it) }
+        val currentStep = snapshot.currentStepIndex?.let { recipe.steps.getOrNull(it) }
         val stepTitle = currentStep?.headline ?: "Brewing"
         val weightText = if (snapshot.usesScale) " · ${(if (snapshot.phase == BrewPhase.PREPARING || snapshot.phase == BrewPhase.DOSING) snapshot.weight else maxOf(snapshot.weight, 0.0)).toInt()} g" else ""
         val content = "$stepTitle$weightText"
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(config.recipe.name)
+            .setContentTitle(recipe.name)
             .setContentText(content)
             // The system ticks the brew timer itself, so it runs every second even between updates.
             .setUsesChronometer(true)

@@ -15,7 +15,7 @@ struct BeanListView: View {
             Group {
                 if beans.isEmpty {
                     ContentUnavailableView {
-                        Label("No beans yet", systemImage: "leaf")
+                        Label("The shelf is empty", systemImage: "leaf")
                     } description: {
                         Text("Add the coffees you're brewing to track freshness, remaining weight and the best grind for each.")
                     } actions: {
@@ -177,14 +177,14 @@ private struct BeanRatingLine: View {
     let bean: Bean
 
     var body: some View {
-        let ratings = (bean.brews ?? []).map(\.rating).filter { $0 > 0 }
+        let ratings = (bean.brews ?? []).map(\.score).filter { $0 > 0 }
         let count = bean.brews?.count ?? 0
         HStack(spacing: 6) {
             if ratings.isEmpty {
                 Text("Not rated")
             } else {
-                let average = Double(ratings.reduce(0, +)) / Double(ratings.count)
-                StarsLabel(rating: Int(average.rounded()))
+                let average = ratings.reduce(0, +) / Double(ratings.count)
+                StarsLabel(score: StarScore.snapped(average))
                 Text(String(format: "%.1f", average)).fontWeight(.semibold).foregroundStyle(.primary)
             }
             Text("· \(count) \(count == 1 ? "brew" : "brews")")
@@ -205,10 +205,13 @@ private struct BeanTile: View {
             HStack(alignment: .top) {
                 BeanThumbnail(photo: bean.photo, roast: bean.roastLevel, size: 44)
                 Spacer(minLength: 4)
-                Text(bean.roastLevel.displayName)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text(bean.roastLevel.displayName)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    BeanVerdictIcons(bean: bean)
+                }
             }
             Text(bean.name)
                 .font(.subheadline.weight(.semibold))
@@ -258,6 +261,7 @@ private struct BeanRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(bean.name).font(.headline)
+                BeanVerdictIcons(bean: bean)
                 Spacer()
                 Text(bean.roastLevel.displayName).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             }
@@ -307,6 +311,8 @@ struct BeanEditorView: View {
     @State private var bagWeight: Double = 250
     @State private var remaining: Double = 250
     @State private var isArchived = false
+    @State private var verdict: BeanVerdict?
+    @State private var buyAgain: BuyAgain?
     @State private var photo: Data?
     @State private var showAdvice = false
     @State private var loaded = false
@@ -386,6 +392,11 @@ struct BeanEditorView: View {
                 gramsRow("Remaining", value: $remaining)
                 Toggle("Finished / archived", isOn: $isArchived)
             }
+            if bean != nil {
+                Section("Your verdict") {
+                    BeanVerdictChips(verdict: $verdict, buyAgain: $buyAgain).padding(.vertical, 4)
+                }
+            }
             Section("Notes") {
                 TextField("Tasting notes from the roaster", text: $tastingNotes, axis: .vertical).lineLimit(1...4)
                 TextField("Your notes", text: $notes, axis: .vertical).lineLimit(2...6)
@@ -402,7 +413,7 @@ struct BeanEditorView: View {
                             Spacer()
                             VStack(alignment: .trailing, spacing: 2) {
                                 Text(brew.grindDisplay.isEmpty ? "–" : brew.grindDisplay).font(.subheadline.monospacedDigit())
-                                if brew.rating > 0 { StarsLabel(rating: brew.rating) }
+                                if brew.score > 0 { StarsLabel(score: brew.score) }
                             }
                         }
                     }
@@ -479,6 +490,8 @@ struct BeanEditorView: View {
         bagWeight = bean.bagWeight
         remaining = bean.remaining
         isArchived = bean.isArchived
+        verdict = bean.verdict
+        buyAgain = bean.buyAgain
         photo = bean.photo
     }
 
@@ -518,6 +531,8 @@ struct BeanEditorView: View {
         target.bagWeight = bagWeight.clamped(0, InputLimits.maxBagWeight)
         target.remaining = remaining.clamped(0, InputLimits.maxBagWeight)
         target.isArchived = isArchived
+        target.verdict = verdict
+        target.buyAgain = buyAgain
         if target.photo != photo { target.photo = photo }
         if bean == nil {
             context.insert(target)

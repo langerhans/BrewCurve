@@ -32,9 +32,9 @@ struct HistoryListView: View {
                     StatsView()
                 } else if brews.isEmpty {
                     ContentUnavailableView {
-                        Label("No brews yet", systemImage: "cup.and.saucer")
+                        Label("No coffee here yet", systemImage: "cup.and.saucer")
                     } description: {
-                        Text("Every brew you finish is saved here with its pour curve, rating and suggestions.")
+                        Text("Time for the first one. Every brew you finish is saved here with its pour curve, rating and suggestions.")
                     } actions: {
                         Button("Import from Beanconqueror") { showImport = true }
                     }
@@ -246,7 +246,7 @@ private struct BrewRow: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 4) {
-                if brew.rating > 0 { StarsLabel(rating: brew.rating) }
+                if brew.score > 0 { StarsLabel(score: brew.score) }
                 if !brew.isReviewed {
                     Text("Review").font(.caption2.weight(.bold)).foregroundStyle(Color.accentColor)
                 }

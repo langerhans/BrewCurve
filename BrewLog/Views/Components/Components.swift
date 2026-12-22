@@ -86,37 +86,70 @@ struct TasteProfileView: View {
 
 // MARK: - Stars
 
+/// Five stars in half steps: tap the left half of a star for the half. The same value again clears the rating.
 struct StarRating: View {
-    @Binding var rating: Int
-    var size: CGFloat = 30
+    @Binding var score: Double
+    var size: CGFloat = 34
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 4) {
             ForEach(1...5, id: \.self) { index in
-                Button {
-                    rating = rating == index ? 0 : index
-                    Haptics.tap()
-                } label: {
-                    Image(systemName: index <= rating ? "star.fill" : "star")
-                        .font(.system(size: size))
-                        .foregroundStyle(index <= rating ? Color.orange : Color.secondary.opacity(0.4))
-                }
-                .buttonStyle(.plain)
+                Image(systemName: StarsLabel.symbol(index, score: score))
+                    .font(.system(size: size))
+                    .foregroundStyle(Double(index) - 0.5 <= score ? Color.orange : Color.secondary.opacity(0.4))
+                    .symbolEffect(.bounce, value: reduceMotion || Double(index) - 0.5 > score ? 0 : score)
+                    .frame(width: size + 14, height: size + 14)
+                    .overlay {
+                        HStack(spacing: 0) {
+                            half(Double(index) - 0.5)
+                            half(Double(index))
+                        }
+                    }
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Rating")
+        .accessibilityValue(score > 0 ? "\(StarScore.text(score)) of 5 stars" : "Not rated")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: score = min(score + 0.5, 5)
+            case .decrement: score = max(score - 0.5, 0)
+            @unknown default: break
+            }
+        }
+        .accessibilityIdentifier("rating.stars")
+    }
+
+    private func half(_ value: Double) -> some View {
+        Button {
+            score = score == value ? 0 : value
+            Haptics.tap()
+        } label: {
+            Color.clear.contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
 struct StarsLabel: View {
-    let rating: Int
+    let score: Double
+
     var body: some View {
         HStack(spacing: 1) {
             ForEach(1...5, id: \.self) { index in
-                Image(systemName: index <= rating ? "star.fill" : "star")
+                Image(systemName: Self.symbol(index, score: score))
                     .font(.system(size: 9))
-                    .foregroundStyle(index <= rating ? Color.orange : Color.secondary.opacity(0.3))
+                    .foregroundStyle(Double(index) - 0.5 <= score ? Color.orange : Color.secondary.opacity(0.3))
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(StarScore.text(score)) of 5 stars")
+    }
+
+    static func symbol(_ index: Int, score: Double) -> String {
+        if Double(index) <= score { return "star.fill" }
+        return Double(index) - 0.5 <= score ? "star.leadinghalf.filled" : "star"
     }
 }
 
@@ -266,33 +299,87 @@ struct MenuPickerRow: View {
 
 // MARK: - Method badge
 
-/// A small Tare button for every place that shows the scale's weight outside of a brew (Brew tab, scale sheet).
-/// `compact` is the icon only, for tight tiles.
+/// The Tare button for every place that shows the scale's weight outside of a brew (Brew tab, scale sheet): 44 pt high,
+/// so it is easy to hit with wet hands.
 struct TareChip: View {
-    var compact = false
     var action: () -> Void
+    @State private var taps = 0
 
     var body: some View {
         Button {
             action()
+            taps += 1
             Haptics.tap()
         } label: {
-            Group {
-                if compact {
-                    Image(systemName: "arrow.down.to.line").font(.caption.weight(.bold)).frame(width: 26, height: 26)
-                } else {
-                    Label("Tare", systemImage: "arrow.down.to.line")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                }
-            }
-            .background(Color.accentColor.opacity(0.15), in: Capsule())
-            .foregroundStyle(Color.accentColor)
+            Label("Tare", systemImage: "arrow.down.to.line")
+                .symbolEffect(.bounce, value: taps)
+                .font(.subheadline.weight(.semibold))
+                .fixedSize()
+                .padding(.horizontal, 18)
+                .frame(minHeight: 44)
+                .background(Color.accentColor.opacity(0.16), in: Capsule())
+                .foregroundStyle(Color.accentColor)
+                .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
         .accessibilityLabel("Tare the scale")
         .accessibilityIdentifier("scale.tare")
+    }
+}
+
+/// A big secondary action next to the main button of a screen (Tare, Back, Skip …): icon over title, equally wide in a
+/// row. `tinted` marks the one used most.
+struct ActionTile: View {
+    let title: String
+    let symbol: String
+    var tinted = false
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            action()
+            taps += 1
+        } label: {
+            VStack(spacing: 5) {
+                Image(systemName: symbol)
+                    .font(.title3.weight(.semibold))
+                    .symbolEffect(.bounce, value: taps)
+                    .frame(height: 24)
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 68)
+            .background(tinted ? Color.accentColor.opacity(0.18) : Color(.secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .foregroundStyle(tinted ? Color.accentColor : Color.primary)
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(PressableButtonStyle())
+    }
+}
+
+/// Gives a little while pressed, so a tap is felt right away.
+struct PressableButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Springy(configuration: configuration)
+    }
+
+    /// Gives way quickly and springs back. Only dims with Reduce Motion.
+    private struct Springy: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            configuration.label
+                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
+                .opacity(configuration.isPressed ? 0.85 : 1)
+                .animation(configuration.isPressed ? .easeOut(duration: 0.08) : .spring(response: 0.35, dampingFraction: 0.45),
+                           value: configuration.isPressed)
+        }
     }
 }
 
@@ -612,11 +699,4 @@ private struct EqualWidthRow: Layout {
                           anchor: .center, proposal: ProposedViewSize(width: width, height: bounds.height))
         }
     }
-}
-
-/// A label style picked at runtime.
-struct AnyLabelStyle: LabelStyle {
-    private let make: (Configuration) -> AnyView
-    init<S: LabelStyle>(_ style: S) { make = { AnyView(style.makeBody(configuration: $0)) } }
-    func makeBody(configuration: Configuration) -> some View { make(configuration) }
 }

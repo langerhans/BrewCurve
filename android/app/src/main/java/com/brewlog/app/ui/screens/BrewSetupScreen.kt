@@ -98,9 +98,10 @@ import com.brewlog.app.ui.components.ScaleIcon
 import com.brewlog.app.ui.components.SectionHeader
 import com.brewlog.app.ui.theme.GoodGreen
 import com.brewlog.app.ui.theme.WarnOrange
+import com.brewlog.app.ui.theme.RoundedFont
 import kotlin.math.max
 
-private val tabular = TextStyle(fontFeatureSettings = "tnum")
+private val tabular = TextStyle(fontFamily = RoundedFont, fontFeatureSettings = "tnum")
 
 @Composable
 fun BrewSetupScreen(nav: NavHostController) {
@@ -172,6 +173,7 @@ fun BrewSetupScreen(nav: NavHostController) {
             grindValue = if (selectedGrinder == null) null else setup.grindValue,
             grindText = setup.grindText,
             water = waters.firstOrNull { it.id == setup.waterId },
+            recipeDose = setup.recipe.dose,
         )
         container.activeBrew = config to BrewSession(
             config.recipe, container.scale, { container.settings.current }, container::cue,
@@ -363,11 +365,7 @@ private fun DeviceRow(name: String, icon: ImageVector, live: Boolean, value: Str
             color = if (live) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary)
         if (onTare != null) {
             Spacer(Modifier.width(8.dp))
-            androidx.compose.material3.FilledTonalButton(
-                onClick = onTare,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                modifier = Modifier.height(30.dp),
-            ) { Text("Tare", style = MaterialTheme.typography.labelMedium) }
+            TareChip(onTare)
         }
     }
 }

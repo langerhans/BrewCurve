@@ -41,9 +41,15 @@ enum StepAnnouncement {
         return rounded == 1 ? "1 gram" : "\(rounded) grams"
     }
 
+    static func mentionsGrams(_ note: String) -> Bool {
+        note.range(of: #"\d\s?(g|grams?|ml)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     /// Short notes are read out, long ones would run into the next step.
     private static func spokenNote(_ note: String?) -> String? {
         guard let note = note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty, note.count <= 80 else { return nil }
+        // "Pour to 190 g" in a note is for the recipe's own dose: the sentence above already says today's amount.
+        guard !mentionsGrams(note) else { return nil }
         return note.hasSuffix(".") || note.hasSuffix("!") ? note : note + "."
     }
 }

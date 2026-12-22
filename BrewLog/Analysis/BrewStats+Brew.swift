@@ -8,7 +8,7 @@ extension Brew {
         return BrewStats.Entry(
             date: date,
             espresso: espresso,
-            rating: rating,
+            rating: score,
             beanID: bean?.id,
             beanName: bean?.name ?? BrewStats.noBeanName,
             recipeName: recipeName.isEmpty ? (recipe?.name ?? "") : recipeName,

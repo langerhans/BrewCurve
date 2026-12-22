@@ -113,7 +113,7 @@ export interface WeightSample {
 export type TasteFeedback = 'perfect' | 'sour' | 'bitter' | 'weak' | 'strong' | 'astringent' | 'flat'
 export const TASTE_FEEDBACK: TasteFeedback[] = ['perfect', 'sour', 'bitter', 'weak', 'strong', 'astringent', 'flat']
 export const FEEDBACK_INFO: Record<TasteFeedback, { title: string; subtitle: string }> = {
-  perfect: { title: 'Perfect', subtitle: 'Sweet, balanced, would brew again' },
+  perfect: { title: 'Got the best out of it', subtitle: 'Nothing left to change: these settings become your reference' },
   sour: { title: 'Too sour', subtitle: 'Sharp, salty, thin, short finish' },
   bitter: { title: 'Too bitter', subtitle: 'Harsh, burnt, lingering bitterness' },
   weak: { title: 'Too weak', subtitle: 'Watery, lacking flavour' },
@@ -121,6 +121,21 @@ export const FEEDBACK_INFO: Record<TasteFeedback, { title: string; subtitle: str
   astringent: { title: 'Dry / astringent', subtitle: 'Drying, rough, mouth-puckering' },
   flat: { title: 'Flat / dull', subtitle: 'Lifeless, hollow, no sparkle' },
 }
+
+/** What can be scored one by one, by how strongly it came through (1–5). */
+export type TasteAspect = 'aroma' | 'sweetness' | 'acidity' | 'body' | 'aftertaste'
+export const TASTE_ASPECTS: TasteAspect[] = ['aroma', 'sweetness', 'acidity', 'body', 'aftertaste']
+export const ASPECT_NAMES: Record<TasteAspect, string> = {
+  aroma: 'Aroma', sweetness: 'Sweetness', acidity: 'Acidity', body: 'Body', aftertaste: 'Aftertaste',
+}
+
+/** How good the coffee itself is. A well brewed cup can still be nothing special. */
+export type BeanVerdict = 'standout' | 'solid' | 'ordinary'
+export const BEAN_VERDICTS: BeanVerdict[] = ['standout', 'solid', 'ordinary']
+export const VERDICT_NAMES: Record<BeanVerdict, string> = { standout: 'Standout', solid: 'Solid', ordinary: 'Nothing special' }
+export type BuyAgain = 'yes' | 'maybe' | 'no'
+export const BUY_AGAIN: BuyAgain[] = ['yes', 'maybe', 'no']
+export const BUY_AGAIN_NAMES: Record<BuyAgain, string> = { yes: 'Buy again', maybe: 'Maybe', no: 'Not again' }
 
 export interface Bean {
   id: string
@@ -137,6 +152,9 @@ export interface Bean {
   bagWeight: number
   remaining: number
   isArchived: boolean
+  /** What you think of the coffee itself, whatever single cups were like. */
+  verdict?: BeanVerdict | null
+  buyAgain?: BuyAgain | null
   createdAt: number
   /** Where an imported bean came from, e.g. "beanconqueror:<uuid>". */
   externalId?: string | null
@@ -227,7 +245,11 @@ export interface Brew {
   filterIdealRoast: RoastLevel | null
   beanId: string | null
   usedScale: boolean
+  /** Whole stars (rounded down), 0 = not rated. Read and write the rating with `brewScore` and `withScore`. */
   rating: number
+  /** The same rating in half stars; missing for brews rated before half stars existed. */
+  stars?: number | null
+  tasteScores?: Partial<Record<TasteAspect, number>> | null
   feedback: TasteFeedback[]
   notes: string
   /** Refractometer reading: total dissolved solids (%). */
@@ -257,7 +279,26 @@ export interface MachineSample {
 }
 
 export const brewRatio = (brew: Brew): number => (brew.dose > 0 ? brew.finalWeight / brew.dose : 0)
-export const isReviewed = (brew: Brew): boolean => brew.rating > 0 || brew.feedback.length > 0
+export const isReviewed = (brew: Brew): boolean => brew.rating > 0 || brew.feedback.length > 0 || Object.keys(brew.tasteScores ?? {}).length > 0
+
+/** Whole stars for a half-star rating: 4.5 → 4, and 0.5 → 1 so it still counts as rated. */
+export const wholeStars = (stars: number): number => (stars > 0 ? Math.max(Math.floor(stars), 1) : 0)
+export const snappedStars = (value: number): number => (value > 0 ? Math.min(Math.max(Math.round(value * 2) / 2, 0.5), 5) : 0)
+/** The rating in half stars, 0 = not rated. Whole stars win when both don't belong together. */
+export const brewScore = (brew: Pick<Brew, 'rating' | 'stars'>): number =>
+  (brew.stars != null && brew.stars > 0 && wholeStars(brew.stars) === brew.rating ? brew.stars : brew.rating)
+export const withScore = (brew: Brew, score: number): Brew => {
+  const stars = snappedStars(score)
+  return { ...brew, rating: wholeStars(stars), stars: stars || null }
+}
+export function scoreWord(score: number): string {
+  if (score < 0.5) return 'Tap to rate'
+  if (score < 1.5) return 'Not for me'
+  if (score < 2.5) return 'Below average'
+  if (score < 3.5) return 'Decent'
+  if (score < 4.5) return 'Good'
+  return score < 5 ? 'Great' : 'Outstanding'
+}
 export const grindDisplay = (brew: Brew): string =>
   brew.grindValue != null ? formatGrind(brew.grinderSpec ?? defaultGrinderSpec(), brew.grindValue) : brew.grindSetting
 
@@ -374,6 +415,13 @@ export function machineCanControl(kind: MachineKind, isConnected: boolean): bool
 
 export type PingLeadMode = 'auto' | 'fixed'
 
+/** How the brew cues sound. */
+export const SOUND_THEMES = ['chime', 'marimba', 'bowl', 'soft', 'digital'] as const
+export type SoundTheme = (typeof SOUND_THEMES)[number]
+export const SOUND_THEME_NAMES: Record<SoundTheme, string> = {
+  chime: 'Chime', marimba: 'Marimba', bowl: 'Singing bowl', soft: 'Soft', digital: 'Digital',
+}
+
 export interface AppSettings {
   autoStartThreshold: number
   pingLeadMode: PingLeadMode
@@ -382,6 +430,7 @@ export interface AppSettings {
   soundEnabled: boolean
   hapticsEnabled: boolean
   soundVolume: number
+  soundTheme: SoundTheme
   silentModeSound: boolean
   countdownTicks: boolean
   /** With a scale, a brew starts by weighing the beans (can be skipped). */
@@ -421,6 +470,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   soundEnabled: true,
   hapticsEnabled: true,
   soundVolume: 0.8,
+  soundTheme: 'chime',
   silentModeSound: true,
   countdownTicks: false,
   weighBeansFirst: true,

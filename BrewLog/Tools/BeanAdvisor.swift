@@ -22,7 +22,7 @@ enum BeanAdvisor {
             var temperature: Double
             var time: Double
             var grind: String
-            var rating: Int
+            var rating: Double
             var feedback: [String]
             var notes: String
         }
@@ -70,7 +70,7 @@ enum BeanAdvisor {
                 if brew.temperature > 0 { parts.append("\(Int(brew.temperature)) °C") }
                 if brew.time > 0 { parts.append("\(Int(brew.time)) s") }
                 if !brew.grind.isEmpty { parts.append("grind \(brew.grind)") }
-                if brew.rating > 0 { parts.append("rated \(brew.rating)/5") }
+                if brew.rating > 0 { parts.append("rated \(StarScore.text(brew.rating))/5") }
                 if !brew.feedback.isEmpty { parts.append("taste: " + brew.feedback.joined(separator: ", ")) }
                 let notes = String(brew.notes.prefix(Limits.maxNotes))
                 if !notes.isEmpty { parts.append("notes: \(notes)") }

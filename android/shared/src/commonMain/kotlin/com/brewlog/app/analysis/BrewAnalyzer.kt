@@ -26,7 +26,8 @@ data class PastBrew(
     val date: Long,
     val recipeId: String,
     val grindValue: Double?,
-    val rating: Int,
+    /** Half stars, 0 = not rated. */
+    val rating: Double,
     val feedback: Set<TasteFeedback>,
     val totalTime: Double,
 )
@@ -625,7 +626,7 @@ object BrewAnalyzer {
             val bestGrind = best?.grindValue
             if (best != null && bestGrind != null && bestGrind != grinderContext.currentValue) {
                 add("history", "Your best brew of this bean: ${grinderContext.spec.format(bestGrind)}",
-                    "On ${formatDate(best.date)} it was rated ${best.rating}★ at ${grinderContext.spec.format(bestGrind)} (${best.totalTime.mmss()}).", 66)
+                    "On ${formatDate(best.date)} it was rated ${com.brewlog.app.domain.StarScore.text(best.rating)}★ at ${grinderContext.spec.format(bestGrind)} (${best.totalTime.mmss()}).", 66)
             }
         }
 

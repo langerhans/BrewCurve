@@ -11,6 +11,7 @@ enum SettingsKey {
     static let soundEnabled = "soundEnabled"
     static let hapticsEnabled = "hapticsEnabled"
     static let soundVolume = "soundVolume"
+    static let soundTheme = "soundTheme"
     static let silentModeSound = "silentModeSound"
     static let countdownTicks = "countdownTicks"
     static let valveCountdown = "valveCountdown"
@@ -117,6 +118,7 @@ enum AppSettings {
     static var soundEnabled: Bool { d.bool(forKey: SettingsKey.soundEnabled) }
     static var hapticsEnabled: Bool { d.bool(forKey: SettingsKey.hapticsEnabled) }
     static var soundVolume: Double { d.double(forKey: SettingsKey.soundVolume) }
+    static var soundTheme: SoundTheme { SoundTheme(rawValue: d.string(forKey: SettingsKey.soundTheme) ?? "") ?? .chime }
     static var silentModeSound: Bool { d.bool(forKey: SettingsKey.silentModeSound) }
     static var countdownTicks: Bool { d.bool(forKey: SettingsKey.countdownTicks) }
     static var valveCountdown: Bool { d.bool(forKey: SettingsKey.valveCountdown) }

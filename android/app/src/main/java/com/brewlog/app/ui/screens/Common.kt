@@ -4,6 +4,7 @@ package com.brewlog.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -22,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.VerticalAlignBottom
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.brewlog.app.domain.clamped
+import com.brewlog.app.ui.components.springy
 
 /** Screen with a top app bar (optional back button) on the grouped background. */
 @Composable
@@ -102,10 +106,12 @@ fun CardList(padding: PaddingValues, content: LazyListScope.() -> Unit) {
 @Composable
 fun PrimaryButton(text: String, icon: ImageVector? = null, modifier: Modifier = Modifier,
                   color: Color = MaterialTheme.colorScheme.primary, enabled: Boolean = true, onClick: () -> Unit) {
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.fillMaxWidth().height(56.dp),
+        interactionSource = source,
+        modifier = modifier.springy(source).fillMaxWidth().height(56.dp),
         shape = RoundedCornerShape(18.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
     ) {
@@ -114,6 +120,51 @@ fun PrimaryButton(text: String, icon: ImageVector? = null, modifier: Modifier = 
             Spacer(Modifier.width(8.dp))
         }
         Text(text, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/**
+ * A big secondary action next to the main button of a screen (Tare, Back, Skip …): icon over title. In a row give each
+ * one `Modifier.weight(1f)`. `tinted` marks the one used most.
+ */
+@Composable
+fun ActionTile(title: String, icon: ImageVector, modifier: Modifier = Modifier, tinted: Boolean = false, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    androidx.compose.material3.Surface(
+        onClick = onClick,
+        interactionSource = source,
+        modifier = modifier.springy(source).height(68.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = if (tinted) colors.primary.copy(alpha = 0.18f) else colors.surface,
+        contentColor = if (tinted) colors.primary else colors.onSurface,
+    ) {
+        Column(
+            Modifier.padding(horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(icon, null, Modifier.size(24.dp))
+            Spacer(Modifier.height(4.dp))
+            Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Tare wherever the scale's weight is shown outside of a brew: 48 dp high, easy to hit with wet hands. */
+@Composable
+fun TareChip(onClick: () -> Unit) {
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    androidx.compose.material3.FilledTonalButton(
+        onClick = onClick,
+        interactionSource = source,
+        modifier = Modifier.springy(source).height(48.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp),
+    ) {
+        Icon(Icons.Filled.VerticalAlignBottom, null, Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Tare", fontWeight = FontWeight.SemiBold)
     }
 }
 

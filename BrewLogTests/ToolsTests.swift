@@ -241,6 +241,9 @@ final class ToolsTests: XCTestCase {
         XCTAssertEqual(StepAnnouncement.text(for: RecipeStep(kind: .bloom, time: 0, target: 45, note: nil)), "Bloom to 45 grams.")
         XCTAssertEqual(StepAnnouncement.text(for: RecipeStep(kind: .pour, time: 45, target: 150.4, note: "Slow spiral")),
                        "Pour to 150 grams. Slow spiral.")
+        // The amount in the recipe's note is for its own dose: only today's target is read out.
+        XCTAssertEqual(StepAnnouncement.text(for: RecipeStep(kind: .pour, time: 45, target: 214, note: "Pour to 190 g.")),
+                       "Pour to 214 grams.")
         XCTAssertEqual(StepAnnouncement.text(for: RecipeStep(kind: .swirl, time: 90, target: nil, note: nil)), "Swirl gently.")
         XCTAssertEqual(StepAnnouncement.text(for: RecipeStep(kind: .openValve, time: 120, target: nil, note: nil)), "Open the valve.")
         XCTAssertEqual(StepAnnouncement.preview(for: RecipeStep(kind: .pour, time: 75, target: 250, note: "Long note is not read ahead")),

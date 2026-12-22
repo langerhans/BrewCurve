@@ -15,6 +15,8 @@ import { ScaleManager } from './scale/scaleManager'
 /** Everything the brew needs, frozen when "Start brew" is pressed. */
 export interface BrewConfig {
   recipe: Recipe
+  /** The dose the recipe was written for; its notes still name those amounts. */
+  recipeDose?: number
   dose: number
   waterTemp: number
   beanId: string | null

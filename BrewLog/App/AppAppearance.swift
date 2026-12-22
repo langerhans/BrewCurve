@@ -83,6 +83,18 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
 /// is presented (the live brew screen, sheets), so the windows carry the tint too: whatever is shown in them,
 /// `Color.accentColor` and the controls follow the choice.
 enum AppearanceApplier {
+    /// Navigation titles in the same rounded type as the rest of the app (they don't follow `fontDesign`).
+    static func roundTitles() {
+        func rounded(_ style: UIFont.TextStyle, _ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
+            let base = UIFont.systemFont(ofSize: size, weight: weight)
+            let font = base.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: size) } ?? base
+            return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
+        }
+        let bar = UINavigationBar.appearance()
+        bar.largeTitleTextAttributes = [.font: rounded(.largeTitle, 34, .bold)]
+        bar.titleTextAttributes = [.font: rounded(.headline, 17, .semibold)]
+    }
+
     static func apply(accent: AccentChoice, mode: AppearanceMode) {
         for scene in UIApplication.shared.connectedScenes {
             guard let windowScene = scene as? UIWindowScene else { continue }
@@ -99,7 +111,7 @@ private struct AppTint: ViewModifier {
     @AppStorage(SettingsKey.accentColor) private var accent = AccentChoice.copper
 
     func body(content: Content) -> some View {
-        content.tint(accent.color)
+        content.tint(accent.color).fontDesign(.rounded)
     }
 }
 

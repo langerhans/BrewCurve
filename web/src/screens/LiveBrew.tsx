@@ -1,4 +1,4 @@
-import { CircleCheck, Droplet, Gauge, Play, Scale, Square, TriangleAlert, X } from 'lucide-react'
+import { ArrowDownToLine, CircleCheck, Droplet, Gauge, Play, Scale, SkipForward, Square, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { RESCALE_THRESHOLD, doseProgress, type DoseStatus } from '../brewing/dosing'
 import { goBack, live, machine, navigate, pressure, repository, scale, settings, wakeLock, type BrewConfig } from '../app'
@@ -179,22 +179,22 @@ function LiveBrewInner({ config, session }: { config: BrewConfig; session: BrewS
             </span>
             <div>
               <div className="headline">{espresso ? (session.followsMachine ? 'Start the shot' : 'Ready for the shot') : snapshot.usesScale ? 'Start pouring' : 'Ready when you are'}</div>
-              {first && <div className="small muted">{stepHeadline(first)}{first.note ? `. ${first.note}` : ''}</div>}
+              {first && <div className="small muted">{stepHeadline(first)}</div>}
               {snapshot.usesScale && <div className="small accent" style={{ fontWeight: 600 }}>{snapshot.zeroConfirmed ? (session.followsMachine ? 'Timer starts with the pump' : 'Timer starts automatically') : 'Taring…'}</div>}
             </div>
           </div>
         </Card>
       )}
-      {(snapshot.phase === 'brewing' || snapshot.phase === 'finished') && <ActiveStep snapshot={snapshot} session={session} />}
+      {(snapshot.phase === 'brewing' || snapshot.phase === 'finished') && <ActiveStep snapshot={snapshot} session={session} recipeDose={config.recipeDose ?? 0} />}
 
       {snapshot.phase === 'brewing' || snapshot.phase === 'finished'
         ? <>
-          <BrewChart samples={snapshot.samples} recipe={session.recipe} currentTime={snapshot.elapsed} height={showMachine ? 120 : 160} />
+          <BrewChart samples={snapshot.samples} recipe={session.recipe} currentTime={snapshot.elapsed} height={showMachine ? 120 : Math.min(Math.max(window.innerHeight - 510, 160), 340)} />
           {session.hasPressure && <MachineChart samples={snapshot.machineSamples} targetPressure={session.recipe.pressure} currentTime={snapshot.elapsed} height={90} />}
         </>
         : <Preparation config={config} recipe={session.recipe} dose={snapshot.weighedDose ?? config.dose} />}
 
-      <div className="steps-strip">
+      {!(snapshot.phase === 'brewing' || snapshot.phase === 'finished') ? <RecipePlan steps={session.recipe.steps} dose={session.recipe.dose} recipeDose={config.recipeDose ?? 0} /> : <div className="steps-strip">
         {session.recipe.steps.map((step, index) => {
           const brewing = snapshot.phase === 'brewing' || snapshot.phase === 'finished'
           const current = snapshot.currentStepIndex
@@ -211,28 +211,28 @@ function LiveBrewInner({ config, session }: { config: BrewConfig; session: BrewS
             </div>
           )
         })}
-      </div>
+      </div>}
 
-      <div className="grow" />
+      {(snapshot.phase === 'brewing' || snapshot.phase === 'finished') && <div className="grow" />}
       {snapshot.phase === 'rinsing' && <>
-        <button className="link muted" style={{ alignSelf: 'center', padding: 12 }} onClick={() => session.rinseDone()}>Skip rinsing</button>
+        <div className="action-row"><ActionTile title="Skip rinsing" icon={SkipForward} onClick={() => session.rinseDone()} /></div>
         <button className="btn-primary" onClick={() => session.rinseDone()}><CircleCheck size={20} />Rinsed</button>
       </>}
       {snapshot.phase === 'dosing' && <>
-        <div className="row" style={{ justifyContent: 'center', gap: 24 }}>
-          <button className="link" style={{ padding: 12 }} onClick={() => session.tareDose()}>Tare</button>
-          <button className="link muted" style={{ padding: 12 }} onClick={() => session.skipDosing()}>Skip weighing</button>
+        <div className="action-row">
+          <ActionTile title="Tare" icon={ArrowDownToLine} tinted onClick={() => session.tareDose()} />
+          <ActionTile title="Skip weighing" icon={SkipForward} onClick={() => session.skipDosing()} />
         </div>
         <button className="btn-primary" onClick={() => session.ready()}><CircleCheck size={20} />Ready</button>
       </>}
       {snapshot.phase === 'preparing' && session.canWeighBeans && snapshot.weighedDose == null && (
-        <button className="link" style={{ alignSelf: 'center', padding: 12 }} onClick={() => session.weighBeans()}>Weigh the beans</button>
+        <div className="action-row"><ActionTile title="Weigh the beans" icon={Scale} onClick={() => session.weighBeans()} /></div>
       )}
       {snapshot.phase === 'preparing' && <button className="btn-primary" onClick={() => session.ready()}><CircleCheck size={20} />Ready</button>}
       {snapshot.phase === 'armed' && (espresso
         ? <button className="btn-primary" onClick={() => session.startShot()}><Play size={20} />{session.followsMachine ? `Start shot on ${machine.displayName}` : 'Start shot'}</button>
         : snapshot.usesScale
-          ? <button className="link" style={{ alignSelf: 'center', padding: 12 }} onClick={() => session.startManually()}>Start timer manually</button>
+          ? <div className="action-row"><ActionTile title="Start timer manually" icon={Play} onClick={() => session.startManually()} /></div>
           : <button className="btn-primary" onClick={() => session.startManually()}><Play size={20} />Start timer</button>)}
       {snapshot.phase === 'brewing' && (
         <button className="btn-primary green" onClick={() => finishRef.current()}><Square size={18} fill="#fff" />{espresso ? 'Stop · shot done' : 'Finish · drawdown done'}</button>
@@ -320,13 +320,19 @@ function ShotTile({ label, value, detail }: { label: string; value: string; deta
   )
 }
 
-function ActiveStep({ snapshot, session }: { snapshot: BrewSnapshot; session: BrewSession }) {
+function ActiveStep({ snapshot, session, recipeDose }: { snapshot: BrewSnapshot; session: BrewSession; recipeDose: number }) {
   const recipe = session.recipe
   const current: RecipeStep | null = snapshot.currentStepIndex != null ? recipe.steps[snapshot.currentStepIndex] : null
   const next: RecipeStep | null = snapshot.nextStepIndex != null ? recipe.steps[snapshot.nextStepIndex] : null
   const flashColor = snapshot.flash === 'target' ? 'var(--good)' : snapshot.flash === 'nextStep' ? 'var(--accent)' : snapshot.flash === 'finish' ? 'var(--info)' : 'transparent'
   const target = snapshot.activeTarget
   const CurrentIcon = current ? STEP_ICONS[current.kind] : Droplet
+  // How full the carafe is: the current pour on the scale. Without a scale, how far the brew is along.
+  const level = !snapshot.usesScale ? snapshot.elapsed / Math.max(recipe.targetTime, 1)
+    : target != null ? (snapshot.weight - snapshot.activePourBase) / Math.max(target - snapshot.activePourBase, 1)
+      : snapshot.weight / Math.max(recipe.water, 1)
+  const color = !snapshot.usesScale || target == null ? 'var(--accent)'
+    : snapshot.overpour != null ? 'var(--warn)' : snapshot.weight >= target - snapshot.pingLead ? 'var(--good)' : 'var(--accent)'
   return (
     <Card className="flash" style={{ ['--flash' as string]: flashColor }}>
       <div className="row">
@@ -340,12 +346,17 @@ function ActiveStep({ snapshot, session }: { snapshot: BrewSnapshot; session: Br
                   {current.valve === 'open' ? 'Valve open' : 'Valve closed'}
                 </span>
               )}
-              {current.note && <div className="small muted">{current.note}</div>}
+              {isAdjusted(recipe.dose, recipeDose) && isPour(current.kind) && <span className="badge" style={{ alignSelf: 'flex-start' }}>Adjusted to your {grams1(recipe.dose)}</span>}
+              {current.note && (
+                <div className="recipe-note">
+                  <div className="tiny muted">{isAdjusted(recipe.dose, recipeDose) ? `Recipe text, for ${grams1(recipeDose)}` : 'Recipe text'}</div>
+                  <div className="small muted"><i>{current.note}</i></div>
+                </div>
+              )}
             </>
           )}
           {snapshot.usesScale && target != null && (
             <>
-              <PourProgress weight={snapshot.weight} base={snapshot.activePourBase} target={target} pingAt={target - snapshot.pingLead} />
               {snapshot.overpour != null
                 ? <span className="row small" style={{ color: 'var(--warn)', fontWeight: 600, gap: 4 }}><TriangleAlert size={16} />Over by {Math.trunc(snapshot.overpour)} g</span>
                 : snapshot.weight >= target - snapshot.pingLead
@@ -354,50 +365,55 @@ function ActiveStep({ snapshot, session }: { snapshot: BrewSnapshot; session: Br
             </>
           )}
         </div>
-        <CountdownRing progress={snapshot.countdownProgress} remaining={snapshot.timeToNextStep}
-          overtime={next ? null : snapshot.elapsed - recipe.targetTime}
+        <Carafe level={level} flow={snapshot.usesScale ? snapshot.flowRate : 0} color={color} splash={snapshot.flash === 'target'}
+          remaining={snapshot.timeToNextStep} overtime={next ? null : snapshot.elapsed - recipe.targetTime}
           label={next ? (isPour(next.kind) && next.target != null ? `→ ${Math.trunc(next.target)} g` : STEP_TITLES[next.kind]) : 'Drawdown'} />
       </div>
     </Card>
   )
 }
 
-function PourProgress({ weight, base, target, pingAt }: { weight: number; base: number; target: number; pingAt: number }) {
-  const span = Math.max(target - base, 1)
-  const fraction = Math.min(Math.max((weight - base) / span, 0), 1)
-  const pingFraction = Math.min(Math.max((pingAt - base) / span, 0), 1)
-  const color = weight > target + 2 ? 'var(--warn)' : weight >= pingAt ? 'var(--good)' : 'var(--accent)'
+/** Fills with the current pour, with small waves; the countdown to the next step stands inside. Drops jump at the target. */
+function Carafe({ level, flow, color, remaining, overtime, label, splash }:
+  { level: number; flow: number; color: string; remaining: number | null; overtime: number | null; label: string; splash: boolean }) {
+  const fill = Math.min(Math.max(level, 0), 1)
+  const surface = 116 - fill * 90
+  const over = remaining == null && overtime != null && overtime >= 0
+  const time = remaining != null ? mmss(Math.ceil(remaining)) : overtime == null ? null : overtime >= 0 ? `+${mmss(overtime)}` : mmss(Math.ceil(-overtime))
+  const height = 0.35 + Math.min(Math.max(flow, 0), 12) * 0.08
   return (
-    <div className="progress" aria-label="Pour progress">
-      <div className="fill" style={{ width: `${fraction * 100}%`, background: color }} />
-      <div className="marker" style={{ left: `calc(${pingFraction * 100}% - 1px)` }} />
+    <div className="carafe" role="img" aria-label={`Next: ${label}${time ? `, ${time}` : ''}`}>
+      <svg width={104} height={118} viewBox="0 0 112 126">
+        <defs><clipPath id="carafe"><path d={CARAFE} /></clipPath></defs>
+        <path d={CARAFE} fill="var(--fill)" />
+        {fill > 0.005 && (
+          <g clipPath="url(#carafe)" style={{ color }}>
+            <g className="level" style={{ transform: `translateY(${surface}px)` }}>
+              <g style={{ transform: `translateY(-3px) scaleY(${height})` }}><path className="wave back" d={WAVE} /></g>
+              <g style={{ transform: `scaleY(${height})` }}><path className="wave" d={WAVE} /></g>
+              <rect x={0} y={3} width={112} height={126} fill="currentColor" />
+            </g>
+          </g>
+        )}
+        <path d="M27 10h58" stroke={remaining != null && remaining <= 5 ? 'var(--warn)' : 'var(--muted)'} strokeWidth={5} strokeLinecap="round" />
+        {/* Dark text on the glass, white text where the coffee stands. */}
+        {([['glass', 0, surface], ['coffee', surface, 126 - surface]] as const).map(([part, y, height]) => (
+          <g key={part} clipPath={`url(#${part})`} className={part} textAnchor="middle" fontWeight={700}>
+            <clipPath id={part}><rect x={0} y={y} width={112} height={height} /></clipPath>
+            {time && <text className="tnum" x={56} y={80} fontSize={24} style={over && part === 'glass' ? { fill: 'var(--warn)' } : undefined}>{time}</text>}
+            <text x={56} y={97} fontSize={13}>{label}</text>
+          </g>
+        ))}
+      </svg>
+      {splash && <span className="splash" style={{ color }}>{SPLASH.map((x) => <i key={x} style={{ ['--x' as string]: `${x}px`, ['--y' as string]: `${-34 - ((x * x) % 37)}px` }} />)}</span>}
     </div>
   )
 }
 
-function CountdownRing({ progress, remaining, overtime, label }: { progress: number; remaining: number | null; overtime: number | null; label: string }) {
-  const r = 40
-  const c = 2 * Math.PI * r
-  const color = remaining != null && remaining <= 5 ? 'var(--warn)' : 'var(--accent)'
-  return (
-    <div style={{ position: 'relative', width: 96, height: 96, flexShrink: 0 }}>
-      <svg width={96} height={96} viewBox="0 0 96 96">
-        <circle cx={48} cy={48} r={r} fill="none" stroke="var(--fill)" strokeWidth={8} />
-        <circle cx={48} cy={48} r={r} fill="none" stroke={color} strokeWidth={8} strokeLinecap="round"
-          strokeDasharray={`${c * progress} ${c}`} transform="rotate(-90 48 48)" />
-      </svg>
-      <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-        {remaining != null && <span className="tnum" style={{ fontWeight: 700, fontSize: 20 }}>{mmss(Math.ceil(remaining))}</span>}
-        {remaining == null && overtime != null && (
-          <span className="tnum" style={{ fontWeight: 700, fontSize: 20, color: overtime >= 0 ? 'var(--warn)' : undefined }}>
-            {overtime >= 0 ? `+${mmss(overtime)}` : mmss(Math.ceil(-overtime))}
-          </span>
-        )}
-        <span className="tiny muted" style={{ fontWeight: 600 }}>{label}</span>
-      </div>
-    </div>
-  )
-}
+const CARAFE = 'M30 10h52l-4 24c14 10 22 26 22 44 0 24-12 38-22 38H34c-10 0-22-14-22-38 0-18 8-34 22-44z'
+/** Two wavelengths wider than the carafe, so moving it by one looks endless. */
+const WAVE = 'M-88 0q22-8 44 0t44 0 44 0 44 0 44 0 44 0V12H-88z'
+const SPLASH = [-46, -30, -17, -5, 8, 21, 34, 48]
 
 function preparingHint(session: BrewSession, usesScale: boolean): string {
   if (session.isEspresso) {
@@ -430,6 +446,42 @@ function DoseCard({ weight, dose, status }: { weight: number; dose: number; stat
       </div>
     </Card>
   )
+}
+
+/** The recipe's steps before the brew, one below the other; the rows share the height that is left on the screen. */
+function RecipePlan({ steps, dose, recipeDose }: { steps: RecipeStep[]; dose: number; recipeDose: number }) {
+  return (
+    <>
+    {isAdjusted(dose, recipeDose) && (
+      <div className="small muted">Amounts adjusted to your {grams1(dose)}. The small text under a step was written for {grams1(recipeDose)}.</div>
+    )}
+    <div className="plan">
+      {steps.map((step, index) => {
+        const Icon = STEP_ICONS[step.kind]
+        return (
+          <div key={index} className="plan-row">
+            <span className="plan-icon"><Icon size={18} /></span>
+            <div className="grow">
+              <div style={{ fontWeight: 600 }}>{stepHeadline(step)}</div>
+              {step.note && <div className="small muted"><i>{step.note}</i></div>}
+            </div>
+            <span className="tnum muted" style={{ fontWeight: 600 }}>{mmss(step.time)}</span>
+          </div>
+        )
+      })}
+    </div>
+    </>
+  )
+}
+
+/** Whether today's amounts differ from the ones the recipe (and its notes) was written with. */
+function isAdjusted(dose: number, recipeDose: number): boolean {
+  return recipeDose > 0 && Math.abs(dose - recipeDose) > 0.05
+}
+
+/** A big secondary action above the main button (Tare, Skip …). */
+function ActionTile({ title, icon: Icon, tinted, onClick }: { title: string; icon: LucideIcon; tinted?: boolean; onClick: () => void }) {
+  return <button className={`action-tile ${tinted ? 'tinted' : ''}`} onClick={onClick}><Icon size={24} />{title}</button>
 }
 
 function Preparation({ config, recipe, dose }: { config: BrewConfig; recipe: Recipe; dose: number }) {

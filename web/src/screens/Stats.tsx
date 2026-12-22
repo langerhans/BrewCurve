@@ -353,8 +353,8 @@ export function ShotScatterChart({ points }: { points: StatsPoint[] }) {
 
   const colorFor = (rating: number) => {
     if (rating >= 5) return 'var(--good)'
-    if (rating === 4) return 'var(--accent)'
-    if (rating === 3) return 'var(--warn)'
+    if (rating >= 4) return 'var(--accent)'
+    if (rating >= 3) return 'var(--warn)'
     if (rating > 0) return 'var(--danger)'
     return 'var(--muted)'
   }

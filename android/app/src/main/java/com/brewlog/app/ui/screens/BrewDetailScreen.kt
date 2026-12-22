@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.automirrored.filled.ShowChart
@@ -56,7 +57,9 @@ import com.brewlog.app.analysis.analyze
 import com.brewlog.app.domain.Brew
 import com.brewlog.app.domain.BrewMethod
 import com.brewlog.app.domain.PressureSample
+import com.brewlog.app.domain.StarScore
 import com.brewlog.app.domain.StepKind
+import com.brewlog.app.domain.TasteAspect
 import com.brewlog.app.domain.TasteFeedback
 import com.brewlog.app.domain.fmt1
 import com.brewlog.app.domain.formatDate
@@ -66,6 +69,10 @@ import com.brewlog.app.domain.mmss
 import com.brewlog.app.domain.roundHalfAway
 import com.brewlog.app.domain.sanitized
 import com.brewlog.app.ui.Routes
+import com.brewlog.app.ui.components.BeanBurst
+import com.brewlog.app.ui.components.AspectRow
+import com.brewlog.app.ui.components.BeanVerdictChips
+import com.brewlog.app.ui.components.BestOutOfItButton
 import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.BrewChart
 import com.brewlog.app.ui.components.FilterIcon
@@ -119,6 +126,15 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean) {
     }
     val samples = remember(brewId) { repo.samples(brewId) }
     val machineSamples = remember(brewId) { repo.machineSamples(brewId) }
+    // The best other cup with this recipe and bean, to compare the curve with.
+    val bestCup = remember(brewId, data.brews) {
+        com.brewlog.app.analysis.BestCup.pick(data.brews, brew.recipeId, brew.beanId, brew.targetWater, excluding = brewId)
+    }
+    val bestCurve = remember(bestCup?.id, brew.targetWater) {
+        bestCup?.let {
+            com.brewlog.app.analysis.BestCup.curve(com.brewlog.app.analysis.WeightCleanup.despiked(repo.samples(it.id)), it.targetWater, brew.targetWater)
+        } ?: emptyList()
+    }
     val bean = data.beans.firstOrNull { it.id == brew.beanId }
     val analysis = brew.analyze(data.brews, bean, samples, container.presets, machineSamples)
 
@@ -168,15 +184,16 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean) {
                 item { MistakeCard(mistake, brew, onDiscard = { confirmDiscard = true }) }
             }
             item { SummaryCard(brew) }
+            item { CupRatingCard(brew) }
+            if (bean != null) item { CoffeeVerdictCard(bean) }
             if (brew.usedScale && brew.recipe != null && samples.isNotEmpty()) {
                 item {
                     SectionHeader("Pour curve")
                     Spacer(Modifier.height(8.dp))
-                    BrewCard { BrewChart(samples, brew.recipe, height = 230.dp, showFlowRange = true, pressureSamples = machineSamples.map { PressureSample(it.t, it.p) }) }
+                    BrewCard { BrewChart(samples, brew.recipe, height = 230.dp, showFlowRange = true, pressureSamples = machineSamples.map { PressureSample(it.t, it.p) }, reference = bestCurve) }
                 }
             }
             if (brew.recipe?.method == BrewMethod.HYBRID) item { RecirculationCard(brew) }
-            item { TasteCard(brew) }
             if (analysis != null) {
                 item { SuggestionsCard(brew, analysis) }
                 item { FindingsCard(analysis) }
@@ -298,40 +315,94 @@ private fun RecirculationCard(brew: Brew) {
     }
 }
 
+/** How this cup was. */
 @Composable
-private fun TasteCard(brew: Brew) {
+private fun CupRatingCard(brew: Brew) {
     val repo = LocalContainer.current.repository
     val haptics = LocalContainer.current.haptics
-    SectionHeader("Taste")
+    var details by remember(brew.id) { mutableStateOf(brew.tasteScores.isNotEmpty()) }
+    var celebrations by remember { mutableStateOf(0) }
+    fun toggle(item: TasteFeedback) {
+        repo.updateBrew(brew.id) { current -> toggleFeedback(current, item) }
+        haptics.tap()
+    }
+    SectionHeader("This cup")
     Spacer(Modifier.height(8.dp))
     BrewCard {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            StarRating(brew.rating) { rating -> repo.updateBrew(brew.id) { it.copy(rating = rating) }; haptics.tap() }
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(contentAlignment = Alignment.Center) {
+                StarRating(brew.score) { value ->
+                    repo.updateBrew(brew.id) { it.withScore(value) }
+                    haptics.tap()
+                    if (value == 5.0) celebrations += 1
+                }
+                // Bigger than the stars, without taking up room.
+                BeanBurst(celebrations, Modifier.matchParentSize().wrapContentSize(unbounded = true).size(250.dp, 170.dp))
+            }
+            Text(
+                if (brew.score > 0) "${StarScore.text(brew.score)} · ${StarScore.word(brew.score)}" else StarScore.word(0.0),
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                color = if (brew.score > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Spacer(Modifier.height(14.dp))
+        BestOutOfItButton(TasteFeedback.PERFECT in brew.feedback) { toggle(TasteFeedback.PERFECT) }
+        Spacer(Modifier.height(14.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            TasteFeedback.entries.forEach { item ->
-                PillChip(item.title, item in brew.feedback, item.icon, if (item == TasteFeedback.PERFECT) GoodGreen else MaterialTheme.colorScheme.primary) {
-                    repo.updateBrew(brew.id) { current -> toggleFeedback(current, item) }
+            TasteFeedback.entries.filter { it != TasteFeedback.PERFECT }.forEach { item ->
+                PillChip(item.title, item in brew.feedback, item.icon) { toggle(item) }
+            }
+        }
+        val only = brew.feedback.singleOrNull()
+        if (only != null && only != TasteFeedback.PERFECT) {
+            Spacer(Modifier.height(10.dp))
+            Text(only.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        HorizontalDivider(Modifier.padding(top = 14.dp))
+        TextButton(onClick = { details = !details }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (details) "Hide details" else "Rate in detail", fontWeight = FontWeight.SemiBold)
+        }
+        if (details) {
+            TasteAspect.entries.forEach { aspect ->
+                AspectRow(aspect, brew.tasteScores[aspect.key] ?: 0) { value ->
+                    repo.updateBrew(brew.id) {
+                        it.copy(tasteScores = if (value == 0) it.tasteScores - aspect.key else it.tasteScores + (aspect.key to value))
+                    }
                     haptics.tap()
                 }
             }
+            Text("1 = barely there, 5 = very strong. Tap the same value again to clear it.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (brew.feedback.size == 1) {
-            Spacer(Modifier.height(10.dp))
-            Text(brew.feedback.first().subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    }
+}
+
+/** What you think of the coffee itself. Saved with the bean, the same on every brew of it. */
+@Composable
+private fun CoffeeVerdictCard(bean: com.brewlog.app.domain.Bean) {
+    val repo = LocalContainer.current.repository
+    val haptics = LocalContainer.current.haptics
+    fun update(change: (com.brewlog.app.domain.Bean) -> com.brewlog.app.domain.Bean) {
+        repo.data.value.beans.firstOrNull { it.id == bean.id }?.let { repo.upsertBean(change(it)) }
+        haptics.tap()
+    }
+    SectionHeader("The coffee")
+    Spacer(Modifier.height(8.dp))
+    BrewCard {
+        Text(bean.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(10.dp))
+        BeanVerdictChips(bean.verdict, bean.buyAgain,
+            onVerdict = { value -> update { it.copy(verdict = value) } },
+            onBuyAgain = { value -> update { it.copy(buyAgain = value) } })
     }
 }
 
 private fun toggleFeedback(brew: Brew, item: TasteFeedback): Brew {
     var set = brew.feedback.toMutableSet()
-    var rating = brew.rating
     if (item in set) {
         set.remove(item)
     } else if (item == TasteFeedback.PERFECT) {
         set = mutableSetOf(TasteFeedback.PERFECT)
-        if (rating < 4) rating = 5
     } else {
         set.remove(TasteFeedback.PERFECT)
         set.add(item)
@@ -339,7 +410,7 @@ private fun toggleFeedback(brew: Brew, item: TasteFeedback): Brew {
         if (item == TasteFeedback.WEAK) set.remove(TasteFeedback.STRONG)
         if (item == TasteFeedback.STRONG) set.remove(TasteFeedback.WEAK)
     }
-    return brew.copy(feedback = set, rating = rating)
+    return brew.copy(feedback = set)
 }
 
 @Composable

@@ -16,6 +16,8 @@ private struct BrewChartModel {
     /// Flow already scaled onto the weight axis.
     let flow: [ChartPoint]
     let target: [ChartPoint]
+    /// The best cup's weight curve.
+    let reference: [ChartPoint]
     let stepTimes: [Double]
     let maxT: Double
     let maxW: Double
@@ -24,13 +26,14 @@ private struct BrewChartModel {
     let flowTicks: [Double]
     let factor: Double
 
-    init(samples: [WeightSample], recipe: Recipe?, currentTime: Double?) {
+    init(samples: [WeightSample], recipe: Recipe?, currentTime: Double?, reference: [WeightSample]) {
         // Lone spikes (a bump on the scale) are taken out, and the flow is smoothed, so the curve shows the pour.
         let flows = WeightCleanup.smoothedFlows(samples)
         let cleaned = WeightCleanup.despiked(samples)
         let lastT = cleaned.last?.t ?? 0
-        let maxT = max((recipe?.targetTime ?? 0) + 15, lastT + 5, currentTime ?? 0, 30)
-        let maxW = max((recipe?.water ?? 0) * 1.08, (cleaned.map(\.w).max() ?? 0) * 1.05, 10)
+        let maxT = max((recipe?.targetTime ?? 0) + 15, lastT + 5, (reference.last?.t ?? 0) + 5, currentTime ?? 0, 30)
+        let maxW = max((recipe?.water ?? 0) * 1.08, (cleaned.map(\.w).max() ?? 0) * 1.05,
+                       (reference.map(\.w).max() ?? 0) * 1.05, 10)
 
         // Flow axis: room for the recipe's range, scaled to the 98th percentile so one bump doesn't squash the graph.
         let sortedFlows = flows.sorted()
@@ -57,6 +60,7 @@ private struct BrewChartModel {
         self.target = recipe?.targetCurve().enumerated().map {
             ChartPoint(id: $0.offset, t: $0.element.time, value: $0.element.weight)
         } ?? []
+        self.reference = reference.enumerated().map { ChartPoint(id: $0.offset, t: $0.element.t, value: $0.element.w) }
         self.stepTimes = recipe?.steps.map(\.time) ?? []
         self.maxT = maxT
         self.maxW = maxW
@@ -80,13 +84,15 @@ struct BrewChart: View {
     var height: CGFloat = 200
     /// Shade the recipe's healthy pour-rate range on the flow axis.
     var showFlowRange = false
+    /// An earlier brew to compare with (`BestCup`), as a green line.
+    var reference: [WeightSample] = []
 
     @AppStorage(SettingsKey.chartShowsFlow) private var flowVisible = true
 
     private static var flowColor: Color { AccentChoice.flowColor }
 
     var body: some View {
-        let model = BrewChartModel(samples: samples, recipe: recipe, currentTime: currentTime)
+        let model = BrewChartModel(samples: samples, recipe: recipe, currentTime: currentTime, reference: reference)
         VStack(alignment: .leading, spacing: 8) {
             chart(model)
             legend
@@ -127,6 +133,13 @@ struct BrewChart: View {
                          series: .value("Series", "Recipe"))
                     .foregroundStyle(Color.secondary.opacity(0.55))
                     .lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 4]))
+            }
+
+            ForEach(m.reference) { point in
+                LineMark(x: .value("Time", point.t), y: .value("Weight", point.value),
+                         series: .value("Series", "Best cup"))
+                    .foregroundStyle(Color.green.opacity(0.8))
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
             }
 
             ForEach(m.weight) { point in
@@ -200,6 +213,11 @@ struct BrewChart: View {
                     }
                     .stroke(Color.secondary.opacity(0.7), style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
                     .frame(width: 14, height: 3)
+                }
+            }
+            if !reference.isEmpty {
+                legendItem("Best cup") {
+                    Capsule().fill(Color.green.opacity(0.8)).frame(width: 14, height: 3)
                 }
             }
             Button {

@@ -5,6 +5,7 @@ import UIKit
 /// (Settings → Landscape chart). Closes with the button or by turning the phone back.
 struct LandscapeChartView: View {
     let session: BrewSession
+    var bestCup: [WeightSample] = []
     @Binding var isPresented: Bool
     @Environment(MachineManager.self) private var machine
     @Environment(PressureMonitor.self) private var monitor
@@ -81,15 +82,15 @@ struct LandscapeChartView: View {
                 if session.pressureFocus {
                     MachineChart(samples: session.machineSamples, targetPressure: session.recipe.pressure,
                                  currentTime: session.elapsed, height: big - 30, emphasis: true)
-                    BrewChart(samples: session.samples, recipe: session.recipe, currentTime: session.elapsed, height: small)
+                    BrewChart(samples: session.samples, recipe: session.recipe, currentTime: session.elapsed, height: small, reference: bestCup)
                 } else {
-                    BrewChart(samples: session.samples, recipe: session.recipe, currentTime: session.elapsed, height: big - 30)
+                    BrewChart(samples: session.samples, recipe: session.recipe, currentTime: session.elapsed, height: big - 30, reference: bestCup)
                     MachineChart(samples: session.machineSamples, targetPressure: session.recipe.pressure,
                                  currentTime: session.elapsed, height: small)
                 }
             }
         } else {
-            BrewChart(samples: session.samples, recipe: session.recipe, currentTime: session.elapsed, height: height - 50)
+            BrewChart(samples: session.samples, recipe: session.recipe, currentTime: session.elapsed, height: height - 50, reference: bestCup)
         }
     }
 

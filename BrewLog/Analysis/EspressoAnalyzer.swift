@@ -293,7 +293,7 @@ enum EspressoAnalyzer {
                 .max(by: { $0.rating < $1.rating }),
            let bestGrind = best.grindValue, bestGrind != grinder.currentValue {
             add("history", "Your best shot of this bean: \(grinder.spec.format(bestGrind))",
-                "On \(best.date.formatted(date: .abbreviated, time: .omitted)) it was rated \(best.rating)★ at \(grinder.spec.format(bestGrind)) (\(best.totalTime.mmss)).",
+                "On \(best.date.formatted(date: .abbreviated, time: .omitted)) it was rated \(StarScore.text(best.rating))★ at \(grinder.spec.format(bestGrind)) (\(best.totalTime.mmss)).",
                 priority: 66, symbol: "star.fill")
         }
 

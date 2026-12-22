@@ -237,7 +237,7 @@ object EspressoAnalyzer {
             val bestGrind = best?.grindValue
             if (best != null && bestGrind != null && bestGrind != grinderContext.currentValue) {
                 add("history", "Your best shot of this bean: ${grinderContext.spec.format(bestGrind)}",
-                    "On ${formatDate(best.date)} it was rated ${best.rating}★ at ${grinderContext.spec.format(bestGrind)} (${best.totalTime.mmss()}).", 66)
+                    "On ${formatDate(best.date)} it was rated ${com.brewlog.app.domain.StarScore.text(best.rating)}★ at ${grinderContext.spec.format(bestGrind)} (${best.totalTime.mmss()}).", 66)
             }
         }
         if (TasteFeedback.PERFECT in feedback) {

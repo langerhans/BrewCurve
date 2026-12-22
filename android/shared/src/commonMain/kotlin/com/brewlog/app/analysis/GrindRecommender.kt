@@ -31,7 +31,7 @@ fun Brew.analysisInput(
     val recipe = recipe ?: return null
     val grinder = grinderSpec?.let { GrinderContext(grinderName.ifEmpty { "grinder" }, it, grindValue) }
     val history = relatedHistory(allBrews).map {
-        PastBrew(it.date, it.recipeId, it.grindValue, it.rating, it.feedback, it.totalTime)
+        PastBrew(it.date, it.recipeId, it.grindValue, it.score, it.feedback, it.totalTime)
     }
     return AnalysisInput(
         recipe = recipe,
@@ -84,10 +84,10 @@ object GrindRecommender {
                 return GrindRecommendation(suggested,
                     "Suggested after your last review $scope (${spec.format(lastValue)} → ${spec.format(suggested)})")
             }
-            val best = pool.filter { it.rating >= 4 }.maxByOrNull { it.rating }
+            val best = pool.filter { it.score >= 4 }.maxByOrNull { it.score }
             val bestValue = best?.grindValue
             if (best != null && bestValue != null) {
-                return GrindRecommendation(bestValue, "Your best-rated brew $scope (${best.rating}★)")
+                return GrindRecommendation(bestValue, "Your best-rated brew $scope (${com.brewlog.app.domain.StarScore.text(best.score)}★)")
             }
             return GrindRecommendation(lastValue, "Your last brew $scope")
         }

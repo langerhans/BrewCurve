@@ -6,7 +6,7 @@ struct WidgetSnapshot: Codable, Equatable {
     struct LastBrew: Codable, Equatable {
         var recipeName: String
         var date: Date
-        var rating: Int
+        var rating: Double
         /// e.g. "24 clicks", empty without a grind.
         var grind: String
         var ratio: Double
@@ -69,20 +69,20 @@ struct WidgetSnapshot: Codable, Equatable {
         var perDay: [Int]
         /// Average rating of the rated brews of the last 7 days.
         var averageRating: Double?
-        var lastRating: Int
+        var lastRating: Double
         /// Days in a row with at least one brew, up to today (or up to yesterday while today has none yet).
         var streak: Int
 
         var weekTotal: Int { perDay.reduce(0, +) }
 
-        static func compute(_ brews: [(date: Date, rating: Int)], now: Date = Date(), calendar: Calendar = .current) -> Stats {
+        static func compute(_ brews: [(date: Date, rating: Double)], now: Date = Date(), calendar: Calendar = .current) -> Stats {
             let today = calendar.startOfDay(for: now)
             var counts: [Date: Int] = [:]
             for brew in brews { counts[calendar.startOfDay(for: brew.date), default: 0] += 1 }
             func day(_ offset: Int) -> Date { calendar.date(byAdding: .day, value: -offset, to: today) ?? today }
             let perDay = (0..<7).reversed().map { counts[day($0)] ?? 0 }
             let weekStart = day(6)
-            let rated = brews.filter { $0.date >= weekStart && $0.rating > 0 }.map { Double($0.rating) }
+            let rated = brews.filter { $0.date >= weekStart && $0.rating > 0 }.map(\.rating)
             var streak = 0
             var offset = counts[today] == nil ? 1 : 0
             while streak < 365, counts[day(offset)] != nil {
@@ -111,7 +111,7 @@ struct WidgetSnapshot: Codable, Equatable {
 
     struct Activity: Codable, Equatable {
         var date: Date
-        var rating: Int
+        var rating: Double
     }
 
     /// Stats as of `now` (nil when the app hasn't shared any activity yet).

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { navigate, repository } from '../app'
 import { useStore } from '../data/store'
 import { fmt1, formatDate, mmss } from '../domain/format'
-import { beanDisplayName, grindDisplay, isReviewed } from '../domain/models'
+import { beanDisplayName, brewScore, grindDisplay, isReviewed } from '../domain/models'
 import { CapsuleSwitch, Card, EmptyState, FEEDBACK_ICONS, Stars, Stat, TopBar } from '../ui/components'
 import { ImportButton } from '../ui/files'
 import { StatsScreen } from './Stats'
@@ -47,8 +47,8 @@ export function Journal() {
         ) : brews.length === 0 ? (
           <EmptyState
             icon={Coffee}
-            title="No brews yet"
-            message="Every brew you finish is saved here with its pour curve, rating and suggestions."
+            title="No coffee here yet"
+            message="Time for the first one. Every brew you finish is saved here with its pour curve, rating and suggestions."
             action={<ImportButton className="btn tinted" label="Import from Beanconqueror" />}
           />
         ) : (
@@ -70,7 +70,7 @@ export function Journal() {
                   <Stat value={String(brews.length)} label="Brews" />
                   <Stat value={String(brews.filter((b) => b.date > weekAgo).length)} label="This week" />
                   <Stat
-                    value={rated.length ? `${fmt1(rated.reduce((s, b) => s + b.rating, 0) / rated.length)}★` : '–'}
+                    value={rated.length ? `${fmt1(rated.reduce((s, b) => s + brewScore(b), 0) / rated.length)}★` : '–'}
                     label="Avg rating"
                   />
                 </div>
@@ -106,7 +106,7 @@ export function Journal() {
                       </div>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-                      {brew.rating > 0 && <Stars rating={brew.rating} />}
+                      {brew.rating > 0 && <Stars rating={brewScore(brew)} />}
                       {!isReviewed(brew) && (
                         <span className="tiny accent" style={{ fontWeight: 700 }}>
                           Review

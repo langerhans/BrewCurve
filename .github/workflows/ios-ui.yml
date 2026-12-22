@@ -1,0 +1,104 @@
+# Runs the iOS UI tests (setup assistant, guided tour, a whole demo brew) in the Simulator on pull requests that change
+# the app, and keeps a screenshot of every screen as an artifact. Separate from ios.yml, so releases don't wait for it.
+name: iOS UI tests
+
+on:
+  pull_request:
+    paths:
+      - "BrewLog/**"
+      - "BrewLogUITests/**"
+      - "BrewLogWidgets/**"
+      - "ActivityShared/**"
+      - "project.yml"
+      - ".github/workflows/ios-ui.yml"
+  workflow_dispatch:
+    inputs:
+      video:
+        description: "Record the feature tour as a video instead of running the tests"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ios-ui-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ui-tests:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+
+      - name: Kotlin Native cache
+        uses: actions/cache@v5
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml') }}
+
+      - name: Generate Xcode project
+        run: |
+          for i in 1 2 3; do brew install xcodegen && break; sleep $((i * 15)); done
+          xcodegen generate
+
+      - name: UI tests
+        run: |
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          runtimes = sorted((k for k in devices if ".iOS-" in k), key=lambda k: [int(x) for x in k.split(".iOS-")[1].split("-")], reverse=True)
+          print(next(d["udid"] for k in runtimes for d in devices[k] if d["name"].startswith("iPhone")))')
+          xcrun simctl bootstatus "$device" -b
+          status=0
+          tests=(-skip-testing:BrewLogUITests/FeatureVideoUITests)
+          if [ "${{ inputs.video }}" = "true" ]; then
+            tests=(-only-testing:BrewLogUITests/FeatureVideoUITests)
+            mkdir -p shots
+            xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4
+            xcrun simctl io "$device" recordVideo --codec h264 --force shots/tour.mp4 &
+            recorder=$!
+          fi
+          xcodebuild test -project BrewLog.xcodeproj -scheme BrewLogUITests -destination "id=$device" \
+            "${tests[@]}" -parallel-testing-enabled NO \
+            -resultBundlePath ui.xcresult > ui.log 2>&1 || status=$?
+          if [ -n "${recorder:-}" ]; then kill -INT "$recorder"; wait "$recorder" || true; fi
+          tail -n 50 ui.log
+          if [ "$status" -ne 0 ]; then scripts/ci-annotate.sh ui.log; fi
+          exit $status
+
+      - name: Export screenshots
+        if: always()
+        run: |
+          [ -d ui.xcresult ] || exit 0
+          xcrun xcresulttool export attachments --path ui.xcresult --output-path exported
+          mkdir -p shots && cp -R exported/. shots/
+          python3 - <<'PY'
+          import json, os, re
+          for test in json.load(open("shots/manifest.json")):
+              for a in test["attachments"]:
+                  name = re.sub(r"_\d+_[0-9A-F-]{36}", "", a["suggestedHumanReadableName"])
+                  os.rename(f"shots/{a['exportedFileName']}", f"shots/{name}")
+          PY
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ui-screenshots
+          path: shots
+          retention-days: 14
+          if-no-files-found: ignore

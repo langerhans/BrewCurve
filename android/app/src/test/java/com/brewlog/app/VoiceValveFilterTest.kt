@@ -29,6 +29,7 @@ class VoiceValveFilterTest {
 
     @Test fun stepAnnouncements() {
         assertEquals("Bloom to 45 grams.", StepAnnouncement.text(RecipeStep(StepKind.BLOOM, 0.0, 45.0)))
+        assertEquals("Pour to 214 grams.", StepAnnouncement.text(RecipeStep(StepKind.POUR, 45.0, 214.0, note = "Pour to 190 g.")))
         assertEquals("Pour to 150 grams. Slow spiral.", StepAnnouncement.text(RecipeStep(StepKind.POUR, 45.0, 150.4, note = "Slow spiral")))
         assertEquals("Swirl gently.", StepAnnouncement.text(RecipeStep(StepKind.SWIRL, 90.0)))
         assertEquals("Open the valve.", StepAnnouncement.text(RecipeStep(StepKind.OPEN_VALVE, 120.0)))

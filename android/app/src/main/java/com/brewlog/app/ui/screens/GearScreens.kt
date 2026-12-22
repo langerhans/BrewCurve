@@ -598,6 +598,15 @@ fun SettingsScreen(nav: NavHostController) {
                 BrewCard {
                     SwitchRow("Sounds", settings.soundEnabled) { v -> update { it.copy(soundEnabled = v) } }
                     if (settings.soundEnabled) {
+                        Text("Sound")
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            com.brewlog.app.domain.SoundTheme.entries.forEach { theme ->
+                                com.brewlog.app.ui.components.PillChip(theme.title, settings.soundTheme == theme) {
+                                    update { it.copy(soundTheme = theme) }
+                                    container.cue(BrewCue.NEXT_STEP)
+                                }
+                            }
+                        }
                         Text("Volume")
                         Slider(settings.soundVolume.toFloat(), { v -> update { it.copy(soundVolume = v.toDouble()) } }, valueRange = 0.1f..1f)
                         SwitchRow("Play when the ringer is silent", settings.silentModeSound) { v -> update { it.copy(silentModeSound = v) } }

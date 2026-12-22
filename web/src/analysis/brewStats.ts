@@ -1,4 +1,4 @@
-import { grindDisplay, type Brew, type MachineSample, type WeightSample } from '../domain/models'
+import { brewScore, grindDisplay, type Brew, type MachineSample, type WeightSample } from '../domain/models'
 import { Extraction } from '../domain/extraction'
 import { firstDrops, pressureSummary } from './espresso'
 
@@ -295,7 +295,7 @@ export const BrewStats = {
     return {
       date: brew.date,
       espresso: isEsp,
-      rating: brew.rating,
+      rating: brewScore(brew),
       beanId: brew.beanId,
       beanName: beanName || brew.notes || BrewStats.NO_BEAN_NAME,
       recipeName: brew.recipeName || brew.recipe?.name || '',

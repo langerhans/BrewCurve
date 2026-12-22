@@ -196,7 +196,7 @@ private fun adviceContext(container: AppContainer, bean: Bean): BeanAdvisor.Cont
             BeanAdvisor.BrewSummary(
                 date = Instant.ofEpochMilli(brew.date), recipe = brew.recipeName, method = brew.recipe?.method?.displayName ?: "",
                 dose = brew.dose, water = brew.finalWeight, temperature = brew.waterTemp, time = brew.totalTime,
-                grind = brew.grindDisplay, rating = brew.rating, feedback = brew.feedback.sortedBy { it.name }.map { it.title },
+                grind = brew.grindDisplay, rating = brew.score, feedback = brew.feedback.sortedBy { it.name }.map { it.title },
                 notes = brew.notes,
             )
         },

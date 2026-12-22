@@ -38,7 +38,7 @@ object BeanAdvisor {
         val temperature: Double,
         val time: Double,
         val grind: String,
-        val rating: Int,
+        val rating: Double,
         val feedback: List<String>,
         val notes: String,
     )
@@ -93,7 +93,7 @@ object BeanAdvisor {
                 if (brew.temperature > 0) parts += "${brew.temperature.toInt()} °C"
                 if (brew.time > 0) parts += "${brew.time.toInt()} s"
                 if (brew.grind.isNotEmpty()) parts += "grind ${brew.grind}"
-                if (brew.rating > 0) parts += "rated ${brew.rating}/5"
+                if (brew.rating > 0) parts += "rated ${com.brewlog.app.domain.StarScore.text(brew.rating)}/5"
                 if (brew.feedback.isNotEmpty()) parts += "taste: " + brew.feedback.joinToString(", ")
                 val notes = brew.notes.take(MAX_NOTES)
                 if (notes.isNotEmpty()) parts += "notes: $notes"

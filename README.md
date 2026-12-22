@@ -71,7 +71,7 @@ A pour-over and espresso brewing companion for iPhone, with matching [Android](a
 
 ## Taste feedback & analysis (no AI)
 
-After a brew you rate it (★1–5) and tag the taste: *Perfect, Too sour, Too bitter, Too weak, Too strong, Dry/astringent, Flat/dull*. The pure-Swift `BrewAnalyzer` then:
+After a brew you rate it (half stars, up to 5), say whether you *got the best out of it* and tag the taste: *Too sour, Too bitter, Too weak, Too strong, Dry/astringent, Flat/dull*. The pure-Swift `BrewAnalyzer` then:
 
 1. **Splits the scale curve into pours** and matches them to the recipe (start time, weight reached, flow). It also handles continuous pours that run through an intermediate target.
 2. **Measures** total time vs. target, drawdown, bloom size and length, pour rate vs. the recipe's range, final ratio, water temperature vs. roast level, bean age, and filter paper vs. roast.

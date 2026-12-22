@@ -150,13 +150,66 @@ data class PressureSample(
 
 @Serializable
 enum class TasteFeedback(val title: String, val subtitle: String) {
-    @SerialName("perfect") PERFECT("Perfect", "Sweet, balanced, would brew again"),
+    @SerialName("perfect") PERFECT("Got the best out of it", "Nothing left to change: these settings become your reference"),
     @SerialName("sour") SOUR("Too sour", "Sharp, salty, thin, short finish"),
     @SerialName("bitter") BITTER("Too bitter", "Harsh, burnt, lingering bitterness"),
     @SerialName("weak") WEAK("Too weak", "Watery, lacking flavour"),
     @SerialName("strong") STRONG("Too strong", "Heavy, intense, muddy"),
     @SerialName("astringent") ASTRINGENT("Dry / astringent", "Drying, rough, mouth-puckering"),
     @SerialName("flat") FLAT("Flat / dull", "Lifeless, hollow, no sparkle"),
+}
+
+/** What can be scored one by one, by how strongly it came through (1–5). */
+enum class TasteAspect(val key: String, val title: String) {
+    AROMA("aroma", "Aroma"),
+    SWEETNESS("sweetness", "Sweetness"),
+    ACIDITY("acidity", "Acidity"),
+    BODY("body", "Body"),
+    AFTERTASTE("aftertaste", "Aftertaste"),
+}
+
+/** How good the coffee itself is. A well brewed cup can still be nothing special. */
+@Serializable
+enum class BeanVerdict(val title: String) {
+    @SerialName("standout") STANDOUT("Standout"),
+    @SerialName("solid") SOLID("Solid"),
+    @SerialName("ordinary") ORDINARY("Nothing special"),
+}
+
+@Serializable
+enum class BuyAgain(val title: String) {
+    @SerialName("yes") YES("Buy again"),
+    @SerialName("maybe") MAYBE("Maybe"),
+    @SerialName("no") NO("Not again"),
+}
+
+/**
+ * Half-star ratings. Whole stars stay in [Brew.rating] (rounded down), so brews rated before half stars existed, older
+ * app versions and backups keep working; the exact value is kept in [Brew.stars]. Same rules as `StarScore` on iOS.
+ */
+object StarScore {
+    fun snapped(value: Double): Double =
+        if (value > 0) (kotlin.math.floor(value * 2 + 0.5) / 2).coerceIn(0.5, 5.0) else 0.0
+
+    /** Whole stars for a half-star rating: 4.5 → 4, and 0.5 → 1 so it still counts as rated. */
+    fun whole(stars: Double): Int = if (stars > 0) stars.toInt().coerceIn(1, 5) else 0
+
+    /** The exact rating. Whole stars win when both don't belong together. */
+    fun score(rating: Int, stars: Double?): Double =
+        if (stars != null && stars > 0 && stars <= 5 && whole(stars) == rating) stars else rating.toDouble()
+
+    /** "4" or "4.5". */
+    fun text(score: Double): String = if (score == kotlin.math.floor(score)) score.toInt().toString() else fmt1(score)
+
+    fun word(score: Double): String = when {
+        score < 0.5 -> "Tap to rate"
+        score < 1.5 -> "Not for me"
+        score < 2.5 -> "Below average"
+        score < 3.5 -> "Decent"
+        score < 4.5 -> "Good"
+        score < 5 -> "Great"
+        else -> "Outstanding"
+    }
 }
 
 @Serializable
@@ -175,6 +228,9 @@ data class Bean(
     val bagWeight: Double = 250.0,
     val remaining: Double = 250.0,
     val isArchived: Boolean = false,
+    /** What you think of the coffee itself, whatever single cups were like; null = not said. */
+    val verdict: BeanVerdict? = null,
+    val buyAgain: BuyAgain? = null,
     val externalId: String? = null,
     val createdAt: Long = currentTimeMillis(),
 ) {
@@ -257,7 +313,12 @@ data class Brew(
     /** Water profile used (gear of type water). */
     val waterId: String? = null,
     val waterName: String = "",
+    /** Whole stars, 0 = not rated. Set together with [stars] through [withScore]. */
     val rating: Int = 0,
+    /** The same rating in half stars (0.5–5); null for brews rated before half stars existed. */
+    val stars: Double? = null,
+    /** How strong each [TasteAspect] came through (1–5), by its key. */
+    val tasteScores: Map<String, Int> = emptyMap(),
     val feedback: Set<TasteFeedback> = emptySet(),
     val notes: String = "",
     val externalId: String? = null,
@@ -267,7 +328,15 @@ data class Brew(
     @Transient val pressureSamples: List<PressureSample> = emptyList(),
 ) {
     val ratio: Double get() = if (dose > 0) finalWeight / dose else 0.0
-    val isReviewed: Boolean get() = rating > 0 || feedback.isNotEmpty()
+    val isReviewed: Boolean get() = rating > 0 || feedback.isNotEmpty() || tasteScores.isNotEmpty()
+
+    /** The rating in half stars, 0 = not rated. */
+    val score: Double get() = StarScore.score(rating, stars)
+
+    fun withScore(value: Double): Brew {
+        val snapped = StarScore.snapped(value)
+        return copy(rating = StarScore.whole(snapped), stars = snapped.takeIf { it > 0 })
+    }
 
     /** Human readable grind, e.g. "24 clicks" or the free text. */
     val grindDisplay: String
@@ -319,6 +388,15 @@ enum class AccentChoice(val raw: String, val title: String, val light: Long, val
     }
 }
 
+/** How the brew cues sound (Settings → Sound & haptics). */
+enum class SoundTheme(val raw: String, val title: String) {
+    CHIME("chime", "Chime"),
+    MARIMBA("marimba", "Marimba"),
+    BOWL("bowl", "Singing bowl"),
+    SOFT("soft", "Soft"),
+    DIGITAL("digital", "Digital"),
+}
+
 data class AppSettings(
     val autoStartThreshold: Double = 1.5,
     val pingLeadMode: PingLeadMode = PingLeadMode.AUTO,
@@ -327,6 +405,7 @@ data class AppSettings(
     val soundEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val soundVolume: Double = 0.8,
+    val soundTheme: SoundTheme = SoundTheme.CHIME,
     val silentModeSound: Boolean = true,
     val countdownTicks: Boolean = false,
     /** With a scale, a brew starts by weighing the beans (can be skipped). */

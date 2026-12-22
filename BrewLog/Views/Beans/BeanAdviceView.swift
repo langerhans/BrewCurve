@@ -114,7 +114,7 @@ struct BeanAdviceView: View {
                 BeanAdvisor.Context.BrewSummary(
                     date: brew.date, recipe: brew.recipeName, method: brew.recipe?.method.displayName ?? "",
                     dose: brew.dose, water: brew.finalWeight, temperature: brew.waterTemp, time: brew.totalTime,
-                    grind: brew.grindDisplay, rating: brew.rating,
+                    grind: brew.grindDisplay, rating: brew.score,
                     feedback: brew.feedback.sorted { $0.rawValue < $1.rawValue }.map(\.title), notes: brew.notes)
             })
     }

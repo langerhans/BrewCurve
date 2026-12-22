@@ -44,6 +44,7 @@ class SettingsRepository(private val prefs: SharedPreferences) {
             .putBoolean("soundEnabled", next.soundEnabled)
             .putBoolean("hapticsEnabled", next.hapticsEnabled)
             .putFloat("soundVolume", next.soundVolume.toFloat())
+            .putString("soundTheme", next.soundTheme.raw)
             .putBoolean("silentModeSound", next.silentModeSound)
             .putBoolean("countdownTicks", next.countdownTicks)
             .putBoolean("weighBeansFirst", next.weighBeansFirst)
@@ -82,6 +83,7 @@ class SettingsRepository(private val prefs: SharedPreferences) {
             soundEnabled = prefs.getBoolean("soundEnabled", d.soundEnabled),
             hapticsEnabled = prefs.getBoolean("hapticsEnabled", d.hapticsEnabled),
             soundVolume = prefs.getFloat("soundVolume", d.soundVolume.toFloat()).toDouble().coerceIn(0.1, 1.0),
+            soundTheme = com.brewlog.app.domain.SoundTheme.entries.firstOrNull { it.raw == prefs.getString("soundTheme", null) } ?: d.soundTheme,
             silentModeSound = prefs.getBoolean("silentModeSound", d.silentModeSound),
             countdownTicks = prefs.getBoolean("countdownTicks", d.countdownTicks),
             weighBeansFirst = prefs.getBoolean("weighBeansFirst", d.weighBeansFirst),

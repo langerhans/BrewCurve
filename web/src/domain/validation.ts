@@ -1,7 +1,8 @@
 import { newId } from './format'
 import {
   type AppData, type Bean, type Brew, type Equipment, type GrinderSpec, type MachineSample, type WeightSample,
-  EQUIPMENT_TYPES, FILTER_FLOWS, GRIND_UNITS, PROCESS_METHODS, ROAST_LEVELS, TASTE_FEEDBACK, defaultGrinderSpec,
+  BEAN_VERDICTS, BUY_AGAIN, EQUIPMENT_TYPES, FILTER_FLOWS, GRIND_UNITS, PROCESS_METHODS, ROAST_LEVELS, TASTE_ASPECTS, TASTE_FEEDBACK, defaultGrinderSpec,
+  snappedStars,
 } from './models'
 import { BREW_METHODS, STEP_KINDS, isPour, type Recipe, type RecipeStep } from './recipe'
 
@@ -191,6 +192,8 @@ export function parseBean(raw: unknown): Bean | null {
     bagWeight: num(raw.bagWeight, 0, LIMITS.maxBagWeight, 250),
     remaining: num(raw.remaining, 0, LIMITS.maxBagWeight, 250),
     isArchived: bool(raw.isArchived, false),
+    verdict: optOneOf(raw.verdict, BEAN_VERDICTS),
+    buyAgain: optOneOf(raw.buyAgain, BUY_AGAIN),
     createdAt: time(raw.createdAt),
     externalId: externalId(raw.externalId),
   }
@@ -211,6 +214,16 @@ export function parseEquipment(raw: unknown): Equipment | null {
     createdAt: time(raw.createdAt),
     externalId: externalId(raw.externalId),
   }
+}
+
+function parseTasteScores(raw: unknown): Brew['tasteScores'] {
+  if (!isObj(raw)) return null
+  const scores: NonNullable<Brew['tasteScores']> = {}
+  for (const aspect of TASTE_ASPECTS) {
+    const value = raw[aspect]
+    if (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5) scores[aspect] = value
+  }
+  return Object.keys(scores).length ? scores : null
 }
 
 export function parseBrew(raw: unknown): Brew | null {
@@ -241,6 +254,8 @@ export function parseBrew(raw: unknown): Brew | null {
     beanId: optId(raw.beanId),
     usedScale: bool(raw.usedScale, false),
     rating: Math.round(num(raw.rating, 0, 5, 0)),
+    stars: snappedStars(num(raw.stars, 0, 5, 0)) || null,
+    tasteScores: parseTasteScores(raw.tasteScores),
     feedback: Array.isArray(raw.feedback)
       ? [...new Set(raw.feedback.filter((f): f is (typeof TASTE_FEEDBACK)[number] => TASTE_FEEDBACK.includes(f as never)))]
       : [],

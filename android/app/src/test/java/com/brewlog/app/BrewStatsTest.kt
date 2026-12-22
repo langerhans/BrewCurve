@@ -39,7 +39,7 @@ class BrewStatsTest {
         return BrewStats.Entry(
             date = date,
             espresso = espresso,
-            rating = rating,
+            rating = rating.toDouble(),
             beanId = bean?.toString(),
             beanName = beanName,
             recipeName = recipe,

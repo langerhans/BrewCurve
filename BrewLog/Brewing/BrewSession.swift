@@ -574,7 +574,9 @@ final class BrewSession {
     private func liveActivityState() -> BrewLiveActivity.State {
         let start = startDate ?? Date()
         let finished = phase == .finished
-        let current = currentStepIndex.map { recipe.steps[$0] }
+        // Like the app: in the seconds before the next pour the scale already tracks its target, so show that pour.
+        let upcoming = activePourIndex.flatMap { $0 > (currentStepIndex ?? -1) ? $0 : nil }
+        let current = (upcoming ?? currentStepIndex).map { recipe.steps[$0] }
         var nextLabel: String?
         var nextDate: Date?
         if let next = nextStepIndex.map({ recipe.steps[$0] }) {
@@ -594,7 +596,12 @@ final class BrewSession {
             // Whole grams: the Lock Screen doesn't need decimals, and it avoids updates for scale noise.
             weight: usesScale ? (finished ? finalWeight : max(weight, 0)).rounded() : nil,
             pourTarget: usesScale && !finished ? activeTarget : nil,
-            pourBase: activePourBase
+            pourBase: activePourBase,
+            stepNumber: (upcoming ?? currentStepIndex).map { $0 + 1 } ?? 0,
+            isUpcoming: !finished && upcoming != nil,
+            stepDate: finished ? nil : currentStepIndex.map { start.addingTimeInterval(recipe.steps[$0].time) } ?? start,
+            targetReached: usesScale && !finished && (activeTarget.map { weight >= $0 - pingLead } ?? false),
+            over: finished ? nil : overpour?.rounded()
         )
     }
 

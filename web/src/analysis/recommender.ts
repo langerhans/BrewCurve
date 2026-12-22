@@ -1,4 +1,4 @@
-import { type Bean, type Brew, type Equipment, type MachineSample, type WeightSample, formatGrind } from '../domain/models'
+import { type Bean, type Brew, type Equipment, type MachineSample, type WeightSample, brewScore, formatGrind } from '../domain/models'
 import { PRESET_RECIPES } from '../domain/library'
 import type { Recipe } from '../domain/recipe'
 import { type AnalysisInput, type BrewAnalysis, type GrinderContext, analyze } from './analyzer'
@@ -29,7 +29,7 @@ export function analysisInput(brew: Brew, allBrews: Brew[], bean: Bean | null, s
     filterName: brew.filterName, filterFlow: brew.filterFlow, filterIdealRoast: brew.filterIdealRoast, grinder,
     feedback: brew.feedback,
     history: relatedHistory(brew, allBrews).map((b) => ({
-      date: b.date, recipeId: b.recipeId, grindValue: b.grindValue, rating: b.rating, feedback: b.feedback, totalTime: b.totalTime,
+      date: b.date, recipeId: b.recipeId, grindValue: b.grindValue, rating: brewScore(b), feedback: b.feedback, totalTime: b.totalTime,
     })),
     machine,
     alternatives,
@@ -58,8 +58,8 @@ export function recommendGrind(beanId: string | null, grinder: Equipment | null,
     if (last.suggestedGrind != null && last.suggestedGrind !== last.grindValue) {
       return { value: last.suggestedGrind, reason: `Suggested after your last review ${scope} (${formatGrind(spec, last.grindValue)} → ${formatGrind(spec, last.suggestedGrind)})` }
     }
-    const best = pool.filter((b) => b.rating >= 4).reduce<Brew | null>((top, b) => (top == null || b.rating > top.rating ? b : top), null)
-    if (best?.grindValue != null) return { value: best.grindValue, reason: `Your best-rated brew ${scope} (${best.rating}★)` }
+    const best = pool.filter((b) => brewScore(b) >= 4).reduce<Brew | null>((top, b) => (top == null || brewScore(b) > brewScore(top) ? b : top), null)
+    if (best?.grindValue != null) return { value: best.grindValue, reason: `Your best-rated brew ${scope} (${brewScore(best)}★)` }
     return { value: last.grindValue, reason: `Your last brew ${scope}` }
   }
 

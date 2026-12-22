@@ -22,7 +22,8 @@ struct PastBrew {
     var date: Date
     var recipeID: String
     var grindValue: Double?
-    var rating: Int
+    /// Half stars, 0 = not rated.
+    var rating: Double
     var feedback: Set<TasteFeedback>
     var totalTime: Double
 }
@@ -775,7 +776,7 @@ enum BrewAnalyzer {
                 .max(by: { $0.rating < $1.rating }),
            let bestGrind = best.grindValue, bestGrind != grinder.currentValue {
             add("history", "Your best brew of this bean: \(grinder.spec.format(bestGrind))",
-                "On \(best.date.formatted(date: .abbreviated, time: .omitted)) it was rated \(best.rating)★ at \(grinder.spec.format(bestGrind)) (\(best.totalTime.mmss)).",
+                "On \(best.date.formatted(date: .abbreviated, time: .omitted)) it was rated \(StarScore.text(best.rating))★ at \(grinder.spec.format(bestGrind)) (\(best.totalTime.mmss)).",
                 priority: 66, symbol: "star.fill")
         }
 

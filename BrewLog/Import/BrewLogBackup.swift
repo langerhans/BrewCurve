@@ -112,6 +112,9 @@ extension BrewLogBackup {
         var isArchived = false
         var createdAt = Date()
         var externalId: String?
+        /// Left out when not said.
+        var verdict: BeanVerdict?
+        var buyAgain: BuyAgain?
     }
 
     struct GearRecord: Codable, Equatable {
@@ -164,7 +167,12 @@ extension BrewLogBackup {
         var recirculated: Bool?
         var waterId: String?
         var waterName = ""
+        /// Whole stars, rounded down.
         var rating = 0
+        /// The exact rating in half stars. Left out when it is the same.
+        var stars: Double?
+        /// `TasteAspect` raw values, 1–5. Left out when empty.
+        var tasteScores: [String: Int]?
         /// Raw values, sorted.
         var feedback: [TasteFeedback] = []
         var notes = ""
@@ -240,6 +248,8 @@ extension BrewLogBackup.BeanRecord {
         isArchived = c.lenient(Bool.self, .isArchived) ?? false
         createdAt = c.date(.createdAt) ?? Date()
         externalId = c.externalID(.externalId)
+        verdict = c.lenient(BeanVerdict.self, .verdict)
+        buyAgain = c.lenient(BuyAgain.self, .buyAgain)
     }
 }
 
@@ -296,6 +306,11 @@ extension BrewLogBackup.BrewRecord {
         waterId = c.id(.waterId)
         waterName = c.text(.waterName, max: InputLimits.maxNameLength)
         rating = Int(c.number(.rating, 0, 5, default: 0).rounded())
+        let exact = StarScore.snapped(c.number(.stars, 0, 5, default: 0))
+        if exact > 0, StarScore.whole(exact) == rating { stars = exact }
+        let scores = (c.lenient([String: Lossy<Int>].self, .tasteScores) ?? [:]).compactMapValues(\.value)
+            .filter { TasteAspect(rawValue: $0.key) != nil && (1...5).contains($0.value) }
+        tasteScores = scores.isEmpty ? nil : scores
         let feedbackRaw = c.lenient([Lossy<TasteFeedback>].self, .feedback) ?? []
         feedback = Set(feedbackRaw.compactMap(\.value)).sorted { $0.rawValue < $1.rawValue }
         notes = c.text(.notes, max: InputLimits.maxLongText)

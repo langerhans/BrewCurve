@@ -115,10 +115,7 @@ fun ScaleStatusCard(onClick: () -> Unit) {
                 Text(weight.grams1(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(8.dp))
                 // A tap on the card opens the connection sheet; the button zeroes the scale.
-                OutlinedButton(
-                    onClick = { scale.tare(); container.haptics.tap() },
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                ) { Text("Tare") }
+                TareChip { scale.tare(); container.haptics.tap() }
             } else {
                 Text("Connect", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             }
@@ -178,10 +175,7 @@ fun ScaleLiveCard(onClick: () -> Unit) {
                     Text("Weight", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // A tap on the card opens the connection sheet; the button zeroes the scale.
-                OutlinedButton(
-                    onClick = { scale.tare(); container.haptics.tap() },
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                ) { Text("Tare") }
+                TareChip { scale.tare(); container.haptics.tap() }
             }
         }
     }
@@ -260,13 +254,13 @@ fun ScaleSheet(onDismiss: () -> Unit) {
                 InfoRow("Weight", weight.grams1())
                 if (rejected > 0) InfoRow("Ignored invalid packets", rejected.toString())
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = { scale.tare() }) { Text("Tare") }
+                    TareChip { scale.tare() }
                     TextButton(onClick = { scale.disconnect(forget = true) }) { Text("Disconnect & forget", color = Color(0xFFFF3B30)) }
                 }
             }
             if (isDemo) {
                 InfoRow("Weight", weight.grams1())
-                OutlinedButton(onClick = { scale.tare() }) { Text("Tare") }
+                TareChip { scale.tare() }
             }
             if (!isDemo && state != ScaleConnectionState.CONNECTED) {
                 HorizontalDivider()
@@ -355,7 +349,7 @@ fun PressureMonitorSheet(onDismiss: () -> Unit) {
                 battery?.let { InfoRow("Battery", "$it%") }
                 InfoRow("Pressure", String.format(java.util.Locale.US, "%.2f bar", bar))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { pressure.tare() }) { Text("Tare") }
+                    TareChip { pressure.tare() }
                     if (isDemo) {
                         OutlinedButton(onClick = { pressure.startMonitoring() }) { Text("Simulate") }
                     }

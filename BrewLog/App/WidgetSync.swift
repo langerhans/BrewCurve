@@ -35,7 +35,7 @@ enum WidgetSync {
         let history = (try? context.fetch(FetchDescriptor<Brew>(predicate: #Predicate { $0.date >= since }))) ?? []
         let snapshot = WidgetSnapshot(
             lastBrew: brew.map {
-                WidgetSnapshot.LastBrew(recipeName: $0.recipeName, date: $0.date, rating: $0.rating,
+                WidgetSnapshot.LastBrew(recipeName: $0.recipeName, date: $0.date, rating: $0.score,
                                         grind: $0.grindDisplay, ratio: $0.ratio)
             },
             bean: bean.map {
@@ -45,7 +45,7 @@ enum WidgetSync {
             },
             next: bean.flatMap(nextBrew),
             brewsThisWeek: (try? context.fetchCount(recent)) ?? 0,
-            activity: history.sorted { $0.date > $1.date }.prefix(400).map { WidgetSnapshot.Activity(date: $0.date, rating: $0.rating) },
+            activity: history.sorted { $0.date > $1.date }.prefix(400).map { WidgetSnapshot.Activity(date: $0.date, rating: $0.score) },
             setup: WidgetSnapshot.Setup(recipeName: setup.recipe.name, dose: setup.dose))
 
         // Widget reloads are budgeted by iOS: only when something changed.

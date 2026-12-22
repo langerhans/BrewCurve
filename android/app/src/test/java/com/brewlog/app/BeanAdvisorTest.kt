@@ -13,7 +13,7 @@ class BeanAdvisorTest {
         name = "Gesha Village", roaster = "Fritz", origin = "Ethiopia", process = "Natural", roastLevel = "Light",
         daysOffRoast = 12, gear = listOf("Comandante C40 (grinder, clicks)", "Hario V60 02 (brewer)"),
         brews = listOf(BeanAdvisor.BrewSummary(
-            Instant.ofEpochSecond(1_760_000_000), "Ultimate V60", "V60", 15.0, 250.0, 94.0, 185.0, "24 clicks", 3,
+            Instant.ofEpochSecond(1_760_000_000), "Ultimate V60", "V60", 15.0, 250.0, 94.0, 185.0, "24 clicks", 3.0,
             listOf("Too sour"), "x".repeat(1_000),
         )),
     )

@@ -22,7 +22,7 @@ data class WidgetSnapshot(
     data class LastBrew(
         val recipeName: String,
         val date: Long,
-        val rating: Int,
+        val rating: Double,
         /** e.g. "24 clicks", empty without a grind. */
         val grind: String,
         val ratio: Double,
@@ -84,7 +84,7 @@ data class WidgetSnapshot(
     @Serializable
     data class Activity(
         val date: Long,
-        val rating: Int,
+        val rating: Double,
     )
 
     /** What a tap on "Brew" starts: the recipe and dose set up on the Brew tab. */
@@ -102,7 +102,7 @@ data class WidgetSnapshot(
         val perDay: List<Int>,
         /** Average rating of the rated brews of the last 7 days. */
         val averageRating: Double?,
-        val lastRating: Int,
+        val lastRating: Double,
         /** Days in a row with at least one brew, up to today (or up to yesterday while today has none yet). */
         val streak: Int,
     ) {
@@ -129,7 +129,7 @@ data class WidgetSnapshot(
                 val rated = brews.filter {
                     val brewDay = Instant.ofEpochMilli(it.date).atZone(zone).toLocalDate()
                     !brewDay.isBefore(weekStart) && it.rating > 0
-                }.map { it.rating.toDouble() }
+                }.map { it.rating }
 
                 val brewsToday = counts[today] ?: 0
                 var streak = 0
@@ -139,7 +139,7 @@ data class WidgetSnapshot(
                     offset++
                 }
 
-                val lastRating = brews.maxByOrNull { it.date }?.rating ?: 0
+                val lastRating = brews.maxByOrNull { it.date }?.rating ?: 0.0
                 val avg = if (rated.isEmpty()) null else rated.sum() / rated.size
 
                 return Stats(
@@ -187,11 +187,11 @@ data class WidgetSnapshot(
                 .filter { it.date >= since }
                 .sortedByDescending { it.date }
                 .take(400)
-                .map { Activity(it.date, it.rating) }
+                .map { Activity(it.date, it.score) }
 
             return WidgetSnapshot(
                 lastBrew = last?.let {
-                    LastBrew(it.recipeName, it.date, it.rating, it.grindDisplay, it.ratio)
+                    LastBrew(it.recipeName, it.date, it.score, it.grindDisplay, it.ratio)
                 },
                 bean = bean?.let {
                     BeanInfo(

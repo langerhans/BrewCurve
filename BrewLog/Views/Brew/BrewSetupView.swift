@@ -4,6 +4,8 @@ import SwiftData
 struct BrewConfig: Identifiable {
     let id = UUID()
     let recipe: Recipe
+    /// The dose the recipe was written for; its notes still name those amounts.
+    var recipeDose: Double = 0
     let dose: Double
     let waterTemp: Double
     let bean: Bean?
@@ -546,6 +548,7 @@ private struct SetupScreen: View {
         grindFocused = false
         activeBrew = BrewConfig(
             recipe: setup.scaledRecipe,
+            recipeDose: setup.recipe.dose,
             dose: setup.dose,
             // GaggiMate's target temperature wins: the machine's settings are always right.
             waterTemp: espresso ? (EspressoSetupView.machineTemperature(machine) ?? setup.waterTemp) : setup.waterTemp,

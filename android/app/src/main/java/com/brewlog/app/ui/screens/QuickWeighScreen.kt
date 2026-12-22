@@ -41,8 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -50,10 +48,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brewlog.app.LocalContainer
+import com.brewlog.app.analysis.QuickRatio
 import com.brewlog.app.brewing.BrewSession
 import com.brewlog.app.domain.AppSettings
 import com.brewlog.app.domain.WeightSample
 import com.brewlog.app.domain.fmt1
+import com.brewlog.app.domain.grams
+import com.brewlog.app.domain.grams1
 import com.brewlog.app.domain.mmss
 import com.brewlog.app.domain.scaleReadout
 import com.brewlog.app.scale.ScaleManager
@@ -61,6 +62,7 @@ import com.brewlog.app.scale.monotonicMillis
 import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.BrewChart
 import com.brewlog.app.ui.theme.GoodGreen
+import com.brewlog.app.ui.theme.RoundedFont
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.abs
@@ -75,6 +77,8 @@ private class QuickWeighModel(private val scale: ScaleManager, private val setti
     var isArmed by mutableStateOf(false)
     val samples = mutableStateListOf<WeightSample>()
     var autoStart = true
+    /** The coffee dose, for the live brew ratio. */
+    var coffee by mutableStateOf<Double?>(null)
 
     private var startMs: Long? = null
     private var accumulated = 0.0
@@ -87,6 +91,14 @@ private class QuickWeighModel(private val scale: ScaleManager, private val setti
         reset()
         // Arm only once the scale reports ~0 g, so the pre-tare weight can't trigger a start.
         awaitingZero = true
+    }
+
+    /** Keeps what is on the scale as the coffee dose and zeroes it. The timer isn't armed yet: the brewer comes next. */
+    fun useAsCoffee() {
+        coffee = QuickRatio.dose(weight) ?: return
+        scale.tare()
+        reset()
+        awaitingZero = false
     }
 
     fun toggleTimer() = if (isRunning) pause() else start()
@@ -193,11 +205,11 @@ fun QuickWeighScreen(onClose: () -> Unit) {
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(model.weight.scaleReadout(), fontSize = 88.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(fontFeatureSettings = "tnum"), maxLines = 1)
+            Text(model.weight.scaleReadout(), fontSize = 88.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(fontFamily = RoundedFont, fontFeatureSettings = "tnum"), maxLines = 1)
             Text("grams · ${fmt1(maxOf(model.flow, 0.0))} g/s", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(model.elapsed.mmss(), fontSize = 44.sp, fontWeight = FontWeight.Medium, style = TextStyle(fontFeatureSettings = "tnum"))
+            Text(model.elapsed.mmss(), fontSize = 44.sp, fontWeight = FontWeight.Medium, style = TextStyle(fontFamily = RoundedFont, fontFeatureSettings = "tnum"))
             Text(
                 when {
                     model.isRunning -> "Timer running"
@@ -210,13 +222,7 @@ fun QuickWeighScreen(onClose: () -> Unit) {
                 color = if (model.isArmed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            RoundButton("Tare", Icons.Filled.VerticalAlignBottom) { model.tare(); container.haptics.tap() }
-            RoundButton(if (model.isRunning) "Pause" else "Start", if (model.isRunning) Icons.Filled.Pause else Icons.Filled.PlayArrow, prominent = true) {
-                model.toggleTimer(); container.haptics.tap()
-            }
-            RoundButton("Reset", Icons.Filled.Refresh) { model.reset() }
-        }
+        RatioRow(model, ready) { container.haptics.tap() }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Start the timer when I start pouring", Modifier.weight(1f))
             Switch(checked = settings.quickWeighAutoStart, onCheckedChange = { value -> container.settings.update { it.copy(quickWeighAutoStart = value) } })
@@ -224,25 +230,48 @@ fun QuickWeighScreen(onClose: () -> Unit) {
         if (model.samples.size > 2) {
             BrewChart(model.samples.toList(), recipe = null, currentTime = if (model.isRunning) model.elapsed else null, height = 160.dp)
         }
+        Spacer(Modifier.weight(1f))
+        // At the bottom, in reach of the thumb.
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ActionTile("Reset", Icons.Filled.Refresh, Modifier.weight(1f)) { model.reset() }
+            ActionTile("Tare", Icons.Filled.VerticalAlignBottom, Modifier.weight(1f), tinted = true) { model.tare(); container.haptics.tap() }
+        }
+        PrimaryButton(if (model.isRunning) "Pause timer" else "Start timer", if (model.isRunning) Icons.Filled.Pause else Icons.Filled.PlayArrow) {
+            model.toggleTimer(); container.haptics.tap()
+        }
     }
     if (showScale) ScaleSheet { showScale = false }
 }
 
+/** Brewing without a recipe: weigh the coffee, keep it as the dose, then watch the ratio while pouring. */
 @Composable
-private fun RoundButton(title: String, icon: ImageVector, prominent: Boolean = false, onClick: () -> Unit) {
-    Column(
-        Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier.size(72.dp).clip(CircleShape)
-                .background(if (prominent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
+private fun RatioRow(model: QuickWeighModel, ready: Boolean, onTap: () -> Unit) {
+    val coffee = model.coffee
+    if (coffee != null) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface)
+                .padding(start = 16.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = title, tint = if (prominent) Color.White else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(30.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Coffee ${coffee.grams1()}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("1:${QuickRatio.USUAL} is ${(coffee * QuickRatio.USUAL).grams()}", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(QuickRatio.text(model.weight, coffee) ?: "1:–", fontSize = 30.sp, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary, style = TextStyle(fontFamily = RoundedFont, fontFeatureSettings = "tnum"))
+            IconButton(onClick = { model.coffee = null; onTap() }) {
+                Icon(Icons.Filled.Close, contentDescription = "Remove the coffee dose", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else if (ready) {
+        val dose = QuickRatio.dose(model.weight)
+        androidx.compose.material3.FilledTonalButton(
+            onClick = { model.useAsCoffee(); onTap() },
+            enabled = dose != null && !model.isRunning,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) {
+            Text(if (dose != null) "Use ${dose.grams1()} as coffee dose" else "Weigh coffee to see the ratio", fontWeight = FontWeight.SemiBold)
+        }
     }
 }

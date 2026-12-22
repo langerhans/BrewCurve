@@ -9,7 +9,12 @@ final class DemoBrewFlowUITests: XCTestCase {
         app = XCUIApplication()
         // Launch arguments land in the UserDefaults argument domain:
         // demo scale, a short recipe, and always show the setup assistant.
-        app.launchArguments += ["-demoScale", "YES", "-setup.recipeID", "everyday-3-pour", "-onboardingDone", "NO"]
+        app.launchArguments += ["-demoScale", "YES", "-setup.recipeID", "everyday-3-pour", "-reviewReminder", "0"]
+    }
+
+    private func launch(onboardingDone: Bool, prepare: Bool) {
+        app.launchArguments += ["-onboardingDone", onboardingDone ? "YES" : "NO",
+                                "-rinsePaper", prepare ? "YES" : "NO", "-weighBeansFirst", prepare ? "YES" : "NO"]
         app.launch()
     }
 
@@ -35,7 +40,97 @@ final class DemoBrewFlowUITests: XCTestCase {
         if done.waitForExistence(timeout: 2) { done.tap() }
     }
 
+    /// Every screen on the way to a brew, with its big buttons, and the brew itself.
+    func testEveryBrewStep() throws {
+        launch(onboardingDone: true, prepare: true)
+        let start = button(containing: "Start brew")
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
+        snapshot("s01-brew-tab")
+        start.tap()
+
+        let tare = app.buttons["brew.tare"]
+        let rinsed = app.buttons["Rinsed"]
+        XCTAssertTrue(rinsed.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(tare.frame.height, 60, "Tare must be easy to hit")
+        snapshot("s02-rinse")
+        rinsed.tap()
+
+        let skipWeighing = app.buttons["Skip weighing"]
+        XCTAssertTrue(skipWeighing.waitForExistence(timeout: 5))
+        tare.tap()
+        sleep(1)
+        snapshot("s03-weigh")
+        skipWeighing.tap()
+
+        XCTAssertTrue(app.buttons["Weigh the beans"].waitForExistence(timeout: 5))
+        sleep(1)
+        snapshot("s04-prepare")
+        app.buttons["Ready"].tap()
+
+        XCTAssertTrue(app.buttons["brew.back"].waitForExistence(timeout: 5))
+        snapshot("s05-armed")
+        XCTAssertTrue(button(containing: "Hold to finish").waitForExistence(timeout: 15))
+        sleep(20)
+        snapshot("s06-brewing")
+    }
+
+    func testEspressoScreens() throws {
+        app.launchArguments += ["-brewMode", "espresso"]
+        launch(onboardingDone: true, prepare: true)
+        let start = button(containing: "Pull shot")
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
+        snapshot("e01-brew-tab")
+        start.tap()
+        sleep(2)
+        snapshot("e02-first-step")
+        let ready = app.buttons["Ready"]
+        XCTAssertTrue(ready.waitForExistence(timeout: 5))
+        ready.tap()
+        sleep(1)
+        if ready.exists { snapshot("e03-prepare"); ready.tap(); sleep(1) }
+        snapshot("e04-armed")
+    }
+
+    /// The guided tour from the Gear tab: every step, with the recipe list opened from the highlighted card.
+    func testGuidedTour() throws {
+        launch(onboardingDone: true, prepare: true)
+        XCTAssertTrue(app.tabBars.buttons["Gear"].waitForExistence(timeout: 15))
+        app.tabBars.buttons["Gear"].tap()
+        let tour = app.buttons["gear.tour"]
+        for _ in 0..<4 where !tour.isHittable { app.swipeUp() }
+        tour.tap()
+
+        let next = app.buttons["tour.next"]
+        for step in 1...3 {
+            XCTAssertTrue(next.waitForExistence(timeout: 5), "step \(step)")
+            sleep(1)
+            snapshot("t0\(step)")
+            next.tap()
+        }
+        XCTAssertTrue(app.staticTexts["Pick a recipe"].waitForExistence(timeout: 5))
+        sleep(1)
+        snapshot("t04-recipe")
+        app.buttons["brew.recipeHeader"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Choose recipe"].waitForExistence(timeout: 5))
+        sleep(1)
+        snapshot("t05-recipe-list")
+        XCTAssertFalse(app.buttons["tour.skip"].exists, "the tour waits while the recipe list is open")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        sleep(1)
+        snapshot("t06-dose")
+        next.tap()
+        sleep(1)
+        snapshot("t07-start")
+        next.tap()
+        sleep(1)
+        snapshot("t08-end")
+        next.tap()
+        XCTAssertFalse(app.buttons["tour.skip"].waitForExistence(timeout: 2))
+    }
+
     func testSetupAssistantThenDemoBrewAndReview() throws {
+        launch(onboardingDone: false, prepare: false)
         // 1. Setup assistant
         let start = app.buttons["onboarding.start"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
@@ -107,13 +202,17 @@ final class DemoBrewFlowUITests: XCTestCase {
         sleep(32)
         snapshot("9-final-pour")
         sleep(45) // simulated drawdown
-        finish.tap()
+        finish.press(forDuration: 2)
 
         // 4. Review
         let sour = button(containing: "Too sour")
         XCTAssertTrue(sour.waitForExistence(timeout: 10))
         snapshot("10a-review-chart")
         sour.tap()
+        app.buttons["rating.details"].tap()
+        sleep(1)
+        snapshot("10b-rating-details")
+        app.swipeUp()
         app.swipeUp()
         snapshot("10-suggestions")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'clicks'")).firstMatch.exists,
@@ -127,6 +226,7 @@ final class DemoBrewFlowUITests: XCTestCase {
     }
 
     func testSkipSetupToQuickWeigh() throws {
+        launch(onboardingDone: false, prepare: false)
         let justWeigh = app.buttons["onboarding.justWeigh"]
         XCTAssertTrue(justWeigh.waitForExistence(timeout: 10))
         justWeigh.tap()

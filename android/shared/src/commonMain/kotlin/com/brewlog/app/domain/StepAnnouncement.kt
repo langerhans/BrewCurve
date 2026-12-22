@@ -43,10 +43,16 @@ object StepAnnouncement {
         return if (rounded == 1L) "1 gram" else "$rounded grams"
     }
 
+    fun mentionsGrams(note: String): Boolean = AMOUNT.containsMatchIn(note)
+
+    private val AMOUNT = Regex("\\d\\s?(g|grams?|ml)\\b", RegexOption.IGNORE_CASE)
+
     /** Short notes are read out, long ones would run into the next step. */
     private fun spokenNote(note: String?): String? {
         val trimmed = note?.trim()
         if (trimmed.isNullOrEmpty() || trimmed.length > 80) return null
+        // "Pour to 190 g" in a note is for the recipe's own dose: the sentence above already says today's amount.
+        if (mentionsGrams(trimmed)) return null
         return if (trimmed.endsWith(".") || trimmed.endsWith("!")) trimmed else "$trimmed."
     }
 }

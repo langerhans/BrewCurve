@@ -515,6 +515,7 @@ struct SettingsSoundView: View {
     @AppStorage(SettingsKey.soundEnabled) private var soundEnabled = true
     @AppStorage(SettingsKey.hapticsEnabled) private var hapticsEnabled = true
     @AppStorage(SettingsKey.soundVolume) private var soundVolume = 0.8
+    @AppStorage(SettingsKey.soundTheme) private var soundTheme = SoundTheme.chime
     @AppStorage(SettingsKey.silentModeSound) private var silentModeSound = true
     @AppStorage(SettingsKey.voicePrompts) private var voicePrompts = false
     @AppStorage(SettingsKey.voicePreview) private var voicePreview = true
@@ -524,6 +525,14 @@ struct SettingsSoundView: View {
             Section("Sound & haptics") {
                 Toggle("Sounds", isOn: $soundEnabled)
                 if soundEnabled {
+                    Picker("Sound", selection: $soundTheme) {
+                        ForEach(SoundTheme.allCases) { Text($0.title).tag($0) }
+                    }
+                    // Plays the new sound right away.
+                    .onChange(of: soundTheme) {
+                        SoundPlayer.shared.prepare()
+                        SoundPlayer.shared.play(.nextStep)
+                    }
                     VStack(alignment: .leading) {
                         Text("Volume")
                         Slider(value: $soundVolume, in: 0.1...1)

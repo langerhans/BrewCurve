@@ -112,6 +112,8 @@ enum DataImporter {
             bean.isArchived = record.isArchived
             bean.createdAt = record.createdAt
             bean.externalID = record.externalId
+            bean.verdict = record.verdict
+            bean.buyAgain = record.buyAgain
             if let photo = backup.photos[record.id] { bean.photo = photo }
             context.insert(bean)
             beans[id] = bean
@@ -173,7 +175,10 @@ enum DataImporter {
             brew.recirculated = record.recirculated ?? false
             brew.waterID = record.waterId.map(uuid)
             brew.waterName = record.waterName
-            brew.rating = record.rating
+            brew.score = record.stars ?? Double(record.rating)
+            for (key, value) in record.tasteScores ?? [:] {
+                if let aspect = TasteAspect(rawValue: key) { brew.tasteScores[aspect] = value }
+            }
             brew.feedback = Set(record.feedback)
             brew.notes = record.notes
             brew.externalID = record.externalId
@@ -203,7 +208,7 @@ enum DataImporter {
                 id: id($0.id), name: $0.name, roaster: $0.roaster, origin: $0.origin, varietal: $0.varietal,
                 process: $0.process, roastLevel: $0.roastLevel, roastDate: $0.roastDate, tastingNotes: $0.tastingNotes,
                 notes: $0.notes, bagWeight: $0.bagWeight, remaining: $0.remaining, isArchived: $0.isArchived,
-                createdAt: $0.createdAt, externalId: $0.externalID)
+                createdAt: $0.createdAt, externalId: $0.externalID, verdict: $0.verdict, buyAgain: $0.buyAgain)
         }
         for bean in beans where includePhotos {
             if let photo = bean.photo, BrewLogBackup.isPhoto(photo) { backup.photos[id(bean.id)] = photo }
@@ -216,6 +221,8 @@ enum DataImporter {
         }
         for brew in try context.fetch(FetchDescriptor<Brew>(sortBy: [SortDescriptor(\.date)])) {
             let key = id(brew.id)
+            let half = brew.score != Double(brew.rating)
+            let scores = Dictionary(uniqueKeysWithValues: brew.tasteScores.map { ($0.key.rawValue, $0.value) })
             backup.brews.append(BrewLogBackup.BrewRecord(
                 id: key, date: brew.date, recipeId: brew.recipeID, recipeName: brew.recipeName, recipe: brew.recipe,
                 dose: brew.dose, targetWater: brew.targetWater, finalWeight: brew.finalWeight, totalTime: brew.totalTime,
@@ -226,7 +233,8 @@ enum DataImporter {
                 filterIdealRoast: brew.filterIdealRoast, beanId: brew.bean.map { id($0.id) }, usedScale: brew.usedScale,
                 tds: brew.tds, beverageWeight: brew.beverageWeight,
                 recirculated: brew.recirculated ? true : nil, waterId: brew.waterID.map(id), waterName: brew.waterName,
-                rating: brew.rating, feedback: brew.feedback.sorted { $0.rawValue < $1.rawValue }, notes: brew.notes,
+                rating: brew.rating, stars: half ? brew.score : nil,
+                tasteScores: scores.isEmpty ? nil : scores, feedback: brew.feedback.sorted { $0.rawValue < $1.rawValue }, notes: brew.notes,
                 externalId: brew.externalID))
             let samples = brew.samples
             if !samples.isEmpty { backup.samples[key] = samples }

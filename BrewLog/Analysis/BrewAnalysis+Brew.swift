@@ -14,7 +14,7 @@ extension Brew {
         let grinder = grinderSpec.map { GrinderContext(name: grinderName.isEmpty ? "grinder" : grinderName, spec: $0, currentValue: grindValue) }
         let history = relatedHistory(in: allBrews).map {
             PastBrew(date: $0.date, recipeID: $0.recipeID, grindValue: $0.grindValue,
-                     rating: $0.rating, feedback: $0.feedback, totalTime: $0.totalTime)
+                     rating: $0.score, feedback: $0.feedback, totalTime: $0.totalTime)
         }
         // Without the scale's spikes, so a knock doesn't count as an overpour or a fast pour.
         return AnalysisInput(recipe: recipe, samples: WeightCleanup.despiked(samples), usedScale: usedScale, totalTime: totalTime,
@@ -60,8 +60,8 @@ enum GrindRecommender {
                 return GrindRecommendation(value: suggested,
                                            reason: "Suggested after your last review \(scope) (\(spec.format(lastValue)) → \(spec.format(suggested)))")
             }
-            if let best = pool.filter({ $0.rating >= 4 }).max(by: { $0.rating < $1.rating }), let bestValue = best.grindValue {
-                return GrindRecommendation(value: bestValue, reason: "Your best-rated brew \(scope) (\(best.rating)★)")
+            if let best = pool.filter({ $0.score >= 4 }).max(by: { $0.score < $1.score }), let bestValue = best.grindValue {
+                return GrindRecommendation(value: bestValue, reason: "Your best-rated brew \(scope) (\(StarScore.text(best.score))★)")
             }
             return GrindRecommendation(value: lastValue, reason: "Your last brew \(scope)")
         }

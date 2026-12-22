@@ -18,7 +18,7 @@ object BrewStats {
         val date: Long,
         val espresso: Boolean,
         /** 0 = not rated; never counts toward averages. */
-        val rating: Int,
+        val rating: Double,
         val beanId: String?,
         val beanName: String,
         val recipeName: String,
@@ -65,7 +65,7 @@ object BrewStats {
     data class Point(
         val time: Double,
         val ratio: Double,
-        val rating: Int,
+        val rating: Double,
     )
 
     data class Summary(
@@ -138,7 +138,7 @@ object BrewStats {
             brews = selected.size,
             weeks = weeks,
             trend = trend(weeks),
-            averageRating = average(selected.filter { it.rating > 0 }.map { it.rating.toDouble() }),
+            averageRating = average(selected.filter { it.rating > 0 }.map { it.rating }),
             averageRatio = average(ratios),
             averageTime = average(times),
             averageTimeDelta = if (espresso) null else average(deltas),
@@ -210,7 +210,7 @@ object BrewStats {
             buckets[index].add(entry)
         }
         return starts.zip(buckets).map { (start, brews) ->
-            val ratings = brews.filter { it.rating > 0 }.map { it.rating.toDouble() }
+            val ratings = brews.filter { it.rating > 0 }.map { it.rating }
             Week(start = start, brews = brews.size, averageRating = average(ratings))
         }
     }
@@ -239,7 +239,7 @@ object BrewStats {
                 id = id,
                 name = name,
                 brews = groupEntries.size,
-                averageRating = average(rated.map { it.rating.toDouble() }),
+                averageRating = average(rated.map { it.rating }),
                 bestRecipe = best?.recipeName,
                 bestGrind = grind,
                 lastBrewed = last,
@@ -285,7 +285,7 @@ fun Brew.statsEntry(
     return BrewStats.Entry(
         date = date,
         espresso = isEsp,
-        rating = rating,
+        rating = score,
         beanId = beanId,
         beanName = beanName.ifEmpty { BrewStats.NO_BEAN_NAME },
         recipeName = recipeName.ifEmpty { recipe?.name ?: "" },

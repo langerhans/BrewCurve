@@ -53,6 +53,7 @@ import kotlin.math.min
 import kotlin.math.pow
 
 val PressureAmber = Color(0xFFFF9800)
+private val BestCupGreen = Color(0xFF34C759).copy(alpha = 0.85f)
 
 /** Precomputed series and axis scaling. Port of BrewChartModel (BrewChart.swift). */
 class ChartModel(
@@ -60,6 +61,7 @@ class ChartModel(
     recipe: Recipe?,
     currentTime: Double?,
     pressureSamples: List<PressureSample> = emptyList(),
+    reference: List<WeightSample> = emptyList(),
 ) {
     val weight: List<Pair<Double, Double>>
     val flow: List<Pair<Double, Double>>
@@ -78,8 +80,9 @@ class ChartModel(
         val flows = WeightCleanup.smoothedFlows(samples)
         val cleaned = WeightCleanup.despiked(samples)
         val lastT = maxOf(cleaned.lastOrNull()?.t ?: 0.0, pressureSamples.lastOrNull()?.t ?: 0.0)
-        maxT = maxOf((recipe?.targetTime ?: 0.0) + 15, lastT + 5, currentTime ?: 0.0, 30.0)
-        maxW = maxOf((recipe?.water ?: 0.0) * 1.08, (cleaned.maxOfOrNull { it.w } ?: 0.0) * 1.05, 10.0)
+        maxT = maxOf((recipe?.targetTime ?: 0.0) + 15, lastT + 5, (reference.lastOrNull()?.t ?: 0.0) + 5, currentTime ?: 0.0, 30.0)
+        maxW = maxOf((recipe?.water ?: 0.0) * 1.08, (cleaned.maxOfOrNull { it.w } ?: 0.0) * 1.05,
+            (reference.maxOfOrNull { it.w } ?: 0.0) * 1.05, 10.0)
 
         val sorted = flows.sorted()
         val typicalPeak = if (sorted.isEmpty()) 0.0 else sorted[min(sorted.size - 1, (sorted.size * 0.98).toInt())]
@@ -136,9 +139,11 @@ fun PureBrewChart(
     hasPressure: Boolean = false,
     pressureSamples: List<PressureSample> = emptyList(),
     onToggleFlow: (() -> Unit)? = null,
+    /** An earlier brew to compare with (`BestCup`), as a green line. */
+    reference: List<WeightSample> = emptyList(),
 ) {
-    val model = remember(samples, recipe, currentTime, pressureSamples) {
-        ChartModel(samples, recipe, currentTime, pressureSamples)
+    val model = remember(samples, recipe, currentTime, pressureSamples, reference) {
+        ChartModel(samples, recipe, currentTime, pressureSamples, reference)
     }
     val measurer = rememberTextMeasurer()
     val accent = MaterialTheme.colorScheme.primary
@@ -218,6 +223,13 @@ fun PureBrewChart(
                 drawPath(path, recipeColor, style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))))
             }
 
+            // Best cup
+            if (reference.size > 1) {
+                val path = Path()
+                reference.forEachIndexed { i, s -> if (i == 0) path.moveTo(x(s.t), yW(s.w)) else path.lineTo(x(s.t), yW(s.w)) }
+                drawPath(path, BestCupGreen, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+
             // Weight
             drawSeries(model.weight, ::x, ::yW, y1, accent, 3.dp.toPx(),
                 Brush.verticalGradient(listOf(accent.copy(alpha = if (flowVisible) 0.16f else 0.26f), accent.copy(alpha = 0.02f)), startY = y0, endY = y1))
@@ -228,7 +240,7 @@ fun PureBrewChart(
             }
         }
         Spacer(Modifier.height(6.dp))
-        Legend(hasRecipe = recipe != null, flowVisible = flowVisible, hasPressure = hasPressure, accent = accent, recipeColor = recipeColor) {
+        Legend(hasRecipe = recipe != null, flowVisible = flowVisible, hasPressure = hasPressure, hasBestCup = reference.size > 1, accent = accent, recipeColor = recipeColor) {
             onToggleFlow?.invoke()
         }
         if (flowVisible && showFlowRange && recipe != null) {
@@ -275,6 +287,7 @@ private fun Legend(
     hasRecipe: Boolean,
     flowVisible: Boolean,
     hasPressure: Boolean,
+    hasBestCup: Boolean,
     accent: Color,
     recipeColor: Color,
     onToggleFlow: () -> Unit,
@@ -290,6 +303,10 @@ private fun Legend(
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)))
                 }
             }
+        }
+        if (hasBestCup) {
+            Spacer(Modifier.width(14.dp))
+            LegendItem("Best cup") { Box(Modifier.width(14.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(BestCupGreen)) }
         }
         if (hasPressure) {
             Spacer(Modifier.width(14.dp))

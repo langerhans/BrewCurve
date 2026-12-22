@@ -15,7 +15,7 @@ final class WidgetStatsTests: XCTestCase {
 
     func testStatsCountDaysStreakAndRatings() {
         let now = date(10, 18)
-        let brews: [(date: Date, rating: Int)] = [
+        let brews: [(date: Date, rating: Double)] = [
             (date(10, 8), 4), (date(10, 15), 0),   // today: 2, one unrated
             (date(9), 5), (date(8), 3),             // streak continues
             (date(6), 2),                           // gap on the 7th ends the streak
@@ -31,7 +31,7 @@ final class WidgetStatsTests: XCTestCase {
     }
 
     func testStreakSurvivesUntilTheEndOfToday() {
-        let brews: [(date: Date, rating: Int)] = [(date(9), 4), (date(8), 4)]
+        let brews: [(date: Date, rating: Double)] = [(date(9), 4), (date(8), 4)]
         XCTAssertEqual(WidgetSnapshot.Stats.compute(brews, now: date(10, 7), calendar: calendar).streak, 2,
                        "no coffee yet today doesn't break the streak")
         XCTAssertEqual(WidgetSnapshot.Stats.compute(brews, now: date(11, 7), calendar: calendar).streak, 0)

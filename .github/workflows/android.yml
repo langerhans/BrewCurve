@@ -28,7 +28,8 @@ on:
 
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  # A new push to a pull request replaces its running check. Release runs on main always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: write
@@ -84,7 +85,14 @@ jobs:
           VERSION_CODE: ${{ steps.version.outputs.build }}
           VERSION_NAME: ${{ steps.version.outputs.version }}
         run: |
-          ./android/gradlew -p android testDebugUnitTest
+          status=0
+          ./android/gradlew -p android testDebugUnitTest > test.log 2>&1 || status=$?
+          tail -n 60 test.log
+          # Compile errors and failed tests as annotations, readable on the run's summary page.
+          if [ "$status" -ne 0 ]; then
+            grep -E '^e: |FAILED$|AssertionError|ComparisonFailure' test.log | sort -u | head -9 | sed 's/^/::error::/' || true
+          fi
+          exit $status
 
       - name: Decode Keystore (optional)
         if: env.KEYSTORE_BASE64 != ''
@@ -139,7 +147,12 @@ jobs:
             echo "No change in BrewLog.apk"
           else
             git commit -m "build(android): update BrewLog.apk to v${{ steps.version.outputs.version }} [skip ci]"
-            git push origin main
+            # main may have moved on while the APK was built.
+            for i in 1 2 3; do
+              git push origin HEAD:main && exit 0
+              git pull --rebase origin main
+            done
+            exit 1
           fi
 
       - name: Publish Release APK

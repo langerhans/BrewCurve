@@ -4,10 +4,10 @@ import { goBack, navigate, repository, setup } from '../app'
 import { useStore } from '../data/store'
 import { formatDate, grams, mmss } from '../domain/format'
 import {
-  PROCESS_METHODS, PROCESS_NAMES, ROAST_LEVELS, ROAST_NAMES, type Bean, daysOffRoast, grindDisplay, newBean,
+  PROCESS_METHODS, PROCESS_NAMES, ROAST_LEVELS, ROAST_NAMES, type Bean, brewScore, daysOffRoast, grindDisplay, newBean,
 } from '../domain/models'
 import { LIMITS, clamped, sanitized } from '../domain/validation'
-import { Card, Chip, EmptyState, Field, NumberInput, SectionHeader, Stars, TextInput, Toggle, TopBar } from '../ui/components'
+import { BeanVerdictChips, BeanVerdictIcons, Card, Chip, EmptyState, Field, NumberInput, SectionHeader, Stars, TextInput, Toggle, TopBar } from '../ui/components'
 
 export function BeanList() {
   const data = useStore(repository.data)
@@ -18,7 +18,7 @@ export function BeanList() {
     const days = daysOffRoast(bean)
     return (
       <Card key={bean.id} onClick={() => navigate(`/bean/${bean.id}`)}>
-        <div className="row"><span className="title grow">{bean.name}</span><span className="small muted">{ROAST_NAMES[bean.roastLevel]}</span></div>
+        <div className="row"><span className="title">{bean.name}</span><BeanVerdictIcons bean={bean} /><span className="grow" /><span className="small muted">{ROAST_NAMES[bean.roastLevel]}</span></div>
         {(bean.roaster || bean.origin) && <div className="muted small" style={{ marginTop: -6 }}>{[bean.roaster, bean.origin].filter(Boolean).join(' · ')}</div>}
         <div className="small" style={{ color: days != null && (days < 4 || days > 45) ? 'var(--warn)' : 'var(--muted)' }}>
           {[days != null ? `${days} days` : null, `${grams(bean.remaining)} left`, `${data.brews.filter((b) => b.beanId === bean.id).length} brews`].filter(Boolean).join(' · ')}
@@ -35,7 +35,7 @@ export function BeanList() {
     <div className="screen with-tabs">
       <TopBar title="Beans" actions={<button className="icon-btn" aria-label="Add beans" onClick={() => navigate('/bean/new')}><Plus size={24} /></button>} />
       {beans.length === 0 ? (
-        <EmptyState icon={Leaf} title="No beans yet" message="Add the coffees you're brewing to track freshness, remaining weight and the best grind for each."
+        <EmptyState icon={Leaf} title="The shelf is empty" message="Add the coffees you're brewing to track freshness, remaining weight and the best grind for each."
           action={<button className="btn tinted" onClick={() => navigate('/bean/new')}>Add beans</button>} />
       ) : (
         <div className="content">
@@ -113,6 +113,12 @@ export function BeanEditor({ beanId }: { beanId: string }) {
           </div>
           <Toggle label="Finished / archived" checked={draft.isArchived} onChange={(v) => set({ isArchived: v })} />
         </Card>
+        {existing && (
+          <>
+            <SectionHeader title="Your verdict" />
+            <Card><BeanVerdictChips bean={draft} onChange={set} /></Card>
+          </>
+        )}
         <SectionHeader title="Notes" />
         <Card>
           <TextInput label="Tasting notes from the roaster" value={draft.tastingNotes} onChange={(v) => set({ tastingNotes: v })} max={2000} multiline />
@@ -125,7 +131,7 @@ export function BeanEditor({ beanId }: { beanId: string }) {
               {brews.map((brew) => (
                 <div key={brew.id} className="row">
                   <div className="grow"><div style={{ fontWeight: 600 }}>{brew.recipeName}</div><div className="small muted">{formatDate(brew.date)} · {mmss(brew.totalTime)}</div></div>
-                  <div style={{ textAlign: 'right' }}><div className="tnum">{grindDisplay(brew) || '–'}</div>{brew.rating > 0 && <Stars rating={brew.rating} />}</div>
+                  <div style={{ textAlign: 'right' }}><div className="tnum">{grindDisplay(brew) || '–'}</div>{brew.rating > 0 && <Stars rating={brewScore(brew)} />}</div>
                 </div>
               ))}
               <div className="small muted">Your brews of this bean, so you can see which grind worked best.</div>

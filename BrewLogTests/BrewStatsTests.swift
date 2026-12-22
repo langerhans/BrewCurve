@@ -11,7 +11,7 @@ final class BrewStatsTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_793_793_600)
     private let day: TimeInterval = 86_400
 
-    private func entry(daysAgo: Double, espresso: Bool = false, rating: Int = 0, bean: UUID? = nil,
+    private func entry(daysAgo: Double, espresso: Bool = false, rating: Double = 0, bean: UUID? = nil,
                        beanName: String = "Bean", recipe: String = "Recipe", dose: Double = 15, yield: Double = 250,
                        time: Double = 180, target: Double = 180, grind: String = "", extraction: Double? = nil,
                        firstDrops: Double? = nil, peak: Double? = nil, drop: Double? = nil) -> BrewStats.Entry {

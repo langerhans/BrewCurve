@@ -53,7 +53,8 @@ on:
 
 concurrency:
   group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  # A new push to a pull request replaces its running check. Release runs on main always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: write
@@ -87,13 +88,13 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Kotlin Native cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml') }}
 
       - name: Install XcodeGen
-        run: brew install xcodegen ldid
+        run: for i in 1 2 3; do brew install xcodegen ldid && exit 0; sleep $((i * 15)); done; exit 1
 
       - name: Version
         id: version
@@ -121,6 +122,7 @@ jobs:
       # Tests run on the pull request; the release build after the merge skips them.
       - name: Unit tests
         if: vars.SKIP_TESTS != 'true' && github.event_name == 'pull_request'
+        timeout-minutes: 25
         run: |
           set -o pipefail
           device=$(xcrun simctl list devices available -j | python3 -c '
@@ -128,6 +130,8 @@ jobs:
           devices = json.load(sys.stdin)["devices"]
           runtimes = sorted((k for k in devices if ".iOS-" in k), key=lambda k: [int(x) for x in k.split(".iOS-")[1].split("-")], reverse=True)
           print(next(d["udid"] for k in runtimes for d in devices[k] if d["name"].startswith("iPhone")))')
+          # Booted up front: a simulator that is still starting is the usual reason for a test run that never begins.
+          xcrun simctl bootstatus "$device" -b
           status=0
           xcodebuild test -project BrewLog.xcodeproj -scheme BrewLog -destination "id=$device" > test.log 2>&1 || status=$?
           tail -n 50 test.log

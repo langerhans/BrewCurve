@@ -7,7 +7,7 @@ enum BrewStats {
         var date: Date
         var espresso: Bool
         /// 0 = not rated; never counts toward averages.
-        var rating: Int
+        var rating: Double
         var beanID: UUID?
         var beanName: String
         var recipeName: String
@@ -54,7 +54,7 @@ enum BrewStats {
     struct Point: Equatable {
         var time: Double
         var ratio: Double
-        var rating: Int
+        var rating: Double
     }
 
     struct Summary: Equatable {
@@ -117,7 +117,7 @@ enum BrewStats {
             brews: selected.count,
             weeks: weeks,
             trend: trend(weeks),
-            averageRating: average(selected.filter { $0.rating > 0 }.map { Double($0.rating) }),
+            averageRating: average(selected.filter { $0.rating > 0 }.map { $0.rating }),
             averageRatio: average(ratios),
             averageTime: average(times),
             averageTimeDelta: espresso ? nil : average(deltas),
@@ -182,7 +182,7 @@ enum BrewStats {
             buckets[index].append(entry)
         }
         return zip(starts, buckets).map { start, brews -> Week in
-            let ratings: [Double] = brews.filter { $0.rating > 0 }.map { Double($0.rating) }
+            let ratings: [Double] = brews.filter { $0.rating > 0 }.map { $0.rating }
             return Week(start: start, brews: brews.count, averageRating: average(ratings))
         }
     }
@@ -202,7 +202,7 @@ enum BrewStats {
             let grind: String? = best.flatMap { $0.grind.isEmpty ? nil : $0.grind }
             let last: Date = value.entries.map { $0.date }.max() ?? .distantPast
             let group = Group(id: id, name: value.name, brews: value.entries.count,
-                              averageRating: average(rated.map { Double($0.rating) }),
+                              averageRating: average(rated.map { $0.rating }),
                               bestRecipe: best?.recipeName, bestGrind: grind, lastBrewed: last)
             ranked.append((group, rated.count))
         }

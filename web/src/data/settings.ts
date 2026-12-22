@@ -1,4 +1,4 @@
-import { type AppSettings, DEFAULT_SETTINGS } from '../domain/models'
+import { SOUND_THEMES, type AppSettings, DEFAULT_SETTINGS } from '../domain/models'
 import { clamped } from '../domain/validation'
 import { Store } from './store'
 
@@ -29,6 +29,7 @@ export function loadSettings(): AppSettings {
     soundEnabled: bool('soundEnabled'),
     hapticsEnabled: bool('hapticsEnabled'),
     soundVolume: num('soundVolume', 0.1, 1),
+    soundTheme: SOUND_THEMES.find((t) => t === raw.soundTheme) ?? d.soundTheme,
     silentModeSound: bool('silentModeSound'),
     countdownTicks: bool('countdownTicks'),
     weighBeansFirst: bool('weighBeansFirst'),

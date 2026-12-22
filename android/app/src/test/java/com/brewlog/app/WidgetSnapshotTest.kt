@@ -55,12 +55,12 @@ class WidgetSnapshotTest {
     @Test fun statsCountDaysStreakAndRatings() {
         val nowInstant = date(10, 18)
         val brews = listOf(
-            WidgetSnapshot.Activity(date(10, 8).toEpochMilli(), 4),
-            WidgetSnapshot.Activity(date(10, 15).toEpochMilli(), 0), // today: 2, one unrated
-            WidgetSnapshot.Activity(date(9).toEpochMilli(), 5),
-            WidgetSnapshot.Activity(date(8).toEpochMilli(), 3),      // streak continues
-            WidgetSnapshot.Activity(date(6).toEpochMilli(), 2),      // gap on the 7th ends the streak
-            WidgetSnapshot.Activity(date(1).toEpochMilli(), 5),      // older than 7 days
+            WidgetSnapshot.Activity(date(10, 8).toEpochMilli(), 4.0),
+            WidgetSnapshot.Activity(date(10, 15).toEpochMilli(), 0.0), // today: 2, one unrated
+            WidgetSnapshot.Activity(date(9).toEpochMilli(), 5.0),
+            WidgetSnapshot.Activity(date(8).toEpochMilli(), 3.0),      // streak continues
+            WidgetSnapshot.Activity(date(6).toEpochMilli(), 2.0),      // gap on the 7th ends the streak
+            WidgetSnapshot.Activity(date(1).toEpochMilli(), 5.0),      // older than 7 days
         )
         val stats = WidgetSnapshot.Stats.compute(brews, now = nowInstant, zone = zone)
         assertEquals(2, stats.brewsToday)
@@ -68,13 +68,13 @@ class WidgetSnapshotTest {
         assertEquals(5, stats.weekTotal)
         assertEquals(3, stats.streak)
         assertEquals((4 + 5 + 3 + 2) / 4.0, stats.averageRating ?: 0.0, 0.001)
-        assertEquals(0, stats.lastRating)
+        assertEquals(0.0, stats.lastRating, 0.0)
     }
 
     @Test fun streakSurvivesUntilTheEndOfToday() {
         val brews = listOf(
-            WidgetSnapshot.Activity(date(9).toEpochMilli(), 4),
-            WidgetSnapshot.Activity(date(8).toEpochMilli(), 4),
+            WidgetSnapshot.Activity(date(9).toEpochMilli(), 4.0),
+            WidgetSnapshot.Activity(date(8).toEpochMilli(), 4.0),
         )
         assertEquals(
             2,

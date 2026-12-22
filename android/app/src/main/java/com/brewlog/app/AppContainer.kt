@@ -29,6 +29,7 @@ import com.brewlog.app.domain.RecipeLibrary
 import com.brewlog.app.scale.ScaleManager
 import com.brewlog.app.ui.AppRoot
 import com.brewlog.app.ui.theme.BrewLogTheme
+import com.brewlog.app.ui.theme.BrewLogTypography
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
@@ -44,6 +45,8 @@ data class BrewConfig(
     val grindValue: Double?,
     val grindText: String,
     val water: Equipment? = null,
+    /** The dose the recipe was written for; its notes still name those amounts. */
+    val recipeDose: Double = 0.0,
 )
 
 /** Simple manual dependency container, created once per process. */
@@ -208,7 +211,7 @@ class MainActivity : ComponentActivity() {
                 DarkMode.DARK -> true
             }
             CompositionLocalProvider(LocalContainer provides container) {
-                BrewLogTheme(darkTheme = isDark, accent = settings.accent) {
+                BrewLogTheme(darkTheme = isDark, accent = settings.accent, typography = BrewLogTypography) {
                     AppRoot()
                 }
             }

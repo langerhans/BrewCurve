@@ -103,7 +103,7 @@ struct ShotScatterChart: View {
                     .foregroundStyle(.clear)
                     .annotation(position: .top, overflowResolution: .init(x: .fit, y: .fit)) {
                         ChartCallout(title: String(format: "%.0f s · 1:%.1f", point.time, point.ratio),
-                                     value: point.rating > 0 ? "\(point.rating) ★" : "Not rated")
+                                     value: point.rating > 0 ? "\(StarScore.text(point.rating)) ★" : "Not rated")
                     }
             }
         }
@@ -121,9 +121,9 @@ struct ShotScatterChart: View {
     }
 
     /// One hue, light → dark with the rating; unrated shots are gray.
-    static func color(rating: Int) -> Color {
+    static func color(rating: Double) -> Color {
         guard rating > 0 else { return Color.secondary.opacity(0.5) }
-        return Color.accentColor.opacity(0.3 + 0.7 * Double(min(rating, 5)) / 5)
+        return Color.accentColor.opacity(0.3 + 0.7 * min(rating, 5) / 5)
     }
 }
 

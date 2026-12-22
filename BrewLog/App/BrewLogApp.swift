@@ -13,6 +13,7 @@ struct BrewLogApp: App {
 
     init() {
         AppSettings.registerDefaults()
+        AppearanceApplier.roundTitles()
         ReviewReminder.shared.install()
         do {
             container = try ModelContainer(for: Bean.self, Equipment.self, Brew.self, SavedRecipe.self)
@@ -31,6 +32,7 @@ struct BrewLogApp: App {
                 .environment(MachineManager.shared)
                 .environment(PressureMonitor.shared)
                 .tint(accent.color)
+                .fontDesign(.rounded)
                 .preferredColorScheme(appearance.colorScheme)
                 .onAppear { AppearanceApplier.apply(accent: accent, mode: appearance) }
                 .onChange(of: accent) { _, new in AppearanceApplier.apply(accent: new, mode: appearance) }

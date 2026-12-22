@@ -2,6 +2,7 @@ package com.brewlog.app.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -58,6 +59,7 @@ private val DarkColors = darkColorScheme(
 fun BrewLogTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     accent: AccentChoice = AccentChoice.COPPER,
+    typography: Typography = Typography(),
     content: @Composable () -> Unit,
 ) {
     val base = if (darkTheme) DarkColors else LightColors
@@ -72,5 +74,5 @@ fun BrewLogTheme(
             onPrimaryContainer = if (darkTheme) lerp(primary, Color.White, 0.7f) else lerp(primary, Color.Black, 0.55f),
         )
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(colorScheme = scheme, typography = typography, content = content)
 }

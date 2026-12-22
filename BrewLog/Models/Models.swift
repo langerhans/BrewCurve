@@ -43,6 +43,9 @@ final class Bean {
     var createdAt: Date = Date()
     /// Where an imported bean came from, e.g. "beanconqueror:<uuid>". Prevents duplicates on re-import.
     var externalID: String?
+    /// What you think of the coffee itself, whatever single cups were like (`BeanVerdict`, `BuyAgain`); empty = not said.
+    var verdictRaw: String = ""
+    var buyAgainRaw: String = ""
     /// Photo of the bag or the beans, a downsampled JPEG (see `BeanPhoto`).
     @Attribute(.externalStorage) var photo: Data?
 
@@ -62,6 +65,16 @@ final class Bean {
     var roastLevel: RoastLevel {
         get { RoastLevel(rawValue: roastLevelRaw) ?? .light }
         set { roastLevelRaw = newValue.rawValue }
+    }
+
+    var verdict: BeanVerdict? {
+        get { BeanVerdict(rawValue: verdictRaw) }
+        set { verdictRaw = newValue?.rawValue ?? "" }
+    }
+
+    var buyAgain: BuyAgain? {
+        get { BuyAgain(rawValue: buyAgainRaw) }
+        set { buyAgainRaw = newValue?.rawValue ?? "" }
     }
 
     var daysOffRoast: Int? {
@@ -291,7 +304,7 @@ enum TasteFeedback: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .perfect: return "Perfect"
+        case .perfect: return "Got the best out of it"
         case .sour: return "Too sour"
         case .bitter: return "Too bitter"
         case .weak: return "Too weak"
@@ -303,7 +316,7 @@ enum TasteFeedback: String, Codable, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
-        case .perfect: return "Sweet, balanced, would brew again"
+        case .perfect: return "Nothing left to change: these settings become your reference"
         case .sour: return "Sharp, salty, thin, short finish"
         case .bitter: return "Harsh, burnt, lingering bitterness"
         case .weak: return "Watery, lacking flavour"
@@ -370,7 +383,12 @@ final class Brew {
     /// The water profile used (gear of type water).
     var waterID: UUID?
     var waterName: String = ""
+    /// Whole stars, 0 = not rated. Set together with `stars` through `score`.
     var rating: Int = 0
+    /// The same rating in half stars (0.5–5). 0 for brews rated before half stars existed.
+    var stars: Double = 0
+    /// How strong each `TasteAspect` came through (1–5), e.g. "acidity:4,body:2".
+    var tasteScoresRaw: String = ""
     var feedbackRaw: String = ""
     var notes: String = ""
     /// Where an imported brew came from, e.g. "beanconqueror:<uuid>". Prevents duplicates on re-import.
@@ -396,6 +414,33 @@ final class Brew {
     var feedback: Set<TasteFeedback> {
         get { Set(feedbackRaw.split(separator: ",").compactMap { TasteFeedback(rawValue: String($0)) }) }
         set { feedbackRaw = newValue.map(\.rawValue).sorted().joined(separator: ",") }
+    }
+
+    /// The rating in half stars, 0 = not rated.
+    var score: Double {
+        get { StarScore.score(rating: rating, stars: stars) }
+        set {
+            stars = StarScore.snapped(newValue)
+            rating = StarScore.whole(stars)
+        }
+    }
+
+    var tasteScores: [TasteAspect: Int] {
+        get {
+            var scores: [TasteAspect: Int] = [:]
+            for entry in tasteScoresRaw.split(separator: ",") {
+                let parts = entry.split(separator: ":")
+                guard parts.count == 2, let aspect = TasteAspect(rawValue: String(parts[0])),
+                      let value = Int(parts[1]), (1...5).contains(value) else { continue }
+                scores[aspect] = value
+            }
+            return scores
+        }
+        set {
+            tasteScoresRaw = TasteAspect.allCases
+                .compactMap { aspect in newValue[aspect].map { "\(aspect.rawValue):\($0)" } }
+                .joined(separator: ",")
+        }
     }
 
     var filterFlow: FilterFlow? { filterFlowRaw.flatMap(FilterFlow.init(rawValue:)) }
@@ -445,7 +490,7 @@ final class Brew {
         waterID = water?.id
         waterName = water?.name ?? ""
     }
-    var isReviewed: Bool { rating > 0 || !feedbackRaw.isEmpty }
+    var isReviewed: Bool { rating > 0 || !feedbackRaw.isEmpty || !tasteScoresRaw.isEmpty }
 }
 
 // MARK: - Custom recipes

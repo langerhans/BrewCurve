@@ -20,6 +20,7 @@ fun BrewChart(
     height: Dp = 200.dp,
     showFlowRange: Boolean = false,
     pressureSamples: List<PressureSample> = emptyList(),
+    reference: List<WeightSample> = emptyList(),
 ) {
     val container = LocalContainer.current
     val settings by container.settings.settings.collectAsStateWithLifecycle()
@@ -36,6 +37,7 @@ fun BrewChart(
         onToggleFlow = {
             container.settings.update { it.copy(chartShowsFlow = !it.chartShowsFlow) }
             container.haptics.tap()
-        }
+        },
+        reference = reference,
     )
 }

@@ -126,7 +126,7 @@ private fun StatusContent(context: Context, snapshot: WidgetSnapshot?) {
             Text(label, maxLines = 1, style = TextStyle(fontWeight = FontWeight.Medium, fontSize = 12.sp, color = colors.onSurface))
         } else if (lastBrew != null) {
             Text(lastBrew.recipeName, maxLines = 1, style = TextStyle(fontWeight = FontWeight.Medium, fontSize = 12.sp, color = colors.onSurface))
-            val stars = if (lastBrew.rating > 0) "★".repeat(lastBrew.rating.coerceAtMost(5)) + " · " else ""
+            val stars = if (lastBrew.rating > 0) "★ " + com.brewlog.app.domain.StarScore.text(lastBrew.rating) + " · " else ""
             Text(
                 stars + listOf(WidgetSnapshot.relative(lastBrew.date), lastBrew.grind).filter { it.isNotEmpty() }.joinToString(" · "),
                 maxLines = 1,

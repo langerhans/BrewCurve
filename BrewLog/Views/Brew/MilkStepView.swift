@@ -53,13 +53,11 @@ struct MilkStepView: View {
                 ProgressView(value: MilkStep.progress(weight: weight, target: target))
                     .tint(weight >= target - 2 ? .green : .accentColor)
                     .padding(.horizontal, 32)
-                Button {
+                ActionTile(title: "Tare", symbol: "arrow.down.to.line", tinted: true) {
                     if scale.isReady { scale.tare() } else { machine.tareScale() }
                     Haptics.tap()
-                } label: {
-                    Label("Tare", systemImage: "arrow.counterclockwise")
                 }
-                .buttonStyle(.bordered)
+                .frame(maxWidth: 200)
             } else {
                 Text("No scale connected. Pour \(target.grams) of milk.")
                     .foregroundStyle(.secondary)

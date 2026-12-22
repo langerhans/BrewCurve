@@ -23,9 +23,25 @@ struct BrewActivityAttributes: ActivityAttributes {
         var pourTarget: Double?
         /// Target of the previous pour, so the progress bar shows this pour only.
         var pourBase: Double
+        /// 1-based number of the current step, 0 before the first.
+        var stepNumber = 0
+        /// `stepTitle` already names the next pour, which starts at `nextDate`.
+        var isUpcoming = false
+        /// Start of the current step: the bar runs from here to `nextDate` by itself while nothing is poured.
+        var stepDate: Date?
+        /// Close enough to the target to stop pouring.
+        var targetReached = false
+        /// Grams poured too much, nil while within tolerance.
+        var over: Double?
     }
 
     var recipeName: String
+    var stepCount: Int
+    /// Coffee dose in grams, for the ratio of the finished brew.
+    var dose: Double
+    /// The app's accent color as sRGB hex (the extension can't read the app's settings).
+    var accentLight: UInt32
+    var accentDark: UInt32
     /// Total water of the recipe in grams.
     var water: Double
 }

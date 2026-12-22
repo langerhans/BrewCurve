@@ -10,6 +10,7 @@ import { ALL_PRESETS, makeEquipment } from '../domain/library'
 import {
   EQUIPMENT_NAMES, EQUIPMENT_TYPES, FILTER_FLOWS, FLOW_NAMES, GRIND_UNITS, GRIND_UNIT_NAMES, ROAST_LEVELS, ROAST_NAMES,
   type Equipment, type EquipmentType, defaultGrinderSpec, equipmentSubtitle, formatGrindDelta,
+  SOUND_THEMES, SOUND_THEME_NAMES,
 } from '../domain/models'
 import { BREW_METHODS, METHOD_NAMES } from '../domain/recipe'
 import { LIMITS, clamped, sanitized } from '../domain/validation'
@@ -331,6 +332,12 @@ export function SettingsScreen() {
           <Toggle label="Sounds" checked={s.soundEnabled} onChange={(v) => change({ soundEnabled: v })} />
           {s.soundEnabled && (
             <>
+              <div>Sound</div>
+              <div className="chips">
+                {SOUND_THEMES.map((t) => (
+                  <Chip key={t} title={SOUND_THEME_NAMES[t]} selected={s.soundTheme === t} onClick={() => { change({ soundTheme: t }); cue('nextStep') }} />
+                ))}
+              </div>
               <div>Volume</div>
               <input className="range" type="range" min={0.1} max={1} step={0.05} value={s.soundVolume} onChange={(e) => change({ soundVolume: Number(e.target.value) })} />
               <Toggle label="Play in silent mode (iPhone)" checked={s.silentModeSound} onChange={(v) => change({ silentModeSound: v })} />

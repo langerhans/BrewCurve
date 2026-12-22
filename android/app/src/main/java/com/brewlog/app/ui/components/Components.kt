@@ -51,7 +51,6 @@ import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
@@ -164,33 +163,6 @@ private fun TasteRow(label: String, value: Int, color: Color) {
                         .background(if (i <= value) color else MaterialTheme.colorScheme.surfaceVariant),
                 )
             }
-        }
-    }
-}
-
-@Composable
-fun StarRating(rating: Int, onChange: (Int) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (i in 1..5) {
-            Icon(
-                if (i <= rating) Icons.Filled.Star else Icons.Filled.StarBorder,
-                contentDescription = "$i stars",
-                tint = if (i <= rating) StarOrange else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                modifier = Modifier.size(34.dp).clip(CircleShape).clickable { onChange(if (rating == i) 0 else i) },
-            )
-        }
-    }
-}
-
-@Composable
-fun StarsLabel(rating: Int) {
-    Row {
-        for (i in 1..5) {
-            Icon(
-                if (i <= rating) Icons.Filled.Star else Icons.Filled.StarBorder, null,
-                Modifier.size(11.dp),
-                tint = if (i <= rating) StarOrange else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-            )
         }
     }
 }

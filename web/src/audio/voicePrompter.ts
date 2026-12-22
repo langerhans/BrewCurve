@@ -58,6 +58,8 @@ export const StepAnnouncement = {
   /** Short notes are read out, long ones would run into the next step. */
   spokenNote(note?: string | null): string | null {
     const trimmed = note?.trim()
+    // An amount in a note is for the recipe's own dose: the sentence before it already says today's.
+    if (trimmed && /\d\s?(g|grams?|ml)\b/i.test(trimmed)) return null
     if (!trimmed || trimmed.length > 80) return null
     return trimmed.endsWith('.') || trimmed.endsWith('!') ? trimmed : `${trimmed}.`
   },

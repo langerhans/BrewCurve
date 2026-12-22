@@ -494,7 +494,7 @@ fun ShotScatterChart(points: List<BrewStats.Point>) {
         selectedPoint?.let { pt ->
             ChartCalloutBadge(
                 title = String.format(Locale.US, "%.0f s · 1:%.1f", pt.time, pt.ratio),
-                value = if (pt.rating > 0) "${pt.rating} ★" else "Not rated",
+                value = if (pt.rating > 0) "${com.brewlog.app.domain.StarScore.text(pt.rating)} ★" else "Not rated",
             )
         }
 
@@ -536,7 +536,7 @@ fun ShotScatterChart(points: List<BrewStats.Point>) {
                     val x = size.width * ((pt.time - minTime) / spanTime).toFloat()
                     val y = size.height * (1f - ((pt.ratio - minRatio) / spanRatio).toFloat())
                     val alpha = if (pt.rating > 0) {
-                        0.3f + 0.7f * (pt.rating.coerceIn(1, 5) / 5f)
+                        0.3f + 0.7f * (pt.rating.coerceIn(0.5, 5.0) / 5).toFloat()
                     } else 0.4f
                     val dotColor = if (pt.rating > 0) primaryColor.copy(alpha = alpha) else Color.Gray.copy(alpha = 0.5f)
 
