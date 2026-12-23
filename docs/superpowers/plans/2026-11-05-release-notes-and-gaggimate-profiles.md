@@ -2,13 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Release notes become one short bullet per user-facing change (no commit bodies, no session links), and the espresso screen lists the profiles stored on the GaggiMate so one can be selected on the machine and brewed with in BrewLog.
+**Goal:** Release notes become one short bullet per user-facing change (no commit bodies, no session links), and the espresso screen lists the profiles stored on the GaggiMate so one can be selected on the machine and brewed with in BrewCurve.
 
 **Architecture:** `scripts/release-notes.sh` keeps only the subject line of `feat`/`fix`/`perf` commits. GaggiMate profile handling stays pure in `Machine/GaggiMateProfileImport.swift` (parse the `res:profiles:list` answer into summaries + recipes); `MachineManager` gets `profiles` state plus `refreshProfiles()` / `selectProfile(_:)`; a `MachineProfilesSheet` opened from the machine card's "Profile" row lists them.
 
 **Tech Stack:** bash + python3 (release notes), Swift 5 mode, SwiftUI, iOS 17, XCTest (pure logic also via `scripts/test-pure-swift.sh`).
 
-**Spec:** User request 2026-11-05: "Entfern aus den Patch notes die Claude Sessions und nur Stichpunkte für die Features. Import von GaggiMate-Profilen in BrewLog oder Steuern der Profile auf GaggiMate; dass ich eins von der Maschine auswählen kann." GaggiMate API: `docs/websocket-api.yaml` and `schema/profile.json` in jniebuhr/gaggimate.
+**Spec:** User request 2026-11-05: "Entfern aus den Patch notes die Claude Sessions und nur Stichpunkte für die Features. Import von GaggiMate-Profilen in BrewCurve oder Steuern der Profile auf GaggiMate; dass ich eins von der Maschine auswählen kann." GaggiMate API: `docs/websocket-api.yaml` and `schema/profile.json` in jniebuhr/gaggimate.
 
 ## Global Constraints
 
@@ -16,9 +16,9 @@
 - No URL and no `Claude-Session`, `Co-Authored-By`, `Signed-off-by` text may ever appear in the notes, even if it is in the subject line.
 - GaggiMate messages (verbatim from its API): `req:profiles:list {rid}` → `res:profiles:list {rid, profiles, error?}`; `req:profiles:select {rid, id}` → `res:profiles:select {rid, error?}`. `evt:status.p` is the selected profile's **label** (no id).
 - Profile fields used: `id` (string), `label`, `selected` (bool), `favorite` (bool), `utility` (bool), `dose`, `temperature`, `phases`. Pump pressure/flow `-1` means "hold current" (not a value). Target types: `volumetric`, `ratio`, `pressure`, `flow`, `pumped`.
-- Profiles whose label starts with `GaggiMateProfile.labelPrefix` ("BrewLog · ") are BrewLog's own; they are listed (they can be selected) but not imported again.
+- Profiles whose label starts with `GaggiMateProfile.labelPrefix` ("BrewLog · ") are BrewCurve's own; they are listed (they can be selected) but not imported again.
 - Copy is English, sentence case, no exclamation marks.
-- Verification: pure Swift with `scripts/test-pure-swift.sh BrewLogTests/<File>.swift <sources…>`; full app via the iOS CI on the PR (build + `xcodebuild test`, "Executed N tests, with 0 failures").
+- Verification: pure Swift with `scripts/test-pure-swift.sh BrewCurveTests/<File>.swift <sources…>`; full app via the iOS CI on the PR (build + `xcodebuild test`, "Executed N tests, with 0 failures").
 
 ## Review Focus
 
@@ -87,8 +87,8 @@ git commit -m "ci: release notes list one short line per feature or fix"
 ### Task 2: Parse the machine's profile list
 
 **Files:**
-- Modify: `BrewLog/Machine/GaggiMateProfileImport.swift`
-- Test: `BrewLogTests/ImportTests.swift`
+- Modify: `BrewCurve/Machine/GaggiMateProfileImport.swift`
+- Test: `BrewCurveTests/ImportTests.swift`
 
 **Interfaces:**
 - Produces:
@@ -98,7 +98,7 @@ git commit -m "ci: release notes list one short line per feature or fix"
       let label: String       // without the "BrewLog · " prefix
       let isSelected: Bool
       let isFavorite: Bool
-      let isBrewLogs: Bool    // label had the BrewLog prefix
+      let isBrewCurves: Bool    // label had the BrewCurve prefix
       let recipe: Recipe?     // nil for utility profiles
   }
   extension GaggiMateProfile {
@@ -109,13 +109,13 @@ git commit -m "ci: release notes list one short line per feature or fix"
 
 - [ ] **Step 1: Write failing tests** in `ImportTests.swift`:
   - `testSummariesUseSelectedFlag`: two profiles both labelled `"Turbo"`, ids `a`/`b`, `b` has `"selected": true` → `summaries.first?.id == "b"`, `isSelected` true only for `b`.
-  - `testSummariesOrderAndSkip`: profiles [plain `x`, favorite `y`, utility `z`, no-id `w`, `"BrewLog · Classic"` id `c`] → ids `["y", "x", "c"]`; `c` has `isBrewLogs == true`, label `"Classic"`.
+  - `testSummariesOrderAndSkip`: profiles [plain `x`, favorite `y`, utility `z`, no-id `w`, `"BrewLog · Classic"` id `c`] → ids `["y", "x", "c"]`; `c` has `isBrewCurves == true`, label `"Classic"`.
   - `testRatioTargetSetsYield`: dose 18, brew phase `targets: [{type: "ratio", value: 2.5}]` → `recipe.water == 45`.
   - `testHoldPressureIsIgnored`: preinfusion pump `{target: "pressure", pressure: 3}`, brew pump `{target: "pressure", pressure: -1}` then `{target: "pressure", pressure: 6}` → `recipe.pressure == 6`; tip for the hold phase contains `"hold"` and no `"-1"`.
 
 - [ ] **Step 2: Run, expect FAIL**
 
-Run: `scripts/test-pure-swift.sh BrewLogTests/ImportTests.swift BrewLog/Machine/GaggiMateProfileImport.swift BrewLog/Machine/MachineStatus.swift BrewLog/Recipes/Recipe.swift BrewLog/Recipes/RecipeValidation.swift BrewLog/Recipes/RecipeLibrary.swift BrewLog/Import/RecipeFile.swift BrewLog/Import/BeanconquerorBackup.swift BrewLog/Import/ZipArchive.swift`
+Run: `scripts/test-pure-swift.sh BrewCurveTests/ImportTests.swift BrewCurve/Machine/GaggiMateProfileImport.swift BrewCurve/Machine/MachineStatus.swift BrewCurve/Recipes/Recipe.swift BrewCurve/Recipes/RecipeValidation.swift BrewCurve/Recipes/RecipeLibrary.swift BrewCurve/Import/RecipeFile.swift BrewCurve/Import/BeanconquerorBackup.swift BrewCurve/Import/ZipArchive.swift`
 (If a source needs UIKit/SwiftData and breaks the Linux build, run the tests in CI instead and note it.)
 Expected: compile error `summaries(fromListResponse:)` not found.
 
@@ -130,9 +130,9 @@ Expected: compile error `summaries(fromListResponse:)` not found.
 ### Task 3: Pick a machine profile from the espresso screen
 
 **Files:**
-- Modify: `BrewLog/Machine/MachineManager.swift`
-- Create: `BrewLog/Views/Espresso/MachineProfilesSheet.swift`
-- Modify: `BrewLog/Views/Brew/MachineCard.swift` (the "Profile" `StatView` becomes a button opening the sheet), `BrewLog/Views/Espresso/EspressoSetupView.swift` (its "Profile" `machineRow` opens the sheet too)
+- Modify: `BrewCurve/Machine/MachineManager.swift`
+- Create: `BrewCurve/Views/Espresso/MachineProfilesSheet.swift`
+- Modify: `BrewCurve/Views/Brew/MachineCard.swift` (the "Profile" `StatView` becomes a button opening the sheet), `BrewCurve/Views/Espresso/EspressoSetupView.swift` (its "Profile" `machineRow` opens the sheet too)
 - Modify: `docs/data-formats.md` (GaggiMate section: list/select), `docs/ai-parity-guide.md` (Espresso Machine row: add the sheet)
 
 **Interfaces:**
@@ -150,9 +150,9 @@ Expected: compile error `summaries(fromListResponse:)` not found.
 
 - [ ] **Step 2: `MachineProfilesSheet`** (`NavigationStack` + `List`, title "Machine profiles", detents medium/large):
   - Calls `machine.refreshProfiles()` in `.task`; `ProgressView` while `profilesLoading` and the list is empty.
-  - Row: label, star for favorites, check mark for `isSelected`; tapping a row calls `selectProfile`, shows a spinner on that row, and on success also imports `summary.recipe` (if non-nil and not `isBrewLogs`) with `DataImporter.importRecipes` and sets it as the espresso setup's recipe (`setup.recipe = recipe`, environment `BrewSetup` is the espresso one on this screen), then dismisses.
+  - Row: label, star for favorites, check mark for `isSelected`; tapping a row calls `selectProfile`, shows a spinner on that row, and on success also imports `summary.recipe` (if non-nil and not `isBrewCurves`) with `DataImporter.importRecipes` and sets it as the espresso setup's recipe (`setup.recipe = recipe`, environment `BrewSetup` is the espresso one on this screen), then dismisses.
   - On failure: row spinner stops, footer shows `machine.notice`.
-  - Footer: "Selecting a profile sets it on the machine and brews with it here: BrewLog takes the yield, time and pressure from it."
+  - Footer: "Selecting a profile sets it on the machine and brews with it here: BrewCurve takes the yield, time and pressure from it."
   - Empty state: "No profiles on the machine."
 
 - [ ] **Step 3: Open the sheet** from `MachineCard` ("Profile" stat) and `EspressoSetupView` ("Profile" row) — only when `machine.kind == .gaggimate || machine.kind == .demo` and connected; otherwise keep the plain value.

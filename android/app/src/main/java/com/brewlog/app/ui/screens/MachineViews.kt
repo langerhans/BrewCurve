@@ -380,7 +380,7 @@ fun MachineWarningDialog() {
 private fun resolveProfileRecipe(profile: MachineProfileSummary, container: AppContainer): Recipe? {
     val saved = container.repository.data.value.customRecipes
     fun savedRecipe(id: String): Recipe? = saved.firstOrNull { it.id == id }
-    if (profile.isBrewLogs) {
+    if (profile.isBrewCurves) {
         val id = container.machine.recipeIdForProfile(profile.id)
         if (id != null) {
             container.presets.firstOrNull { it.id == id }?.let { return it }

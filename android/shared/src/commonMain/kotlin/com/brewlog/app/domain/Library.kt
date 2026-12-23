@@ -3,7 +3,7 @@ package com.brewlog.app.domain
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
-// Port of BrewLog/Recipes/RecipeLibrary.swift.
+// Port of BrewCurve/Recipes/RecipeLibrary.swift.
 
 object RecipeLibrary {
     val json = Json { ignoreUnknownKeys = true }

@@ -28,8 +28,8 @@ import com.brewlog.app.domain.Recipe
 import com.brewlog.app.domain.RecipeLibrary
 import com.brewlog.app.scale.ScaleManager
 import com.brewlog.app.ui.AppRoot
-import com.brewlog.app.ui.theme.BrewLogTheme
-import com.brewlog.app.ui.theme.BrewLogTypography
+import com.brewlog.app.ui.theme.BrewCurveTheme
+import com.brewlog.app.ui.theme.BrewCurveTypography
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
@@ -175,7 +175,7 @@ class AppContainer(context: Context) {
     fun allRecipes(): List<Recipe> = repository.data.value.customRecipes + presets
 }
 
-class BrewLogApplication : Application() {
+class BrewCurveApplication : Application() {
     lateinit var container: AppContainer
         private set
 
@@ -189,7 +189,7 @@ class BrewLogApplication : Application() {
 val LocalContainer = staticCompositionLocalOf<AppContainer> { error("AppContainer not provided") }
 
 class MainActivity : ComponentActivity() {
-    private val container get() = (application as BrewLogApplication).container
+    private val container get() = (application as BrewCurveApplication).container
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
@@ -220,7 +220,7 @@ class MainActivity : ComponentActivity() {
                 DarkMode.DARK -> true
             }
             CompositionLocalProvider(LocalContainer provides container) {
-                BrewLogTheme(darkTheme = isDark, accent = settings.accent, typography = BrewLogTypography) {
+                BrewCurveTheme(darkTheme = isDark, accent = settings.accent, typography = BrewCurveTypography) {
                     AppRoot()
                 }
             }

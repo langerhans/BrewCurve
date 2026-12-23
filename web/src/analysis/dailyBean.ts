@@ -1,4 +1,4 @@
-// Which bag on the shelf to open today, and why. Mirrors BrewLog/Analysis/DailyBean.swift and
+// Which bag on the shelf to open today, and why. Mirrors BrewCurve/Analysis/DailyBean.swift and
 // android/app …/analysis/DailyBean.kt: same weights, same texts.
 import { REST_DAYS, beanPhase } from '../domain/beanAge'
 import { beanDisplayName, brewScore, daysOffRoast, type Bean, type Brew } from '../domain/models'

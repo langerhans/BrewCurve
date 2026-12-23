@@ -328,7 +328,7 @@ class MachineManager(
             return
         }
         requestProfiles { summaries ->
-            completion(summaries?.filter { !it.isBrewLogs }?.mapNotNull { it.recipe })
+            completion(summaries?.filter { !it.isBrewCurves }?.mapNotNull { it.recipe })
         }
     }
 
@@ -610,7 +610,7 @@ private class DemoMachine(
                     label = it.name,
                     isSelected = it.id == selected,
                     isFavorite = false,
-                    isBrewLogs = false,
+                    isBrewCurves = false,
                     recipe = it,
                 )
             }.sortedBy { !it.isSelected }

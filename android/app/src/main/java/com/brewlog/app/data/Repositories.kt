@@ -336,7 +336,7 @@ class BrewRepository(private val directory: File, private val scope: CoroutineSc
 
     fun setBeanPhoto(beanId: String, bytes: ByteArray?) {
         val file = photoFile(beanId) ?: return
-        val clean = bytes?.takeIf { BrewLogBackup.isPhoto(it) }
+        val clean = bytes?.takeIf { BrewCurveBackup.isPhoto(it) }
         synchronized(photoCache) { photoCache[beanId] = clean }
         _photoVersion.value++
         scope.launch(Dispatchers.IO) {

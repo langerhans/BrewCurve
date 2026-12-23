@@ -68,7 +68,7 @@ object DataImporter {
         try {
             val element = json.parseToJsonElement(data.decodeToString())
             if (element is JsonObject) {
-                if (BrewLogBackup.isWrapped(element)) return importBackup(BrewLogBackup.parse(element), repo, presets)
+                if (BrewCurveBackup.isWrapped(element)) return importBackup(BrewCurveBackup.parse(element), repo, presets)
                 if (BeanconquerorBackup.looksLikeBackup(element)) {
                     val backup = BeanconquerorBackup.parseJsonObject(element)
                     return importBeanconqueror(backup, repo)
@@ -277,7 +277,7 @@ object DataImporter {
     }
 
     /** The wrapped backup from iOS, web or Android: the data merged like [importAppData], plus the curves of the brews it adds. */
-    fun importBackup(backup: BrewLogBackup, repo: BrewRepository, presets: List<Recipe>): Summary {
+    fun importBackup(backup: BrewCurveBackup, repo: BrewRepository, presets: List<Recipe>): Summary {
         val added = mutableSetOf<String>()
         val summary = importAppData(backup.data, repo, presets, added)
         for (id in added) {
@@ -351,6 +351,6 @@ object DataImporter {
         val samples = appData.brews.associate { it.id to repo.samples(it.id) }.filterValues { it.isNotEmpty() }
         val machine = appData.brews.associate { it.id to repo.machineSamples(it.id) }.filterValues { it.isNotEmpty() }
         val photos = if (includePhotos) appData.beans.mapNotNull { b -> repo.beanPhoto(b.id)?.let { b.id to it } }.toMap() else emptyMap()
-        return BrewLogBackup.encode(BrewLogBackup(appData, samples, machine, photos), exportedAt)
+        return BrewCurveBackup.encode(BrewCurveBackup(appData, samples, machine, photos), exportedAt)
     }
 }

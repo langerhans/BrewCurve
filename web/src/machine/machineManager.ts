@@ -226,7 +226,7 @@ export class MachineManager {
             label: 'Classic 9 Bar',
             isSelected: true,
             isFavorite: true,
-            isBrewLogs: false,
+            isBrewCurves: false,
             recipe: null,
           },
           {
@@ -234,7 +234,7 @@ export class MachineManager {
             label: 'Blooming Shot',
             isSelected: false,
             isFavorite: true,
-            isBrewLogs: false,
+            isBrewCurves: false,
             recipe: null,
           },
           {
@@ -242,7 +242,7 @@ export class MachineManager {
             label: 'Turbo Shot',
             isSelected: false,
             isFavorite: false,
-            isBrewLogs: false,
+            isBrewCurves: false,
             recipe: null,
           },
         ],

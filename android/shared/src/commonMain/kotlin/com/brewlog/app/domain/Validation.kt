@@ -3,7 +3,7 @@ package com.brewlog.app.domain
 import kotlin.math.max
 import kotlin.math.min
 
-// Port of BrewLog/Recipes/RecipeValidation.swift.
+// Port of BrewCurve/Recipes/RecipeValidation.swift.
 // Everything the user types (or that is decoded from storage) is clamped to sane ranges,
 // so corrupted or hostile data can never produce NaN timers, giant allocations or broken charts.
 

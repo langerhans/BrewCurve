@@ -1,6 +1,6 @@
 package com.brewlog.app
 
-import com.brewlog.app.data.BrewLogBackup
+import com.brewlog.app.data.BrewCurveBackup
 import com.brewlog.app.domain.LabelParser
 import com.brewlog.app.domain.LabelParser.Line
 import com.brewlog.app.domain.ProcessMethod
@@ -95,14 +95,14 @@ class LabelParserTest {
 
     @Test fun backupKeepsOnlyRealPhotos() {
         val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3, 4, 5, 6)
-        assertTrue(BrewLogBackup.isPhoto(jpeg))
-        assertFalse(BrewLogBackup.isPhoto("not an image at all".toByteArray()))
+        assertTrue(BrewCurveBackup.isPhoto(jpeg))
+        assertFalse(BrewCurveBackup.isPhoto("not an image at all".toByteArray()))
         val b64 = java.util.Base64.getEncoder().encodeToString(jpeg)
         val text = """{"app":"BrewLog","format":1,"data":{"beans":[{"id":"b1","name":"Gesha"}]},
             "photos":{"b1":"$b64","b2":"bm90IGFuIGltYWdl","b3":42}}"""
-        val backup = BrewLogBackup.parse(Json.parseToJsonElement(text) as JsonObject)
+        val backup = BrewCurveBackup.parse(Json.parseToJsonElement(text) as JsonObject)
         assertEquals(setOf("b1"), backup.photos.keys)
-        val again = BrewLogBackup.parse(Json.parseToJsonElement(BrewLogBackup.encode(backup)) as JsonObject)
+        val again = BrewCurveBackup.parse(Json.parseToJsonElement(BrewCurveBackup.encode(backup)) as JsonObject)
         assertTrue(again.photos["b1"]!!.contentEquals(jpeg))
     }
 }

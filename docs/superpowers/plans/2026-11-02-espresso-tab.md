@@ -37,9 +37,9 @@
 ### Task 1: ShotMonitor (pure shot logic) and the Linux test runner
 
 **Files:**
-- Create: `BrewLog/Brewing/ShotMonitor.swift`
+- Create: `BrewCurve/Brewing/ShotMonitor.swift`
 - Create: `scripts/test-pure-swift.sh`
-- Test: `BrewLogTests/ShotMonitorTests.swift`
+- Test: `BrewCurveTests/ShotMonitorTests.swift`
 
 **Interfaces:**
 - Produces:
@@ -50,9 +50,9 @@
   - `static func isSettled(_ readings: [(t: TimeInterval, grams: Double)], now: TimeInterval) -> Bool`
   - `static func shotTemperature(recipe: Double, machineTarget: Double?, measuredAverage: Double?) -> Double` (first non-nil, finite, 70–105 °C of target → average → recipe)
   - `static func targetPressure(recipe: Double?, machineTarget: Double?) -> Double?` (machine target in 1–15 bar wins)
-  - `scripts/test-pure-swift.sh <test file> <source files…>`: builds a throw-away SwiftPM package (module `BrewLog`, `-swift-version 5`) in a temp dir and runs it in `swift:6.1`; exit status of the tests.
+  - `scripts/test-pure-swift.sh <test file> <source files…>`: builds a throw-away SwiftPM package (module `BrewCurve`, `-swift-version 5`) in a temp dir and runs it in `swift:6.1`; exit status of the tests.
 
-- [ ] **Step 1: Write the failing tests** in `BrewLogTests/ShotMonitorTests.swift` (`@testable import BrewLog`):
+- [ ] **Step 1: Write the failing tests** in `BrewCurveTests/ShotMonitorTests.swift` (`@testable import BrewLog`):
 
 ```swift
 func testStopsAheadOfTheYield() {
@@ -100,20 +100,20 @@ func testNoReadingsNoDecision() {
 }
 ```
 
-- [ ] **Step 2: Write `scripts/test-pure-swift.sh`** (bash, `set -euo pipefail`): copy the given sources to `$tmp/Sources/BrewLog/`, the test file to `$tmp/Tests/BrewLogTests/`, write a `Package.swift` (tools 5.9, target `BrewLog` with `unsafeFlags(["-swift-version","5"])`, test target `BrewLogTests`), run `docker run --rm -v "$tmp":/pkg -w /pkg swift:6.1 swift test`, remove `$tmp` on exit. Run: `bash scripts/test-pure-swift.sh BrewLogTests/ShotMonitorTests.swift BrewLog/Brewing/ShotMonitor.swift` → Expected: FAIL (`cannot find 'ShotMonitor' in scope`).
+- [ ] **Step 2: Write `scripts/test-pure-swift.sh`** (bash, `set -euo pipefail`): copy the given sources to `$tmp/Sources/BrewCurve/`, the test file to `$tmp/Tests/BrewCurveTests/`, write a `Package.swift` (tools 5.9, target `BrewCurve` with `unsafeFlags(["-swift-version","5"])`, test target `BrewCurveTests`), run `docker run --rm -v "$tmp":/pkg -w /pkg swift:6.1 swift test`, remove `$tmp` on exit. Run: `bash scripts/test-pure-swift.sh BrewCurveTests/ShotMonitorTests.swift BrewCurve/Brewing/ShotMonitor.swift` → Expected: FAIL (`cannot find 'ShotMonitor' in scope`).
 
-- [ ] **Step 3: Implement `ShotMonitor`** in `BrewLog/Brewing/ShotMonitor.swift` (Foundation only). Keep the last 1.5 s of readings for `isSettled`; `ingest` returns `.stop` at most once and only when `autoStop && yield > 0`; returns `.finish` once settled at ≥ 0.9 × yield (also after a `.stop`).
+- [ ] **Step 3: Implement `ShotMonitor`** in `BrewCurve/Brewing/ShotMonitor.swift` (Foundation only). Keep the last 1.5 s of readings for `isSettled`; `ingest` returns `.stop` at most once and only when `autoStop && yield > 0`; returns `.finish` once settled at ≥ 0.9 × yield (also after a `.stop`).
 
 - [ ] **Step 4: Run the tests** — same command → Expected: `Executed 8 tests, with 0 failures`.
 
-- [ ] **Step 5: Commit** — `git add BrewLog/Brewing/ShotMonitor.swift BrewLogTests/ShotMonitorTests.swift scripts/test-pure-swift.sh && git commit -m "feat(ios): ShotMonitor decides when an espresso shot stops and finishes"`
+- [ ] **Step 5: Commit** — `git add BrewCurve/Brewing/ShotMonitor.swift BrewCurveTests/ShotMonitorTests.swift scripts/test-pure-swift.sh && git commit -m "feat(ios): ShotMonitor decides when an espresso shot stops and finishes"`
 
 ### Task 2: Separate espresso setup and settings
 
 **Files:**
-- Modify: `BrewLog/App/BrewLogApp.swift` (`BrewSetup`, app root injecting both setups)
-- Modify: `BrewLog/App/Settings.swift`
-- Test: `BrewLogTests/BrewSetupScopeTests.swift`
+- Modify: `BrewCurve/App/BrewCurveApp.swift` (`BrewSetup`, app root injecting both setups)
+- Modify: `BrewCurve/App/Settings.swift`
+- Test: `BrewCurveTests/BrewSetupScopeTests.swift`
 
 **Interfaces:**
 - Produces:
@@ -135,7 +135,7 @@ func testNoReadingsNoDecision() {
 ### Task 3: Shot session — auto stop, auto finish, live numbers
 
 **Files:**
-- Modify: `BrewLog/Brewing/BrewSession.swift`
+- Modify: `BrewCurve/Brewing/BrewSession.swift`
 
 **Interfaces:**
 - Consumes: `ShotMonitor` (Task 1), `AppSettings.autoStopShot`, `AppSettings.shotStopLag` (Task 2).
@@ -151,8 +151,8 @@ func testNoReadingsNoDecision() {
 ### Task 4: Shot screen readouts
 
 **Files:**
-- Create: `BrewLog/Views/Espresso/ShotReadouts.swift`
-- Modify: `BrewLog/Views/Brew/BrewSessionView.swift` (espresso uses `ShotReadouts` instead of the pour-over readouts; "Stop now" banner)
+- Create: `BrewCurve/Views/Espresso/ShotReadouts.swift`
+- Modify: `BrewCurve/Views/Brew/BrewSessionView.swift` (espresso uses `ShotReadouts` instead of the pour-over readouts; "Stop now" banner)
 
 **Interfaces:**
 - Consumes: Task 3 properties.
@@ -166,11 +166,11 @@ func testNoReadingsNoDecision() {
 ### Task 5: Filter | Espresso switch and the espresso screen
 
 **Files:**
-- Create: `BrewLog/Views/Espresso/EspressoSetupView.swift`
-- Create: `BrewLog/Views/Espresso/DeviceStrip.swift`
-- Modify: `BrewLog/Views/Brew/BrewSetupView.swift` (segmented control at the top; Filter content as today without `machineSection`; Espresso content = `EspressoSetupView`)
-- Modify: `BrewLog/Views/Recipes/RecipeViews.swift` (`RecipePickerView(setup: BrewSetup, espresso: Bool)`)
-- Modify: `BrewLog/App/Settings.swift` (`SettingsKey.brewMode`)
+- Create: `BrewCurve/Views/Espresso/EspressoSetupView.swift`
+- Create: `BrewCurve/Views/Espresso/DeviceStrip.swift`
+- Modify: `BrewCurve/Views/Brew/BrewSetupView.swift` (segmented control at the top; Filter content as today without `machineSection`; Espresso content = `EspressoSetupView`)
+- Modify: `BrewCurve/Views/Recipes/RecipeViews.swift` (`RecipePickerView(setup: BrewSetup, espresso: Bool)`)
+- Modify: `BrewCurve/App/Settings.swift` (`SettingsKey.brewMode`)
 
 **Interfaces:**
 - Consumes: `\.espressoSetup` (Task 2), `MachineManager.shared`, `PressureMonitor.shared`, `ScaleManager.shared`, existing `MachineCard`, `GrindInputView`, `BrewConfig`, `BrewSessionView`.
@@ -185,7 +185,7 @@ func testNoReadingsNoDecision() {
 ### Task 6: Settings and docs
 
 **Files:**
-- Modify: `BrewLog/Views/Gear/GearViews.swift` (Espresso section: Toggle "Stop at the target yield", Slider "Stop lead x.x s" 0.5–2.5 step 0.1, footer: "BrewLog stops the shot when the weight plus the current flow times this lead reaches the yield, so drips land on target.")
+- Modify: `BrewCurve/Views/Gear/GearViews.swift` (Espresso section: Toggle "Stop at the target yield", Slider "Stop lead x.x s" 0.5–2.5 step 0.1, footer: "BrewCurve stops the shot when the weight plus the current flow times this lead reaches the yield, so drips land on target.")
 - Modify: `docs/ai-parity-guide.md` (rows "Espresso Tab" and "Auto Stop at Yield": iOS Yes, Android No (paused), Web No; file-map row "Espresso Tab")
 - Modify: `README.md` (Espresso bullet)
 

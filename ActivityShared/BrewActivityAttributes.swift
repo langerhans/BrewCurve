@@ -2,7 +2,7 @@ import ActivityKit
 import Foundation
 
 /// Data for the brew Live Activity (Lock Screen and Dynamic Island).
-/// Compiled into both the app and the BrewLogWidgets extension.
+/// Compiled into both the app and the BrewCurveWidgets extension.
 struct BrewActivityAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         /// When the brew timer started; the widget counts up from here by itself. Nil while the brew is being prepared.

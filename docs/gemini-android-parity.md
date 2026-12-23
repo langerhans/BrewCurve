@@ -2,7 +2,7 @@
 
 > **Audience:** Gemini (or any coding agent) working on the Android app in `android/`.
 > **Goal:** Android gets every feature iOS gained since Android was paused, with the same behaviour, values and
-> data formats. iOS (`BrewLog/`) is the reference implementation: read the named Swift files, port them to Kotlin /
+> data formats. iOS (`BrewCurve/`) is the reference implementation: read the named Swift files, port them to Kotlin /
 > Jetpack Compose, keep names and numbers identical.
 >
 > Read first: [`docs/ai-parity-guide.md`](ai-parity-guide.md) (rules, file mapping, privacy invariants) and
@@ -78,7 +78,7 @@ APK build, parity guide) before starting the next.
 - Mode remembered under `brewMode` (`"filter"` default, `"espresso"`).
 - Two independent setups: pour-over keeps the existing `setup.*` keys, espresso uses the same names with prefix
   `espresso.` (recipe, dose, temperature, bean, brewer, grinder, grind). Espresso lists only espresso machines as
-  brewers, Filter only the other brewers. iOS: `BrewSetup` + `SetupScope` in `App/BrewLogApp.swift`.
+  brewers, Filter only the other brewers. iOS: `BrewSetup` + `SetupScope` in `App/BrewCurveApp.swift`.
 - Espresso screen: device strip (Scale · machine · Pressure tiles, tapping opens their setup; the pressure tile shows
   the machine's pressure when `readsPressure`), recipe card, dose/yield/ratio/temperature card (with a connected
   machine its target temperature, pressure and profile win: "from <machine name>"), machine card, bean, gear & grind,
@@ -177,7 +177,7 @@ Charts: Compose Canvas or Vico; keep the same buckets and trend rule.
 ### 2.10 Widgets (lower priority)
 
 Bring the Glance widgets to the iOS set ("Next brew", "Coffee stats", "Beans left"), computed from
-`WidgetSnapshot` like iOS. iOS: `BrewLogWidgets/HomeWidgets.swift`, `ActivityShared/WidgetSnapshot.swift`.
+`WidgetSnapshot` like iOS. iOS: `BrewCurveWidgets/HomeWidgets.swift`, `ActivityShared/WidgetSnapshot.swift`.
 
 ## 3. Definition of done
 
@@ -190,7 +190,7 @@ Bring the Glance widgets to the iOS set ("Next brew", "Coffee stats", "Beans lef
 
 ## Pressure view, landscape chart, bigger flow (iOS 2026-11-06)
 
-Port to the shared Compose UI (Android + web). iOS reference: `BrewLog/Brewing/PressureFocus.swift`, `BrewLog/Views/Espresso/PressureFocusReadouts.swift`, `BrewLog/Views/Components/MachineChart.swift` (`emphasis`), `BrewLog/Views/Brew/LandscapeChartView.swift`.
+Port to the shared Compose UI (Android + web). iOS reference: `BrewCurve/Brewing/PressureFocus.swift`, `BrewCurve/Views/Espresso/PressureFocusReadouts.swift`, `BrewCurve/Views/Components/MachineChart.swift` (`emphasis`), `BrewCurve/Views/Brew/LandscapeChartView.swift`.
 
 - **Setting "Pressure view"** (`pressure.focus`): Automatic (default) / Always / Off.
   - Automatic: active while the BOOKOO pressure sensor is the pressure source.

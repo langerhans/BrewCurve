@@ -548,7 +548,7 @@ private fun ScaleStep() {
     var showSheet by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         StepHeader("Connect your scale",
-            "BrewCurve works with Bluetooth scales (BOOKOO Themis Mini, Timemore Black Mirror Dot, Decent Scale). Switch it on and tap below. No scale? The timer works on its own.")
+            "BrewCurve works with Bluetooth scales (BOOKOO Themis Mini, Timemore Black Mirror Dot). Switch it on and tap below. No scale? The timer works on its own.")
         ScaleStatusCard { showSheet = true }
         BrewCard {
             Row(verticalAlignment = Alignment.CenterVertically) {

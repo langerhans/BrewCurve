@@ -1,5 +1,5 @@
 // Which festive look the app wears on a day: feasts first (movable ones follow Easter), else the season.
-// Mirrors BrewLog/App/Season.swift and android/app …/domain/Season.kt.
+// Mirrors BrewCurve/App/Season.swift and android/app …/domain/Season.kt.
 
 export const SEASONS = ['christmas', 'newYear', 'winter', 'carnival', 'valentine', 'spring', 'easter', 'summer', 'coffeeDay', 'autumn', 'halloween'] as const
 export type Season = (typeof SEASONS)[number]

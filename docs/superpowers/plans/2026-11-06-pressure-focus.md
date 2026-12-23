@@ -36,9 +36,9 @@ Read "kein horizontal" as: no clear horizontal target line in the pressure chart
 ### Task 1: `PressureFocus` decision and zones
 
 **Files:**
-- Create: `BrewLog/Brewing/PressureFocus.swift`
-- Modify: `BrewLog/App/Settings.swift` (add `SettingsKey.pressureFocus`)
-- Test: `BrewLogTests/PressureFocusTests.swift`
+- Create: `BrewCurve/Brewing/PressureFocus.swift`
+- Modify: `BrewCurve/App/Settings.swift` (add `SettingsKey.pressureFocus`)
+- Test: `BrewCurveTests/PressureFocusTests.swift`
 
 **Interfaces:**
 - Produces:
@@ -50,7 +50,7 @@ Read "kein horizontal" as: no clear horizontal target line in the pressure chart
     - `static func zone(pressure: Double?, target: Double?) -> PressureZone`: nil target or nil pressure → `.noTarget`; `|p − t| <= tolerance` → `.onTarget`; else low/high.
 - `BrewSession` gets `private(set) var pressureFocus: Bool` (latched; see Task 2).
 
-- [ ] **Step 1: Write the failing tests** in `BrewLogTests/PressureFocusTests.swift`:
+- [ ] **Step 1: Write the failing tests** in `BrewCurveTests/PressureFocusTests.swift`:
 
 ```swift
 func testAutomaticFollowsTheSensor() {
@@ -93,8 +93,8 @@ func testUnknownStoredModeFallsBackToAutomatic() {
 ### Task 2: Latch the focus decision in `BrewSession`
 
 **Files:**
-- Modify: `BrewLog/Brewing/BrewSession.swift` (next to `hasPressure`, line ~238; reset with the other shot state, line ~461)
-- Test: `BrewLogTests/PressureFocusTests.swift`
+- Modify: `BrewCurve/Brewing/BrewSession.swift` (next to `hasPressure`, line ~238; reset with the other shot state, line ~461)
+- Test: `BrewCurveTests/PressureFocusTests.swift`
 
 **Interfaces:**
 - Consumes: `PressureFocus.isActive(mode:sensorIsSource:hasPressure:)`, `PressureFocusMode`.
@@ -109,9 +109,9 @@ func testUnknownStoredModeFallsBackToAutomatic() {
 ### Task 3: Focus layout and a readable pressure chart
 
 **Files:**
-- Create: `BrewLog/Views/Espresso/PressureFocusReadouts.swift`
-- Modify: `BrewLog/Views/Brew/BrewSessionView.swift:43-47` (choose readouts) and `:72-83` (`liveCharts`)
-- Modify: `BrewLog/Views/Components/MachineChart.swift` (target band + emphasis parameter)
+- Create: `BrewCurve/Views/Espresso/PressureFocusReadouts.swift`
+- Modify: `BrewCurve/Views/Brew/BrewSessionView.swift:43-47` (choose readouts) and `:72-83` (`liveCharts`)
+- Modify: `BrewCurve/Views/Components/MachineChart.swift` (target band + emphasis parameter)
 
 **Interfaces:**
 - Consumes: `BrewSession.pressureFocus`, `PressureFocus.zone(pressure:target:)`, the existing `livePressure` logic of `ShotReadouts` (move it to a `BrewSession`/view extension `livePressure(machine:monitor:) -> Double?` so both views share it, instead of copying it).
@@ -143,8 +143,8 @@ func testUnknownStoredModeFallsBackToAutomatic() {
 ### Task 4: Setting in the UI, bigger flow in the normal layout, docs
 
 **Files:**
-- Modify: `BrewLog/Views/Gear/GearViews.swift:540-545` (machine section, next to `PressureMonitorRow`)
-- Modify: `BrewLog/Views/Espresso/ShotReadouts.swift` (flow readout)
+- Modify: `BrewCurve/Views/Gear/GearViews.swift:540-545` (machine section, next to `PressureMonitorRow`)
+- Modify: `BrewCurve/Views/Espresso/ShotReadouts.swift` (flow readout)
 - Modify: `docs/gemini-android-parity.md` (new entry), `README.md` if it lists espresso features
 
 **Interfaces:**
@@ -185,7 +185,7 @@ func testUnknownStoredModeFallsBackToAutomatic() {
 
 User request: "wenn man das handy dreht ist horizontal fullscreen, das sollte man per button möglich machen aber in den settings auch ausstellen können".
 
-**Files:** `BrewLog/App/Orientation.swift` (`OrientationLock`, `AppDelegate`), `BrewLog/Views/Brew/LandscapeChartView.swift`, `BrewLog/Views/Brew/BrewSessionView.swift`, `project.yml` (portrait + both landscape orientations), `SettingsKey.landscapeChart = "chart.landscape"` (default true).
+**Files:** `BrewCurve/App/Orientation.swift` (`OrientationLock`, `AppDelegate`), `BrewCurve/Views/Brew/LandscapeChartView.swift`, `BrewCurve/Views/Brew/BrewSessionView.swift`, `project.yml` (portrait + both landscape orientations), `SettingsKey.landscapeChart = "chart.landscape"` (default true).
 
 - [x] A button (arrow.up.left.and.arrow.down.right) on the live charts opens `LandscapeChartView` as a full-screen cover; it locks the screen to landscape while open and back to portrait on close.
 - [x] Turning the phone to landscape while brewing (or on the finished screen) opens it too; turning back to portrait closes it.

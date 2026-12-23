@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
-**Goal:** Find out whether a BrewLog build with the HomeKit entitlement installs through SideStore and can switch a plug.
+**Goal:** Find out whether a BrewCurve build with the HomeKit entitlement installs through SideStore and can switch a plug.
 
 **Architecture:** The entitlement goes into `project.yml` (Xcode builds) and `scripts/build-ipa.sh` (unsigned IPA, via `ldid`, app binary only). `HomeKitPlugs` lists every power-state characteristic and toggles one; it is the code the later `HomeKitPlug` builds on. A temporary Settings row opens the test screen. `HMHomeManager` is created only when that screen opens, so a build where HomeKit does not work still starts.
 
@@ -37,7 +37,7 @@ None of these can run in unit tests (HomeKit needs a device); they are checked o
 
 ### Task 2: `HomeKitPlugs` and the test screen
 
-**Files:** Create `BrewLog/Power/HomeKitPlugs.swift`, `BrewLog/Views/Gear/HomeKitTestView.swift`; modify `BrewLog/App/Features.swift` (`static let homeKitTest = true`), `BrewLog/Views/Gear/GearViews.swift` (row in the machine section).
+**Files:** Create `BrewCurve/Power/HomeKitPlugs.swift`, `BrewCurve/Views/Gear/HomeKitTestView.swift`; modify `BrewCurve/App/Features.swift` (`static let homeKitTest = true`), `BrewCurve/Views/Gear/GearViews.swift` (row in the machine section).
 
 **Produces:**
 - `final class HomeKitPlugs: NSObject, ObservableObject, HMHomeManagerDelegate` with `@Published var plugs: [Plug]`, `@Published var status: String`, `func start()`, `func toggle(_ plug: Plug) async`.

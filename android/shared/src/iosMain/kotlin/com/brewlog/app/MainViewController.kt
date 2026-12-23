@@ -2,7 +2,7 @@ package com.brewlog.app
 
 import androidx.compose.ui.window.ComposeUIViewController
 import platform.UIKit.UIViewController
-import com.brewlog.app.ui.theme.BrewLogTheme
+import com.brewlog.app.ui.theme.BrewCurveTheme
 
 /**
  * iOS Entry point for Compose Multiplatform.
@@ -18,7 +18,7 @@ import com.brewlog.app.ui.theme.BrewLogTheme
  * ```
  */
 fun MainViewController(): UIViewController = ComposeUIViewController {
-    BrewLogTheme {
+    BrewCurveTheme {
         // Shared Compose root can be called here
     }
 }

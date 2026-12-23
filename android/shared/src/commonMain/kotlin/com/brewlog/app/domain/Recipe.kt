@@ -6,7 +6,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-// Port of BrewLog/Recipes/Recipe.swift. JSON field names are identical, so recipes.json is shared with iOS.
+// Port of BrewCurve/Recipes/Recipe.swift. JSON field names are identical, so recipes.json is shared with iOS.
 
 @Serializable
 enum class BrewMethod(val displayName: String) {

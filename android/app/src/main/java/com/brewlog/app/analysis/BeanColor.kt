@@ -4,7 +4,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** The color that stands for a bag: the strongest one in its photo. Mirrors BrewLog/Analysis/BeanColor.swift. */
+/** The color that stands for a bag: the strongest one in its photo. Mirrors BrewCurve/Analysis/BeanColor.swift. */
 object BeanColor {
     /**
      * 0xRRGGBB from (A)RGB pixels, null for a photo without real color (a white, grey or black bag).

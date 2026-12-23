@@ -129,7 +129,7 @@ class RecipeFeed(
 
         const val CHECK_INTERVAL_MS = 6L * 3600L * 1000L // 6 hours
         const val MAX_DOWNLOAD_SIZE = 1024 * 1024 // 1 MB
-        const val DEFAULT_FEED_URL = "https://raw.githubusercontent.com/proelio57/BrewLog/sidestore/recipes.json"
+        const val DEFAULT_FEED_URL = "https://raw.githubusercontent.com/proelio57/BrewCurve/sidestore/recipes.json"
         private const val PREF_LAST_SYNC = "recipeFeed.lastSync"
 
         /**

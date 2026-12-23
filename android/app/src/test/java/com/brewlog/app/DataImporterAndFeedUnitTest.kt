@@ -415,8 +415,8 @@ class DataImporterAndFeedUnitTest {
         assertEquals(4, repo.data.value.customRecipes.size)
 
         // 3. Test full AppData backup restore
-        val fullBackupFile = File(samplesDir, "sample-full-brewlog-backup.json")
-        assertTrue("sample-full-brewlog-backup.json should exist", fullBackupFile.exists())
+        val fullBackupFile = File(samplesDir, "sample-full-brewcurve-backup.json")
+        assertTrue("sample-full-brewcurve-backup.json should exist", fullBackupFile.exists())
         val backupSummary = DataImporter.importData(fullBackupFile.readBytes(), repo, listOf(dummyPreset))
         assertEquals(1, backupSummary.beans)
         assertEquals(1, backupSummary.brewers)

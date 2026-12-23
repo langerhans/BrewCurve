@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-IOS = ROOT / "BrewLog/Resources/Assets.xcassets/Season"
+IOS = ROOT / "BrewCurve/Resources/Assets.xcassets/Season"
 ANDROID = ROOT / "android/app/src/main/res/drawable"
 INFO = {"author": "xcode", "version": 1}
 

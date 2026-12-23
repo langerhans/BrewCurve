@@ -109,7 +109,7 @@ describe('GaggiMateProfileImport', () => {
     const summaries = GaggiMateProfileImport.summaries(response)
     expect(summaries.map((s) => s.id)).toEqual(['y', 'x', 'c'])
     const own = summaries[summaries.length - 1]
-    expect(own.isBrewLogs).toBe(true)
+    expect(own.isBrewCurves).toBe(true)
     expect(own.label).toBe('Classic')
     expect(summaries[0].isFavorite).toBe(true)
     expect(summaries[0].recipe).not.toBeNull()

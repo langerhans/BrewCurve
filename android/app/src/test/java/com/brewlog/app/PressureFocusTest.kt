@@ -8,7 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 1:1 with BrewLogTests/PressureFocusTests.swift. */
+/** 1:1 with BrewCurveTests/PressureFocusTests.swift. */
 class PressureFocusTest {
     @Test
     fun testModes() {

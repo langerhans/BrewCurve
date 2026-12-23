@@ -2,8 +2,12 @@
      uses this file for the release whose commits change it; otherwise the notes come from the feat/fix/perf commit
      subjects. Write a line under every platform it applies to: a line that is the same for several platforms is
      shown once ("iOS & Android", "All platforms"), so identical lines are never repeated. -->
+iOS
+• The setup no longer names the Decent Scale: BrewCurve can't read that scale
+
 Android
-• Every version now carries the same signature, so updates install over the app again, in the app too
-• Once only, coming from 3.3.0 or older: export a backup, check that the file is there, uninstall BrewCurve, install this version and import the backup
-• Export backup saves a file where you want it, also with many photos and curves
-• Notifications show the BrewCurve carafe instead of a generic symbol
+• The setup no longer names the Decent Scale: BrewCurve can't read that scale
+• Backup files are now called brewcurve-backup; older ones import as before
+
+Web
+• The setup no longer names the Decent Scale: BrewCurve can't read that scale

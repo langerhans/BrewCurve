@@ -199,7 +199,7 @@ fun JournalScreen(nav: NavHostController) {
                         text = { Text("Export backup (JSON)") },
                         onClick = {
                             showMenu = false
-                            backupSaver.launch("brewlog-backup-${java.time.LocalDate.now()}.json")
+                            backupSaver.launch("brewcurve-backup-${java.time.LocalDate.now()}.json")
                         },
                     )
                 }

@@ -19,7 +19,7 @@
 - Channeling sign: sudden pressure drop ≥ 2 bar or first drops < 3 s (same thresholds as `EspressoAnalyzer`).
 - Unrated brews (rating 0) never count toward averages.
 - Copy is English, sentence case.
-- Verification: pure logic with `bash scripts/test-pure-swift.sh BrewLogTests/BrewStatsTests.swift BrewLog/Analysis/BrewStats.swift`; everything with iOS CI (same commands as the espresso plan).
+- Verification: pure logic with `bash scripts/test-pure-swift.sh BrewCurveTests/BrewStatsTests.swift BrewCurve/Analysis/BrewStats.swift`; everything with iOS CI (same commands as the espresso plan).
 
 ## Review Focus
 
@@ -34,8 +34,8 @@
 ### Task 1: BrewStats (pure)
 
 **Files:**
-- Create: `BrewLog/Analysis/BrewStats.swift`
-- Test: `BrewLogTests/BrewStatsTests.swift`
+- Create: `BrewCurve/Analysis/BrewStats.swift`
+- Test: `BrewCurveTests/BrewStatsTests.swift`
 
 **Interfaces:**
 - Produces:
@@ -63,8 +63,8 @@
 ### Task 2: Brew → Entry adapter
 
 **Files:**
-- Create: `BrewLog/Analysis/BrewStats+Brew.swift`
-- Test: `BrewLogTests/BrewStatsAdapterTests.swift` (iOS CI; uses an in-memory `ModelContainer`)
+- Create: `BrewCurve/Analysis/BrewStats+Brew.swift`
+- Test: `BrewCurveTests/BrewStatsAdapterTests.swift` (iOS CI; uses an in-memory `ModelContainer`)
 
 **Interfaces:**
 - Consumes: `BrewStats.Entry` (Task 1), `EspressoAnalyzer.firstDrops(_:)`, `EspressoAnalyzer.pressureSummary(_:)`, `Extraction.evaluate(...)`, `Brew.grindDisplay`.
@@ -79,9 +79,9 @@
 ### Task 3: Stats view
 
 **Files:**
-- Create: `BrewLog/Views/Stats/StatsView.swift`
-- Create: `BrewLog/Views/Stats/StatsCharts.swift`
-- Modify: `BrewLog/Views/History/HistoryListView.swift` (segmented control; the old `statsSection` goes away)
+- Create: `BrewCurve/Views/Stats/StatsView.swift`
+- Create: `BrewCurve/Views/Stats/StatsCharts.swift`
+- Modify: `BrewCurve/Views/History/HistoryListView.swift` (segmented control; the old `statsSection` goes away)
 
 **Interfaces:**
 - Consumes: `BrewStats.summary(...)`, `Brew.statsEntry`.

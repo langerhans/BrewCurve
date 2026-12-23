@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-// What can be chosen under "Edit Widget" (the names shown there are in BrewLogWidgets/WidgetIntents.swift).
+// What can be chosen under "Edit Widget" (the names shown there are in BrewCurveWidgets/WidgetIntents.swift).
 
 /// What a tap on the widget opens.
 enum WidgetTap: String, CaseIterable, Sendable {

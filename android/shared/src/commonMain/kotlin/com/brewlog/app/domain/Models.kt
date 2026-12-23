@@ -8,7 +8,7 @@ import kotlinx.serialization.Transient
 import kotlin.math.abs
 import kotlin.math.max
 
-// Port of BrewLog/Models/Models.swift (value types + persisted records).
+// Port of BrewCurve/Models/Models.swift (value types + persisted records).
 
 @Serializable
 enum class RoastLevel(val displayName: String) {

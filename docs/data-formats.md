@@ -153,7 +153,7 @@ ratio, weight curve in 0…1; current bean and up to 12 open bags: name, roaster
 process; what's set up on the Brew tab; brews of the last 120 days; accent color) as JSON to the App Group's `UserDefaults` (key
 `widget.snapshot`) when it goes to the background and after a brew is saved, and reloads the widgets only when it
 changed. Fields added later are optional, so older snapshots still decode. Small copies of the bean photos are in the
-group's `widget-photos` folder. The group id comes from `ALTAppGroups` / `BrewLogAppGroup` in Info.plist (`group.<app bundle id>`;
+group's `widget-photos` folder. The group id comes from `ALTAppGroups` / `BrewCurveAppGroup` in Info.plist (`group.<app bundle id>`;
 AltStore rewrites `ALTAppGroups` to the group it registered). Widget links: `brewlog://brew`, `brewlog://weigh`
 (Quick weigh), `brewlog://journal`, `brewlog://beans`.
 
@@ -238,7 +238,7 @@ backups or the Git sync.
 
 `Shared/recipes.json` is published by `.github/workflows/recipes.yml` to
 `https://raw.githubusercontent.com/<RELEASE_REPO>/sidestore/recipes.json`. The URL is baked into the app at
-build time (`RECIPE_FEED_URL`, Info.plist key `BrewLogRecipeFeedURL`; empty = feature off).
+build time (`RECIPE_FEED_URL`, Info.plist key `BrewCurveRecipeFeedURL`; empty = feature off).
 
 - Checked at launch and when the app comes to the foreground, at most every 6 hours. Max 1 MB, HTTPS only.
 - Merge rule: built-in recipes keep their order, an online recipe with the same `id` replaces it, new ids are
@@ -279,8 +279,8 @@ Android still needs:
   `"app": "BrewLog"` (today Android exports and reads only the bare `data` object, without curves)
 - [ ] Espresso: shot screen, espresso analysis, GaggiMate (started on branch `wip/android-espresso-parity`)
 
-Android and web still need the iOS tools (logic and test cases to port: `BrewLog/Tools/*.swift`,
-`BrewLog/Audio/StepAnnouncement.swift`, `BrewLogTests/ToolsTests.swift`):
+Android and web still need the iOS tools (logic and test cases to port: `BrewCurve/Tools/*.swift`,
+`BrewCurve/Audio/StepAnnouncement.swift`, `BrewCurveTests/ToolsTests.swift`):
 
 - [ ] TDS / extraction yield on a brew (`tds`, `beverageWeight`) and the extraction calculator with control chart
 - [ ] Water recipes calculator, water profiles (`waterHardness`, `waterAlkalinity`) and `waterId` / `waterName` on brews
@@ -291,5 +291,5 @@ Android and web still need the iOS tools (logic and test cases to port: `BrewLog
 - [ ] Bean photos (`photos` in the backup) and the label scan (Android: ML Kit text recognition on the device;
   web: photo only, no on-device text recognition)
 
-Test data: `BrewLogTests/ImportTests.swift` (`backupJSON`, ZIP fixtures) and `BrewLogTests/BackupTests.swift`
+Test data: `BrewCurveTests/ImportTests.swift` (`backupJSON`, ZIP fixtures) and `BrewCurveTests/BackupTests.swift`
 (`webBackupJSON`, a web backup with broken entries) can be reused as fixtures.

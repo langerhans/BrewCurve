@@ -12,8 +12,8 @@ list in a few seconds and the app picks it up within a few hours (or right away 
 push to main ──► .github/workflows/ios.yml ──► GitHub release v<version>  (BrewCurve.ipa, BrewCurve.apk)
                                           └─► branch "sidestore": source.json, recipes.json, icon-<hash>.png
                 .github/workflows/recipes.yml ─► branch "sidestore": recipes.json
-AltStore ◄── https://raw.githubusercontent.com/proelio57/BrewLog/sidestore/source.json
-BrewCurve app ◄── https://raw.githubusercontent.com/proelio57/BrewLog/sidestore/recipes.json
+AltStore ◄── https://raw.githubusercontent.com/proelio57/BrewCurve/sidestore/source.json
+BrewCurve app ◄── https://raw.githubusercontent.com/proelio57/BrewCurve/sidestore/recipes.json
 ```
 
 The icon's file name changes with the picture, because AltStore keeps pictures by their address. If an old icon still
@@ -23,7 +23,7 @@ The branch keeps its old name `sidestore`: the source URL and the recipe list UR
 
 ## Setup
 
-The workflows publish to this repository, `proelio57/BrewLog` (public on GitHub). They need
+The workflows publish to this repository, `proelio57/BrewCurve` (public on GitHub). They need
 Settings → Actions → General → Workflow permissions: **Read and write permissions**. Then every push to `main`
 builds and publishes.
 
@@ -38,9 +38,9 @@ You need **AltStore Classic** and an **AltServer** that signs and refreshes the 
 
 1. Install AltServer on the computer and AltStore Classic on the iPhone ([altstore.io](https://altstore.io)),
    signing in with your Apple ID (a free one is enough).
-2. Add the source: open `altstore://source?url=https://raw.githubusercontent.com/proelio57/BrewLog/sidestore/source.json`
+2. Add the source: open `altstore://source?url=https://raw.githubusercontent.com/proelio57/BrewCurve/sidestore/source.json`
    on the iPhone, or in AltStore **Browse → Sources → +** and enter
-   `https://raw.githubusercontent.com/proelio57/BrewLog/sidestore/source.json`.
+   `https://raw.githubusercontent.com/proelio57/BrewCurve/sidestore/source.json`.
 3. Install **BrewCurve** from the source once. If you installed BrewCurve another way before, export your recipes first,
    in case it installs as a separate app.
 4. New builds then show up under **My Apps → Update**. `raw.githubusercontent.com` caches for about 5 minutes.

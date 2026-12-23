@@ -85,7 +85,7 @@ The signed `.aab` file will be generated at:
    - **Short description**: Clean, private specialty coffee journal and pour-over timer.
    - **Full description**: Mention zero ads, zero trackers, offline-first, Beanconqueror backup support, recipe scaling, and custom pour curves.
    - **Screenshots**: Upload high-res phone screenshots of the Timer, Journal, Brew Detail, and Recipe Library.
-   - **App Icon**: 512×512 PNG (can be exported from `BrewLog/Assets.xcassets/AppIcon.appiconset/AppIcon.png`).
+   - **App Icon**: 512×512 PNG (can be exported from `BrewCurve/Assets.xcassets/AppIcon.appiconset/AppIcon.png`).
 
 4. **Data Safety & Privacy Policy**:
    - **Does your app collect or share user data?**: Select **No**.

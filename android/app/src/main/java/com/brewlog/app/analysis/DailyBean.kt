@@ -14,7 +14,7 @@ import java.time.ZonedDateTime
 import java.util.Locale
 
 /**
- * Which bag on the shelf to open today, and why. Mirrors BrewLog/Analysis/DailyBean.swift and
+ * Which bag on the shelf to open today, and why. Mirrors BrewCurve/Analysis/DailyBean.swift and
  * web/src/analysis/dailyBean.ts: same weights, same texts.
  */
 object DailyBean {

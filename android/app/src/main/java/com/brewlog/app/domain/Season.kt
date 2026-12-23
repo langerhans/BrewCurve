@@ -7,7 +7,7 @@ private val confetti = listOf("bit_confetti1", "bit_confetti2", "bit_confetti3")
 
 /**
  * Which festive look the app wears on a day: feasts first (movable ones follow Easter), else the season.
- * Mirrors BrewLog/App/Season.swift and web/src/domain/season.ts.
+ * Mirrors BrewCurve/App/Season.swift and web/src/domain/season.ts.
  *
  * @param shows when it shows, for the settings.
  * @param hat drawing in art/season, like [falling] (what drifts down behind the cards; empty: nothing falls) and

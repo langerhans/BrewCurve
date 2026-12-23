@@ -7,5 +7,5 @@ to `FF12` (6 bytes). Source: [BOOKOO's protocol document](https://github.com/Boo
   example by Beanconqueror). BrewCurve sends only those fixed, field-tested byte sequences. Don't "correct" them.
 - **Incoming data:** the checksum is enforced only after a short learning phase has shown that the firmware follows the document.
 
-Code: `BrewLog/Scale/BookooProtocol.swift`, `android/app/src/main/java/com/brewlog/app/scale/BookooProtocol.kt`,
+Code: `BrewCurve/Scale/BookooProtocol.swift`, `android/app/src/main/java/com/brewlog/app/scale/BookooProtocol.kt`,
 `web/src/scale/bookoo.ts`.

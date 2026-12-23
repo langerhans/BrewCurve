@@ -9,7 +9,7 @@ import org.junit.Test
 
 /**
  * Stopping and finishing an espresso shot, live numbers and GaggiMate's settings.
- * 1:1 port of BrewLogTests/ShotMonitorTests.swift.
+ * 1:1 port of BrewCurveTests/ShotMonitorTests.swift.
  */
 class ShotMonitorTest {
 

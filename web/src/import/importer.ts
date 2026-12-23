@@ -67,7 +67,7 @@ export async function parseImport(bytes: Uint8Array): Promise<ParsedImport> {
   if (GaggiMateProfileImport.looksLikeProfiles(value)) {
     return { kind: 'recipes', recipes: GaggiMateProfileImport.recipes(value) }
   }
-  // BrewLog backup: {app: "BrewLog", data, samples} or the bare app data (older Android exports).
+  // BrewCurve backup: {app: "BrewLog", data, samples} or the bare app data (older Android exports).
   if (isObj(value) && (value.app === 'BrewLog' || Array.isArray(value.brews) || Array.isArray(value.beans))) {
     return { kind: 'brewlog', backup: value }
   }

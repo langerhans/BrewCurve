@@ -374,7 +374,7 @@ export interface MachineProfileSummary {
   notes?: string
   isSelected: boolean
   isFavorite: boolean
-  isBrewLogs: boolean
+  isBrewCurves: boolean
   recipe: Recipe | null
 }
 

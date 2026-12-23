@@ -113,7 +113,7 @@ class GaggiMateProfileImportTest {
         val summaries = GaggiMateProfileImport.summaries(response)
         assertEquals(listOf("y", "x", "c"), summaries.map { it.id })
         val own = summaries.last()
-        assertTrue(own.isBrewLogs)
+        assertTrue(own.isBrewCurves)
         assertEquals("Classic", own.label)
         assertTrue(summaries[0].isFavorite)
         assertNotNull(summaries[0].recipe)

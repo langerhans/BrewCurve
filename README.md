@@ -93,14 +93,14 @@ Needs a Mac with Xcode 26+, [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`
 
 ```bash
 xcodegen generate
-open BrewLog.xcodeproj     # run the BrewLog scheme
+open BrewCurve.xcodeproj     # run the BrewCurve scheme
 ```
 
 For a real iPhone, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig`, enter your Team ID and a unique bundle id, and generate again.
 
 ```bash
-# unit tests (UI tests: scheme BrewLogUITests)
-xcodebuild test -project BrewLog.xcodeproj -scheme BrewLog \
+# unit tests (UI tests: scheme BrewCurveUITests)
+xcodebuild test -project BrewCurve.xcodeproj -scheme BrewCurve \
   -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
@@ -129,7 +129,7 @@ npm run build      # output in web/dist
 
 | Path | Content |
 |---|---|
-| `BrewLog*/`, `ActivityShared/` | iOS app, widgets, Live Activity, tests |
+| `BrewCurve*/`, `ActivityShared/` | iOS app, widgets, Live Activity, tests |
 | `android/` | Android app; `android/shared/` is Kotlin code also used by iOS |
 | `web/` | Web app |
 | `Shared/` | Recipes and brew tip weights used by all three apps |
