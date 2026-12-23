@@ -17,23 +17,18 @@ struct RootView: View {
         @Bindable var router = router
         TabView(selection: $router.tab) {
             BrewSetupView()
-                .tabEntrance(router.tab == .brew)
                 .tabItem { Label(tr("Brew"), systemImage: "drop.circle.fill") }
                 .tag(AppTab.brew)
             RecipeListView()
-                .tabEntrance(router.tab == .recipes)
                 .tabItem { Label(tr("Recipes"), systemImage: "book.closed.fill") }
                 .tag(AppTab.recipes)
             HistoryListView()
-                .tabEntrance(router.tab == .history)
                 .tabItem { Label(tr("Journal"), systemImage: "list.bullet.rectangle.portrait.fill") }
                 .tag(AppTab.history)
             BeanListView()
-                .tabEntrance(router.tab == .beans)
                 .tabItem { Label(tr("Beans"), systemImage: "leaf.fill") }
                 .tag(AppTab.beans)
             GearListView()
-                .tabEntrance(router.tab == .gear)
                 .tabItem { Label(tr("Gear"), systemImage: "wrench.and.screwdriver.fill") }
                 .tag(AppTab.gear)
         }

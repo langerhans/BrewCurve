@@ -291,33 +291,9 @@ private struct RiseIn: ViewModifier {
     }
 }
 
-/// A tab's content comes up with a little spring when its tab is chosen.
-private struct TabEntrance: ViewModifier {
-    let isActive: Bool
-    @State private var settled = true
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(settled ? 1 : 0.975)
-            .opacity(settled ? 1 : 0.35)
-            .onChange(of: isActive) { _, active in
-                guard active, !reduceMotion else { return }
-                var jump = Transaction()
-                jump.disablesAnimations = true
-                withTransaction(jump) { settled = false }
-                DispatchQueue.main.async {
-                    withAnimation(.spring(response: 0.36, dampingFraction: 0.8)) { settled = true }
-                }
-            }
-    }
-}
-
 extension View {
     /// Comes in from below with a small spring, one card after the other (`index`).
     func riseIn(_ index: Int = 0) -> some View { modifier(RiseIn(index: index)) }
-
-    func tabEntrance(_ isActive: Bool) -> some View { modifier(TabEntrance(isActive: isActive)) }
 
     /// A card that grows into its page when tapped (iOS 18 and later; before that the page slides in as usual).
     @ViewBuilder

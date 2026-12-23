@@ -61,7 +61,8 @@ struct BrewCurveApp: App {
     }
 }
 
-enum AppTab: Hashable {
+/// In the order of the tab bar.
+enum AppTab: Int {
     case brew, recipes, history, beans, gear
 }
 
@@ -73,7 +74,9 @@ enum RootCover: String, Identifiable {
 
 @Observable
 final class AppRouter {
-    var tab: AppTab = .brew
+    var tab: AppTab = .brew {
+        didSet { if tab != oldValue { TabSlide.run(forward: tab.rawValue > oldValue.rawValue) } }
+    }
     /// The start-up work is done. A new language builds the root view again, which must not repeat it.
     var started = false
     var cover: RootCover?

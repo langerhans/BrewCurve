@@ -30,6 +30,14 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.accentColor) private var accent = AccentChoice.copper
     @AppStorage(SettingsKey.appearance) private var appearance = AppearanceMode.system
 
+    /// "3.3.2 (274)": the build number tells two builds of the same version apart.
+    private static let version: String = {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "1.0"
+        guard let build = info?["CFBundleVersion"] as? String else { return version }
+        return "\(version) (\(build))"
+    }()
+
     var body: some View {
         List {
             Section {
@@ -72,7 +80,7 @@ struct SettingsView: View {
                 }
             }
             Section {
-                LabeledContent(tr("Version"), value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
+                LabeledContent(tr("Version"), value: Self.version)
                 if let notes = WhatsNew.load(), !notes.ios.isEmpty {
                     NavigationLink(tr("What's new")) { WhatsNewView(notes: notes).navigationBarTitleDisplayMode(.inline) }
                 }
