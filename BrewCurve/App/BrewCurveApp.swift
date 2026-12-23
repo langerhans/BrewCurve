@@ -67,7 +67,7 @@ enum RootCover: String, Identifiable {
 
 @Observable
 final class AppRouter {
-    var tab: AppTab = .brew
+    var tab: AppTab = .brew { didSet { if tab != oldValue { TabFade.run() } } }
     var cover: RootCover?
     /// Set by the widgets' brewlog://start: the Brew tab starts the brew as soon as it's shown.
     var startBrewRequested = false
