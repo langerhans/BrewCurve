@@ -1,14 +1,14 @@
 # BrewCurve for Android
 
-The Android version of BrewCurve: native **Kotlin + Jetpack Compose**, with the same features and the same analysis rules as the iOS app. The folder is self-contained, so you can copy just `android/` to any PC and build it there.
+The Android version of BrewCurve: native **Kotlin + Jetpack Compose**, with the same features and the same analysis rules as the iOS app. It shares the recipes in `Shared/` with the other apps.
 
-- Bluetooth scales (BOOKOO Themis Mini, Timemore Black Mirror Dot, Decent Scale) over Bluetooth LE, or the built-in demo scale
+- Bluetooth scales (BOOKOO Themis Mini, Timemore Black Mirror Dot) over Bluetooth LE, or the built-in demo scale
 - Guided brewing: auto-start on the first pour, a soft ping just before each target, a chime when each step starts, and a countdown ring
 - One chart with weight (left axis) and flow in g/s (right axis) against the recipe curve
 - Setup assistant, Quick weigh, recipes (incl. your own), beans, gear (CAFEC/Hario filters, grinder scales), journal
 - Rule-based taste feedback with concrete grind suggestions ("go from 24 to 22 clicks"), filter- and roast-aware
 - **Compact Brew tab**: numbers on their controls (coffee, water with ratio, temperature), a slim scale row, the recipe's grind with the grinder; "Before you brew" is in Settings
-- **Shot control**: stops the shot just before the yield and learns the stop lead per machine and scale; two-tap **Stop**/**Finish** with debounce; **Back** to weigh the beans again; **Discard brew** (highlighted for very short or empty brews)
+- **Shot control**: stops the shot just before the yield and learns the stop lead per machine and scale; **Stop**/**Finish** by holding the button; **Back** to weigh the beans again; **Discard brew** (highlighted for very short or empty brews)
 - **Journal filters** and a **Grind** section in the brew editor (grinder and grind size)
 - **Appearance**: accent color (copper, blue, green, purple, red, graphite) next to light/dark/system
 - **What's new** after an update (only when the release changed something on Android) and a full-screen view for bean photos
@@ -35,8 +35,8 @@ The resulting APK is copied to `build/BrewCurve-debug.apk` (or `build/BrewCurve.
 
 ## Continuous Integration via GitHub Actions
 
-Every push to `main` runs tests and builds the debug APK via `.github/workflows/android.yml`.
-Pushing a release tag (e.g. `git tag v1.0.1 && git push origin v1.0.1`) automatically generates a GitHub Release with the APK attached.
+Pull requests run the unit tests and build a test APK (`.github/workflows/android.yml`). A merge to `main` that changes the app
+builds the APK, signs it with the permanent key and publishes it as a GitHub release.
 
 ## Documentation & Parity Guides
 
@@ -73,4 +73,4 @@ Pushing a release tag (e.g. `git tag v1.0.1 && git push origin v1.0.1`) automati
 
 ## Versions
 
-AGP 9.4, Kotlin 2.4, Compose BOM 2026.09, compileSdk 37, targetSdk 36, minSdk 26 (Android 8.0+).
+AGP 9.5, Kotlin 2.4, Compose BOM 2026.09, compileSdk 37, targetSdk 36, minSdk 26 (Android 8.0+).

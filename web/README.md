@@ -2,7 +2,7 @@
 
 The web version of BrewCurve: a **Progressive Web App** with the same features and the same analysis rules as the iOS and Android apps. It runs in the browser, can be added to the home screen, works offline, and can be hosted **for free**. You don't need an Apple or Google developer account.
 
-- Bluetooth scales (BOOKOO Themis Mini, Timemore Black Mirror Dot, Decent Scale) over **Web Bluetooth**, or the built-in demo scale
+- Bluetooth scales (BOOKOO Themis Mini, Timemore Black Mirror Dot) over **Web Bluetooth**, or the built-in demo scale
 - Guided brewing: auto-start on the first pour, a soft ping just before each target, a chime when each step starts, and a countdown ring
 - One chart with weight (left axis) and flow in g/s (right axis) against the recipe curve
 - Setup assistant, Quick weigh, recipes (incl. your own), beans, gear (CAFEC/Hario filters, grinder scales), journal
@@ -31,7 +31,7 @@ Needs [Node.js](https://nodejs.org) 22.12 or newer.
 cd web
 npm install
 npm run dev        # http://localhost:5173 (demo scale works; Bluetooth too, in Chrome/Edge)
-npm test           # 32 unit tests: same scenarios and numbers as the iOS and Android tests
+npm test           # unit tests: same scenarios and numbers as the iOS and Android tests
 npm run build      # type check + production build → web/dist (static files, ~125 KB gzipped)
 npm run preview    # serves web/dist on http://localhost:4173
 ```
@@ -104,7 +104,7 @@ The pure TypeScript parts are 1:1 ports of the Swift/Kotlin code, with identical
 
 ## Security & privacy
 
-- **Strict Content Security Policy** in production builds: only the app's own bundled scripts run, no inline scripts, no connections to other servers (`connect-src 'self'`), no plugins. No third-party scripts, fonts, CDNs or trackers.
+- **Strict Content Security Policy** in production builds: only the app's own bundled scripts run, no inline scripts, connections only to the app itself, the public recipe list and an espresso machine in the local network, no plugins. No third-party scripts, fonts, CDNs or trackers.
 - **Bluetooth input is untrusted**: packets are length-, header- and range-checked, and checksums are verified once the firmware is known to use them. Device names are sanitized.
 - **Write allowlist**: only four fixed commands (tare, start, stop and reset the timer) can ever be written to the scale.
 - **Backup files are untrusted**: max. 50 MB, every field is parsed, validated and clamped, IDs are restricted to safe characters, and text is always rendered as text.
