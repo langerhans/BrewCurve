@@ -55,7 +55,8 @@ struct BrewCurveApp: App {
     }
 }
 
-enum AppTab: Hashable {
+/// In the order of the tab bar.
+enum AppTab: Int {
     case brew, recipes, history, beans, gear
 }
 
@@ -67,7 +68,9 @@ enum RootCover: String, Identifiable {
 
 @Observable
 final class AppRouter {
-    var tab: AppTab = .brew { didSet { if tab != oldValue { TabFade.run() } } }
+    var tab: AppTab = .brew {
+        didSet { if tab != oldValue { TabSlide.run(forward: tab.rawValue > oldValue.rawValue) } }
+    }
     var cover: RootCover?
     /// Set by the widgets' brewlog://start: the Brew tab starts the brew as soon as it's shown.
     var startBrewRequested = false
