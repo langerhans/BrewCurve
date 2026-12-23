@@ -41,9 +41,12 @@ case "${1:-}" in
     ;;
   check)
     signer=$(command -v apksigner || ls -d "${ANDROID_HOME:-}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
-    found=$("$signer" verify --print-certs "$2" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+    out=$("$signer" verify --print-certs "$2")
+    # "Signer #1 certificate SHA-256 digest: …", since Build Tools 37 "V2 Signer: certificate SHA-256 digest: …"
+    found=$(printf '%s\n' "$out" | sed -n 's/^.*[^a-z]certificate SHA-256 digest: *//p' | sort -u)
     if [ "$found" != "$pin" ]; then
-      echo "::error::$2 is signed with ${found:-no key}, not with the release key. Installed apps would refuse the update."; exit 1
+      printf '%s\n' "$out"
+      echo "::error::$2 is signed with ${found:-an unknown key}, not with the release key. Installed apps would refuse the update."; exit 1
     fi
     echo "$2 carries the release key"
     ;;
