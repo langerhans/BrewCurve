@@ -37,11 +37,6 @@ targets:
           if [ -z "$JAVA_HOME" ] && [ -x /usr/libexec/java_home ]; then export JAVA_HOME="$(/usr/libexec/java_home)"; fi
           cd "$SRCROOT/android"
           ./gradlew --no-configuration-cache :shared:embedAndSignAppleFrameworkForXcode
-    entitlements:
-      path: BrewCurve/BrewCurve.entitlements
-      properties:
-        com.apple.security.application-groups:
-          - $(BREWCURVE_APP_GROUP)
     configFiles:
       Debug: Config/Base.xcconfig
       Release: Config/Base.xcconfig
@@ -51,6 +46,8 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         # Live Activities, background modes and the recipe feed URL (merged with the generated keys)
         INFOPLIST_FILE: BrewCurve/Info.plist
+        # The file itself, not XcodeGen's `entitlements:`, which crashes on Linux (local simulator builds).
+        CODE_SIGN_ENTITLEMENTS: BrewCurve/BrewCurve.entitlements
         # The old module name stays: saved journals and configured widgets were written by types of this module.
         PRODUCT_MODULE_NAME: BrewLog
         BREWCURVE_APP_GROUP: group.$(PRODUCT_BUNDLE_IDENTIFIER)
@@ -79,11 +76,6 @@ targets:
     sources:
       - path: BrewCurveWidgets
       - path: ActivityShared
-    entitlements:
-      path: BrewCurveWidgets/BrewCurveWidgets.entitlements
-      properties:
-        com.apple.security.application-groups:
-          - $(BREWCURVE_APP_GROUP)
     configFiles:
       Debug: Config/Base.xcconfig
       Release: Config/Base.xcconfig
@@ -94,6 +86,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: BrewCurveWidgets/Info.plist
+        CODE_SIGN_ENTITLEMENTS: BrewCurveWidgets/BrewCurveWidgets.entitlements
         # The old module name stays: saved journals and configured widgets were written by types of this module.
         PRODUCT_MODULE_NAME: BrewLogWidgets
         # The app's group: the extension's bundle id without ".LiveActivity".
@@ -113,6 +106,8 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.brewlog.app.tests
+        # `@testable import BrewLog` needs the Kotlin framework the app module imports.
+        FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/android/shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
         CODE_SIGN_STYLE: Automatic
   BrewCurveUITests:
     type: bundle.ui-testing
