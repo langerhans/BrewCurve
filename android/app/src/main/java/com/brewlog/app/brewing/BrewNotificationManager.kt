@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.brewlog.app.MainActivity
+import com.brewlog.app.R
 import com.brewlog.app.domain.Recipe
 
 /**
@@ -44,7 +45,8 @@ object BrewNotificationManager {
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(0xFF6B35C9.toInt())
             .setContentTitle(recipe.name)
             .setContentText(content)
             // The system ticks the brew timer itself, so it runs every second even between updates.

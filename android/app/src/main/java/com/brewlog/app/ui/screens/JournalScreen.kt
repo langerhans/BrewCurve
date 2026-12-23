@@ -90,6 +90,10 @@ import com.brewlog.app.ui.components.CapsuleOption
 import com.brewlog.app.ui.components.CapsuleSwitch
 import com.brewlog.app.ui.components.StarsLabel
 import com.brewlog.app.ui.components.icon
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -128,6 +132,25 @@ fun JournalScreen(nav: NavHostController) {
             } catch (e: Exception) {
                 importResult = "Import failed: ${e.localizedMessage ?: "Unknown error"}"
             }
+        }
+    }
+
+    // Written straight into a file: as shared text, a backup over about 1 MB (photos, curves) made Android end the app.
+    val scope = rememberCoroutineScope()
+    val backupSaver = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) scope.launch {
+            val message = try {
+                withContext(Dispatchers.IO) {
+                    val json = com.brewlog.app.data.DataImporter.exportBackup(container.repository)
+                    checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(json.toByteArray()) }
+                }
+                "Backup saved"
+            } catch (e: Exception) {
+                "Backup failed: ${e.localizedMessage ?: "Unknown error"}"
+            }
+            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
@@ -176,13 +199,7 @@ fun JournalScreen(nav: NavHostController) {
                         text = { Text("Export backup (JSON)") },
                         onClick = {
                             showMenu = false
-                            val jsonStr = com.brewlog.app.data.DataImporter.exportBackup(container.repository)
-                            val sendIntent = android.content.Intent().apply {
-                                action = android.content.Intent.ACTION_SEND
-                                putExtra(android.content.Intent.EXTRA_TEXT, jsonStr)
-                                type = "application/json"
-                            }
-                            context.startActivity(android.content.Intent.createChooser(sendIntent, "Export BrewCurve Backup"))
+                            backupSaver.launch("brewlog-backup-${java.time.LocalDate.now()}.json")
                         },
                     )
                 }

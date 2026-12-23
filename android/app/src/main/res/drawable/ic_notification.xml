@@ -1,0 +1,21 @@
+<!-- The app icon's carafe as a silhouette: Android only uses the shape of a notification icon and colors it itself. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="760"
+    android:viewportHeight="760">
+    <group android:translateX="-132" android:translateY="-137">
+        <path
+            android:pathData="M392 240C392 360 220 440 220 622C220 735 295 812 410 812H614C729 812 805 735 805 622C805 440 632 360 632 240"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="58" />
+        <path
+            android:pathData="M322 228H702"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="62" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M240 720C500 712 480 480 760 474C795 520 805 570 805 622C805 735 729 812 614 812H410C330 812 270 775 240 720Z" />
+    </group>
+</vector>

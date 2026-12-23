@@ -45,6 +45,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // The APK on GitHub is this build. Without the permanent key every build machine signs with its own debug key,
+            // and Android then refuses the update (scripts/android-signing.sh).
+            if (!keystoreProperties.isEmpty) signingConfig = signingConfigs.getByName("release")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

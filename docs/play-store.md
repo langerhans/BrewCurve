@@ -4,34 +4,45 @@ This guide walks you through signing, bundling, and publishing BrewCurve to the 
 
 ---
 
-## 1. Prerequisites & Keystore Generation
+## 1. The signing key
 
-Google Play requires all release builds (Android App Bundles `.aab`) to be cryptographically signed with an upload key.
+Android installs an update only if it carries the same key as the installed app. All APKs on GitHub are therefore signed
+with one permanent key. Its certificate fingerprint is in [`android/signing-cert.sha256`](../android/signing-cert.sha256);
+the key itself is never in git.
 
-### 1.1 Generate Your Upload Keystore
+**Keep a copy of the key in a safe place, such as a password manager.** If it is lost, no installed app can be updated any
+more: everybody has to export a backup, uninstall the app and install it again.
 
-Run the following command in your terminal to generate a secure keystore:
+### 1.1 On GitHub
+
+Settings → Secrets and variables → Actions → New repository secret:
+
+| Name | Value |
+|---|---|
+| `KEYSTORE_BASE64` | the key file (PKCS12) as Base64 text, one line |
+| `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` | only if they are not `brewcurve` |
+
+[`scripts/android-signing.sh`](../scripts/android-signing.sh) checks the key against the fingerprint before the build and
+the APK after it. Without the secret, a pull request still builds an APK for testing, but nothing is released.
+
+A new key, for example for a fork:
 
 ```bash
-keytool -genkey -v \
-  -keystore android/brewlog-upload-key.jks \
-  -alias brewlog \
-  -keyalg RSA \
-  -keysize 2048 \
-  -validity 10000
+keytool -genkeypair -storetype PKCS12 -keystore key.p12 -storepass brewcurve -alias brewcurve \
+  -keyalg RSA -keysize 2048 -dname "CN=BrewCurve" -validity 11000
+base64 -w0 key.p12                                                        # → KEYSTORE_BASE64
+keytool -exportcert -keystore key.p12 -storepass brewcurve -alias brewcurve | sha256sum   # → android/signing-cert.sha256
 ```
 
-Store this keystore in a safe place and **never commit `.jks` files to git**.
+### 1.2 On your computer
 
-### 1.2 Configure Local Keystore Signing
-
-Create `android/keystore.properties` (this file is already in `.gitignore`):
+Create `android/keystore.properties` (git-ignored):
 
 ```properties
-storeFile=../brewlog-upload-key.jks
-storePassword=YOUR_KEYSTORE_PASSWORD
-keyAlias=brewlog
-keyPassword=YOUR_KEY_PASSWORD
+storeFile=/absolute/path/to/key.p12
+storePassword=brewcurve
+keyAlias=brewcurve
+keyPassword=brewcurve
 ```
 
 ---
@@ -109,7 +120,4 @@ When you push code or tags to GitHub, `.github/workflows/android.yml` automatica
 
 ### Optional: Automating Signed Builds in GitHub Actions
 To produce signed APKs and bundles in GitHub Actions, add these repository secrets in **GitHub > Settings > Secrets and variables > Actions**:
-- `KEYSTORE_BASE64`: Output of `base64 -w 0 android/brewlog-upload-key.jks`
-- `KEYSTORE_PASSWORD`: Keystore password
-- `KEY_ALIAS`: `brewlog`
-- `KEY_PASSWORD`: Key password
+- `KEYSTORE_BASE64`: see [1.1](#11-on-github)

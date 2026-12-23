@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.brewlog.app.MainActivity
+import com.brewlog.app.R
 
 /**
  * A nudge some time after a brew to rate it while you still remember the cup (same as iOS). The delay is set in
@@ -74,7 +75,8 @@ object ReviewReminder {
         val text = if (name.isEmpty()) "Rate your brew while you still taste it. BrewCurve turns it into a tip for next time."
         else "Rate your $name while you still taste it. BrewCurve turns it into a tip for next time."
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(0xFF6B35C9.toInt())
             .setContentTitle("How was it?")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))

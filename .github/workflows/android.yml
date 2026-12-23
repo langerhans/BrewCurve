@@ -9,6 +9,7 @@ on:
       - "android/**"
       - "Shared/**"
       - "scripts/build-apk.sh"
+      - "scripts/*android-signing.sh"
       - "scripts/next-version.sh"
       - "scripts/release-notes.sh"
       - ".github/workflows/android.yml"
@@ -17,6 +18,7 @@ on:
       - "android/**"
       - "Shared/**"
       - "scripts/build-apk.sh"
+      - "scripts/*android-signing.sh"
       - "scripts/next-version.sh"
       - "scripts/release-notes.sh"
       - ".github/workflows/android.yml"
@@ -94,19 +96,17 @@ jobs:
           fi
           exit $status
 
-      - name: Decode Keystore (optional)
-        if: env.KEYSTORE_BASE64 != ''
+      # One key for all releases, or Android refuses the update. A release without the key stops here.
+      - name: Signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          REQUIRE_KEY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
         run: |
-          mkdir -p android/keystore
-          echo "$KEYSTORE_BASE64" | base64 -d > android/keystore/release.jks
-          cat << EOF > android/keystore.properties
-          storeFile=android/keystore/release.jks
-          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
-          keyAlias=${{ secrets.KEY_ALIAS }}
-          keyPassword=${{ secrets.KEY_PASSWORD }}
-          EOF
+          bash scripts/test-android-signing.sh
+          bash scripts/android-signing.sh setup
 
       - name: Release notes test
         run: bash scripts/test-release-notes.sh
@@ -118,13 +118,10 @@ jobs:
           RELEASE_REPO: ${{ env.RELEASE_REPO }}
         run: |
           mkdir -p build
-          if [ -f "android/keystore.properties" ]; then
-            ./android/gradlew -p android assembleRelease
-            cp android/app/build/outputs/apk/release/app-release.apk "build/BrewCurve-${{ steps.version.outputs.version }}.apk"
-          else
-            ./android/gradlew -p android assembleDebug
-            cp android/app/build/outputs/apk/debug/app-debug.apk "build/BrewCurve-${{ steps.version.outputs.version }}.apk"
-          fi
+          apk="build/BrewCurve-${{ steps.version.outputs.version }}.apk"
+          ./android/gradlew -p android assembleDebug
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          if [ -f android/keystore.properties ]; then bash scripts/android-signing.sh check "$apk"; fi
 
       - name: Clean up Keystore
         if: always()
