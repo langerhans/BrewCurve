@@ -7,7 +7,7 @@ import { Store } from './store'
 // recipes show up without an app update. The last good download is cached on the device.
 
 export const FEED_URL: string =
-  (import.meta.env?.VITE_RECIPE_FEED_URL as string | undefined) ?? 'https://raw.githubusercontent.com/proelio57/BrewLog/sidestore/recipes.json'
+  (import.meta.env?.VITE_RECIPE_FEED_URL as string | undefined) ?? 'https://raw.githubusercontent.com/proelio57/BrewCurve/sidestore/recipes.json'
 export const CHECK_INTERVAL_MS = 6 * 3600 * 1000
 export const MAX_DOWNLOAD_SIZE = 1024 * 1024
 const CACHE_KEY = 'brewlog.recipeFeed'

@@ -19,7 +19,7 @@ val RoundedFont = FontFamily(
     nunito(FontWeight.Normal), nunito(FontWeight.Medium), nunito(FontWeight.SemiBold), nunito(FontWeight.Bold),
 )
 
-val BrewLogTypography = Typography().run {
+val BrewCurveTypography = Typography().run {
     fun TextStyle.rounded() = copy(fontFamily = RoundedFont)
     Typography(
         displayLarge = displayLarge.rounded(), displayMedium = displayMedium.rounded(), displaySmall = displaySmall.rounded(),

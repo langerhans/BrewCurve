@@ -6,7 +6,7 @@ import kotlin.math.min
 
 /**
  * Cleans up the scale's weight curve: single-reading spikes (a bump, a drop of water on the edge), the final
- * weight of a brew and the flow shown in the chart. 1:1 port of BrewLog/Analysis/WeightCleanup.swift.
+ * weight of a brew and the flow shown in the chart. 1:1 port of BrewCurve/Analysis/WeightCleanup.swift.
  */
 object WeightCleanup {
     /** Half the width of the median window in seconds: knocks that show for up to about 0.7 s disappear. */

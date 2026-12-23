@@ -25,8 +25,8 @@ Nothing here is implemented yet. Build on iOS first (SwiftUI), then port the sam
 
 ## Where it lives
 
-- iOS: `BrewLog/Views/Brew/BrewSessionView.swift` (`stepCard`, `controls`, `PourProgressBar`),
-  `BrewLog/Views/Components/Components.swift` (`PulsingDrop` is the existing pattern to reuse).
+- iOS: `BrewCurve/Views/Brew/BrewSessionView.swift` (`stepCard`, `controls`, `PourProgressBar`),
+  `BrewCurve/Views/Components/Components.swift` (`PulsingDrop` is the existing pattern to reuse).
 - Android: `android/app/src/main/java/com/brewlog/app/ui/screens/LiveBrewScreen.kt` (`PourProgressBar`,
   `CountdownRing`, the pulse in `rememberInfiniteTransition`).
 

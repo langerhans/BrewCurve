@@ -2,7 +2,7 @@ import Foundation
 import UIKit
 
 /// What the Home and Lock Screen widgets show. The app writes it to the shared App Group, the widgets read it.
-/// Compiled into both the app and the BrewLogWidgets extension.
+/// Compiled into both the app and the BrewCurveWidgets extension.
 struct WidgetSnapshot: Codable, Equatable {
     struct LastBrew: Codable, Equatable {
         var recipeName: String
@@ -231,7 +231,7 @@ enum SharedStore {
         if let groups = info?["ALTAppGroups"] as? [String], let first = groups.first(where: { !$0.isEmpty && !$0.contains("$(") }) {
             return first
         }
-        if let group = info?["BrewLogAppGroup"] as? String, !group.isEmpty, !group.contains("$(") { return group }
+        if let group = info?["BrewCurveAppGroup"] as? String, !group.isEmpty, !group.contains("$(") { return group }
         return nil
     }
 

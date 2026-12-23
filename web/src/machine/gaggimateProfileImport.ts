@@ -170,14 +170,14 @@ export const GaggiMateProfileImport = {
       let label = str(profile.label).slice(0, LIMITS.maxNameLength).trim()
       if (!label) continue
       const prefix = PROFILE_LABEL_PREFIXES.find((p) => label.startsWith(p))
-      const isBrewLogs = prefix != null
+      const isBrewCurves = prefix != null
       if (prefix) label = label.slice(prefix.length)
       all.push({
         id,
         label,
         isSelected: bool(profile.selected),
         isFavorite: bool(profile.favorite),
-        isBrewLogs,
+        isBrewCurves,
         recipe: GaggiMateProfileImport.recipe(profile),
       })
     }

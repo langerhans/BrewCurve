@@ -27,7 +27,7 @@ data class MachineProfileSummary(
     val isSelected: Boolean,
     val isFavorite: Boolean,
     /** A profile BrewCurve sent (its recipe is already in BrewCurve). */
-    val isBrewLogs: Boolean,
+    val isBrewCurves: Boolean,
     /** The profile as an espresso recipe; null if it can't be read as one. */
     val recipe: Recipe?,
 )
@@ -87,14 +87,14 @@ object GaggiMateProfileImport {
                 ?: return@mapNotNull null
             if (label.isEmpty()) return@mapNotNull null
             val prefix = GaggiMateProfile.LABEL_PREFIXES.firstOrNull { label.startsWith(it) }
-            val isBrewLogs = prefix != null
+            val isBrewCurves = prefix != null
             if (prefix != null) label = label.removePrefix(prefix)
             MachineProfileSummary(
                 id = id,
                 label = label,
                 isSelected = (profile["selected"] as? JsonPrimitive)?.booleanOrNull == true,
                 isFavorite = (profile["favorite"] as? JsonPrimitive)?.booleanOrNull == true,
-                isBrewLogs = isBrewLogs,
+                isBrewCurves = isBrewCurves,
                 recipe = recipe(profile),
             )
         }

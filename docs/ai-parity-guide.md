@@ -30,19 +30,19 @@ Before writing or modifying any code in this repository, Claude and Gemini must 
 ## 2. Cross-Platform Architecture & File Mapping
 
 Use this reference table to find the corresponding implementation files across platforms
-(paths relative to `BrewLog/`, `android/app/src/main/java/com/brewlog/app/` and `web/src/`):
+(paths relative to `BrewCurve/`, `android/app/src/main/java/com/brewlog/app/` and `web/src/`):
 
 | Architectural Role | iOS (Swift / SwiftUI) | Android (Kotlin / Jetpack Compose) | Web (TypeScript / React) |
 | :--- | :--- | :--- | :--- |
 | **Domain Models** | `Models/Models.swift`, `Recipes/Recipe.swift` | `domain/Models.kt`, `domain/Recipe.kt` | `domain/models.ts`, `domain/recipe.ts` |
 | **Validation / Limits** | `Recipes/RecipeValidation.swift` | `domain/Validation.kt` | `domain/validation.ts` |
-| **Data Storage** | SwiftData (`@Model` classes in `Models/Models.swift`, container in `App/BrewLogApp.swift`) | `data/Repositories.kt` | `data/repository.ts`, `data/db.ts` |
-| **Backup & Importer** | `Import/DataImporter.swift`, `Import/BrewLogBackup.swift`, `Import/BeanconquerorBackup.swift`, `Import/RecipeFile.swift`, `Import/ZipArchive.swift` | `data/DataImporter.kt`, `domain/BeanconquerorBackup.kt`, `domain/RecipeFile.kt` | `import/importer.ts`, `import/beanconqueror.ts`, `import/recipeFile.ts`, `import/zip.ts` |
+| **Data Storage** | SwiftData (`@Model` classes in `Models/Models.swift`, container in `App/BrewCurveApp.swift`) | `data/Repositories.kt` | `data/repository.ts`, `data/db.ts` |
+| **Backup & Importer** | `Import/DataImporter.swift`, `Import/BrewCurveBackup.swift`, `Import/BeanconquerorBackup.swift`, `Import/RecipeFile.swift`, `Import/ZipArchive.swift` | `data/DataImporter.kt`, `domain/BeanconquerorBackup.kt`, `domain/RecipeFile.kt` | `import/importer.ts`, `import/beanconqueror.ts`, `import/recipeFile.ts`, `import/zip.ts` |
 | **Recipe Feed (Online)** | `Recipes/RecipeFeed.swift` | `data/RecipeFeed.kt` | `data/recipeFeed.ts` |
 | **Built-in Recipes & Gear Presets** | `Recipes/RecipeLibrary.swift` + `Shared/recipes.json` | `domain/Library.kt` + `Shared/recipes.json` | `domain/library.ts` + `Shared/recipes.json` |
-| **Brew Setup State** | `BrewSetup` in `App/BrewLogApp.swift`, `Brewing/GrindMemory.swift` | `data/BrewSetupState.kt` | `data/setup.ts` |
+| **Brew Setup State** | `BrewSetup` in `App/BrewCurveApp.swift`, `Brewing/GrindMemory.swift` | `data/BrewSetupState.kt` | `data/setup.ts` |
 | **Brewing Engine** | `Brewing/BrewSession.swift` | `brewing/BrewSession.kt` | `brewing/brewSession.ts` |
-| **Live Timer / Heads-Up** | `Brewing/BrewLiveActivity.swift`, `ActivityShared/`, `BrewLogWidgets/` (Live Activity & Dynamic Island) | `brewing/BrewNotificationManager.kt` | – |
+| **Live Timer / Heads-Up** | `Brewing/BrewLiveActivity.swift`, `ActivityShared/`, `BrewCurveWidgets/` (Live Activity & Dynamic Island) | `brewing/BrewNotificationManager.kt` | – |
 | **Bluetooth Scale (BLE)** | `Scale/ScaleManager.swift`, `Scale/BookooProtocol.swift` | `scale/ScaleManager.kt`, `scale/BookooProtocol.kt` | `scale/scaleManager.ts`, `scale/bookoo.ts` (Web Bluetooth) |
 | **Pressure Sensor (BOOKOO Espresso Monitor)** | `Scale/PressureMonitor.swift`, `Scale/BookooMonitorProtocol.swift` | `scale/PressureManager.kt`, `scale/BookooPressureProtocol.kt` | `scale/pressure.ts` |
 | **Brew Statistics** | `Analysis/BrewStats.swift`, `Analysis/BrewStats+Brew.swift`, `Views/Stats/StatsView.swift`, `Views/Stats/StatsCharts.swift` | `analysis/BrewStats.kt`, `ui/screens/StatsScreens.kt`, `ui/screens/JournalScreen.kt` | `analysis/brewStats.ts`, `screens/Stats.tsx`, `screens/Journal.tsx` |
@@ -55,12 +55,12 @@ Use this reference table to find the corresponding implementation files across p
 | **Grind Converter** | `Tools/GrindConverter.swift`, `Views/Tools/ToolViews.swift` (`GrindConverterView`) | `domain/GrindConverter.kt`, `ui/screens/ToolsScreens.kt` (`GrindConverterScreen`) | `domain/grindConverter.ts`, `screens/Tools.tsx` |
 | **Recipe Filter by Brewer** | `Recipes/RecipeFilter.swift`, `MethodFilterBar` in `Views/Recipes/RecipeViews.swift` | `domain/RecipeFilter.kt` (matching + clearer alternative only) | `domain/recipeFilter.ts` (matching + clearer alternative only) |
 | **Weigh the Beans** | `Brewing/BeanDosing.swift`, `BrewSession` (`.dosing`), `DoseCard` in `Views/Brew/BrewSessionView.swift` | `brewing/BeanDosing.kt`, `BrewSession.kt`, `DoseCard` in `ui/screens/LiveBrewScreen.kt` | `brewing/dosing.ts`, `brewSession.ts`, `DoseCard` in `screens/LiveBrew.tsx` |
-| **Home & Lock Screen Widgets** | `ActivityShared/WidgetSnapshot.swift` (shared), `App/WidgetSync.swift`, `ActivityShared/WidgetViews.swift`, `BrewLogWidgets/HomeWidgets.swift`, `WidgetIntents.swift` | `domain/WidgetSnapshot.kt`, `widget/Widgets.kt` (Glance) | – Android: Jetpack Glance ("Next brew", "Quick start", "Coffee stats", "Beans left"). |
+| **Home & Lock Screen Widgets** | `ActivityShared/WidgetSnapshot.swift` (shared), `App/WidgetSync.swift`, `ActivityShared/WidgetViews.swift`, `BrewCurveWidgets/HomeWidgets.swift`, `WidgetIntents.swift` | `domain/WidgetSnapshot.kt`, `widget/Widgets.kt` (Glance) | – Android: Jetpack Glance ("Next brew", "Quick start", "Coffee stats", "Beans left"). |
 | **Git Backup** | `Import/GitRemote.swift` (requests), `Import/GitSync.swift` (sync, Keychain), `Views/Gear/GitBackupView.swift` | `sync/GitRemote.kt`, `sync/GitSync.kt`, `sync/SecretStore.kt`, `ui/screens/GitBackupScreen.kt` | – Android: token encrypted with an Android Keystore key (`sync/SecretStore.kt`), no photos in the sync. |
 | **Ask Claude (bean advice)** | `Tools/BeanAdvisor.swift`, `Views/Beans/BeanAdviceView.swift` | `ai/BeanAdvisor.kt`, `ui/screens/AskClaudeScreens.kt` | – Android: official Java SDK (`anthropic-java`), key in `SecretStore`; sources only from citations. |
 | **Bean Photos & Label Scan** | `Tools/LabelParser.swift`, `Tools/LabelScanner.swift` (Vision, `BeanPhoto`), `Views/Beans/BeanPhotoViews.swift` | `domain/LabelParser.kt`, `tools/LabelScanner.kt` (Tesseract), `tools/BeanPhoto.kt`, `ui/components/BeanPhotoViews.kt` | – |
 | **Brew Analysis** | `Analysis/BrewAnalyzer.swift`, `Analysis/EspressoAnalyzer.swift`, `Analysis/BrewAnalysis+Brew.swift` (grind recommender) | `analysis/BrewAnalyzer.kt`, `analysis/GrindRecommender.kt` | `analysis/analyzer.ts`, `analysis/espresso.ts`, `analysis/recommender.ts` |
-| **App Entry / Root** | `App/BrewLogApp.swift`, `Views/RootView.swift` | `AppContainer.kt` (activity + container), `ui/AppRoot.kt` | `main.tsx`, `app.ts`, `Shell.tsx` |
+| **App Entry / Root** | `App/BrewCurveApp.swift`, `Views/RootView.swift` | `AppContainer.kt` (activity + container), `ui/AppRoot.kt` | `main.tsx`, `app.ts`, `Shell.tsx` |
 | **Journal & History UI** | `Views/History/` (`HistoryListView`, `BrewDetailView`, `BrewEditorView`) | `ui/screens/JournalScreen.kt`, `BrewDetailScreen.kt`, `BrewEditorScreen.kt` | `screens/Journal.tsx`, `BrewDetail.tsx`, `BrewEditor.tsx` |
 | **Brew Setup & Live Brew** | `Views/Brew/BrewSetupView.swift`, `BrewSessionView.swift`, `MachineCard.swift`, `QuickWeighView.swift` | `ui/screens/BrewSetupScreen.kt`, `LiveBrewScreen.kt`, `QuickWeighScreen.kt` | `screens/BrewSetup.tsx`, `LiveBrew.tsx`, `Machine.tsx`, `QuickWeigh.tsx` |
 | **Recipe Library UI** | `Views/Recipes/RecipeViews.swift` | `ui/screens/RecipeScreens.kt` | `screens/Recipes.tsx` |
@@ -104,7 +104,7 @@ Use this reference table to find the corresponding implementation files across p
 | **Auto Stop at Yield** (stop when weight + flow × lead ≥ yield, "Stop now" without machine control, finish when the cup has settled) | Yes | Yes | Yes | `ShotMonitor`; settings "Stop at the target yield" and "Stop lead" (0.5–2.5 s, default 1.0). |
 | **GaggiMate** (live telemetry, send profiles, machine profile picker, import profiles as recipes from machine and files) | Yes | Yes | Yes | Web connects over WebSocket/HTTP when on same LAN or localhost. |
 | **Decent DE1** (Bluetooth telemetry, espresso mode, remote start/stop, group-head alert) | Yes | Yes | Yes | BLE service A000, ShotSample notification, StateInfo decoding, Web Bluetooth. |
-| **La Marzocco** (cloud API, machine status, power & target temperature, live STOMP dashboard) | Yes | Yes | Yes | Opt-in with user's own La Marzocco account, P-256 installation key, signed headers via WebCrypto. |
+| **La Marzocco** (cloud API, machine status, power & target temperature, live STOMP dashboard) | Yes | Yes | No | Opt-in with user's own La Marzocco account, P-256 installation key, signed headers. Not possible on the web: their server refuses the browser's CORS preflight for sign-in and every signed request (checked 2026-12-23), and a browser WebSocket can't send signed headers. |
 | **Backup Export** (wrapped format with curves) | Yes | Yes | Yes | Android writes the same wrapped format with `samples`, `machine` and `photos`. Bean photos, TDS and water fields: iOS only so far; Android and web ignore them on import (unknown keys), so they are lost when re-exported there. |
 | **Backup Import** (merge by id) | Yes | Yes | Yes | Android reads the wrapped format (and bare `data` objects from older Android exports). |
 | **Beanconqueror Import** | Yes | Yes | Yes | `.zip` and `.json`, de-duplicated by `externalId`. |
@@ -123,7 +123,7 @@ If a new feature is implemented on **iOS** (e.g., in Swift) and needs to be port
 Run git diff or examine the commits:
 ```bash
 git log -n 5 --stat
-git diff HEAD~1 BrewLog/
+git diff HEAD~1 BrewCurve/
 ```
 Identify:
 1. Did any domain models change? (New fields, altered enum values, changed defaults).
@@ -210,7 +210,7 @@ When adding a brand-new feature to BrewCurve across both platforms at once:
 1. **Document the Schema Change First:**
    - Update `docs/data-formats.md` with the new JSON keys, types, and constraints.
 2. **Synchronize Model Definitions:**
-   - Add the fields to `BrewLog/Models/Models.swift` with `var property: Type? = default`.
+   - Add the fields to `BrewCurve/Models/Models.swift` with `var property: Type? = default`.
    - Add the fields to `android/.../domain/Models.kt` with `val property: Type = default`.
    - Add the fields to `web/src/domain/models.ts` with `property?: Type` and parse them in `web/src/domain/validation.ts`.
 3. **Keep `Shared/recipes.json` as the Single Source of Truth:**
@@ -275,7 +275,7 @@ npm --prefix web run build
 xcodegen generate
 
 # 2. Run iOS unit tests
-xcodebuild test -project BrewLog.xcodeproj -scheme BrewLog -destination 'platform=iOS Simulator,name=iPhone 16'
+xcodebuild test -project BrewCurve.xcodeproj -scheme BrewCurve -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
 ## Parity status of recent features

@@ -14,7 +14,7 @@ enum class PressureFocusMode(val raw: String, val title: String) {
 /** Where the live pressure is relative to the recipe's target. */
 enum class PressureZone { LOW, ON_TARGET, HIGH, NO_TARGET }
 
-/** Same rules as iOS (BrewLog/Brewing/PressureFocus.swift). */
+/** Same rules as iOS (BrewCurve/Brewing/PressureFocus.swift). */
 object PressureFocus {
     /** ± bar around the target that count as on target. */
     const val TOLERANCE = 0.5

@@ -7,10 +7,10 @@ on:
   push:
     branches: [main]
     paths:
-      - "BrewLog/**"
-      - "BrewLogWidgets/**"
+      - "BrewCurve/**"
+      - "BrewCurveWidgets/**"
       - "ActivityShared/**"
-      - "BrewLogTests/**"
+      - "BrewCurveTests/**"
       - "Shared/**"
       - "android/shared/**"
       - "android/gradle/**"
@@ -27,10 +27,10 @@ on:
       - ".github/workflows/ios.yml"
   pull_request:
     paths:
-      - "BrewLog/**"
-      - "BrewLogWidgets/**"
+      - "BrewCurve/**"
+      - "BrewCurveWidgets/**"
       - "ActivityShared/**"
-      - "BrewLogTests/**"
+      - "BrewCurveTests/**"
       - "Shared/**"
       - "android/shared/**"
       - "android/gradle/**"
@@ -133,7 +133,7 @@ jobs:
           # Booted up front: a simulator that is still starting is the usual reason for a test run that never begins.
           xcrun simctl bootstatus "$device" -b
           status=0
-          xcodebuild test -project BrewLog.xcodeproj -scheme BrewLog -destination "id=$device" > test.log 2>&1 || status=$?
+          xcodebuild test -project BrewCurve.xcodeproj -scheme BrewCurve -destination "id=$device" > test.log 2>&1 || status=$?
           tail -n 50 test.log
           if [ "$status" -ne 0 ]; then scripts/ci-annotate.sh test.log; fi
           exit $status

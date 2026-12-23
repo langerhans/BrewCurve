@@ -4,16 +4,16 @@ Date: 2026-11-16. Status: approved; HomeKit test failed (2026-11-17), iOS uses t
 
 ## Intent
 
-After a shot the GaggiMate should not stay hot for hours. BrewLog asks whether to switch it off, and when the
+After a shot the GaggiMate should not stay hot for hours. BrewCurve asks whether to switch it off, and when the
 machine is in standby it cuts the power at the smart plug. The plug is in HomeKit today; Home Assistant may follow.
 Switching the machine back on must be just as easy, because a plug that is off takes the GaggiMate off the network.
 
 ## Goals
 
 1. One question after the shot: Steam / Switch off / Later.
-2. Standby (asked for in BrewLog or reached by the machine itself) switches the smart plug off, after a countdown
+2. Standby (asked for in BrewCurve or reached by the machine itself) switches the smart plug off, after a countdown
    that can be cancelled.
-3. A button in BrewLog switches the plug on, and BrewLog says when the machine is ready.
+3. A button in BrewCurve switches the plug on, and BrewCurve says when the machine is ready.
 4. Auto-off after a set idle time.
 5. Siri and Shortcuts actions "machine on" and "machine off".
 6. Heat-up status on the Lock Screen (Live Activity).
@@ -21,7 +21,7 @@ Switching the machine back on must be just as easy, because a plug that is off t
 
 ## Non-goals
 
-- Switching while BrewLog is not running. iOS suspends the app; a machine that goes to standby on its own with the
+- Switching while BrewCurve is not running. iOS suspends the app; a machine that goes to standby on its own with the
   phone locked stays powered. The settings text says so and points to a Home Assistant automation for that case.
 - Plugs for machines other than GaggiMate and the demo machine in this round. The plug layer itself is not tied to
   GaggiMate, so other machines can follow.
@@ -38,18 +38,18 @@ Switching the machine back on must be just as easy, because a plug that is off t
 
 - iOS is installed through SideStore with a free Apple ID. The IPA is unsigned and `scripts/build-ipa.sh` writes
   entitlements with `ldid`. Whether SideStore keeps `com.apple.developer.homekit` is unknown.
-- BrewLog only sees the machine's mode while its WebSocket is open (app in the foreground, or a brew Live Activity
+- BrewCurve only sees the machine's mode while its WebSocket is open (app in the foreground, or a brew Live Activity
   keeping it alive for a short time).
 - The smart plug credentials for Home Assistant (a long-lived token) belong in the Keychain / EncryptedSharedPreferences,
   not in UserDefaults or the backup export.
 
 ## Approaches for the plug
 
-1. **HomeKit directly (iOS).** Pick the accessory in BrewLog. No setup, but the entitlement may not survive
+1. **HomeKit directly (iOS).** Pick the accessory in BrewCurve. No setup, but the entitlement may not survive
    SideStore, and it is iOS only.
 2. **Home Assistant REST.** Address + token, `switch.turn_on` / `turn_off` and the state. Works on all three
    platforms and can be paired with an automation that runs without the app. Needs a running Home Assistant.
-3. **Shortcut (iOS).** BrewLog runs a named shortcut through `shortcuts://x-callback-url/run-shortcut`. No
+3. **Shortcut (iOS).** BrewCurve runs a named shortcut through `shortcuts://x-callback-url/run-shortcut`. No
    entitlement, certain to work with SideStore, but the Shortcuts app comes to the front for a moment.
 
 **Chosen (by the user):** HomeKit first, behind a test; the Shortcut as the iOS fallback if the test fails; Home
@@ -75,13 +75,13 @@ rules in `android/shared` (commonMain) and only `HomeAssistantPlug` as an implem
 - **Switch on** = plug on, then wait for the GaggiMate to connect, set brew mode, and report "ready" when the
   temperature is within 2 °C of the target (local notification if the app is in the background, when allowed).
 - **Auto-off:** setting Off / 15 / 30 / 60 min. The timer restarts on every shot, mode change and steam use. When it
-  runs out: Switch off. Only while BrewLog runs; the settings text says so.
+  runs out: Switch off. Only while BrewCurve runs; the settings text says so.
 
 ### After the shot
 
 The existing alert becomes "Shot done" with Steam / Switch off / Later. The setting "After the shot" gets a fourth
 value: Ask / Switch to steam / Switch off / Off. After "Steam", when the mode has been steam and no steam has been
-drawn for 2 min, or the user goes back to brew, BrewLog asks once "Switch off?".
+drawn for 2 min, or the user goes back to brew, BrewCurve asks once "Switch off?".
 
 ### Controls
 
@@ -135,11 +135,11 @@ are tested against recorded requests. HomeKit itself can only be tried on the de
 
 ## Result of the HomeKit test (2026-11-17)
 
-The 2.4.0 build installed through SideStore and iOS asked for HomeKit access (BrewLog shows up under Privacy →
+The 2.4.0 build installed through SideStore and iOS asked for HomeKit access (BrewCurve shows up under Privacy →
 HomeKit), but `HMHomeManager` never reported any home: SideStore's free-account signing doesn't keep the HomeKit
 entitlement. The test screen and the entitlement are removed again; iOS uses `ShortcutPlug`.
 
-Consequences for later steps: the Siri / Shortcuts actions (step 4) can't switch a plug without opening BrewLog,
+Consequences for later steps: the Siri / Shortcuts actions (step 4) can't switch a plug without opening BrewCurve,
 because the Shortcut plug needs the app in front; they are reconsidered when Home Assistant (step 6) is built.
-Steam follow-up: asked when the machine goes from steam back to brew (BrewLog can't see whether steam is drawn, so
+Steam follow-up: asked when the machine goes from steam back to brew (BrewCurve can't see whether steam is drawn, so
 the "2 min without steam" variant is dropped).

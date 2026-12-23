@@ -516,7 +516,7 @@ export function ScaleSheet({ onClose }: { onClose: () => void }) {
               <Bluetooth size={20} />{st.connection === 'connecting' ? 'Connecting…' : 'Search for scale'}
             </button>
             {st.error && <div className="small" style={{ color: 'var(--danger)' }}>{st.error}</div>}
-            <div className="small muted">Turn on your Bluetooth scale (BOOKOO Themis Mini, Timemore Dot, Decent Scale), tap Search and pick it in the browser's list.</div>
+            <div className="small muted">Turn on your Bluetooth scale (BOOKOO Themis Mini, Timemore Dot), tap Search and pick it in the browser's list.</div>
           </>
         ) : insecureAddress() ? (
           <div className="notice">

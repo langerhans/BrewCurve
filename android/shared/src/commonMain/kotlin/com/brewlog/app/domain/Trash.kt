@@ -8,7 +8,7 @@ data class DeletedBrew(val brew: Brew, val deletedAt: Long, val putBack: Boolean
     fun daysLeft(now: Long): Int = ((deletedAt + Trash.DAYS * Trash.DAY - now + Trash.DAY - 1) / Trash.DAY).toInt().coerceAtLeast(0)
 }
 
-/** Deleted brews stay for 30 days. Mirrors BrewLog/Models/BrewTrash.swift and web/src/domain/trash.ts. */
+/** Deleted brews stay for 30 days. Mirrors BrewCurve/Models/BrewTrash.swift and web/src/domain/trash.ts. */
 object Trash {
     const val DAYS = 30
     internal const val DAY = 86_400_000L

@@ -4,7 +4,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Decide how (and whether) BrewLog talks to La Marzocco home machines (Linea Micra, Linea Mini, GS3), verify the current API, and write the implementation plan from the verified facts.
+**Goal:** Decide how (and whether) BrewCurve talks to La Marzocco home machines (Linea Micra, Linea Mini, GS3), verify the current API, and write the implementation plan from the verified facts.
 
 **Architecture:** This plan stops at a written, verified protocol description and a follow-up implementation plan. Building on an unverified API would waste the work: La Marzocco changed its app and firmware in 2025 and third-party access broke more than once.
 
@@ -14,7 +14,7 @@
 
 ## Global Constraints
 
-- BrewLog's privacy rule (`docs/ai-parity-guide.md` §1): network only for the recipe feed, update checks and the user's own machine **in the local network**; opt-in features (Git backup, Ask Claude) use the user's own account/key and do nothing until set up.
+- BrewCurve's privacy rule (`docs/ai-parity-guide.md` §1): network only for the recipe feed, update checks and the user's own machine **in the local network**; opt-in features (Git backup, Ask Claude) use the user's own account/key and do nothing until set up.
 - Known state (to verify in Task 1): the local WebSocket (`ws://<ip>:8081/api/v1/streaming`, bearer "communicationKey") was reported removed in 2025 firmware; the communication key itself always came from La Marzocco's cloud with the user's account; Bluetooth also needs that key; the cloud API needs username, password and an installation key and was reported to block third-party clients at times.
 - Most La Marzocco home machines have no pressure readout; what's available is on/off, boiler temperatures, brew state / shot timer, and settings.
 
@@ -29,7 +29,7 @@
 ### Task 1: Decision with the user (blocking)
 
 - [ ] **Step 1:** Ask the user which route is acceptable, with these options:
-  1. **Opt-in cloud** (like Git backup): the user enters their La Marzocco account once; BrewLog talks to La Marzocco's servers to read state and switch the machine. Breaks "local only" for this one opt-in feature.
+  1. **Opt-in cloud** (like Git backup): the user enters their La Marzocco account once; BrewCurve talks to La Marzocco's servers to read state and switch the machine. Breaks "local only" for this one opt-in feature.
   2. **Cloud only to fetch the key, then Bluetooth locally**: one-time login, afterwards local BLE only (if Task 2 confirms BLE still works with the key).
   3. **No integration**: a La Marzocco works like any machine without app connection (scale + BOOKOO pressure sensor), documented in the README.
 - [ ] **Step 2:** Record the decision at the top of this file (date + option). Option 3 ends the plan after a README line.

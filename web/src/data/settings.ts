@@ -5,12 +5,21 @@ import { Store } from './store'
 
 const KEY = 'brewlog.settings'
 
+/** Earlier versions kept a La Marzocco login here, though their server refuses web pages: take it out of the storage. */
+function dropLaMarzoccoLogin(raw: Record<string, unknown>): void {
+  const keys = ['laMarzoccoUser', 'laMarzoccoPassword', 'laMarzoccoSerial'].filter((key) => key in raw)
+  if (keys.length === 0) return
+  for (const key of keys) delete raw[key]
+  localStorage.setItem(KEY, JSON.stringify(raw))
+}
+
 /** Settings in localStorage, parsed defensively with defaults. */
 export function loadSettings(): AppSettings {
   let raw: Record<string, unknown> = {}
   try {
     const parsed = JSON.parse(localStorage.getItem(KEY) ?? '{}')
     if (parsed && typeof parsed === 'object') raw = parsed
+    dropLaMarzoccoLogin(raw)
   } catch {
     // Corrupt settings: fall back to defaults.
   }
@@ -20,7 +29,7 @@ export function loadSettings(): AppSettings {
     typeof raw[key] === 'number' ? clamped(raw[key] as number, lo, hi) : (d[key] as number)
   const str = (key: keyof AppSettings, maxLen = 200) =>
     typeof raw[key] === 'string' ? (raw[key] as string).slice(0, maxLen) : (d[key] as string)
-  const validKinds: AppSettings['machineKind'][] = ['none', 'gaggimate', 'decent', 'laMarzocco', 'demo']
+  const validKinds: AppSettings['machineKind'][] = ['none', 'gaggimate', 'decent', 'demo']
   const parsedKind = typeof raw.machineKind === 'string' ? (raw.machineKind as AppSettings['machineKind']) : 'none'
   return {
     autoStartThreshold: num('autoStartThreshold', 0.5, 5),
@@ -63,9 +72,6 @@ export function loadSettings(): AppSettings {
     voiceAnnounceAhead: bool('voiceAnnounceAhead'),
     valveCountdown: bool('valveCountdown'),
     decentDeviceId: str('decentDeviceId', 100),
-    laMarzoccoUser: str('laMarzoccoUser', 200),
-    laMarzoccoPassword: str('laMarzoccoPassword', 200),
-    laMarzoccoSerial: str('laMarzoccoSerial', 100),
   }
 }
 

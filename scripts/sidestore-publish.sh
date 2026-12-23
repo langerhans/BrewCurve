@@ -83,7 +83,7 @@ case "${1:-}" in
     update_source() {
       copy_recipes
       # AltStore keeps pictures by their address: a new icon needs a new name, or phones go on showing the old one.
-      local art="$ROOT/BrewLog/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png" icon
+      local art="$ROOT/BrewCurve/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png" icon
       icon="icon-$(git hash-object "$art" | cut -c1-8).png"
       cp "$art" "$WORK/$icon"
       cp "$art" "$WORK/icon.png"

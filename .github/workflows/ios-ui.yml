@@ -5,9 +5,9 @@ name: iOS UI tests
 on:
   pull_request:
     paths:
-      - "BrewLog/**"
-      - "BrewLogUITests/**"
-      - "BrewLogWidgets/**"
+      - "BrewCurve/**"
+      - "BrewCurveUITests/**"
+      - "BrewCurveWidgets/**"
       - "ActivityShared/**"
       - "project.yml"
       - ".github/workflows/ios-ui.yml"
@@ -65,15 +65,15 @@ jobs:
           print(next(d["udid"] for k in runtimes for d in devices[k] if d["name"].startswith("iPhone")))')
           xcrun simctl bootstatus "$device" -b
           status=0
-          tests=(-skip-testing:BrewLogUITests/FeatureVideoUITests)
+          tests=(-skip-testing:BrewCurveUITests/FeatureVideoUITests)
           if [ "${{ inputs.video }}" = "true" ]; then
-            tests=(-only-testing:BrewLogUITests/FeatureVideoUITests)
+            tests=(-only-testing:BrewCurveUITests/FeatureVideoUITests)
             mkdir -p shots
             xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4
             xcrun simctl io "$device" recordVideo --codec h264 --force shots/tour.mp4 &
             recorder=$!
           fi
-          xcodebuild test -project BrewLog.xcodeproj -scheme BrewLogUITests -destination "id=$device" \
+          xcodebuild test -project BrewCurve.xcodeproj -scheme BrewCurveUITests -destination "id=$device" \
             "${tests[@]}" -parallel-testing-enabled NO \
             -resultBundlePath ui.xcresult > ui.log 2>&1 || status=$?
           if [ -n "${recorder:-}" ]; then kill -INT "$recorder"; wait "$recorder" || true; fi

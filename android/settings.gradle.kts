@@ -24,6 +24,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BrewLog"
+rootProject.name = "BrewCurve"
 include(":app")
 include(":shared")

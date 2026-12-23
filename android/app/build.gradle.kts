@@ -30,7 +30,7 @@ android {
         targetSdk = 36
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = System.getenv("VERSION_NAME") ?: "0.1"
-        buildConfigField("String", "RELEASE_REPO", "\"${System.getenv("RELEASE_REPO") ?: "proelio57/BrewLog"}\"")
+        buildConfigField("String", "RELEASE_REPO", "\"${System.getenv("RELEASE_REPO") ?: "proelio57/BrewCurve"}\"")
     }
 
     signingConfigs {

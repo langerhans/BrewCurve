@@ -1,4 +1,4 @@
-# BrewLog Bug & Error Log
+# BrewCurve Bug & Error Log
 
 Dieser Log erfasst alle aufgetretenen Fehler während der Entwicklung, die Ursachenanalyse und die dazugehörigen Regressionstests, um Wiederholungen zu vermeiden.
 
@@ -30,7 +30,7 @@ Dieser Log erfasst alle aufgetretenen Fehler während der Entwicklung, die Ursac
 - `RecipeLibrary` und die Extension-Methode `Recipe.validated()` aus dem Domain-Package waren in der Testdatei noch nicht importiert.
 
 #### 3. Behebung & Vorbeugung:
-1. Explizite Imports `com.brewlog.app.domain.RecipeLibrary` und `com.brewlog.app.domain.validated` in [DataImporterAndFeedUnitTest.kt](file:///home/proelio/Dev/BrewLog-1/android/app/src/test/java/com/brewlog/app/DataImporterAndFeedUnitTest.kt) hinzugefügt.
+1. Explizite Imports `com.brewlog.app.domain.RecipeLibrary` und `com.brewlog.app.domain.validated` in [DataImporterAndFeedUnitTest.kt](file:///home/proelio/Dev/BrewCurve-1/android/app/src/test/java/com/brewlog/app/DataImporterAndFeedUnitTest.kt) hinzugefügt.
 2. Neuer Regressionstest `testDefaultCatalogIncludesExampleRecipes()` stellt sicher, dass alle Beispiel- und Spezialrezepte (`kasuya-devil-v60`, `orea-v4-big-bloom`, `origami-wave-flow`, `switch-blooming-immersion`, `template-custom-v60`) im Standardkatalog vorhanden, valide und synchronisiert sind.
 
 ---

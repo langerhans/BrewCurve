@@ -14,8 +14,8 @@ fi
 xcodegen generate
 
 xcodebuild build \
-  -project BrewLog.xcodeproj \
-  -scheme BrewLog \
+  -project BrewCurve.xcodeproj \
+  -scheme BrewCurve \
   -configuration Release \
   -sdk iphoneos \
   -destination 'generic/platform=iOS' \
@@ -28,11 +28,11 @@ xcodebuild build \
 
 rm -rf build/Payload build/BrewCurve.ipa
 mkdir -p build/Payload
-cp -R build/DerivedData/Build/Products/Release-iphoneos/BrewLog.app build/Payload/
+cp -R build/DerivedData/Build/Products/Release-iphoneos/BrewCurve.app build/Payload/
 
 # The build is unsigned, so the App Group entitlement (widgets) isn't in the binaries yet. ldid writes it in;
 # SideStore keeps it when signing, registers the group for your team and updates ALTAppGroups in Info.plist.
-app=build/Payload/BrewLog.app
+app=build/Payload/BrewCurve.app
 if command -v ldid >/dev/null 2>&1; then
   group=$(/usr/libexec/PlistBuddy -c 'Print :ALTAppGroups:0' "$app/Info.plist" 2>/dev/null || true)
   if [ -n "$group" ]; then

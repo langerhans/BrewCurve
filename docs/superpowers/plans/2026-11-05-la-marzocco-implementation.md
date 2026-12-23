@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A La Marzocco home machine (Linea Micra, Mini, Mini R, GS3) shows up in BrewLog through the user's own La Marzocco account: the shot timer follows the machine's "Brewing" state, the boiler state and target temperature are shown, and the machine can be switched on/standby and its brew temperature changed.
+**Goal:** A La Marzocco home machine (Linea Micra, Mini, Mini R, GS3) shows up in BrewCurve through the user's own La Marzocco account: the shot timer follows the machine's "Brewing" state, the boiler state and target temperature are shown, and the machine can be switched on/standby and its brew temperature changed.
 
 **Architecture:** Pure `LaMarzoccoAuth` (installation key, request proof, signed headers) and `LaMarzoccoProtocol` (dashboard JSON → `MachineStatus`, STOMP frames) with tests; a `LaMarzoccoCloud` client (URLSession REST + WebSocket, tokens) feeding `MachineManager` as `MachineKind.laMarzocco`; an account sheet in Settings. Credentials and key material in the Keychain only.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Opt-in: nothing is sent to La Marzocco until the user picks "La Marzocco" as machine **and** signs in. The sign-in sheet says plainly: "BrewLog talks to La Marzocco's servers with your La Marzocco account. Your login stays in this phone's Keychain."
+- Opt-in: nothing is sent to La Marzocco until the user picks "La Marzocco" as machine **and** signs in. The sign-in sheet says plainly: "BrewCurve talks to La Marzocco's servers with your La Marzocco account. Your login stays in this phone's Keychain."
 - Keychain only (`Keychain` in `Import/GitSync.swift`, accounts `lm.username`, `lm.password`, `lm.installation`): never in UserDefaults, backups or Git sync. "Sign out" deletes all three and the serial.
 - Hosts exactly as in `docs/la-marzocco-protocol.md`; HTTPS/WSS only; responses capped at 1 MB.
 - `MachineCapabilities` for `.laMarzocco`: new `.power` and `.temperatureSet` only — no profiles, no machine scale, no start/stop (the API has none), no pressure (`hasPressure = false` → BOOKOO sensor stays available).
@@ -32,7 +32,7 @@
 
 ### Task 1: LaMarzoccoAuth (pure)
 
-**Files:** Create `BrewLog/Machine/LaMarzoccoAuth.swift`; Test `BrewLogTests/LaMarzoccoTests.swift`
+**Files:** Create `BrewCurve/Machine/LaMarzoccoAuth.swift`; Test `BrewCurveTests/LaMarzoccoTests.swift`
 
 **Interfaces — Produces:**
 ```swift
@@ -51,7 +51,7 @@ enum LaMarzoccoAuth {
 
 ### Task 2: LaMarzoccoProtocol (pure)
 
-**Files:** Create `BrewLog/Machine/LaMarzoccoProtocol.swift`; Test `BrewLogTests/LaMarzoccoTests.swift` (fixture JSON trimmed from pylamarzocco `dashboard_micra.json` into the test file)
+**Files:** Create `BrewCurve/Machine/LaMarzoccoProtocol.swift`; Test `BrewCurveTests/LaMarzoccoTests.swift` (fixture JSON trimmed from pylamarzocco `dashboard_micra.json` into the test file)
 
 **Interfaces — Produces:**
 ```swift
@@ -70,12 +70,12 @@ enum LaMarzoccoProtocol {
 
 ### Task 3: Cloud client, MachineManager, Settings
 
-**Files:** Create `BrewLog/Machine/LaMarzoccoCloud.swift`, `BrewLog/Views/Gear/LaMarzoccoAccountSheet.swift`; Modify `MachineManager.swift` (`MachineKind.laMarzocco` "La Marzocco", capabilities `.power, .temperatureSet`), `MachineCard.swift` (power toggle + temperature stepper for these capabilities instead of the mode picker / nudge), `GearViews.swift` (account row), `App/Settings.swift` (`machineLMSerial`), docs listed in Global Constraints.
+**Files:** Create `BrewCurve/Machine/LaMarzoccoCloud.swift`, `BrewCurve/Views/Gear/LaMarzoccoAccountSheet.swift`; Modify `MachineManager.swift` (`MachineKind.laMarzocco` "La Marzocco", capabilities `.power, .temperatureSet`), `MachineCard.swift` (power toggle + temperature stepper for these capabilities instead of the mode picker / nudge), `GearViews.swift` (account row), `App/Settings.swift` (`machineLMSerial`), docs listed in Global Constraints.
 
 **Interfaces — Produces:** `final class LaMarzoccoCloud` with `signIn(username:password:) async throws -> [LaMarzoccoProtocol.Machine]`, `connect(serial:)`, `disconnect()`, `signOut()`, `setPower(_ on: Bool) async -> Bool`, `setTargetTemperature(_ value: Double) async -> Bool`, callbacks `onStatus(MachineStatus)`, `onState(MachineManager.ConnectionState)`, `onNotice(String)`.
 
 - [ ] Client: registers once (`/auth/init`) when the key is new, keeps tokens in memory, refreshes per `needsRefresh`, WebSocket with STOMP CONNECT/SUBSCRIBE, reconnect after 5 s on close, 15 s ping.
 - [ ] Manager: `.laMarzocco` routes `setMode(.standby/.brew)` to power, temperature to the setter; shot following through the existing `apply(status:telemetry:)` (telemetry false — no samples).
 - [ ] Settings: account sheet (email, password, consent text, Sign in → machine list → pick), Sign out.
-- [ ] CI green; manual run list for the user: sign in, machine appears, power on/standby from BrewLog, temperature change shows in La Marzocco's app, a shot on the machine starts and stops BrewLog's timer, airplane mode → "offline" and recovery, sign out clears everything.
+- [ ] CI green; manual run list for the user: sign in, machine appears, power on/standby from BrewCurve, temperature change shows in La Marzocco's app, a shot on the machine starts and stops BrewCurve's timer, airplane mode → "offline" and recovery, sign out clears everything.
 - [ ] Commit `feat(ios): La Marzocco machines through your La Marzocco account`.

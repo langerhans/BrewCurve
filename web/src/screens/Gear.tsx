@@ -241,7 +241,7 @@ export function SettingsScreen() {
   const change = (patch: Partial<typeof s>) => settings.change((x) => ({ ...x, ...patch }))
 
   const exportBackup = async () => {
-    await shareOrDownload(`brewlog-backup-${new Date().toISOString().slice(0, 10)}.json`, await repository.exportBackup())
+    await shareOrDownload(`brewcurve-backup-${new Date().toISOString().slice(0, 10)}.json`, await repository.exportBackup())
     setMessage('Backup saved.')
   }
 

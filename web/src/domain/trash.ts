@@ -1,4 +1,4 @@
-// Deleted brews stay for 30 days. Mirrors BrewLog/Models/BrewTrash.swift and the shared Trash.kt.
+// Deleted brews stay for 30 days. Mirrors BrewCurve/Models/BrewTrash.swift and the shared Trash.kt.
 import type { AppData } from './models'
 
 export const TRASH_DAYS = 30

@@ -1,4 +1,4 @@
-name: BrewLog
+name: BrewCurve
 options:
   bundleIdPrefix: com.brewlog
   # Marks the project as up to date for this Xcode, so it doesn't show the
@@ -16,16 +16,16 @@ settings:
     # Xcode recommended settings
     STRING_CATALOG_GENERATE_SYMBOLS: YES
 targets:
-  BrewLog:
+  BrewCurve:
     type: application
     platform: iOS
     sources:
-      - path: BrewLog
+      - path: BrewCurve
       - path: ActivityShared
       - path: Shared
         buildPhase: resources
     dependencies:
-      - target: BrewLogWidgets
+      - target: BrewCurveWidgets
     # Shared logic in Kotlin (android/shared): Gradle builds the Shared.framework for the platform and
     # configuration Xcode is building. Static, so it is linked into the app binary.
     preBuildScripts:
@@ -45,10 +45,12 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         # Live Activities, background modes and the recipe feed URL (merged with the generated keys)
-        INFOPLIST_FILE: BrewLog/Info.plist
+        INFOPLIST_FILE: BrewCurve/Info.plist
         # The file itself, not XcodeGen's `entitlements:`, which crashes on Linux (local simulator builds).
-        CODE_SIGN_ENTITLEMENTS: BrewLog/BrewLog.entitlements
-        BREWLOG_APP_GROUP: group.$(PRODUCT_BUNDLE_IDENTIFIER)
+        CODE_SIGN_ENTITLEMENTS: BrewCurve/BrewCurve.entitlements
+        # The old module name stays: saved journals and configured widgets were written by types of this module.
+        PRODUCT_MODULE_NAME: BrewLog
+        BREWCURVE_APP_GROUP: group.$(PRODUCT_BUNDLE_IDENTIFIER)
         INFOPLIST_KEY_CFBundleDisplayName: BrewCurve
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "BrewCurve connects to your Bluetooth coffee scale to read the weight live while you brew."
         INFOPLIST_KEY_NSCameraUsageDescription: "BrewCurve uses the camera to photograph your coffee bag and read the details from its label. The photo stays on this device."
@@ -68,11 +70,11 @@ targets:
         FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/android/shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
         OTHER_LDFLAGS: "$(inherited) -framework Shared"
   # Lock Screen / Dynamic Island Live Activity for a running brew
-  BrewLogWidgets:
+  BrewCurveWidgets:
     type: app-extension
     platform: iOS
     sources:
-      - path: BrewLogWidgets
+      - path: BrewCurveWidgets
       - path: ActivityShared
     configFiles:
       Debug: Config/Base.xcconfig
@@ -83,21 +85,23 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(inherited).LiveActivity
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_FILE: BrewLogWidgets/Info.plist
-        CODE_SIGN_ENTITLEMENTS: BrewLogWidgets/BrewLogWidgets.entitlements
+        INFOPLIST_FILE: BrewCurveWidgets/Info.plist
+        CODE_SIGN_ENTITLEMENTS: BrewCurveWidgets/BrewCurveWidgets.entitlements
+        # The old module name stays: saved journals and configured widgets were written by types of this module.
+        PRODUCT_MODULE_NAME: BrewLogWidgets
         # The app's group: the extension's bundle id without ".LiveActivity".
-        BREWLOG_APP_GROUP: group.$(PRODUCT_BUNDLE_IDENTIFIER:base)
+        BREWCURVE_APP_GROUP: group.$(PRODUCT_BUNDLE_IDENTIFIER:base)
         INFOPLIST_KEY_CFBundleDisplayName: BrewCurve
         CODE_SIGN_STYLE: Automatic
         SKIP_INSTALL: YES
         DEAD_CODE_STRIPPING: YES
-  BrewLogTests:
+  BrewCurveTests:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - path: BrewLogTests
+      - path: BrewCurveTests
     dependencies:
-      - target: BrewLog
+      - target: BrewCurve
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
@@ -105,41 +109,41 @@ targets:
         # `@testable import BrewLog` needs the Kotlin framework the app module imports.
         FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/android/shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
         CODE_SIGN_STYLE: Automatic
-  BrewLogUITests:
+  BrewCurveUITests:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - path: BrewLogUITests
+      - path: BrewCurveUITests
     dependencies:
-      - target: BrewLog
+      - target: BrewCurve
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.brewlog.app.uitests
         CODE_SIGN_STYLE: Automatic
 schemes:
-  BrewLogUITests:
+  BrewCurveUITests:
     build:
       targets:
-        BrewLog: all
-        BrewLogUITests: [test]
+        BrewCurve: all
+        BrewCurveUITests: [test]
     test:
       config: Debug
       targets:
-        - BrewLogUITests
-  BrewLog:
+        - BrewCurveUITests
+  BrewCurve:
     build:
       targets:
-        BrewLog: all
-        BrewLogTests: [test]
+        BrewCurve: all
+        BrewCurveTests: [test]
     run:
       config: Debug
     test:
       config: Debug
       gatherCoverageData: true
       coverageTargets:
-        - BrewLog
+        - BrewCurve
       targets:
-        - BrewLogTests
+        - BrewCurveTests
     archive:
       config: Release

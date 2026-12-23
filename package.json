@@ -1,5 +1,5 @@
 {
-  "name": "brewlog",
+  "name": "brewcurve",
   "private": true,
   "scripts": {
     "build": "npm --prefix web ci && npm --prefix web run build",

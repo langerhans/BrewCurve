@@ -49,7 +49,9 @@ export function Onboarding() {
     if (brewer) {
       if (brewer.method === 'espresso') {
         espressoSetup.patch({ brewerId: brewer.id })
-        const suggestedKind = suggestMachineKind(brewer.name)
+        const suggested = suggestMachineKind(brewer.name)
+        // La Marzocco's server refuses web pages, so only the phone apps can connect to it.
+        const suggestedKind = suggested === 'laMarzocco' ? null : suggested
         if (suggestedKind) {
           machine.configure(suggestedKind, machine.state.get().host)
         }
@@ -260,7 +262,7 @@ function ScaleStep({ onOpen }: { onOpen: () => void }) {
   useStore(settings)
   return (
     <>
-      <StepHeader title="Connect your scale" subtitle="BrewCurve works with Bluetooth scales (BOOKOO Themis Mini, Timemore Dot, Decent Scale). Switch it on and tap below. No scale? The timer works on its own." />
+      <StepHeader title="Connect your scale" subtitle="BrewCurve works with Bluetooth scales (BOOKOO Themis Mini, Timemore Dot). Switch it on and tap below. No scale? The timer works on its own." />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <ScaleCard onClick={onOpen} />
         <Card><Toggle label="Demo scale" detail="Simulated pours to try BrewCurve without a scale" checked={st.isDemo} onChange={(v) => scale.setDemo(v)} /></Card>

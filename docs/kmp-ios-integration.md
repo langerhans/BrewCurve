@@ -1,6 +1,6 @@
 # Kotlin Multiplatform (KMP) & Compose Multiplatform (CMP) – iOS Integration Guide for Claude
 
-> **Target Audience:** Claude / developers integrating the shared KMP core (`:shared`) into the iOS app (`BrewLog/`).  
+> **Target Audience:** Claude / developers integrating the shared KMP core (`:shared`) into the iOS app (`BrewCurve/`).  
 > **Status:** Phase 1 (Domain & Business Analysis Logic) and Phase 2 (Compose Theme, Live Brew Chart, Multiplatform Architecture) are implemented in `:shared` and verified against Android (183/183 tests passing).
 
 ---
@@ -44,13 +44,13 @@ The `:shared` module is located at `android/shared` and is part of the Gradle pr
    - `GrindRecommender.kt`: History bracketing and starting grind advice.
    - `WeightCleanup.kt`: Despiking, settled final weight, and centered smoothed flows.
 3. **Compose Multiplatform UI Components**:
-   - `Theme.kt`: Palette (`Accent`, `FlowTeal`, `LightColors`, `DarkColors`, `BrewLogTheme`).
+   - `Theme.kt`: Palette (`Accent`, `FlowTeal`, `LightColors`, `DarkColors`, `BrewCurveTheme`).
    - `BrewChart.kt`: Canvas-based weight and flow curve chart (`PureBrewChart`), pressure curve, ideal target curve.
 4. **iOS Entry Point**:
    - `MainViewController.kt` in `iosMain`:
      ```kotlin
      fun MainViewController(): UIViewController = ComposeUIViewController {
-         BrewLogTheme {
+         BrewCurveTheme {
              // Shared Compose Root
          }
      }
@@ -73,7 +73,7 @@ The iOS workflow sets up Java 17 and Gradle and also runs on changes to `android
 
 The Kotlin types share names with the Swift ones (`WeightSample`, `Recipe`, ...): the app's own types win, the
 Kotlin ones are written `Shared.WeightSample`. Swift wrappers convert at the boundary, so views and SwiftData
-models stay unchanged (first one: `BrewLog/Analysis/WeightCleanup.swift`).
+models stay unchanged (first one: `BrewCurve/Analysis/WeightCleanup.swift`).
 
 ### Option B: Building XCFramework
 Run from terminal or script:
@@ -122,4 +122,4 @@ struct ComposeAppView: UIViewControllerRepresentable {
 ```
 
 ### Accessing Live Activities & Widgets:
-The native Swift widgets and Live Activities (`ActivityKit`, `WidgetKit`) can stay in Swift (`BrewLogWidgets/`, `ActivityShared/`). They can consume data converted from the shared KMP models (`Shared.Brew`, `Shared.WidgetSnapshot`, etc.) or share snapshots via App Group storage.
+The native Swift widgets and Live Activities (`ActivityKit`, `WidgetKit`) can stay in Swift (`BrewCurveWidgets/`, `ActivityShared/`). They can consume data converted from the shared KMP models (`Shared.Brew`, `Shared.WidgetSnapshot`, etc.) or share snapshots via App Group storage.

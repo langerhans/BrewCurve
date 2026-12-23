@@ -20,7 +20,7 @@ enum class SetupScope(val keyPrefix: String) {
     fun key(name: String): String = keyPrefix + name
 }
 
-/** The brew being configured on the Brew tab. Remembers your last choices. Port of BrewSetup (BrewLogApp.swift). */
+/** The brew being configured on the Brew tab. Remembers your last choices. Port of BrewSetup (BrewCurveApp.swift). */
 class BrewSetupState(
     private val prefs: SharedPreferences,
     presets: List<Recipe>,

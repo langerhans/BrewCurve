@@ -9,7 +9,7 @@ import com.brewlog.app.domain.Recipe
 import com.brewlog.app.domain.TasteFeedback
 import com.brewlog.app.domain.WeightSample
 
-// Port of BrewLog/Analysis/BrewAnalysis+Brew.swift.
+// Port of BrewCurve/Analysis/BrewAnalysis+Brew.swift.
 
 /** Earlier brews of the same bean on the same grinder, newest first. */
 fun Brew.relatedHistory(brews: List<Brew>): List<Brew> {

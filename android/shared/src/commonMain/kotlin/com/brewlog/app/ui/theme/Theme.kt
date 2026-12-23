@@ -56,7 +56,7 @@ private val DarkColors = darkColorScheme(
 )
 
 @Composable
-fun BrewLogTheme(
+fun BrewCurveTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     accent: AccentChoice = AccentChoice.COPPER,
     typography: Typography = Typography(),
