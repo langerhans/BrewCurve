@@ -1,5 +1,8 @@
 package com.brewlog.app.ui.screens
 
+import com.brewlog.app.ui.components.ListDetail
+import com.brewlog.app.ui.components.openedFrame
+import com.brewlog.app.ui.components.rememberOpened
 import com.brewlog.app.ui.components.BeanGlyph
 import com.brewlog.app.ui.components.BrewSparkline
 import com.brewlog.app.ui.components.BrewerTile
@@ -76,8 +79,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import com.brewlog.app.LocalContainer
 import com.brewlog.app.domain.Brew
@@ -95,13 +100,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Keeps the filter when the phone is folded or unfolded. */
+private val journalFilterSaver = androidx.compose.runtime.saveable.listSaver<JournalFilter, Any?>(
+    save = { listOf(it.kind.name, it.toReview, it.bean, it.recipe) },
+    restore = { JournalFilter(JournalFilter.Kind.valueOf(it[0] as String), it[1] as Boolean, it[2] as String?, it[3] as String?) },
+)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun JournalScreen(nav: NavHostController) {
+fun JournalScreen(nav: NavHostController, tab: NavBackStackEntry) {
     val container = LocalContainer.current
     val data by container.repository.data.collectAsStateWithLifecycle()
     var search by rememberSaveable { mutableStateOf("") }
-    var filter by remember { mutableStateOf(JournalFilter()) }
+    var filter by rememberSaveable(stateSaver = journalFilterSaver) { mutableStateOf(JournalFilter()) }
     var journalMode by rememberSaveable { mutableStateOf("journal") }
     var toDelete by remember { mutableStateOf<Brew?>(null) }
     val beans = data.beans.associateBy { it.id }
@@ -154,8 +165,13 @@ fun JournalScreen(nav: NavHostController) {
         }
     }
 
+    val opened = rememberOpened(nav, tab) { Routes.brewDetail(it) }
+    // Nothing opened yet: the latest brew. The statistics take the whole width.
+    val shownId = (brews.firstOrNull { it.id == opened.id } ?: filtered.firstOrNull() ?: brews.firstOrNull())?.id.takeIf { journalMode == "journal" }
+    ListDetail(opened, shownId, detail = { BrewDetailScreen(nav, it, isNew = false, inPane = true) }) {
     BrewScreen(
         title = if (brews.isEmpty()) "Journal" else "",
+        maxWidth = Dp.Infinity,
         titleContent = if (brews.isNotEmpty()) {
             {
                 CapsuleSwitch(
@@ -257,8 +273,8 @@ fun JournalScreen(nav: NavHostController) {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.animateItem().fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                            .combinedClickable(onClick = { nav.navigate(Routes.brewDetail(brew.id)) }, onLongClick = { toDelete = brew }),
+                        modifier = Modifier.animateItem().fillMaxWidth().openedFrame(opened.wide && brew.id == shownId).clip(RoundedCornerShape(20.dp))
+                            .combinedClickable(onClick = { opened.open(brew.id) }, onLongClick = { toDelete = brew }),
                     ) {
                         BrewRow(brew, beans[brew.beanId])
                     }
@@ -269,6 +285,7 @@ fun JournalScreen(nav: NavHostController) {
                     modifier = Modifier.padding(horizontal = 4.dp))
             }
         }
+    }
     }
 
     toDelete?.let { brew ->

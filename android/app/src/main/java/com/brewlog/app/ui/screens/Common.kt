@@ -4,12 +4,15 @@ package com.brewlog.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,8 +50,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.brewlog.app.domain.clamped
 import com.brewlog.app.ui.components.springy
@@ -63,12 +68,16 @@ fun BrewScreen(
     titleContent: (@Composable () -> Unit)? = null,
     /** A tab's title: wears the season's hat. */
     seasonal: Boolean = false,
+    /** On a wide screen the page keeps this width, in the middle. Unlimited for pages with columns of their own. */
+    maxWidth: Dp = 640.dp,
     content: @Composable (PaddingValues) -> Unit,
-) {
+) = BoxWithConstraints {
+    val side = ((this.maxWidth - maxWidth) / 2).coerceAtLeast(0.dp)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                modifier = Modifier.padding(horizontal = side),
                 title = {
                     if (titleContent != null) {
                         titleContent()
@@ -87,24 +96,35 @@ fun BrewScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
-        bottomBar = bottomBar,
-        content = content,
-    )
+        bottomBar = { Box(Modifier.padding(horizontal = side)) { bottomBar() } },
+    ) { padding ->
+        content(PaddingValues(side, padding.calculateTopPadding(), side, padding.calculateBottomPadding()))
+    }
 }
 
 /** Vertically scrolling list of cards with standard spacing. */
 @Composable
 fun CardList(padding: PaddingValues, content: LazyListScope.() -> Unit) {
+    val direction = LocalLayoutDirection.current
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp,
+            start = padding.calculateStartPadding(direction) + 16.dp, end = padding.calculateEndPadding(direction) + 16.dp,
             top = padding.calculateTopPadding() + 4.dp,
             bottom = padding.calculateBottomPadding() + 24.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         content = content,
     )
+}
+
+/** Two lists of cards next to each other for an unfolded phone. Each scrolls by itself, the fold runs between them. */
+@Composable
+fun CardColumns(padding: PaddingValues, left: LazyListScope.() -> Unit, right: LazyListScope.() -> Unit) {
+    Row(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f)) { CardList(padding, left) }
+        Box(Modifier.weight(1f)) { CardList(padding, right) }
+    }
 }
 
 @Composable

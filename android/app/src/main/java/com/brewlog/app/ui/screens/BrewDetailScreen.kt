@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.automirrored.filled.ShowChart
@@ -50,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -84,8 +86,10 @@ import com.brewlog.app.ui.components.PillChip
 import com.brewlog.app.ui.components.SectionHeader
 import com.brewlog.app.ui.components.StarRating
 import com.brewlog.app.ui.components.StatView
+import com.brewlog.app.ui.components.WindowShape
 import com.brewlog.app.ui.components.color
 import com.brewlog.app.ui.components.icon
+import com.brewlog.app.ui.components.rememberWindowShape
 import com.brewlog.app.ui.components.suggestionIcon
 import com.brewlog.app.ui.switchTab
 import com.brewlog.app.ui.theme.GoodGreen
@@ -93,9 +97,9 @@ import com.brewlog.app.ui.theme.WarnOrange
 import kotlin.math.abs
 import kotlin.math.max
 
-/** Post-brew review (rating, taste, analysis, suggestions). Also the journal detail screen. */
+/** Post-brew review (rating, taste, analysis, suggestions). Also the journal detail screen. [inPane]: next to the journal, nothing to go back to. */
 @Composable
-fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean) {
+fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean, inPane: Boolean = false) {
     val container = LocalContainer.current
     val repo = container.repository
     val data by repo.data.collectAsStateWithLifecycle()
@@ -167,9 +171,12 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean) {
         )
     }
 
+    // Unfolded: how it tasted on the left, the curve and what to try next on the right.
+    val wide = !inPane && rememberWindowShape(null) == WindowShape.WIDE
     BrewScreen(
+        maxWidth = if (wide) Dp.Infinity else 640.dp,
         title = if (isNew) "How was it?" else brew.recipeName,
-        onBack = if (isNew) null else ({ nav.popBackStack() }),
+        onBack = if (isNew || inPane) null else ({ nav.popBackStack() }),
         actions = {
             if (isNew) {
                 TextButton(onClick = { nav.popBackStack() }) { Text("Save", fontWeight = FontWeight.SemiBold) }
@@ -180,14 +187,17 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean) {
             }
         },
     ) { padding ->
-        CardList(padding) {
+        val taste: LazyListScope.() -> Unit = {
             if (isNew && mistake != null) {
                 item { MistakeCard(mistake, brew, onDiscard = { confirmDiscard = true }) }
             }
             item { SummaryCard(brew) }
             item { CupRatingCard(brew) }
             if (bean != null) item { CoffeeVerdictCard(bean) }
-            if (brew.usedScale && brew.recipe != null && samples.isNotEmpty()) {
+        }
+        val hasCurve = brew.usedScale && brew.recipe != null && samples.isNotEmpty()
+        val curveAndTips: LazyListScope.() -> Unit = {
+            if (hasCurve && brew.recipe != null) {
                 item {
                     SectionHeader("Pour curve", icon = Icons.AutoMirrored.Filled.ShowChart)
                     Spacer(Modifier.height(8.dp))
@@ -200,6 +210,8 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean) {
                 item { FindingsCard(analysis) }
                 if (analysis.pours.isNotEmpty()) item { PoursCard(analysis) }
             }
+        }
+        val details: LazyListScope.() -> Unit = {
             // Only for those with a refractometer (Settings → Brew assistant), or when this brew has a reading.
             if (container.settings.current.refractometer == true || brew.tds != null) item {
                 BrewExtractionCard(brew) { tds, beverage ->
@@ -229,6 +241,8 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean) {
                 }
             }
         }
+        if (wide && (hasCurve || analysis != null)) CardColumns(padding, left = { taste(); details() }, right = curveAndTips)
+        else CardList(padding) { taste(); curveAndTips(); details() }
     }
 }
 
@@ -421,7 +435,7 @@ private fun SuggestionsCard(brew: Brew, analysis: BrewAnalysis) {
         Text(analysis.headline, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         if (brew.feedback.isEmpty()) {
             Spacer(Modifier.height(6.dp))
-            Text("Choose how it tasted above. BrewCurve compares your taste with the pour data and suggests what to change.",
+            Text("Choose how it tasted. BrewCurve compares your taste with the pour data and suggests what to change.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val visible = if (showAll) analysis.suggestions else analysis.suggestions.take(3)
