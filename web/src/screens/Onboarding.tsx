@@ -49,7 +49,9 @@ export function Onboarding() {
     if (brewer) {
       if (brewer.method === 'espresso') {
         espressoSetup.patch({ brewerId: brewer.id })
-        const suggestedKind = suggestMachineKind(brewer.name)
+        const suggested = suggestMachineKind(brewer.name)
+        // La Marzocco's server refuses web pages, so only the phone apps can connect to it.
+        const suggestedKind = suggested === 'laMarzocco' ? null : suggested
         if (suggestedKind) {
           machine.configure(suggestedKind, machine.state.get().host)
         }

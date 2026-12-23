@@ -1,6 +1,6 @@
 import { Check, Coffee, Gauge, Minus, Plus, RefreshCw, Send, Star, TriangleAlert, WifiOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { machine, navigate, pressure, settings, setup } from '../app'
+import { machine, navigate, pressure, setup } from '../app'
 import { useStore } from '../data/store'
 import { fmt1 } from '../domain/format'
 import type { MachineProfileSummary } from '../domain/models'
@@ -37,7 +37,7 @@ export function MachineCard({ recipe, dose, temperature }: { recipe: Recipe; dos
       {state.kind === 'none' && (
         <>
           <div className="small muted">
-            Connect a GaggiMate, Decent DE1 or La Marzocco to record pressure and temperature, start shots and follow profiles.
+            Connect a GaggiMate or Decent DE1 to record pressure and temperature, start shots and follow profiles.
           </div>
           <button className="link" onClick={() => navigate('/settings')}>
             Set up machine
@@ -117,11 +117,7 @@ function PressureRow() {
 export function EspressoSettings() {
   const state = useStore(machine.state)
   const sensor = useStore(pressure.state)
-  const appSettings = useStore(settings)
   const [host, setHost] = useState(state.host)
-  const [lmUser, setLmUser] = useState(appSettings.laMarzoccoUser)
-  const [lmPassword, setLmPassword] = useState(appSettings.laMarzoccoPassword)
-  const [lmSerial, setLmSerial] = useState(appSettings.laMarzoccoSerial)
 
   const valid = gaggiMateUrl(host) != null
   const choose = (kind: MachineKind) => machine.configure(kind, valid ? host : state.host)
@@ -134,7 +130,6 @@ export function EspressoSettings() {
           <Chip title="None" selected={state.kind === 'none'} onClick={() => choose('none')} />
           <Chip title="GaggiMate" selected={state.kind === 'gaggimate'} onClick={() => choose('gaggimate')} />
           <Chip title="Decent DE1" selected={state.kind === 'decent'} onClick={() => choose('decent')} />
-          <Chip title="La Marzocco" selected={state.kind === 'laMarzocco'} onClick={() => choose('laMarzocco')} />
           <Chip title="Demo machine" selected={state.kind === 'demo'} onClick={() => choose('demo')} />
         </div>
 
@@ -185,54 +180,6 @@ export function EspressoSettings() {
                 Web Bluetooth is not supported in this browser. Use Chrome or Edge.
               </div>
             )}
-          </>
-        )}
-
-        {state.kind === 'laMarzocco' && (
-          <>
-            <div className="small muted">
-              Connect to your La Marzocco machine (Micra, Mini, GS3) using your La Marzocco cloud account.
-            </div>
-            <label className="row">
-              <span className="grow">Email</span>
-              <input
-                className="input"
-                style={{ maxWidth: 200, textAlign: 'right' }}
-                value={lmUser}
-                placeholder="email@example.com"
-                onChange={(e) => {
-                  setLmUser(e.target.value)
-                  settings.change((s) => ({ ...s, laMarzoccoUser: e.target.value }))
-                }}
-              />
-            </label>
-            <label className="row">
-              <span className="grow">Password</span>
-              <input
-                type="password"
-                className="input"
-                style={{ maxWidth: 200, textAlign: 'right' }}
-                value={lmPassword}
-                placeholder="Password"
-                onChange={(e) => {
-                  setLmPassword(e.target.value)
-                  settings.change((s) => ({ ...s, laMarzoccoPassword: e.target.value }))
-                }}
-              />
-            </label>
-            <label className="row">
-              <span className="grow">Serial number</span>
-              <input
-                className="input"
-                style={{ maxWidth: 200, textAlign: 'right' }}
-                value={lmSerial}
-                placeholder="LM012345"
-                onChange={(e) => {
-                  setLmSerial(e.target.value)
-                  settings.change((s) => ({ ...s, laMarzoccoSerial: e.target.value }))
-                }}
-              />
-            </label>
           </>
         )}
 

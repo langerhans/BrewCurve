@@ -11,3 +11,4 @@ Android
 
 Web
 • The setup no longer names the Decent Scale: BrewCurve can't read that scale
+• La Marzocco is gone from the machine list: their server refuses web pages, so it never connected. A login saved there is deleted from the browser

@@ -493,9 +493,6 @@ export interface AppSettings {
   voiceAnnounceAhead: boolean
   valveCountdown: boolean
   decentDeviceId: string
-  laMarzoccoUser: string
-  laMarzoccoPassword: string
-  laMarzoccoSerial: string
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -539,7 +536,4 @@ export const DEFAULT_SETTINGS: AppSettings = {
   voiceAnnounceAhead: true,
   valveCountdown: true,
   decentDeviceId: '',
-  laMarzoccoUser: '',
-  laMarzoccoPassword: '',
-  laMarzoccoSerial: '',
 }
