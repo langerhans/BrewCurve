@@ -1,5 +1,6 @@
 import { newId, roundHalfAway } from './format'
 import type { BrewMethod, Recipe } from './recipe'
+import type { Season } from './season'
 
 // Port of Models.swift / Models.kt.
 
@@ -281,10 +282,10 @@ export interface MachineSample {
 export const brewRatio = (brew: Brew): number => (brew.dose > 0 ? brew.finalWeight / brew.dose : 0)
 export const isReviewed = (brew: Brew): boolean => brew.rating > 0 || brew.feedback.length > 0 || Object.keys(brew.tasteScores ?? {}).length > 0
 
-/** Whole stars for a half-star rating: 4.5 → 4, and 0.5 → 1 so it still counts as rated. */
+/** Whole stars for an exact rating: 4.5 → 4, and 0.5 → 1 so it still counts as rated. */
 export const wholeStars = (stars: number): number => (stars > 0 ? Math.max(Math.floor(stars), 1) : 0)
-export const snappedStars = (value: number): number => (value > 0 ? Math.min(Math.max(Math.round(value * 2) / 2, 0.5), 5) : 0)
-/** The rating in half stars, 0 = not rated. Whole stars win when both don't belong together. */
+export const snappedStars = (value: number): number => (value > 0 ? Math.min(Math.max(Math.round(value * 10) / 10, 0.5), 5) : 0)
+/** The exact rating (tenths), 0 = not rated. Whole stars win when both don't belong together. */
 export const brewScore = (brew: Pick<Brew, 'rating' | 'stars'>): number =>
   (brew.stars != null && brew.stars > 0 && wholeStars(brew.stars) === brew.rating ? brew.stars : brew.rating)
 export const withScore = (brew: Brew, score: number): Brew => {
@@ -292,7 +293,7 @@ export const withScore = (brew: Brew, score: number): Brew => {
   return { ...brew, rating: wholeStars(stars), stars: stars || null }
 }
 export function scoreWord(score: number): string {
-  if (score < 0.5) return 'Tap to rate'
+  if (score < 0.5) return 'Tap or slide to rate'
   if (score < 1.5) return 'Not for me'
   if (score < 2.5) return 'Below average'
   if (score < 3.5) return 'Decent'
@@ -303,15 +304,24 @@ export const grindDisplay = (brew: Brew): string =>
   brew.grindValue != null ? formatGrind(brew.grinderSpec ?? defaultGrinderSpec(), brew.grindValue) : brew.grindSetting
 
 /** Everything the app stores (weight curves are stored separately, one record per brew). */
+/** A brew in "Recently deleted" (domain/trash.ts). */
+export interface DeletedBrew {
+  brew: Brew
+  deletedAt: number
+  /** Its coffee went back into the bag. */
+  putBack: boolean
+}
+
 export interface AppData {
   version: number
   beans: Bean[]
   equipment: Equipment[]
   brews: Brew[]
   customRecipes: Recipe[]
+  deletedBrews: DeletedBrew[]
 }
 
-export const emptyAppData = (): AppData => ({ version: 1, beans: [], equipment: [], brews: [], customRecipes: [] })
+export const emptyAppData = (): AppData => ({ version: 1, beans: [], equipment: [], brews: [], customRecipes: [], deletedBrews: [] })
 
 export type MachineKind = 'none' | 'gaggimate' | 'decent' | 'laMarzocco' | 'demo'
 export const MACHINE_KINDS: MachineKind[] = ['none', 'gaggimate', 'decent', 'laMarzocco', 'demo']
@@ -455,6 +465,16 @@ export interface AppSettings {
   refractometer: boolean | null
   /** The finished beans are folded away. */
   finishedFolded: boolean
+  /** The festive look (domain/season.ts): all of it, then its parts. */
+  seasonal: boolean
+  seasonTheme: Season | 'auto'
+  seasonHats: boolean
+  seasonFalling: boolean
+  seasonTaps: boolean
+  /** Suggests a bag for today on the Brew tab (domain/dailyBean.ts). */
+  dailyBean: boolean
+  /** `pickMoment` of the suggestion that was taken or dismissed. */
+  dailyBeanDone: string
   autoStopShot: boolean
   shotStopLag: number
   voicePrompts: boolean
@@ -494,6 +514,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   brewMode: 'filter',
   refractometer: null,
   finishedFolded: false,
+  seasonal: true,
+  seasonTheme: 'auto',
+  seasonHats: true,
+  seasonFalling: true,
+  seasonTaps: true,
+  dailyBean: true,
+  dailyBeanDone: '',
   autoStopShot: true,
   shotStopLag: 1.0,
   voicePrompts: false,

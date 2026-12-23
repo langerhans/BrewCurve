@@ -1,10 +1,11 @@
-import { Coffee, Droplet, FileText, Wrench } from 'lucide-react'
+import { Coffee, Droplet, FileText, Trash2, Wrench } from 'lucide-react'
 import { useState } from 'react'
 import { allRecipes, goBack, repository, showsRefractometer } from '../app'
 import { useStore } from '../data/store'
 import { parseNumber } from '../domain/format'
 import type { Equipment } from '../domain/models'
 import { scaled } from '../domain/recipe'
+import { TRASH_DAYS } from '../domain/trash'
 import { LIMITS, clamped } from '../domain/validation'
 import { Card, Field, NumberInput, SectionHeader, SelectRow, TopBar } from '../ui/components'
 
@@ -105,7 +106,14 @@ export function BrewEditor({ brewId }: { brewId: string }) {
 
   return (
     <div className="screen">
-      <TopBar title="Edit brew" onBack={() => goBack(`/brews/${brew.id}`)} actions={<button className="link" style={{ padding: 8 }} onClick={save}>Save</button>} />
+      <TopBar title="Edit brew" onBack={() => goBack(`/brews/${brew.id}`)} actions={<>
+        <button className="icon-btn" aria-label="Delete brew" onClick={() => {
+          if (!window.confirm(`Delete this brew? You can restore it from the journal for ${TRASH_DAYS} days.`)) return
+          goBack('/journal', 2)
+          repository.deleteBrew(brew.id)
+        }}><Trash2 size={20} color="var(--warn)" /></button>
+        <button className="link" style={{ padding: 8 }} onClick={save}>Save</button>
+      </>} />
       <div className="content">
         <Card>
           <Field label="Date">

@@ -329,7 +329,11 @@ object DataImporter {
                 }
             }
 
-            current.copy(beans = newBeans, equipment = newGear, brews = newBrews)
+            current.copy(
+                beans = newBeans, equipment = newGear, brews = newBrews,
+                // A brew that came back with the backup isn't deleted any more.
+                deletedBrews = current.deletedBrews.filterNot { deleted -> newBrews.any { it.id == deleted.brew.id } },
+            )
         }
 
         if (backup.customRecipes.isNotEmpty()) {
@@ -343,7 +347,7 @@ object DataImporter {
 
     /** Everything as one wrapped backup with weight and pressure curves, readable by iOS, web and Android. */
     fun exportBackup(repo: BrewRepository, exportedAt: java.time.Instant = java.time.Instant.now(), includePhotos: Boolean = true): String {
-        val appData = repo.data.value
+        val appData = repo.data.value.copy(deletedBrews = emptyList())
         val samples = appData.brews.associate { it.id to repo.samples(it.id) }.filterValues { it.isNotEmpty() }
         val machine = appData.brews.associate { it.id to repo.machineSamples(it.id) }.filterValues { it.isNotEmpty() }
         val photos = if (includePhotos) appData.beans.mapNotNull { b -> repo.beanPhoto(b.id)?.let { b.id to it } }.toMap() else emptyMap()

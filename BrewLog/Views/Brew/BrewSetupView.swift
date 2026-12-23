@@ -80,6 +80,8 @@ private struct SetupScreen: View {
     @Query(filter: #Predicate<Bean> { !$0.isArchived }, sort: \Bean.createdAt, order: .reverse) private var beans: [Bean]
     @Query(sort: \Equipment.name) private var equipment: [Equipment]
     @Query(sort: \Brew.date, order: .reverse) private var brews: [Brew]
+    /// The first tip from the last cup of the selected bean.
+    @State private var lastTip: Suggestion?
 
     @State private var activeBrew: BrewConfig?
     @State private var showNewBean = false
@@ -98,6 +100,47 @@ private struct SetupScreen: View {
     private var selectedGrinder: Equipment? { grinders.first { $0.id == setup.grinderID } }
     private var selectedBean: Bean? { beans.first { $0.id == setup.beanID } }
 
+    // The seasonal look and the bag for today.
+    @ActiveSeason private var season
+    private var wish: String? { $season }
+    @AppStorage(SettingsKey.dailyBean) private var suggestsBeans = true
+    @AppStorage(SettingsKey.dailyBeanDone) private var suggestionDone = ""
+    @State private var picks: [DailyBean.Pick] = []
+
+    private var cupsToday: Int { brews.prefix(20).filter { Calendar.current.isDateInToday($0.date) }.count }
+
+    /// Empty once one was taken or dismissed (until the next cup or day), or when the best one is chosen already.
+    private var suggestions: [(bean: Bean, reasons: [String])] {
+        guard suggestsBeans, suggestionDone != DailyBean.moment(cupsToday: cupsToday, now: Date()),
+              let best = picks.first, best.id != setup.beanID else { return [] }
+        return picks.prefix(5).compactMap { pick in beans.first { $0.id == pick.id }.map { (bean: $0, reasons: pick.reasons) } }
+    }
+
+    @ViewBuilder
+    private var suggestionCard: some View {
+        let suggestions = suggestions
+        if !suggestions.isEmpty {
+            DailyBeanCard(picks: suggestions, onPick: { bean in
+                setup.beanID = bean.id
+                finishSuggestion()
+            }, onDismiss: finishSuggestion)
+            .transition(.scale(scale: 0.94).combined(with: .opacity))
+        }
+    }
+
+    private func finishSuggestion() {
+        Haptics.tap()
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+            suggestionDone = DailyBean.moment(cupsToday: cupsToday, now: Date())
+        }
+    }
+
+    /// Changes whenever another bag could fit better: a cup, the shelf, the hour.
+    private var suggestionKey: String {
+        let shelf = beans.map { "\($0.id)\(Int($0.remaining))" }.joined()
+        return "\(suggestsBeans)\(brews.count)\(Calendar.current.component(.hour, from: Date()))\(shelf)"
+    }
+
     private var recommendation: GrindRecommendation? {
         GrindRecommender.recommend(beanID: setup.beanID, grinder: selectedGrinder, recipeID: setup.recipe.id, brews: brews)
     }
@@ -114,6 +157,7 @@ private struct SetupScreen: View {
             VStack(spacing: 18) {
                 greeting
                 if equipment.isEmpty && !setupBannerDismissed { setupBanner }
+                suggestionCard
                 if espresso {
                     // Two cards: the machine's live state, then everything set for this shot (recipe and profile,
                     // dose and yield, milk, beans, grind, scale).
@@ -131,7 +175,13 @@ private struct SetupScreen: View {
             .padding(.horizontal)
             .padding(.top, 8)
         }
-        .background(Color(.systemGroupedBackground))
+        .background {
+            ZStack {
+                Color(.systemGroupedBackground)
+                SeasonFalling(isActive: isActive && activeBrew == nil && router.cover == nil)
+            }
+            .ignoresSafeArea()
+        }
         .navigationTitle("Brew")
         // Inline: the Filter | Espresso switch takes the title's place. A large title would be drawn over the cards
         // (two scroll views sit behind the bar, so it can't collapse with them).
@@ -198,6 +248,9 @@ private struct SetupScreen: View {
 
     private func observingSelection(_ content: some View) -> some View {
         content
+            .onChange(of: suggestionKey, initial: true) {
+                picks = suggestsBeans ? DailyBean.picks(beans: beans, brews: brews, espresso: espresso) : []
+            }
             .onChange(of: setup.beanID, applyRecommendation)
             .onChange(of: setup.grinderID, restoreGrind)
             .onChange(of: setup.recipe.id, applyRecommendation)
@@ -244,11 +297,10 @@ private struct SetupScreen: View {
     /// The time of day and today's cups, where the screen's title would be.
     private var greeting: some View {
         let greeting = Greeting(hour: Calendar.current.component(.hour, from: Date()))
-        let today = brews.prefix(20).filter { Calendar.current.isDateInToday($0.date) }.count
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(greeting.title).font(.title.bold())
-                Text(Greeting.subtitle(cupsToday: today)).font(.subheadline).foregroundStyle(.secondary)
+                SeasonTitle(text: wish ?? greeting.title)
+                Text(Greeting.subtitle(cupsToday: cupsToday)).font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
             Image(systemName: greeting.symbol)
@@ -259,6 +311,8 @@ private struct SetupScreen: View {
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 4)
+        // Room for the hat.
+        .padding(.top, season == nil ? 0 : 10)
     }
 
     private var setupBanner: some View {
@@ -392,13 +446,15 @@ private struct SetupScreen: View {
         }
     }
 
+    private var brewToImprove: Brew? {
+        selectedBean.flatMap { Brew.lastToImprove(beanID: $0.id, recipeID: setup.recipe.id, in: brews) }
+    }
+
     private var beanSection: some View {
         @Bindable var setup = setup
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                MenuPickerRow(title: "Beans", symbol: "leaf.fill",
-                              options: beans.map { PickerOption.bean($0) },
-                              selection: $setup.beanID, noneLabel: "None")
+                BeanPickerRow(beans: beans, selection: $setup.beanID, suggestFor: mode)
                 Button { showNewBean = true } label: {
                     Image(systemName: "plus.circle.fill").font(.title3)
                 }
@@ -416,8 +472,12 @@ private struct SetupScreen: View {
                         RemainingBar(remaining: bean.remaining, bag: bean.bagWeight)
                     }
                 }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(bean.color.opacity(0.14), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .id(bean.id)
                 .transition(.scale(scale: 0.92).combined(with: .opacity))
+                if let lastTip, lastTip.grindTarget == nil { LastTip(tip: lastTip, waterTemp: $setup.waterTemp) }
             } else {
                 Text("Optional. You can also add the beans after brewing.")
                     .font(.caption)
@@ -425,6 +485,9 @@ private struct SetupScreen: View {
             }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.75), value: setup.beanID)
+        .onChange(of: brewToImprove.map { "\($0.id) \($0.feedbackRaw) \($0.score)" }, initial: true) {
+            lastTip = brewToImprove?.analyze(allBrews: brews)?.suggestions.first
+        }
     }
 
     private func beanFact(_ text: String, _ symbol: String) -> some View {
@@ -547,6 +610,7 @@ private struct SetupScreen: View {
             .background(Color.accentColor.gradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .foregroundStyle(.white)
             .shadow(color: Color.accentColor.opacity(0.35), radius: 10, y: 4)
+            .overlay(alignment: .top) { SnowOnTop() }
         }
         .buttonStyle(PressableButtonStyle())
         // Only the button itself, not its margins: the tour's highlight stays on screen.
@@ -783,5 +847,30 @@ struct Greeting {
         case 1: return "One cup down today. Another?"
         default: return "\(cupsToday) cups today. Going strong."
         }
+    }
+}
+
+/// What the review of the last cup asked for, when it wasn't the grind (that one is filled in already).
+private struct LastTip: View {
+    let tip: Suggestion
+    @Binding var waterTemp: Double
+
+    var body: some View {
+        Button {
+            if let target = tip.waterTemp { waterTemp = target }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "wand.and.stars").foregroundStyle(Color.accentColor)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(tip.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    Text("From your last cup of this bean").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(tip.waterTemp != nil && tip.waterTemp != waterTemp)
     }
 }

@@ -26,6 +26,8 @@ import java.io.File
 
 /** Same scenarios as DosingAndAdviceTests.swift and web/tests/dosing.test.ts. */
 class DosingAndAdviceTest {
+    init { loadAdvice() }
+
     private val presets by lazy { RecipeLibrary.parse(File("../../Shared/recipes.json").readText()) }
     private fun preset(id: String) = presets.first { it.id == id }
 

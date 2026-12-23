@@ -99,6 +99,7 @@ object Routes {
     const val TOOLS_GRIND = "tools/grind"
     const val GIT_BACKUP = "settings/git"
     const val AI = "settings/ai"
+    const val DELETED = "deleted"
 
     fun brewDetail(id: String, isNew: Boolean = false) = "brewDetail/$id?isNew=$isNew"
     fun brewEditor(id: String) = "brewEditor/$id"
@@ -266,6 +267,7 @@ fun AppRoot() {
             composable(Routes.TOOLS_WATER) { WaterCalculatorScreen(nav) }
             composable(Routes.TOOLS_GRIND) { GrindConverterScreen(nav) }
             composable(Routes.GIT_BACKUP) { GitBackupScreen(nav) }
+            composable(Routes.DELETED) { com.brewlog.app.ui.screens.RecentlyDeletedScreen(nav) }
             composable(Routes.AI) { AiSettingsScreen(nav) }
             composable("beanAdvice/{id}") { entry -> BeanAdviceScreen(nav, entry.arguments?.getString("id").orEmpty()) }
             composable(
@@ -289,6 +291,8 @@ fun AppRoot() {
             composable("equipment/{id}") { entry -> EquipmentEditorScreen(nav, entry.arguments?.getString("id").orEmpty()) }
         }
     }
+    com.brewlog.app.ui.screens.BrewUndoBanner(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 84.dp))
+    com.brewlog.app.ui.components.SeasonStageOverlay()
     // The guided tour after the setup assistant (or from Gear) sits above everything.
     AppTourOverlay()
     }

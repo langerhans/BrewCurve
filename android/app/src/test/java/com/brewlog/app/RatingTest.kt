@@ -33,8 +33,18 @@ class RatingTest {
         assertEquals(listOf("4", "4.5"), listOf(StarScore.text(4.0), StarScore.text(4.5)))
     }
 
+    @Test fun slidingGivesTenths() {
+        val brew = Brew().withScore(4.3)
+        assertEquals(4, brew.rating)
+        assertEquals(4.3, brew.score, 0.0)
+        assertEquals("4.3", StarScore.text(brew.score))
+        assertEquals(listOf(3.3, 0.5, 0.0), listOf(3.26, 0.1, 0.0).map(StarScore::snapped))
+        val old = json.decodeFromString(Brew.serializer(), """{"id":"a","tasteScores":{"body":3}}""")
+        assertEquals("whole values from before", mapOf("body" to 3.0), old.tasteScores)
+    }
+
     @Test fun storedAndReadBack() {
-        val brew = Brew(tasteScores = mapOf("body" to 3)).withScore(3.5)
+        val brew = Brew(tasteScores = mapOf("body" to 2.4)).withScore(3.5)
         assertEquals(brew, json.decodeFromString(Brew.serializer(), json.encodeToString(Brew.serializer(), brew)))
         val bean = Bean(name = "Guji", verdict = BeanVerdict.ORDINARY, buyAgain = BuyAgain.NO)
         assertEquals(bean, json.decodeFromString(Bean.serializer(), json.encodeToString(Bean.serializer(), bean)))

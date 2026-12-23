@@ -9,7 +9,8 @@ final class DemoBrewFlowUITests: XCTestCase {
         app = XCUIApplication()
         // Launch arguments land in the UserDefaults argument domain:
         // demo scale, a short recipe, and always show the setup assistant.
-        app.launchArguments += ["-demoScale", "YES", "-setup.recipeID", "everyday-3-pour", "-reviewReminder", "0"]
+        app.launchArguments += ["-demoScale", "YES", "-setup.recipeID", "everyday-3-pour", "-reviewReminder", "0",
+                                "-season.on", "NO"]
     }
 
     private func launch(onboardingDone: Bool, prepare: Bool) {
@@ -217,6 +218,12 @@ final class DemoBrewFlowUITests: XCTestCase {
         let sour = button(containing: "Too sour")
         XCTAssertTrue(sour.waitForExistence(timeout: 10))
         snapshot("10a-review-chart")
+        // Sliding over the stars picks a value in between.
+        let stars = app.descendants(matching: .any)["rating.stars"]
+        XCTAssertTrue(stars.waitForExistence(timeout: 5))
+        stars.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: stars.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.5)))
+        XCTAssertTrue((stars.value as? String ?? "").hasSuffix("of 5 stars"), "got \(stars.value ?? "nothing")")
         sour.tap()
         app.buttons["rating.details"].tap()
         sleep(1)
@@ -236,7 +243,20 @@ final class DemoBrewFlowUITests: XCTestCase {
         app.staticTexts["Everyday 3-Pour"].firstMatch.tap()
         XCTAssertTrue(app.buttons["brew.edit"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.textFields["brew.tds"].exists, "no refractometer, no TDS field")
-        app.navigationBars.buttons.firstMatch.tap()
+
+        // Deleted from the editor, and back again.
+        app.buttons["brew.edit"].tap()
+        XCTAssertTrue(app.buttons["brew.delete"].waitForExistence(timeout: 5))
+        snapshot("11a-edit-brew")
+        app.buttons["brew.delete"].tap()
+        XCTAssertTrue(app.buttons["Delete"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Delete"].firstMatch.tap()
+        let undo = app.buttons["undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.staticTexts["Everyday 3-Pour"].exists, "the brew is gone from the journal")
+        snapshot("11b-deleted")
+        undo.tap()
+        XCTAssertTrue(app.staticTexts["Everyday 3-Pour"].firstMatch.waitForExistence(timeout: 5))
 
         // 6. Beans: the tile opens the coffee's page, Finished folds.
         app.tabBars.buttons["Beans"].tap()

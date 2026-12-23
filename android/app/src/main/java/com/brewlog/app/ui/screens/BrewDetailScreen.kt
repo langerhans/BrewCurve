@@ -79,9 +79,7 @@ import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.BrewChart
 import com.brewlog.app.ui.components.FilterIcon
 import com.brewlog.app.ui.components.IconCircle
-import com.brewlog.app.ui.components.MenuPickerRow
 import com.brewlog.app.ui.components.MethodBadge
-import com.brewlog.app.ui.components.PickerOption
 import com.brewlog.app.ui.components.PillChip
 import com.brewlog.app.ui.components.SectionHeader
 import com.brewlog.app.ui.components.StarRating
@@ -123,7 +121,8 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean) {
         if (reviewed) com.brewlog.app.brewing.ReviewReminder.cancel(context, brewId)
     }
     if (brew == null) {
-        LaunchedEffect(Unit) { nav.popBackStack() }
+        // Deleted from the editor, the journal is in front already.
+        LaunchedEffect(Unit) { if (nav.currentDestination?.route?.startsWith("brewDetail") == true) nav.popBackStack() }
         return
     }
     val samples = remember(brewId) { repo.samples(brewId) }
@@ -156,12 +155,12 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text("Discard this brew?") },
-            text = { Text("It is not saved and the beans are put back.") },
+            text = { Text("The beans are put back. You can restore the brew from the journal for ${com.brewlog.app.domain.Trash.DAYS} days.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDiscard = false
                     // The screen closes by itself: the brew is gone from the data.
-                    repo.discardBrew(brewId)
+                    repo.deleteBrew(brewId, putBack = true)
                 }) { Text("Discard brew", color = Color(0xFFD32F2F)) }
             },
             dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep it") } },
@@ -219,10 +218,12 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean) {
             }
             if (!isNew) {
                 item {
-                    TextButton(onClick = { brewAgain(container, brew); nav.switchTab(Routes.BREW) }, modifier = Modifier.fillMaxWidth()) {
+                    // One change at a time: the grind (remembered with the brew) or the water temperature.
+                    val hotter = analysis?.suggestions?.firstOrNull { it.grindTarget != null || it.waterTemp != null }?.waterTemp
+                    TextButton(onClick = { brewAgain(container, brew, hotter); nav.switchTab(Routes.BREW) }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Filled.Refresh, null)
                         Spacer(Modifier.width(6.dp))
-                        Text(if (brew.suggestedGrind != null && brew.suggestedGrind != brew.grindValue) "Brew again with suggestions" else "Brew again",
+                        Text(if (brew.suggestedGrind != null && brew.suggestedGrind != brew.grindValue || hotter != null) "Brew again with suggestions" else "Brew again",
                             fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -257,7 +258,7 @@ private fun MistakeCard(mistake: BrewMistake, brew: Brew, onDiscard: () -> Unit)
     }
 }
 
-private fun brewAgain(container: com.brewlog.app.AppContainer, brew: Brew) {
+private fun brewAgain(container: com.brewlog.app.AppContainer, brew: Brew, waterTemp: Double?) {
     val isEspresso = brew.recipe?.method?.isEspresso == true
     container.brewMode = if (isEspresso) "espresso" else "filter"
     val setup = if (isEspresso) container.espressoSetup else container.setup
@@ -266,7 +267,7 @@ private fun brewAgain(container: com.brewlog.app.AppContainer, brew: Brew) {
     if (recipe != null) {
         setup.select(container.allRecipes().firstOrNull { it.id == brew.recipeId } ?: recipe)
         setup.dose = brew.dose
-        setup.waterTemp = brew.waterTemp
+        setup.waterTemp = waterTemp ?: brew.waterTemp
     }
     setup.beanId = brew.beanId
     brew.brewerId?.takeIf { id -> equipment.any { it.id == id } }?.let { setup.brewerId = it }
@@ -342,11 +343,6 @@ private fun CupRatingCard(brew: Brew) {
                 // Bigger than the stars, without taking up room.
                 BeanBurst(celebrations, Modifier.matchParentSize().wrapContentSize(unbounded = true).size(250.dp, 170.dp))
             }
-            Text(
-                if (brew.score > 0) "${StarScore.text(brew.score)} · ${StarScore.word(brew.score)}" else StarScore.word(0.0),
-                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-                color = if (brew.score > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
         Spacer(Modifier.height(14.dp))
         BestOutOfItButton(TasteFeedback.PERFECT in brew.feedback) { toggle(TasteFeedback.PERFECT) }
@@ -367,14 +363,14 @@ private fun CupRatingCard(brew: Brew) {
         }
         if (details) {
             TasteAspect.entries.forEach { aspect ->
-                AspectRow(aspect, brew.tasteScores[aspect.key] ?: 0) { value ->
+                AspectRow(aspect, brew.tasteScores[aspect.key] ?: 0.0) { value ->
                     repo.updateBrew(brew.id) {
-                        it.copy(tasteScores = if (value == 0) it.tasteScores - aspect.key else it.tasteScores + (aspect.key to value))
+                        it.copy(tasteScores = if (value == 0.0) it.tasteScores - aspect.key else it.tasteScores + (aspect.key to value))
                     }
                     haptics.tap()
                 }
             }
-            Text("1 = barely there, 5 = very strong. Tap the same value again to clear it.",
+            Text("1 = barely there, 5 = very strong. Slide for the values in between. Tap the same value again to clear it.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -436,6 +432,9 @@ private fun SuggestionsCard(brew: Brew, analysis: BrewAnalysis) {
                     background = MaterialTheme.colorScheme.primary.copy(alpha = if (index == 0) 0.2f else 0.1f))
                 Spacer(Modifier.width(12.dp))
                 Column {
+                    if (index == 0 && analysis.suggestions.size > 1) {
+                        Text("Change this first", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                    }
                     Text(suggestion.title, fontWeight = FontWeight.SemiBold)
                     Text(suggestion.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     suggestion.evidence.forEach { evidence ->
@@ -452,6 +451,10 @@ private fun SuggestionsCard(brew: Brew, analysis: BrewAnalysis) {
             TextButton(onClick = { showAll = !showAll }) {
                 Text(if (showAll) "Show less" else "Show ${analysis.suggestions.size - 3} more", fontWeight = FontWeight.SemiBold)
             }
+        }
+        if (analysis.suggestions.size > 1) {
+            Text("One change at a time shows you what helped. The others can wait for the next cup.", Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val next = analysis.suggestedGrind
         val spec = brew.grinderSpec
@@ -525,14 +528,14 @@ private fun DetailsCard(nav: NavHostController, brew: Brew) {
     val container = LocalContainer.current
     val repo = container.repository
     val data by repo.data.collectAsStateWithLifecycle()
-    val beanOptions = data.beans.filter { !it.isArchived || it.id == brew.beanId }.map { PickerOption.bean(it) }
+    val beans = data.beans.filter { !it.isArchived || it.id == brew.beanId }.sortedByDescending { it.createdAt }
     var notes by remember(brew.id) { mutableStateOf(brew.notes) }
     SectionHeader("Details")
     Spacer(Modifier.height(8.dp))
     BrewCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-                MenuPickerRow("Beans", Icons.Filled.Eco, beanOptions, brew.beanId) { repo.assignBean(brew.id, it) }
+                com.brewlog.app.ui.components.BeanPickerRow(beans, brew.beanId) { repo.assignBean(brew.id, it) }
             }
             IconButton(onClick = { nav.navigate(Routes.bean(Routes.NEW)) }) {
                 Icon(Icons.Filled.AddCircle, contentDescription = "Add beans", tint = MaterialTheme.colorScheme.primary)

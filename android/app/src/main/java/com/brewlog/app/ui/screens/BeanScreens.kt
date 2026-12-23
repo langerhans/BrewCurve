@@ -108,6 +108,7 @@ fun BeanListScreen(nav: NavHostController) {
     }
     BrewScreen(
         title = "Beans",
+        seasonal = true,
         actions = {
             IconButton(onClick = {
                 asTiles = !asTiles
@@ -185,23 +186,12 @@ fun BeanListScreen(nav: NavHostController) {
                 }
             }
             undo?.let { (bean, remaining) ->
-                androidx.compose.material3.Surface(
-                    Modifier.align(Alignment.BottomCenter).padding(padding).padding(16.dp).fillMaxWidth(),
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shadowElevation = 6.dp,
-                ) {
-                    Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.CheckCircleOutline, null, tint = com.brewlog.app.ui.theme.GoodGreen, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text("${bean.name} finished", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        TextButton(onClick = {
-                            val current = container.repository.data.value.beans.firstOrNull { it.id == bean.id } ?: bean
-                            container.repository.upsertBean(current.copy(remaining = remaining, isArchived = false))
-                            container.updateWidgets()
-                            undo = null
-                        }) { Text("Undo", fontWeight = FontWeight.Bold) }
-                    }
+                UndoBanner(Icons.Filled.CheckCircleOutline, com.brewlog.app.ui.theme.GoodGreen, "${bean.name} finished",
+                    Modifier.align(Alignment.BottomCenter).padding(padding)) {
+                    val current = container.repository.data.value.beans.firstOrNull { it.id == bean.id } ?: bean
+                    container.repository.upsertBean(current.copy(remaining = remaining, isArchived = false))
+                    container.updateWidgets()
+                    undo = null
                 }
             }
         }

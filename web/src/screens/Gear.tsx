@@ -1,4 +1,4 @@
-import {
+import { CalendarDays,
   ArrowLeftRight, CircleCheck, CirclePlus, Coffee, Download, Droplet, Droplets, FileText, Flame, LayoutGrid, Scale, Search, Settings, SlidersHorizontal, Sparkles, Trash2,
   type LucideIcon,
 } from 'lucide-react'
@@ -16,7 +16,9 @@ import { BREW_METHODS, METHOD_NAMES } from '../domain/recipe'
 import { LIMITS, clamped, sanitized } from '../domain/validation'
 import { newId } from '../domain/format'
 import { CONNECTION_LABELS } from '../scale/scaleManager'
-import { Card, Chip, Field, NumberInput, SectionHeader, Stepper, TextInput, Toggle, TopBar } from '../ui/components'
+import { SelectRow, Card, Chip, Field, NumberInput, SectionHeader, Stepper, TextInput, Toggle, TopBar } from '../ui/components'
+import { SeasonTitle } from '../ui/season'
+import { SEASONS, SEASON_LOOK, type Season } from '../domain/season'
 import { ImportButton, shareOrDownload } from '../ui/files'
 import { ScaleSheet } from './BrewSetup'
 import { EspressoSettings } from './Machine'
@@ -57,7 +59,7 @@ export function GearScreen() {
 
   return (
     <div className="screen with-tabs">
-      <TopBar title="Gear" />
+      <TopBar title={<h1><SeasonTitle>Gear</SeasonTitle></h1>} />
       <div className="content">
         <Card>
           <button className="row" onClick={() => navigate('/onboarding')}><Sparkles size={20} className="accent" /><span style={{ fontWeight: 500 }}>Setup assistant</span></button>
@@ -295,12 +297,29 @@ export function SettingsScreen() {
             </>
           )}
           <Toggle label="3-2-1 ticks before each step" checked={s.countdownTicks} onChange={(v) => change({ countdownTicks: v })} />
+          <Toggle label="Suggest beans for today" detail="On the Brew tab: ready to drink, a change, almost empty" checked={s.dailyBean} onChange={(v) => change({ dailyBean: v })} />
           <Toggle label="Weigh the beans first" checked={s.weighBeansFirst} onChange={(v) => change({ weighBeansFirst: v })} />
           <Toggle label="Rinse the paper" checked={s.rinsePaper} onChange={(v) => change({ rinsePaper: v })} />
           <Toggle label="Chime at target brew time" checked={s.finishPing} onChange={(v) => change({ finishPing: v })} />
           <Toggle label="I have a refractometer" detail="Shows the TDS fields, extraction and its calculator" checked={showsRefractometer()} onChange={(v) => change({ refractometer: v })} />
           <Toggle label="Keep screen on while brewing" checked={s.keepAwake} onChange={(v) => change({ keepAwake: v })} />
           <div className="small muted">Automatic buffer = your pour rate × reaction time + 1 g, so you hear the ping early enough to stop right on target. Increase the reaction time if you often overpour. With a scale connected, a brew starts by weighing the beans (you can skip it).</div>
+        </Card>
+
+        <SectionHeader title="Seasonal look" />
+        <Card>
+          <Toggle label="Seasonal look" checked={s.seasonal} onChange={(v) => change({ seasonal: v })}
+            detail="Dresses the app up for the time of year and its feasts, by date. Never while you brew." />
+          {s.seasonal && (
+            <>
+              <Toggle label="Hats on the titles" checked={s.seasonHats} onChange={(v) => change({ seasonHats: v })} />
+              <Toggle label="Snow, leaves and petals" checked={s.seasonFalling} onChange={(v) => change({ seasonFalling: v })} detail="On the Brew tab" />
+              <Toggle label="Surprise when you tap a title" checked={s.seasonTaps} onChange={(v) => change({ seasonTaps: v })} detail="Five quick taps for more" />
+              <SelectRow label="Show" icon={CalendarDays} noneLabel="By date" value={s.seasonTheme === 'auto' ? null : s.seasonTheme}
+                options={SEASONS.map((id) => ({ id, name: SEASON_LOOK[id].title }))} onChange={(id) => change({ seasonTheme: (id as Season | null) ?? 'auto' })} />
+              <div className="small muted">{s.seasonTheme === 'auto' ? 'Changes by itself, Easter and carnival included.' : `Stays on ${SEASON_LOOK[s.seasonTheme].title} until you choose By date. It normally shows ${SEASON_LOOK[s.seasonTheme].when}.`}</div>
+            </>
+          )}
         </Card>
 
         <SectionHeader title="Voice prompts" />

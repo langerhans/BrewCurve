@@ -7,6 +7,7 @@ struct HistoryListView: View {
     @State private var search = ""
     @State private var filter = JournalFilter()
     @State private var showImport = false
+    @State private var showDeleted = false
     @AppStorage("journal.view") private var view = "journal"
     @Namespace private var cards
 
@@ -73,6 +74,7 @@ struct HistoryListView: View {
                                     } label: {
                                         BrewRow(brew: brew).zoomSource(brew.id, in: cards)
                                     }
+                                    .listRowBackground(BeanRowBackground(color: brew.bean?.color))
                                 }
                                 .onDelete { delete(section.items, at: $0) }
                             } header: {
@@ -108,17 +110,20 @@ struct HistoryListView: View {
                         Button { showImport = true } label: {
                             Label("Import Beanconqueror backup…", systemImage: "square.and.arrow.down")
                         }
+                        Button { showDeleted = true } label: { Label("Recently deleted", systemImage: "trash") }
                     } label: { Image(systemName: "ellipsis.circle") }
                     .accessibilityLabel("More")
                 }
             }
             .fileImport(isPresented: $showImport)
+            .sheet(isPresented: $showDeleted) {
+                NavigationStack { RecentlyDeletedView() }.appTint()
+            }
         }
     }
 
     private func delete(_ shown: [Brew], at offsets: IndexSet) {
-        for index in offsets { context.delete(shown[index]) }
-        try? context.save()
+        BrewTrash.shared.delete(offsets.map { shown[$0] }, from: context)
     }
 }
 

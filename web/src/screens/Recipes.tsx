@@ -11,6 +11,7 @@ import {
 } from '../domain/recipe'
 import { validatedRecipe } from '../domain/validation'
 import { Card, Chip, Field, NumberInput, STEP_ICONS, SectionHeader, Stat, Stepper, TasteBars, TextInput, TopBar } from '../ui/components'
+import { SeasonTitle } from '../ui/season'
 import { BrewerArt, BrewerTile, IconTile, METHOD_SHORT, METHOD_TINT, STEP_TINT, SegmentBar } from '../ui/art'
 
 function RecipeSections({ custom, onPick, selectedId, filterMethod = 'all' }: { custom: Recipe[]; onPick: (r: Recipe) => void; selectedId?: string; filterMethod?: BrewMethod | 'all' }) {
@@ -71,7 +72,7 @@ export function RecipeList() {
 
   return (
     <div className="screen with-tabs">
-      <TopBar title="Recipes" actions={<>
+      <TopBar title={<h1><SeasonTitle>Recipes</SeasonTitle></h1>} actions={<>
         <ImportButton className="icon-btn" label="Import recipes or a backup" />
         {data.customRecipes.length > 0 && (
           <button className="icon-btn" aria-label="Share my recipes"

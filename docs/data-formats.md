@@ -87,10 +87,11 @@ twice adds nothing. The same **Import** also reads recipe files and Beanconquero
   notes, externalId`. `tds` (refractometer reading in %, 0–25) and `beverageWeight` (drink in grams) are optional;
   `waterId` / `waterName` point to the water profile used (gear of type `water`). `recirculated` (Hario Switch: the
   coffee was poured back and drawn through the bed again) is optional, false when missing. `rating` is whole stars
-  (rounded down, 0 = not rated); `stars` (optional) is the exact rating in half stars, 0.5–5, and only counts when it
-  rounds down to `rating` (0.5 belongs to 1). `tasteScores` (optional): `{aroma, sweetness, acidity, body, aftertaste}`,
-  each 1–5 or missing. The feedback `perfect` is shown as "Got the best out of it" and says nothing about the stars.
+  (rounded down, 0 = not rated); `stars` (optional) is the exact rating in tenths, 0.5–5, and only counts when it
+  rounds down to `rating` (0.5 to 0.9 belong to 1). `tasteScores` (optional): `{aroma, sweetness, acidity, body, aftertaste}`,
+  each 1–5 in tenths, or missing. The feedback `perfect` is shown as "Got the best out of it" and says nothing about the stars.
 - `customRecipes`: recipe objects as in recipe files.
+- Deleted brews stay restorable in the app for 30 days, but are never written to a backup.
 - Android writes the same wrapped format (with `samples` and `machine`, without `photos`); a bare `data` object
   (older Android exports) is read too.
 - The file is untrusted: every field is optional with the defaults of a new item, text is sanitized and limited,

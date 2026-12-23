@@ -2,11 +2,12 @@ import { Coffee, Droplet, LayoutGrid, Search, SlidersHorizontal, Star, Timer, Tr
 import { useEffect, useState } from 'react'
 import { navigate, repository } from '../app'
 import { useStore } from '../data/store'
-import { fmt1, formatDate, mmss } from '../domain/format'
+import { fmt1, mmss } from '../domain/format'
 import { type Bean, type Brew, type WeightSample, beanDisplayName, brewScore, grindDisplay, isReviewed } from '../domain/models'
 import { journalSections, lastWeek } from '../domain/journal'
 import { CapsuleSwitch, Card, EmptyState, FEEDBACK_ICONS, FEEDBACK_TINT, SectionHeader, Stars, TopBar } from '../ui/components'
 import { BeanGlyph, BrewerTile, METHOD_TINT, SegmentBar, Sparkline } from '../ui/art'
+import { beanWash } from '../ui/beanPicker'
 import { ImportButton } from '../ui/files'
 import { StatsScreen } from './Stats'
 
@@ -43,7 +44,10 @@ export function Journal() {
             onSelect={(id) => setTab(id as 'journal' | 'stats')}
           />
         }
-        actions={<ImportButton className="icon-btn" label="Import a Beanconqueror or BrewCurve backup" />}
+        actions={<>
+          {data.deletedBrews.length > 0 && <button className="icon-btn" aria-label="Recently deleted" title="Recently deleted" onClick={() => navigate('/deleted')}><Trash2 size={20} /></button>}
+          <ImportButton className="icon-btn" label="Import a Beanconqueror or BrewCurve backup" />
+        </>}
       />
       <div className="content">
         {tab === 'stats' ? (
@@ -131,7 +135,7 @@ function BrewRow({ brew, bean }: { brew: Brew; bean?: Bean }) {
   const TasteIcon = taste ? FEEDBACK_ICONS[taste] : null
   const grind = grindDisplay(brew)
   return (
-    <Card onClick={() => navigate(`/brews/${brew.id}`)}>
+    <Card onClick={() => navigate(`/brews/${brew.id}`)} className={bean ? 'bean-wash' : ''} style={bean && beanWash(bean)}>
       <div className="row" style={{ gap: 14 }}>
         <span style={{ position: 'relative', flexShrink: 0, lineHeight: 0 }}>
           <BrewerTile method={method} level={brew.rating > 0 ? brewScore(brew) / 5 : 0.5} />
@@ -153,7 +157,7 @@ function BrewRow({ brew, bean }: { brew: Brew; bean?: Bean }) {
         </div>
         <button className="icon-btn" style={{ width: 28, marginRight: -8 }} aria-label="Delete brew" onClick={(e) => {
           e.stopPropagation()
-          if (window.confirm(`Delete this brew (${brew.recipeName}, ${formatDate(brew.date, true)})?`)) repository.deleteBrew(brew.id)
+          repository.deleteBrew(brew.id)
         }}><Trash2 size={16} className="muted" /></button>
       </div>
     </Card>

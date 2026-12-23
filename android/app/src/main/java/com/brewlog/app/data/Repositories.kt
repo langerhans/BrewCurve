@@ -11,6 +11,7 @@ import com.brewlog.app.domain.Equipment
 import com.brewlog.app.domain.MachineSample
 import com.brewlog.app.domain.PingLeadMode
 import com.brewlog.app.domain.Recipe
+import com.brewlog.app.domain.Trash
 import com.brewlog.app.domain.WeightSample
 import com.brewlog.app.domain.validated
 import kotlinx.coroutines.CoroutineScope
@@ -70,6 +71,13 @@ class SettingsRepository(private val prefs: SharedPreferences) {
             .putString("steamAfterShot", next.steamAfterShot.raw)
             .putString("pressureFocus", next.pressureFocus.raw)
             .putBoolean("landscapeChart", next.landscapeChart)
+            .putBoolean("seasonal", next.seasonal)
+            .putBoolean("seasonHats", next.seasonHats)
+            .putBoolean("seasonFalling", next.seasonFalling)
+            .putBoolean("seasonTaps", next.seasonTaps)
+            .putBoolean("dailyBean", next.dailyBean)
+            .putString("seasonTheme", next.seasonTheme)
+            .putString("dailyBeanDone", next.dailyBeanDone)
             .apply { next.refractometer?.let { putBoolean("refractometer", it) } }
             .apply()
     }
@@ -112,6 +120,13 @@ class SettingsRepository(private val prefs: SharedPreferences) {
             pressureFocus = com.brewlog.app.analysis.PressureFocusMode.entries.firstOrNull { it.raw == prefs.getString("pressureFocus", null) }
                 ?: d.pressureFocus,
             landscapeChart = prefs.getBoolean("landscapeChart", d.landscapeChart),
+            seasonal = prefs.getBoolean("seasonal", d.seasonal),
+            seasonHats = prefs.getBoolean("seasonHats", d.seasonHats),
+            seasonFalling = prefs.getBoolean("seasonFalling", d.seasonFalling),
+            seasonTaps = prefs.getBoolean("seasonTaps", d.seasonTaps),
+            dailyBean = prefs.getBoolean("dailyBean", d.dailyBean),
+            seasonTheme = prefs.getString("seasonTheme", null) ?: d.seasonTheme,
+            dailyBeanDone = prefs.getString("dailyBeanDone", null) ?: d.dailyBeanDone,
             refractometer = if (prefs.contains("refractometer")) prefs.getBoolean("refractometer", false) else null,
         )
     }
@@ -139,6 +154,15 @@ class BrewRepository(private val directory: File, private val scope: CoroutineSc
 
     private val _data = MutableStateFlow(load())
     val data: StateFlow<AppData> = _data.asStateFlow()
+
+    /** The brew the undo banner offers to bring back. */
+    private val _justDeleted = MutableStateFlow<String?>(null)
+    val justDeleted: StateFlow<String?> = _justDeleted.asStateFlow()
+
+    init {
+        val expired = Trash.expired(_data.value, System.currentTimeMillis())
+        if (expired.isNotEmpty()) purgeBrews(expired)
+    }
 
     private fun load(): AppData {
         if (!dataFile.exists()) return AppData()
@@ -205,22 +229,35 @@ class BrewRepository(private val directory: File, private val scope: CoroutineSc
         d.copy(beans = beans, brews = d.brews.map { if (it.id == brewId) it.copy(beanId = beanId) else it })
     }
 
-    /** Throws a brew away right after it was recorded: the coffee goes back into the bag. */
-    fun discardBrew(id: String) {
-        val brew = data.value.brews.firstOrNull { it.id == id }
-        if (brew?.beanId != null) {
-            update { d -> d.copy(beans = d.beans.map { if (it.id == brew.beanId) it.copy(remaining = it.remaining + brew.dose) else it }) }
-        }
-        deleteBrew(id)
+    /**
+     * Moves a brew to "Recently deleted"; its curves stay until it is purged. [putBack]: it was thrown away right after
+     * it was recorded, so the coffee goes back into the bag.
+     */
+    fun deleteBrew(id: String, putBack: Boolean = false) {
+        update { d -> Trash.delete(d, id, putBack, System.currentTimeMillis()) }
+        _justDeleted.value = id
     }
 
-    fun deleteBrew(id: String) {
-        update { d -> d.copy(brews = d.brews.filterNot { it.id == id }) }
-        synchronized(samplesCache) { samplesCache.remove(id) }
-        synchronized(machineCache) { machineCache.remove(id) }
+    fun restoreBrew(id: String) {
+        update { d -> Trash.restore(d, id) }
+        forgetDeleted(id)
+    }
+
+    /** The undo banner is done with this brew. */
+    fun forgetDeleted(id: String) {
+        _justDeleted.compareAndSet(id, null)
+    }
+
+    /** Deletes brews from "Recently deleted" for good. */
+    fun purgeBrews(ids: List<String>) {
+        update { d -> d.copy(deletedBrews = d.deletedBrews.filterNot { it.brew.id in ids }) }
+        synchronized(samplesCache) { ids.forEach(samplesCache::remove) }
+        synchronized(machineCache) { ids.forEach(machineCache::remove) }
         scope.launch(Dispatchers.IO) {
-            sampleFile(id)?.delete()
-            machineFile(id)?.delete()
+            ids.forEach { id ->
+                sampleFile(id)?.delete()
+                machineFile(id)?.delete()
+            }
         }
     }
 

@@ -29,7 +29,7 @@ struct BeanListView: View {
                     list
                 }
             }
-            .navigationTitle("Beans")
+            .seasonTitle("Beans")
             .overlay(alignment: .bottom) { undoBanner }
             .animation(.spring(response: 0.4, dampingFraction: 0.75), value: undo?.bean.id)
             .toolbar {
@@ -43,6 +43,7 @@ struct BeanListView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showNew = true } label: { Image(systemName: "plus") }
+                        .accessibilityLabel("Add beans")
                 }
             }
             .sheet(isPresented: $showNew) {
@@ -157,19 +158,7 @@ struct BeanListView: View {
     @ViewBuilder
     private var undoBanner: some View {
         if let undo {
-            HStack(spacing: 12) {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                Text("\(undo.bean.name) finished").font(.subheadline.weight(.semibold)).lineLimit(1)
-                Spacer(minLength: 8)
-                Button("Undo") { undoFinish() }
-                    .font(.subheadline.weight(.bold))
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(.regularMaterial, in: Capsule())
-            .padding(.horizontal)
-            .padding(.bottom, 90)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            UndoBanner(symbol: "checkmark.circle.fill", tint: .green, text: "\(undo.bean.name) finished") { undoFinish() }
         }
     }
 
@@ -368,12 +357,13 @@ private struct BeanTile: View {
     }
 }
 
-private struct BeanRow: View {
+struct BeanRow: View {
     let bean: Bean
+    var size: CGFloat = 78
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            BeanThumbnail(photo: bean.photo, roast: bean.roastLevel, process: bean.process, size: 78)
+            BeanThumbnail(photo: bean.photo, roast: bean.roastLevel, process: bean.process, size: size)
             details
         }
         .padding(.vertical, 4)

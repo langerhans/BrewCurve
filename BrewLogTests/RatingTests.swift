@@ -37,6 +37,19 @@ final class RatingTests: XCTestCase {
         XCTAssertEqual(brew.tasteScores, [.aftertaste: 1])
     }
 
+    func testSlidingGivesTenths() {
+        let brew = Brew()
+        brew.score = 4.3
+        XCTAssertEqual(brew.score, 4.3)
+        XCTAssertEqual(brew.rating, 4)
+        XCTAssertEqual(StarScore.text(brew.score), "4.3")
+        XCTAssertEqual(StarScore.snapped(3.26), 3.3)
+        XCTAssertEqual(StarScore.snapped(0.1), 0.5)
+        brew.tasteScores[.body] = 2.4
+        XCTAssertEqual(brew.tasteScoresRaw, "body:2.4")
+        XCTAssertEqual(brew.tasteScores, [.body: 2.4])
+    }
+
     func testBackupFields() throws {
         let json = """
         { "app": "BrewLog", "format": 1, "data": {

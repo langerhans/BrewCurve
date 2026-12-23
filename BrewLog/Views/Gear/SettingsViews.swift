@@ -410,6 +410,7 @@ struct SettingsBrewView: View {
     @AppStorage(SettingsKey.keepAwake) private var keepAwake = true
     @AppStorage(SettingsKey.reviewReminder) private var reviewReminder = 30
     @AppStorage(SettingsKey.refractometer) private var refractometer = false
+    @AppStorage(SettingsKey.dailyBean) private var dailyBean = true
 
     var body: some View {
         Form {
@@ -458,6 +459,14 @@ struct SettingsBrewView: View {
             }
 
             Section {
+                Toggle("Suggest beans for today", isOn: $dailyBean)
+            } header: {
+                Text("Beans")
+            } footer: {
+                Text("On the Brew tab and when you choose beans: what is ready to drink, a change from the last cups, almost empty, decaf in the evening.")
+            }
+
+            Section {
                 Picker("Remind me to review", selection: $reviewReminder) {
                     ForEach(ReviewReminder.choices, id: \.self) { Text(ReviewReminder.title(minutes: $0)).tag($0) }
                 }
@@ -487,6 +496,11 @@ struct SettingsBrewView: View {
 struct SettingsAppearanceView: View {
     @AppStorage(SettingsKey.accentColor) private var accent = AccentChoice.copper
     @AppStorage(SettingsKey.appearance) private var appearance = AppearanceMode.system
+    @AppStorage(SettingsKey.seasonal) private var seasonal = true
+    @AppStorage(SettingsKey.seasonTheme) private var seasonTheme = ""
+    @AppStorage(SettingsKey.seasonHats) private var seasonHats = true
+    @AppStorage(SettingsKey.seasonFalling) private var seasonFalling = true
+    @AppStorage(SettingsKey.seasonTaps) private var seasonTaps = true
 
     var body: some View {
         Form {
@@ -513,9 +527,33 @@ struct SettingsAppearanceView: View {
                 }
                 .pickerStyle(.segmented)
             }
+            seasonSection
         }
         .navigationTitle("Appearance")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var seasonSection: some View {
+        Section {
+            Toggle("Seasonal look", isOn: $seasonal.animation()).accessibilityIdentifier("settings.seasonal")
+            if seasonal {
+                Toggle("Hats on the titles", isOn: $seasonHats)
+                Toggle("Snow, leaves and petals", isOn: $seasonFalling)
+                Toggle("Surprise when you tap a title", isOn: $seasonTaps)
+                Picker("Show", selection: $seasonTheme) {
+                    Text("By date").tag("")
+                    ForEach(Season.allCases) { Text($0.look.title).tag($0.rawValue) }
+                }
+            }
+        } header: {
+            Text("Seasons and feasts")
+        } footer: {
+            if let season = Season(rawValue: seasonTheme) {
+                Text("Stays on \(season.look.title) until you choose By date. It normally shows \(season.look.when).")
+            } else {
+                Text("Dresses the app up for the time of year and its feasts, Easter and carnival included. Never while you brew.")
+            }
+        }
     }
 }
 

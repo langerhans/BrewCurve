@@ -3,11 +3,12 @@ import {
   FlaskConical, Gauge, Grip, Hourglass, Info, Leaf, Lock, LockOpen, Minus, Plus, RefreshCw, Scale, ShoppingCart, SlidersHorizontal, Sparkles, Star, Thermometer,
   ThumbsUp, Timer, TriangleAlert, Trophy, Wind, Wrench, Zap, type LucideIcon,
 } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type MouseEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { FindingLevel } from '../analysis/analyzer'
 import { formatNumber, parseNumber } from '../domain/format'
 import {
-  BEAN_VERDICTS, BUY_AGAIN, BUY_AGAIN_NAMES, VERDICT_NAMES, type Bean, type BeanVerdict, type BuyAgain, type TasteFeedback,
+  BEAN_VERDICTS, BUY_AGAIN, BUY_AGAIN_NAMES, VERDICT_NAMES, type Bean, type BeanVerdict, type BuyAgain, type TasteFeedback, scoreWord, snappedStars,
 } from '../domain/models'
 import type { StepKind, TasteProfile } from '../domain/recipe'
 import { clamped } from '../domain/validation'
@@ -71,7 +72,7 @@ export function TasteBars({ profile }: { profile: TasteProfile }) {
 
 /** One star, filled to the half or fully. */
 function StarIcon({ index, score, size }: { index: number; score: number; size: number }) {
-  const share = score >= index ? 1 : score >= index - 0.5 ? 0.5 : 0
+  const share = Math.min(Math.max(score - (index - 1), 0), 1)
   return (
     <span className="star" style={{ width: size, height: size }}>
       <Star size={size} color="var(--muted)" strokeWidth={1.5} />
@@ -80,7 +81,41 @@ function StarIcon({ index, score, size }: { index: number; score: number; size: 
   )
 }
 
-/** Five stars in half steps: tap the left half of a star for the half. The same value again clears the rating. */
+/**
+ * Sliding over an element: reports where the finger is (0…1) and commits when it lifts. Taps still reach the buttons
+ * inside, and scrolling up and down stays with the page (`.slide` sets touch-action).
+ */
+export function useSlide(onSlide: (part: number) => void, onEnd: () => void) {
+  const start = useRef<{ x: number; id: number } | null>(null)
+  const sliding = useRef(false)
+  const report = (e: PointerEvent<HTMLElement>) => {
+    const box = e.currentTarget.getBoundingClientRect()
+    onSlide(Math.min(Math.max((e.clientX - box.left) / box.width, 0), 1))
+  }
+  const end = () => {
+    start.current = null
+    if (!sliding.current) return
+    onEnd()
+    // The click that follows this pointerup is not a tap on a value.
+    setTimeout(() => { sliding.current = false })
+  }
+  return {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => { if (e.isPrimary && e.button === 0) { start.current = { x: e.clientX, id: e.pointerId }; sliding.current = false } },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => {
+      if (!start.current || start.current.id !== e.pointerId) return
+      if (!sliding.current) {
+        if (Math.abs(e.clientX - start.current.x) < 6) return
+        sliding.current = true
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }
+      report(e)
+    },
+    onPointerUp: end,
+    onPointerCancel: end,
+    onClickCapture: (e: MouseEvent<HTMLElement>) => { if (sliding.current) { e.stopPropagation(); e.preventDefault() } },
+  }
+}
+
 /** Coffee beans for a five-star cup. */
 function BeanBurst() {
   return (
@@ -92,24 +127,39 @@ function BeanBurst() {
   )
 }
 
+/**
+ * Five stars: tap the left half of a star for the half (the same value again clears the rating), slide for the values
+ * in between. What it means stands below.
+ */
 export function StarRating({ rating, onChange }: { rating: number; onChange: (rating: number) => void }) {
   const [bursts, setBursts] = useState(0)
+  const [draft, setDraft] = useState<number | null>(null)
+  const shown = draft ?? rating
+  const slide = useSlide(
+    (part) => setDraft(part < 0.05 ? 0 : snappedStars(part * 5)),
+    () => { if (draft != null && draft !== rating) choose(draft); setDraft(null) },
+  )
   const choose = (value: number) => {
     if (value === 5) setBursts((n) => n + 1)
     onChange(value)
   }
   return (
-    <div className="star-rating">
+    <>
+    <div className="star-rating slide" {...slide}>
       {bursts > 0 && <BeanBurst key={bursts} />}
       {[1, 2, 3, 4, 5].map((i) => (
         <div key={i} className="star-slot">
-          <span key={i - 0.5 <= rating ? rating : 0} className={i - 0.5 <= rating ? 'pop' : ''} style={{ lineHeight: 0 }}><StarIcon index={i} score={rating} size={36} /></span>
+          <span key={i - 0.5 <= rating ? rating : 0} className={i - 0.5 <= rating ? 'pop' : ''} style={{ lineHeight: 0 }}><StarIcon index={i} score={shown} size={36} /></span>
           {[i - 0.5, i].map((value) => (
             <button key={value} aria-label={`${value} stars`} aria-pressed={rating === value} onClick={() => choose(rating === value ? 0 : value)} />
           ))}
         </div>
       ))}
     </div>
+    <div className={`small tnum ${shown ? '' : 'muted'}`} style={{ textAlign: 'center', fontWeight: 600 }}>
+      {shown ? `${shown} · ${scoreWord(shown)}` : scoreWord(0)}
+    </div>
+    </>
   )
 }
 
@@ -118,6 +168,30 @@ export function Stars({ rating }: { rating: number }) {
     <span className="row" style={{ gap: 1 }} role="img" aria-label={`${rating} of 5 stars`}>
       {[1, 2, 3, 4, 5].map((i) => <StarIcon key={i} index={i} score={rating} size={11} />)}
     </span>
+  )
+}
+
+/** One part of the taste: tap for a whole value, slide for the ones in between. */
+export function AspectRow({ name, value, onChange }: { name: string; value: number; onChange: (value: number) => void }) {
+  const [draft, setDraft] = useState<number | null>(null)
+  const shown = draft ?? value
+  const slide = useSlide(
+    // From 1 to 5 in tenths; all the way to the left clears it.
+    (part) => setDraft(part < 0.05 ? 0 : Math.max(snappedStars(part * 5), 1)),
+    () => { if (draft != null && draft !== value) onChange(draft); setDraft(null) },
+  )
+  return (
+    <div className="aspect">
+      <span className="name">{name}</span>
+      <div className="steps slide" {...slide}>
+        {[1, 2, 3, 4, 5].map((step) => (
+          <button key={step} aria-label={`${name} ${step} of 5`} aria-pressed={value === step} onClick={() => onChange(value === step ? 0 : step)}>
+            <span><i style={{ width: `${Math.min(Math.max(shown - (step - 1), 0), 1) * 100}%` }} /></span>
+          </button>
+        ))}
+      </div>
+      <span className="value tnum">{shown || '–'}</span>
+    </div>
   )
 }
 
@@ -210,14 +284,14 @@ export function Sheet({ children, onClose }: { children: ReactNode; onClose: () 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
-  return (
-    <div className="sheet-backdrop" onClick={onClose}>
+  // On the body, so nothing on the screen (like the bar with the start button) can lie on top of it.
+  return createPortal(
+    <div className="sheet-backdrop" onClick={(e) => { e.stopPropagation(); onClose() }}>
       <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="grabber" />
         {children}
       </div>
-    </div>
-  )
+    </div>, document.body)
 }
 
 export function EmptyState({ icon: Icon, title, message, action }: { icon: LucideIcon; title: string; message: string; action?: ReactNode }) {

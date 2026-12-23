@@ -1,5 +1,9 @@
 package com.brewlog.app.ui.screens
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -66,7 +70,7 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
     val brew = data.brews.firstOrNull { it.id == brewId }
 
     if (brew == null) {
-        nav.popBackStack()
+        LaunchedEffect(Unit) { if (nav.currentDestination?.route?.startsWith("brewEditor") == true) nav.popBackStack() }
         return
     }
 
@@ -91,14 +95,37 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
     val grinderSpec = data.equipment.firstOrNull { it.id == grinderId && it.type == EquipmentType.GRINDER }?.grinder
         ?: if (grinderId != null && grinderId == brew.grinderId) brew.grinderSpec else null
 
+    val context = androidx.compose.ui.platform.LocalContext.current
     var showDatePicker by remember { mutableStateOf(false) }
 
     val datePickerState = rememberDatePickerState(initialSelectedDateMillis = dateMillis)
+
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete this brew?") },
+            text = { Text("You can restore it from the journal for ${com.brewlog.app.domain.Trash.DAYS} days.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    // Back to where the brew was opened from, past its page.
+                    if (!nav.popBackStack("brewDetail/{id}?isNew={isNew}", inclusive = true)) nav.popBackStack()
+                    repo.deleteBrew(brew.id)
+                    com.brewlog.app.brewing.ReviewReminder.cancel(context, brew.id)
+                }) { Text("Delete", color = androidx.compose.ui.graphics.Color(0xFFD32F2F)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Keep it") } },
+        )
+    }
 
     BrewScreen(
         title = "Edit brew",
         onBack = { nav.popBackStack() },
         actions = {
+            IconButton(onClick = { confirmDelete = true }) {
+                Icon(androidx.compose.material.icons.Icons.Filled.Delete, "Delete brew", tint = androidx.compose.ui.graphics.Color(0xFFD32F2F))
+            }
             TextButton(onClick = {
                 val newDose = dose.coerceIn(0.0, InputLimits.MAX_DOSE)
                 val oldDose = brew.dose

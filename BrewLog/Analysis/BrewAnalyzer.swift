@@ -1,6 +1,7 @@
 import Foundation
 
 // Rule-based (no AI) brew analysis. Pure Swift, no UI or persistence dependencies, so it can be ported 1:1 to Kotlin.
+// The order of the tips comes from Shared/advice.json (AdviceNet.swift).
 //
 // Background:
 //  • Under-extraction → sour, salty, thin, short finish. Causes: grind too coarse, water too cool, short contact time,
@@ -26,6 +27,9 @@ struct PastBrew {
     var rating: Double
     var feedback: Set<TasteFeedback>
     var totalTime: Double
+    var waterTemp: Double = 0
+    /// Water per gram of coffee.
+    var ratio: Double = 0
 }
 
 struct AnalysisInput {
@@ -49,6 +53,17 @@ struct AnalysisInput {
     var machine: [MachineSample] = []
     /// Recipes BrewCurve may point to (built-in list); the brewed recipe itself is never suggested.
     var alternatives: [Recipe] = []
+    /// Exact stars, 0 = not rated.
+    var score: Double = 0
+    var tasteScores: [TasteAspect: Double] = [:]
+    var process: ProcessMethod?
+    /// Measured extraction and strength in %.
+    var extraction: Double?
+    var tds: Double?
+    /// The brewing water was chosen.
+    var waterLogged = false
+    /// What the last brews with other beans tasted like.
+    var elsewhere: [Set<TasteFeedback>] = []
 }
 
 enum FindingLevel: Int {
@@ -68,10 +83,11 @@ struct Suggestion: Identifiable {
     var title: String
     var detail: String
     var priority: Int
-    var symbol: String
     /// What in the brew data triggered this suggestion (empty = general advice).
     var evidence: [String]
     var grindTarget: Double?
+    /// Water temperature to brew with next time.
+    var waterTemp: Double?
 }
 
 struct PourResult: Identifiable {
@@ -524,290 +540,195 @@ enum BrewAnalyzer {
         else { lean = .unknown }
 
         let feedback = input.feedback
-        let sour = feedback.contains(.sour)
-        let bitter = feedback.contains(.bitter)
-        let astringent = feedback.contains(.astringent)
-        if sour && (bitter || astringent) { lean = .uneven }
+        let taste = input.tasteSignals()
+        let unevenTaste = taste["uneven", default: 0] >= 0.5
+        if unevenTaste { lean = .uneven }
 
-        // MARK: Suggestions
-        var suggestions: [String: Suggestion] = [:]
-        func add(_ key: String, _ title: String, _ detail: String, priority: Int, symbol: String,
-                 evidence: [String] = [], grind: Double? = nil) {
-            if let existing = suggestions[key], existing.priority >= priority {
-                suggestions[key]?.evidence.append(contentsOf: evidence.filter { !existing.evidence.contains($0) })
-                return
-            }
-            suggestions[key] = Suggestion(key: key, title: title, detail: detail, priority: priority,
-                                          symbol: symbol, evidence: evidence, grindTarget: grind)
+        // MARK: Suggestions: every number as a signal, 0.5 where it starts to stand out (Shared/advice.json has the weights)
+        let starts = pours.filter { $0.step.time > 0 }.compactMap(\.startDelta)
+        var offPlan = 0.0
+        for start in starts { offPlan += abs(start) }
+        if !starts.isEmpty { offPlan /= Double(starts.count) }
+        let roast = roastIndex ?? 2
+        let light: Double = roast == 0 ? 1 : roast == 1 ? 0.7 : 0
+        let dark: Double = roast == 4 ? 1 : roast == 3 ? 0.7 : 0
+        let temp = input.waterTemp
+        let targetRatio = recipe.ratio
+        let flow = averageFlow ?? 0
+        let better = input.betterBefore()
+        var signals = taste.merging(input.learnedSignals()) { $1 }
+        if !drawdownMissing {
+            signals["timeShort"] = ramp(-timeDelta, tolerance * 0.5, tolerance * 1.5)
+            signals["timeLong"] = ramp(timeDelta, tolerance * 0.5, tolerance * 1.5)
         }
-
-        let timeEvidence = timeLong
-            ? "Brew took \(input.totalTime.mmss), \(Int(timeDelta)) s longer than planned"
-            : "Brew took \(input.totalTime.mmss), \(Int(-timeDelta)) s faster than planned"
-
-        func grindSuggestion(coarser: Bool, priority: Int, evidence: [String]) {
-            let direction = coarser ? "coarser" : "finer"
-            let multiplier = timeVeryOff ? 2.0 : 1.0
-            let why = coarser
-                ? "A coarser grind slows extraction and speeds up drawdown, which reduces bitterness and harshness."
-                : "A finer grind exposes more surface and slows the flow, so more sweetness and less sourness."
-            if let grinder = input.grinder, let value = grinder.currentValue {
-                let target = bracketed(coarser: coarser, current: value, grinder: grinder, history: input.history)
-                    ?? grinder.spec.adjusted(value, coarser: coarser, multiplier: multiplier)
-                add("grind", "Grind \(direction): \(grinder.spec.format(target))",
-                    "Go from \(grinder.spec.format(value)) to \(grinder.spec.format(target)) on your \(grinder.name). \(why)",
-                    priority: priority, symbol: "dial.medium", evidence: evidence, grind: target)
-            } else if let grinder = input.grinder {
-                add("grind", "Grind \(direction)",
-                    "Adjust your \(grinder.name) about \(grinder.spec.formatDelta(grinder.spec.adjustStep * multiplier)) \(direction). Log the setting next time for exact numbers. \(why)",
-                    priority: priority, symbol: "dial.medium", evidence: evidence)
-            } else {
-                add("grind", "Grind \(direction)",
-                    "Make a small step \(direction). \(why) Add your grinder in Gear to get exact click recommendations.",
-                    priority: priority, symbol: "dial.medium", evidence: evidence)
-            }
+        if let drawdown, let expectedDrawdown {
+            signals["drawdownFast"] = ramp(expectedDrawdown - drawdown, 10, 40)
+            signals["drawdownSlow"] = ramp(drawdown - expectedDrawdown, 10, 40)
         }
-
-        let isFourSix = recipe.id.hasPrefix("kasuya-46")
-        let isImmersion = recipe.steps.contains { $0.valve == .closed }
-
-        // Sour and bitter/astringent together: uneven extraction
-        if lean == .uneven {
-            add("evenness", "Even out the extraction",
-                "Sour and bitter together usually means channeling: some grounds over-extract while water rushes past others. Pour gently in the centre, avoid hitting the paper walls, and swirl after the bloom and the last pour to flatten the bed.",
-                priority: 110, symbol: "circle.dashed",
-                evidence: flowFast ? ["Average pour rate \(String(format: "%.1f", averageFlow ?? 0)) g/s is above the recipe range"] : [])
-            add("fines", "Reduce fines",
-                "Lots of fines clog the paper and channel. Try a slightly coarser grind, or sift and remove the dust.",
-                priority: 70, symbol: "aqi.medium")
+        if averageFlow != nil {
+            signals["flowFast"] = ramp(flow / recipe.flowMax, 1, 1.3)
+            signals["flowSlow"] = ramp(1 - flow / recipe.flowMin, 0, 0.3)
         }
-
-        if sour {
-            if timeShort {
-                grindSuggestion(coarser: false, priority: 100, evidence: [timeEvidence])
-            } else if timeLong {
-                add("evenness", "Even out the extraction",
-                    "The brew was slow but still sour. That points to uneven extraction (channeling or a clogged bed), not a grind that's too coarse. Pour more gently and centrally, swirl to flatten the bed, and check for fines.",
-                    priority: 95, symbol: "circle.dashed", evidence: [timeEvidence])
-            }
-            if tempLow {
-                add("temp-up", "Use hotter water",
-                    "Try \(roastIndex.map { $0 <= 1 } ?? false ? "96–100" : "93–96") °C. Hotter water dissolves more of the sugars and balances acidity.",
-                    priority: 90, symbol: "thermometer.high", evidence: ["Water was \(Int(input.waterTemp)) °C"])
-            }
-            if bloomSmall || bloomShort {
-                add("bloom", "Bloom longer and bigger",
-                    "Use 2–3× the dose in water for 40–45 s and swirl so no dry clumps remain.",
-                    priority: 80, symbol: "sparkles",
-                    evidence: [bloomRatio.map { "Bloom was \(String(format: "%.1f", $0))× dose" }, bloomDuration.map { "Bloom lasted \(Int($0)) s" }].compactMap { $0 })
-            }
-            if ratioLow {
-                add("ratio-up", "Use the full amount of water",
-                    "A tighter ratio extracts less. Aim for \(recipe.ratioText).",
-                    priority: 70, symbol: "drop.fill", evidence: ["Brewed at 1:\(String(format: "%.1f", ratio))"])
-            }
-            if flowSlow && !timeLong {
-                add("agitation-up", "Add a little agitation",
-                    "Pour a bit faster or give the brewer a gentle swirl after the bloom and the last pour.",
-                    priority: 60, symbol: "arrow.triangle.2.circlepath",
-                    evidence: ["Average pour rate \(String(format: "%.1f", averageFlow ?? 0)) g/s"])
-            }
-            if filterFast && (timeShort || drawdownFast) {
-                add("filter-slower", "Try a medium-flow paper",
-                    "\(input.filterName) drains fast. CAFEC T-90 or the Hario standard paper keep the coffee in contact longer.",
-                    priority: 55, symbol: "doc.fill", evidence: ["Fast drawdown with a fast paper"])
-            }
-            if tooFresh {
-                add("rest", "Let the beans rest",
-                    "Wait a few more days. Fresh beans release CO₂, which causes uneven extraction and sharp acidity.",
-                    priority: 50, symbol: "calendar", evidence: ["\(input.daysOffRoast ?? 0) days off roast"])
-            }
-            if isFourSix {
-                add("46-sweet", "Shift the 4:6 balance toward sweetness",
-                    "In 4:6 the first 40% controls the balance. Make the first pour smaller and the second larger (e.g. 50 g then 70 g).",
-                    priority: 65, symbol: "slider.horizontal.3")
-            }
-            if lean != .uneven && !timeLong && suggestions["grind"] == nil {
-                grindSuggestion(coarser: false, priority: 75, evidence: [])
-            }
-            if suggestions["temp-up"] == nil && input.waterTemp > 0 && input.waterTemp < 99 {
-                add("temp-up", "Raise the temperature 2–3 °C",
-                    "A small temperature increase gives a little more extraction without changing anything else.",
-                    priority: 58, symbol: "thermometer.high")
-            }
+        signals["pourTiming"] = ramp(offPlan, 3, 11)
+        var smallBloom = 0.0, shortBloom = 0.0
+        if let bloomRatio { smallBloom = ramp(2.1 - bloomRatio, 0, 0.6) }
+        if let bloomDuration { shortBloom = ramp(30 - bloomDuration, 0, 10) }
+        signals["bloomPoor"] = max(smallBloom, shortBloom)
+        if temp > 0 {
+            let coolForRoast: Double = roast <= 1 ? ramp(94 - temp, 0, 4) : 0
+            let hotForRoast: Double = roast >= 3 ? ramp(temp, 91, 95) : 0
+            signals["tempLow"] = max(ramp(recipe.temperature - temp, 1, 4), coolForRoast)
+            signals["tempHigh"] = max(ramp(temp - recipe.temperature, 1, 4), hotForRoast)
         }
-
-        if bitter {
-            if timeLong {
-                grindSuggestion(coarser: true, priority: 100, evidence: [timeEvidence])
-            } else if timeShort {
-                add("evenness", "Even out the extraction",
-                    "The brew was quick but still bitter. That usually means channeling, or the water is too hot for this roast. Pour more gently and centrally.",
-                    priority: 85, symbol: "circle.dashed", evidence: [timeEvidence])
-            }
-            if drawdownSlow {
-                add("drawdown", "Speed up the drawdown",
-                    "Swirl gently instead of stirring at the end, and avoid pouring onto the paper walls.\(filterSlowish ? " A faster paper (CAFEC Abaca+, T-92, Hario tabbed or Sibarist FAST) also helps." : "")",
-                    priority: 80, symbol: "hourglass.bottomhalf.filled",
-                    evidence: ["Drawdown \(drawdown?.mmss ?? "-") vs about \(expectedDrawdown?.mmss ?? "-") expected"])
-            }
-            if tempHigh {
-                add("temp-down", "Lower the water temperature",
-                    "Try \(roastIndex.map { $0 >= 3 } ?? false ? "85–90" : "90–92") °C. Darker roasts dissolve easily and turn harsh when the water is too hot.",
-                    priority: 88, symbol: "thermometer.low", evidence: ["Water was \(Int(input.waterTemp)) °C"])
-            }
-            if flowFast {
-                add("gentle", "Pour more gently",
-                    "Lower the kettle and slow the stream. Turbulent pours over-agitate the bed and pull out bitter compounds.",
-                    priority: 75, symbol: "drop", evidence: ["Average pour rate \(String(format: "%.1f", averageFlow ?? 0)) g/s"])
-            }
-            if ratioHigh {
-                add("ratio-down", "Don't overshoot the water",
-                    "Extra water keeps extracting the late, bitter compounds. Stop at \(Int(recipe.water)) g.",
-                    priority: 60, symbol: "drop.fill", evidence: ["Brewed at 1:\(String(format: "%.1f", ratio))"])
-            }
-            if let ideal = input.filterIdealRoast, ideal == .light, (roastIndex ?? 0) >= 3 {
-                add("filter-roast", "Use a dark-roast paper",
-                    "CAFEC T-83 (or T-90) suits darker roasts better and gives more body with less harshness.",
-                    priority: 50, symbol: "doc.fill")
-            }
-            if stale {
-                add("fresh", "Use fresher beans",
-                    "Old beans lose sweetness and aromatics, so bitterness stands out more.",
-                    priority: 40, symbol: "calendar", evidence: ["\(input.daysOffRoast ?? 0) days off roast"])
-            }
-            if suggestions["grind"] == nil && !timeShort && lean != .uneven {
-                grindSuggestion(coarser: true, priority: 74, evidence: [])
-            }
-            if suggestions["temp-down"] == nil && input.waterTemp > 88 {
-                add("temp-down", "Lower the temperature 2–3 °C",
-                    "Slightly cooler water extracts a little less and softens bitterness.",
-                    priority: 56, symbol: "thermometer.low")
-            }
+        signals["hotWater"] = temp > 0 ? ramp(temp, 97, 99) : 1
+        signals["coolWater"] = temp > 0 ? ramp(90 - temp, 0, 4) : 1
+        if ratio > 0 {
+            signals["ratioLow"] = ramp(targetRatio - ratio, 0.2, 1.2)
+            signals["ratioHigh"] = ramp(ratio - targetRatio, 0.2, 1.2)
         }
-
-        if astringent && lean != .uneven {
-            if flowFast {
-                add("gentle", "Pour more gently",
-                    "Drying, rough cups are often caused by aggressive pours that channel. Lower the kettle and keep a thin, steady stream.",
-                    priority: 95, symbol: "drop", evidence: ["Average pour rate \(String(format: "%.1f", averageFlow ?? 0)) g/s"])
-            }
-            if timeLong || drawdownSlow {
-                grindSuggestion(coarser: true, priority: 85, evidence: [timeLong ? timeEvidence : "Slow drawdown"])
-                add("fines", "Reduce fines",
-                    "Fines clog the paper and over-extract into astringency. Sift them out or try a slightly coarser grind.",
-                    priority: 70, symbol: "aqi.medium")
-            }
-            add("walls", "Pour in the centre and flatten the bed",
-                "Avoid pouring onto the paper walls (water bypasses the coffee), and finish with a gentle swirl.",
-                priority: 65, symbol: "scope")
-            add("rinse", "Rinse the paper well",
-                "Rinse with plenty of hot water to remove paper taste and preheat the brewer.",
-                priority: 40, symbol: "drop.triangle")
+        if let extraction = input.extraction {
+            signals["yieldLow"] = ramp(19 - extraction, 0, 2)
+            signals["yieldHigh"] = ramp(extraction - 21, 0, 2)
         }
+        if let tds = input.tds {
+            signals["strengthLow"] = ramp(1.25 - tds, 0, 0.2)
+            signals["strengthHigh"] = ramp(tds - 1.4, 0, 0.2)
+        }
+        signals["light"] = light
+        signals["dark"] = dark
+        signals["natural"] = (input.process == .natural || input.process == .anaerobic).signal
+        if let days = input.daysOffRoast {
+            signals["fresh"] = ramp(6 - Double(days), 0, 4)
+            signals["stale"] = ramp(Double(days), 30, 60)
+        }
+        signals["filterFast"] = filterFast.signal
+        signals["filterSlow"] = input.filterFlow == .slow ? 1 : input.filterFlow == .medium ? 0.5 : 0
+        signals["paperForDark"] = (input.filterIdealRoast == .dark).signal
+        signals["paperForLight"] = (input.filterIdealRoast == .light).signal
+        signals["waterLogged"] = input.waterLogged.signal
+        signals["fourSix"] = recipe.id.hasPrefix("kasuya-46").signal
+        signals["immersion"] = recipe.steps.contains { $0.valve == .closed }.signal
+        signals["betterBefore"] = better?.by ?? 0
 
-        if feedback.contains(.weak) {
-            if ratioHigh || (input.usedScale && input.finalWeight > recipe.water * 1.04) {
-                add("ratio-strength", "Stop at the target water",
-                    "You used more water than planned, which dilutes the cup.",
-                    priority: 92, symbol: "drop.fill", evidence: ["Brewed at 1:\(String(format: "%.1f", ratio))"])
-            }
-            if timeShort { grindSuggestion(coarser: false, priority: 80, evidence: [timeEvidence]) }
-            add("dose-up", "Use a bit more coffee",
-                "Strength mostly depends on the ratio. Try +1 g of coffee (about 1:\(String(format: "%.1f", max(recipe.ratio - 1, 12)))) with the same water.",
-                priority: 76, symbol: "plus.circle")
-            if isFourSix {
-                add("46-strength", "Split the last 60% into more pours",
-                    "In 4:6 the number of pours in the second phase sets strength. 3 → 4 pours makes it stronger.",
-                    priority: 70, symbol: "slider.horizontal.3")
-            }
-            if isImmersion {
-                add("steep-longer", "Steep longer",
-                    "Open the valve 20–30 s later for more strength and extraction.",
-                    priority: 72, symbol: "timer")
+        let took = "Brew took \(input.totalTime.mmss), \(Int(abs(timeDelta))) s \(timeDelta > 0 ? "longer" : "faster") than planned"
+        var reasons = input.commonReasons()
+        reasons["timeShort"] = took
+        reasons["timeLong"] = took
+        if let drawdown, let expectedDrawdown {
+            let text = "Drawdown \(drawdown.mmss), about \(expectedDrawdown.mmss) expected"
+            reasons["drawdownFast"] = text
+            reasons["drawdownSlow"] = text
+        }
+        reasons["flowFast"] = "Average pour rate \(fmt1(flow)) g/s"
+        reasons["flowSlow"] = reasons["flowFast"]
+        reasons["pourTiming"] = "Pours started \(Int(offPlan.rounded())) s off the plan on average"
+        reasons["bloomPoor"] = bloomSmall || !bloomShort ? "Bloom was \(fmt1(bloomRatio ?? 0))× dose" : "Bloom lasted \(Int(bloomDuration ?? 0)) s"
+        reasons["tempLow"] = "Water was \(Int(temp)) °C"
+        reasons["tempHigh"] = reasons["tempLow"]
+        reasons["ratioLow"] = "Brewed at 1:\(fmt1(ratio))"
+        reasons["ratioHigh"] = reasons["ratioLow"]
+        reasons["filterFast"] = "\(input.filterName) drains fast"
+
+        func words(_ tip: String) -> AdviceNet.Words? {
+            switch tip {
+            case "grind-finer":
+                return input.grindWords(coarser: false, steps: timeVeryOff ? 2 : 1, why: "Finer coffee gives more away and slows the water: sweeter, less sour.")
+            case "grind-coarser":
+                return input.grindWords(coarser: true, steps: timeVeryOff ? 2 : 1, why: "Coarser coffee gives less away and drains faster: less bitter, less harsh.")
+            case "temp-up":
+                let least: Double = light > 0 && temp < 92 ? 94 : 0
+                let target: Double = min(max(temp + 3, least), 100).rounded(.down)
+                return .init("Use hotter water: \(Int(target)) °C", "Heat dissolves more sweetness and aroma, without changing the flow.", waterTemp: target)
+            case "temp-down":
+                let most: Double = dark > 0 && temp > 93 ? 90 : 100
+                let target: Double = max(min(temp - 3, most), 80).rounded(.down)
+                return .init("Use cooler water: \(Int(target)) °C",
+                             dark > 0 ? "Dark roasts dissolve easily and turn harsh when the water is too hot." : "Cooler water leaves more of the bitter part behind.",
+                             waterTemp: target)
+            case "evenness":
+                let detail: String
+                if unevenTaste {
+                    detail = "Sour and bitter together: water rushes past some of the coffee and stays too long in the rest. Pour gently in the centre, and swirl after the bloom and the last pour so the bed is flat."
+                } else if timeLong {
+                    detail = "Slow but still sour: the water found a channel or the paper clogged, so a finer grind won't help. Pour gently in the centre and swirl so the bed is flat."
+                } else {
+                    detail = "Quick but still bitter: usually a channel, or water too hot for this roast. Pour gently in the centre."
+                }
+                return .init("Even out the extraction", detail)
+            case "drawdown":
+                return .init("Speed up the drawdown", "Swirl gently instead of stirring at the end, and stay off the paper walls."
+                             + (filterSlowish ? " A faster paper (CAFEC Abaca+, T-92, Hario tabbed or Sibarist FAST) helps too." : ""))
+            case "fines": return .init("Reduce fines",
+                "Coffee dust clogs the paper and over-extracts. Go a little coarser, or sift the dust out.")
+            case "bloom": return .init("Bloom longer and bigger",
+                "Use 2–3× the dose in water for 40–45 s, and swirl so nothing stays dry.")
+            case "ratio-more": return .init("Use all of the water",
+                "You stopped short of \(Int(recipe.water)) g. Less water makes the cup stronger and extracts less.")
+            case "ratio-less": return .init("Stop at \(Int(recipe.water)) g",
+                "More water than planned dilutes the cup and keeps pulling out the late, bitter part.")
+            case "dose-up": return .init("Use a bit more coffee",
+                "Strength is mostly the ratio. Try 1 g more (about 1:\(fmt1(max(targetRatio - 1, 12.0)))) with the same water.")
+            case "ratio-longer": return .init("Use a longer ratio",
+                "Try about 1:\(fmt1(targetRatio + 1)): the same coffee with more water, or 1 g less coffee.")
+            case "steep-longer": return .init("Steep longer",
+                "Open the valve 20–30 s later: stronger, and more extracted.")
+            case "steep-shorter": return .init("Steep shorter",
+                "Open the valve 20–30 s earlier: lighter, and less bitter.")
+            case "46-sweet": return .init("Shift the 4:6 balance toward sweetness",
+                "The first 40 % set the balance. Make the first pour smaller and the second larger (e.g. 50 g, then 70 g).")
+            case "46-more": return .init("Split the last 60 % into more pours",
+                "In 4:6 the number of pours after the first two sets the strength. One more makes it stronger.")
+            case "46-fewer": return .init("Use fewer pours for the last 60 %",
+                "In 4:6 two larger pours instead of three give a lighter cup.")
+            case "agitation-up": return .init("Add a little agitation",
+                "Pour a bit faster, or swirl gently after the bloom and the last pour.")
+            case "gentle": return .init("Pour more gently",
+                "Lower the kettle and keep a thin, steady stream. Hard pours stir up the bed and pull out bitter, drying compounds.")
+            case "walls": return .init("Pour in the centre and flatten the bed",
+                "Water poured onto the paper runs past the coffee. Finish with a gentle swirl.")
+            case "rinse": return .init("Rinse the paper well",
+                "Plenty of hot water takes the paper taste away and heats the brewer.")
+            case "timing": return .init("Stay closer to the pour times",
+                "Early or late pours change the contact time, so cups differ even at the same grind. Let the sounds call out the next pour.")
+            case "filter-slower": return .init("Try a slower paper",
+                "CAFEC T-90 or the Hario standard paper keep the water in contact longer.")
+            case "paper-dark": return .init("Use a dark-roast paper",
+                "CAFEC T-83 (or T-90) gives dark roasts more body and less harshness.")
+            case "paper-light": return .init("Use a light-roast paper",
+                "\(input.filterName) is made for dark roasts. CAFEC T-92 or T-90 gets more out of light ones.")
+            case "fresh": return .init("Use fresher beans",
+                "Aroma and sweetness fade with time, so cups turn flat and bitterness stands out.")
+            case "rest": return .init("Let the beans rest",
+                "Fresh beans release gas that pushes the water away. Give them a few more days.")
+            case "water": return .init("Check your water",
+                "Very soft water tastes flat or sour, very hard water dulls the acidity. Aim for about 50–100 ppm hardness.")
+            case "clean": return .init("Clean grinder and brewer",
+                "Old coffee oils taste bitter and dry, whatever the bean.")
+            case "clarity": return clarityAdvice(recipe: recipe, input: input).map { .init($0.title, $0.detail) }
+            case "history": return better.flatMap { input.historyWords($0.brew, cup: "brew") }
+            default: return nil
             }
         }
 
-        if feedback.contains(.strong) {
-            if ratioLow || (input.usedScale && input.finalWeight < recipe.water * 0.96) {
-                add("ratio-strength", "Use all of the water",
-                    "You stopped short of the target water, so the cup is more concentrated.",
-                    priority: 92, symbol: "drop.fill", evidence: ["Brewed at 1:\(String(format: "%.1f", ratio))"])
-            }
-            add("ratio-up-strength", "Use a longer ratio",
-                "Try about 1:\(String(format: "%.1f", recipe.ratio + 1)). Use the same coffee with more water, or 1 g less coffee.",
-                priority: 76, symbol: "minus.circle")
-            if isFourSix {
-                add("46-strength", "Use fewer pours in the 60% phase",
-                    "Two larger pours instead of three gives a lighter cup.",
-                    priority: 70, symbol: "slider.horizontal.3")
-            }
-            if isImmersion {
-                add("steep-shorter", "Steep shorter",
-                    "Open the valve 20–30 s earlier.",
-                    priority: 72, symbol: "timer")
-            }
-        }
-
-        if feedback.contains(.flat) {
-            if stale {
-                add("fresh", "Use fresher beans",
-                    "Flat, hollow cups are the classic sign of beans that are past their peak.",
-                    priority: 95, symbol: "calendar", evidence: ["\(input.daysOffRoast ?? 0) days off roast"])
-            }
-            if tempLow {
-                add("temp-up", "Use hotter water",
-                    "More heat extracts more aromatics and sweetness.",
-                    priority: 85, symbol: "thermometer.high", evidence: ["Water was \(Int(input.waterTemp)) °C"])
-            }
-            if timeShort { grindSuggestion(coarser: false, priority: 75, evidence: [timeEvidence]) }
-            add("water", "Check your water",
-                "Distilled or very soft water tastes flat, and very hard water dulls acidity. Aim for about 50–100 ppm hardness (e.g. a light-roast mineral recipe or a low-mineral bottled water).",
-                priority: 60, symbol: "drop.triangle.fill")
-            if let advice = clarityAdvice(recipe: recipe, input: input) {
-                add("clarity", advice.title, advice.detail, priority: 45, symbol: "sparkle.magnifyingglass")
-            }
-        }
-
-        // History hint: point to the best-rated brew of this bean
-        let negative = !feedback.isEmpty && !feedback.contains(.perfect)
-        if negative, let grinder = input.grinder,
-           let best = input.history.filter({ $0.grindValue != nil && ($0.rating >= 4 || $0.feedback.contains(.perfect)) })
-                .max(by: { $0.rating < $1.rating }),
-           let bestGrind = best.grindValue, bestGrind != grinder.currentValue {
-            add("history", "Your best brew of this bean: \(grinder.spec.format(bestGrind))",
-                "On \(best.date.formatted(date: .abbreviated, time: .omitted)) it was rated \(StarScore.text(best.rating))★ at \(grinder.spec.format(bestGrind)) (\(best.totalTime.mmss)).",
-                priority: 66, symbol: "star.fill")
-        }
-
-        if feedback.contains(.perfect) {
-            suggestions.removeAll()
-            let grindText = input.grinder.flatMap { g in g.currentValue.map { " at \(g.spec.format($0))" } } ?? ""
-            add("repeat", "Repeat it",
-                "This brew is saved as your reference\(grindText). BrewCurve will suggest the same settings next time you brew this bean.",
-                priority: 100, symbol: "checkmark.seal.fill")
-        }
-
-        let sorted = suggestions.values.sorted { $0.priority > $1.priority }
-
-        // Next-time grind
-        var suggestedGrind: Double?
-        if feedback.contains(.perfect) {
-            suggestedGrind = input.grinder?.currentValue
-        } else {
-            suggestedGrind = sorted.first(where: { $0.grindTarget != nil })?.grindTarget
-        }
+        let perfect = feedback.contains(.perfect)
+        let sorted = perfect ? [input.repeatTip(cup: "brew")]
+            : AdviceNet.suggestions(AdviceNet.rank(espresso: false, signals), signals: signals, reasons: reasons, better: better?.brew, words: words)
+        let suggestedGrind = perfect ? input.grinder?.currentValue : AdviceNet.nextSetting(sorted)?.grindTarget
+        let sour = taste["sour", default: 0] >= 0.5
+        let bitter = taste["bitter", default: 0] >= 0.5
 
         // Headline
         let headline: String
-        if feedback.isEmpty {
+        if taste["quiet", default: 0] > 0 {
+            headline = "Tap what you tasted, then the tips get more exact."
+        } else if taste["untasted", default: 0] > 0 {
             switch lean {
             case .balanced: headline = "Everything went to plan. Now taste it and tell BrewCurve how it was."
             case .over: headline = "The data leans over-extracted: watch for bitterness."
             case .under: headline = "The data leans under-extracted: watch for sourness."
             default: headline = "Taste it and tell BrewCurve how it was to get tailored tips."
             }
-        } else if feedback.contains(.perfect) {
+        } else if perfect {
             headline = "Nailed it. These settings are your reference for this coffee."
         } else if lean == .uneven {
             headline = "Sour and bitter at the same time points to uneven extraction."

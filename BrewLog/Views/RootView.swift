@@ -38,6 +38,8 @@ struct RootView: View {
                 .tag(AppTab.gear)
         }
         .overlay(alignment: .top) { PowerBanner(power: power).allowsHitTesting(power.secondsLeft != nil) }
+        .overlay(alignment: .bottom) { BrewUndoBanner() }
+        .overlay { SeasonStageView() }
         .overlay { AppTourOverlay(tour: AppTour.shared) }
         .onAppear { openReminderBrew() }
         .onChange(of: reminder.openBrewID) { openReminderBrew() }

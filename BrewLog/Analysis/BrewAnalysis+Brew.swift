@@ -14,19 +14,35 @@ extension Brew {
         let grinder = grinderSpec.map { GrinderContext(name: grinderName.isEmpty ? "grinder" : grinderName, spec: $0, currentValue: grindValue) }
         let history = relatedHistory(in: allBrews).map {
             PastBrew(date: $0.date, recipeID: $0.recipeID, grindValue: $0.grindValue,
-                     rating: $0.score, feedback: $0.feedback, totalTime: $0.totalTime)
+                     rating: $0.score, feedback: $0.feedback, totalTime: $0.totalTime,
+                     waterTemp: $0.waterTemp, ratio: $0.dose > 0 ? $0.finalWeight / $0.dose : 0)
         }
+        let elsewhere = allBrews
+            .filter { $0.id != id && $0.bean?.id != bean?.id && !$0.feedbackRaw.isEmpty && $0.date < date && $0.isEspresso == isEspresso }
+            .sorted { $0.date > $1.date }
+            .prefix(8)
+            .map(\.feedback)
+        let tds = self.tds.flatMap { $0 > 0 ? $0 : nil }
         // Without the scale's spikes, so a knock doesn't count as an overpour or a fast pour.
         return AnalysisInput(recipe: recipe, samples: WeightCleanup.despiked(samples), usedScale: usedScale, totalTime: totalTime,
                              finalWeight: finalWeight, dose: dose, waterTemp: waterTemp,
                              roastLevel: bean?.roastLevel, daysOffRoast: daysOffRoast,
                              filterName: filterName, filterFlow: filterFlow, filterIdealRoast: filterIdealRoast,
                              grinder: grinder, feedback: feedback, history: history, machine: machineSamples,
-                             alternatives: RecipeLibrary.presets)
+                             alternatives: RecipeLibrary.presets,
+                             score: score, tasteScores: tasteScores, process: bean?.process,
+                             extraction: tds == nil ? nil : extractionYield, tds: tds, waterLogged: waterID != nil,
+                             elsewhere: elsewhere)
     }
 
     func analyze(allBrews: [Brew]) -> BrewAnalysis? {
         analysisInput(allBrews: allBrews).map(BrewAnalyzer.analyze)
+    }
+
+    /// The last brew of this bean with this recipe, when its review left something to improve.
+    static func lastToImprove(beanID: UUID, recipeID: String, in brews: [Brew]) -> Brew? {
+        let last = brews.filter { $0.bean?.id == beanID && $0.recipeID == recipeID }.max { $0.date < $1.date }
+        return last.flatMap { $0.isReviewed && !$0.feedback.contains(.perfect) ? $0 : nil }
     }
 
     /// Days off roast at the time of brewing.

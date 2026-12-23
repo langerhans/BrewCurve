@@ -3,6 +3,7 @@ package com.brewlog.app.analysis
 import com.brewlog.app.domain.Bean
 import com.brewlog.app.domain.Brew
 import com.brewlog.app.domain.Equipment
+import com.brewlog.app.domain.Extraction
 import com.brewlog.app.domain.MachineSample
 import com.brewlog.app.domain.Recipe
 import com.brewlog.app.domain.TasteFeedback
@@ -31,7 +32,8 @@ fun Brew.analysisInput(
     val recipe = recipe ?: return null
     val grinder = grinderSpec?.let { GrinderContext(grinderName.ifEmpty { "grinder" }, it, grindValue) }
     val history = relatedHistory(allBrews).map {
-        PastBrew(it.date, it.recipeId, it.grindValue, it.score, it.feedback, it.totalTime)
+        PastBrew(it.date, it.recipeId, it.grindValue, it.score, it.feedback, it.totalTime, it.waterTemp,
+            if (it.dose > 0) it.finalWeight / it.dose else 0.0)
     }
     return AnalysisInput(
         recipe = recipe,
@@ -52,6 +54,14 @@ fun Brew.analysisInput(
         history = history,
         alternatives = alternatives,
         machine = machine,
+        score = score,
+        tasteScores = tasteScores,
+        process = bean?.process,
+        extraction = tds?.takeIf { it > 0 }?.let { Extraction.yield(it, effectiveBeverageWeight, dose) },
+        tds = tds?.takeIf { it > 0 },
+        waterLogged = waterId != null,
+        elsewhere = allBrews.filter { it.id != id && it.beanId != beanId && it.feedback.isNotEmpty() && it.date < date && it.isEspresso == isEspresso }
+            .sortedByDescending { it.date }.take(8).map { it.feedback },
     )
 }
 
@@ -62,6 +72,11 @@ fun Brew.analyze(
     alternatives: List<Recipe> = emptyList(),
     machine: List<MachineSample> = emptyList(),
 ): BrewAnalysis? = analysisInput(allBrews, bean, samples, alternatives, machine)?.let(BrewAnalyzer::analyze)
+
+/** The last brew of this bean with this recipe, when its review left something to improve. */
+fun lastToImprove(beanId: String?, recipeId: String, brews: List<Brew>): Brew? = beanId?.let { bean ->
+    brews.filter { it.beanId == bean && it.recipeId == recipeId }.maxByOrNull { it.date }?.takeIf { it.isReviewed && TasteFeedback.PERFECT !in it.feedback }
+}
 
 data class GrindRecommendation(val value: Double, val reason: String)
 

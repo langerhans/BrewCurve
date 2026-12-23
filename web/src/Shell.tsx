@@ -13,6 +13,7 @@ import { Onboarding } from './screens/Onboarding'
 import { QuickWeigh } from './screens/QuickWeigh'
 import { RecipeDetail, RecipeEditor, RecipeList, RecipePicker } from './screens/Recipes'
 import { ExtractionCalculatorScreen, GrindConverterScreen, WaterCalculatorScreen } from './screens/Tools'
+import { RecentlyDeleted, UndoBar } from './ui/trash'
 
 const TABS = [
   { path: '/brew', label: 'Brew', icon: Droplet },
@@ -64,6 +65,7 @@ export function Shell() {
     case 'onboarding': screen = <Onboarding />; break
     case 'recipes': screen = <RecipeList />; break
     case 'journal': screen = <Journal />; break
+    case 'deleted': screen = <RecentlyDeleted />; break
     case 'beans': screen = <BeanList />; break
     case 'gear': screen = <GearScreen />; break
     case 'weigh': screen = <QuickWeigh />; break
@@ -89,6 +91,7 @@ export function Shell() {
   return (
     <div className="app">
       <div key={route.path} className={`page ${last.current.direction}`}>{screen}</div>
+      <UndoBar />
       {isTab && (
         <nav className="tabbar" aria-label="Main">
           {TABS.map((tab) => {

@@ -2,6 +2,7 @@
 
 package com.brewlog.app.ui.screens
 
+import com.brewlog.app.ui.components.MenuPickerRow
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -101,7 +102,7 @@ fun GearScreen(nav: NavHostController) {
     val data by container.repository.data.collectAsStateWithLifecycle()
     var toDelete by remember { mutableStateOf<Equipment?>(null) }
 
-    BrewScreen(title = "Gear") { padding ->
+    BrewScreen(title = "Gear", seasonal = true) { padding ->
         CardList(padding) {
             item {
                 BrewCard {
@@ -526,6 +527,22 @@ fun SettingsScreen(nav: NavHostController) {
                             }
                         }
                     }
+                    HorizontalDivider(Modifier.padding(vertical = 10.dp))
+                    SwitchRow("Seasonal look", settings.seasonal) { v -> update { it.copy(seasonal = v) } }
+                    if (settings.seasonal) {
+                        SwitchRow("Hats on the titles", settings.seasonHats) { v -> update { it.copy(seasonHats = v) } }
+                        SwitchRow("Snow, leaves and petals", settings.seasonFalling) { v -> update { it.copy(seasonFalling = v) } }
+                        SwitchRow("Surprise when you tap a title", settings.seasonTaps) { v -> update { it.copy(seasonTaps = v) } }
+                        MenuPickerRow("Show", Icons.Filled.AutoAwesome,
+                            com.brewlog.app.domain.Season.entries.map { com.brewlog.app.ui.components.PickerOption(it.raw, it.title) },
+                            settings.seasonTheme.ifEmpty { null }, noneLabel = "By date") { v -> update { it.copy(seasonTheme = v.orEmpty()) } }
+                    }
+                    val chosen = com.brewlog.app.domain.Season.fromRaw(settings.seasonTheme)
+                    Text(
+                        if (chosen != null) "Stays on ${chosen.title} until you choose By date. It normally shows ${chosen.shows}."
+                        else "Dresses the app up for the time of year and its feasts, Easter and carnival included. Never while you brew.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             item {
@@ -543,6 +560,10 @@ fun SettingsScreen(nav: NavHostController) {
                 SectionHeader("Brew assistant")
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
+                    SwitchRow("Suggest beans for today", settings.dailyBean) { v -> update { it.copy(dailyBean = v) } }
+                    Text("On the Brew tab and when you choose beans: what is ready to drink, a change from the last cups, almost empty, decaf in the evening.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    HorizontalDivider(Modifier.padding(vertical = 10.dp))
                     Text("Auto-start at ${fmt1(settings.autoStartThreshold)} g")
                     Slider(settings.autoStartThreshold.toFloat(), { v -> update { it.copy(autoStartThreshold = (v * 2).toInt() / 2.0) } },
                         valueRange = 0.5f..5f, steps = 8)

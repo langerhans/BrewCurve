@@ -1,4 +1,5 @@
 import { SOUND_THEMES, type AppSettings, DEFAULT_SETTINGS } from '../domain/models'
+import { SEASONS } from '../domain/season'
 import { clamped } from '../domain/validation'
 import { Store } from './store'
 
@@ -48,6 +49,13 @@ export function loadSettings(): AppSettings {
     pressureDemo: bool('pressureDemo'),
     refractometer: typeof raw.refractometer === 'boolean' ? raw.refractometer : null,
     finishedFolded: bool('finishedFolded'),
+    seasonal: bool('seasonal'),
+    seasonTheme: SEASONS.find((x) => x === raw.seasonTheme) ?? 'auto',
+    seasonHats: bool('seasonHats'),
+    seasonFalling: bool('seasonFalling'),
+    seasonTaps: bool('seasonTaps'),
+    dailyBean: bool('dailyBean'),
+    dailyBeanDone: str('dailyBeanDone', 40),
     brewMode: raw.brewMode === 'espresso' ? 'espresso' : 'filter',
     autoStopShot: bool('autoStopShot'),
     shotStopLag: num('shotStopLag', 0.5, 2.5),

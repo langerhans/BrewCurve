@@ -18,7 +18,9 @@ struct BeanThumbnail: View {
     var body: some View {
         thumbnail
             .contentShape(Rectangle())
-            .onTapGesture { if canZoom { showFull = true } }
+            .onTapGesture { showFull = true }
+            // Without a photo to open, a tap belongs to the row or button around it.
+            .allowsHitTesting(canZoom)
             .fullScreenCover(isPresented: $showFull) {
                 if let photo, let image = BeanPhotoCache.image(for: photo) {
                     BeanPhotoViewer(image: image) { showFull = false }
@@ -147,6 +149,17 @@ enum BeanPhotoCache {
         guard let image = BeanPhoto.image(from: data) else { return nil }
         cache.setObject(image, forKey: key)
         return image
+    }
+
+    private static let colors = NSCache<NSData, NSNumber>()
+
+    /// The photo's strongest color, nil when it has none.
+    static func color(for data: Data) -> Color? {
+        let key = data as NSData
+        if let known = colors.object(forKey: key) { return known.int64Value < 0 ? nil : Palette.color(known.uint32Value) }
+        let found = BeanColor.prominent(photo: data)
+        colors.setObject(NSNumber(value: found.map { Int64($0) } ?? -1), forKey: key)
+        return found.map { Palette.color($0) }
     }
 }
 

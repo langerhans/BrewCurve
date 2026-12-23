@@ -172,6 +172,7 @@ enum DataImporter {
             brew.usedScale = record.usedScale
             brew.tds = record.tds
             brew.beverageWeight = record.beverageWeight
+            brew.milkWeight = record.milkWeight
             brew.recirculated = record.recirculated ?? false
             brew.waterID = record.waterId.map(uuid)
             brew.waterName = record.waterName
@@ -220,26 +221,7 @@ enum DataImporter {
                 waterHardness: $0.waterHardness, waterAlkalinity: $0.waterAlkalinity, isFavorite: $0.isFavorite, createdAt: $0.createdAt, externalId: $0.externalID)
         }
         for brew in try context.fetch(FetchDescriptor<Brew>(sortBy: [SortDescriptor(\.date)])) {
-            let key = id(brew.id)
-            let half = brew.score != Double(brew.rating)
-            let scores = Dictionary(uniqueKeysWithValues: brew.tasteScores.map { ($0.key.rawValue, $0.value) })
-            backup.brews.append(BrewLogBackup.BrewRecord(
-                id: key, date: brew.date, recipeId: brew.recipeID, recipeName: brew.recipeName, recipe: brew.recipe,
-                dose: brew.dose, targetWater: brew.targetWater, finalWeight: brew.finalWeight, totalTime: brew.totalTime,
-                waterTemp: brew.waterTemp, grindSetting: brew.grindSetting, grindValue: brew.grindValue,
-                suggestedGrind: brew.suggestedGrind, brewerId: brew.brewerID.map(id), brewerName: brew.brewerName,
-                grinderId: brew.grinderID.map(id), grinderName: brew.grinderName, grinderSpec: brew.grinderSpec,
-                filterId: brew.filterID.map(id), filterName: brew.filterName, filterFlow: brew.filterFlow,
-                filterIdealRoast: brew.filterIdealRoast, beanId: brew.bean.map { id($0.id) }, usedScale: brew.usedScale,
-                tds: brew.tds, beverageWeight: brew.beverageWeight,
-                recirculated: brew.recirculated ? true : nil, waterId: brew.waterID.map(id), waterName: brew.waterName,
-                rating: brew.rating, stars: half ? brew.score : nil,
-                tasteScores: scores.isEmpty ? nil : scores, feedback: brew.feedback.sorted { $0.rawValue < $1.rawValue }, notes: brew.notes,
-                externalId: brew.externalID))
-            let samples = brew.samples
-            if !samples.isEmpty { backup.samples[key] = samples }
-            let machine = brew.machineSamples
-            if !machine.isEmpty { backup.machine[key] = machine }
+            backup.add(brew)
         }
         backup.customRecipes = try context.fetch(FetchDescriptor<SavedRecipe>(sortBy: [SortDescriptor(\.createdAt)]))
             .compactMap(\.recipe)
@@ -404,5 +386,32 @@ enum DataImporter {
 
         try context.save()
         return summary
+    }
+}
+
+extension BrewLogBackup {
+    /// A brew with its curves. Its bean, gear and photo are not included, only their ids.
+    mutating func add(_ brew: Brew) {
+        let id = BrewLogBackup.idString
+        let key = id(brew.id)
+        let half = brew.score != Double(brew.rating)
+        let scores = Dictionary(uniqueKeysWithValues: brew.tasteScores.map { ($0.key.rawValue, $0.value) })
+        brews.append(BrewRecord(
+            id: key, date: brew.date, recipeId: brew.recipeID, recipeName: brew.recipeName, recipe: brew.recipe,
+            dose: brew.dose, targetWater: brew.targetWater, finalWeight: brew.finalWeight, totalTime: brew.totalTime,
+            waterTemp: brew.waterTemp, grindSetting: brew.grindSetting, grindValue: brew.grindValue,
+            suggestedGrind: brew.suggestedGrind, brewerId: brew.brewerID.map(id), brewerName: brew.brewerName,
+            grinderId: brew.grinderID.map(id), grinderName: brew.grinderName, grinderSpec: brew.grinderSpec,
+            filterId: brew.filterID.map(id), filterName: brew.filterName, filterFlow: brew.filterFlow,
+            filterIdealRoast: brew.filterIdealRoast, beanId: brew.bean.map { id($0.id) }, usedScale: brew.usedScale,
+            tds: brew.tds, beverageWeight: brew.beverageWeight, milkWeight: brew.milkWeight,
+            recirculated: brew.recirculated ? true : nil, waterId: brew.waterID.map(id), waterName: brew.waterName,
+            rating: brew.rating, stars: half ? brew.score : nil,
+            tasteScores: scores.isEmpty ? nil : scores, feedback: brew.feedback.sorted { $0.rawValue < $1.rawValue }, notes: brew.notes,
+            externalId: brew.externalID))
+        let curve = brew.samples
+        if !curve.isEmpty { samples[key] = curve }
+        let machineCurve = brew.machineSamples
+        if !machineCurve.isEmpty { machine[key] = machineCurve }
     }
 }

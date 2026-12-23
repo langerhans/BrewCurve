@@ -1,21 +1,24 @@
 import {
-  ArrowLeftRight, Bluetooth, ChevronRight, Circle, CircleCheck, Coffee, Droplet, FileText, Gauge, Leaf, Minus, MoonStar, Plus, PlusCircle, Scale, Settings, SlidersHorizontal, Sparkles, Sun, Sunrise, Sunset, Thermometer, Timer, Wrench, X,
+  ArrowLeftRight, Bluetooth, ChevronRight, Circle, CircleCheck, Coffee, Droplet, FileText, Gauge, Leaf, Minus, MoonStar, Plus, PlusCircle, Scale, Settings, Shuffle, SlidersHorizontal, Sparkles, Sun, Sunrise, Sunset, Thermometer, Timer, Wrench, X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cue, espressoSetup, live, machine, navigate, pressure, repository, scale, settings, setup, voice } from '../app'
-import { recommendGrind, type GrindRecommendation } from '../analysis/recommender'
+import { analyzeBrew, lastToImprove, recommendGrind, type GrindRecommendation } from '../analysis/recommender'
 import { BrewSession } from '../brewing/brewSession'
 import { ShotMonitor } from '../brewing/shotMonitor'
 import { useStore } from '../data/store'
 import { fmt1, grams, grams1, roundHalfAway } from '../domain/format'
 import { GrindConverter } from '../domain/grindConverter'
 import {
-  type Equipment, type GrinderSpec, beanDisplayName, daysOffRoast, equipmentSubtitle, formatGrind, grindSuffix, ROAST_NAMES, GRIND_UNIT_NAMES, machineReadsPressure,
-} from '../domain/models'
+  type Equipment, type GrinderSpec, beanDisplayName, daysOffRoast, equipmentSubtitle, formatGrind, grindSuffix, ROAST_NAMES, GRIND_UNIT_NAMES, machineReadsPressure, type WeightSample } from '../domain/models'
 import { METHOD_NAMES, ratioText } from '../domain/recipe'
 import { CONNECTION_LABELS, bluetoothSupported, insecureAddress } from '../scale/scaleManager'
 import { CapsuleSwitch, Card, IconCircle, NumberInput, SectionHeader, SelectRow, Sheet, Stat, Stepper, TasteBars, Toggle, TopBar } from '../ui/components'
 import { BrewerArt, IconTile, METHOD_TINT, BeanBagArt, RemainingBar } from '../ui/art'
+import { BeanPicker, beanWash } from '../ui/beanPicker'
+import { SeasonFalling, SeasonTitle, SnowOnTop, useSeason, useToday } from '../ui/season'
+import { dailyBeans, pickMoment } from '../analysis/dailyBean'
+import { seasonWish } from '../domain/season'
 import { MachineCard, MachineProfilesSheet } from './Machine'
 
 export function BrewSetupScreen() {
@@ -102,6 +105,7 @@ export function BrewSetupScreen() {
 
   return (
     <div className="screen with-tabs">
+      <SeasonFalling />
       <TopBar
         title={
           <CapsuleSwitch
@@ -122,6 +126,9 @@ export function BrewSetupScreen() {
       />
       <div className="content">
         <Greeting cups={data.brews.filter((b) => new Date(b.date).toDateString() === new Date().toDateString()).length} />
+        {appSettings.dailyBean && (
+          <DailyBeanCard key={appSettings.brewMode} selected={s.beanId} espresso={isEspressoMode} onPick={(beanId) => curSetup.patch({ beanId })} />
+        )}
         {data.equipment.length === 0 && !appSettings.setupBannerDismissed && (
           <Card>
             <div className="row top">
@@ -228,13 +235,12 @@ export function BrewSetupScreen() {
         <Card>
           <div className="row">
             <div className="grow">
-              <SelectRow label="Beans" icon={Leaf} options={beans.map((b) => ({ id: b.id, name: beanDisplayName(b) }))} value={s.beanId}
-                onChange={(id) => curSetup.patch({ beanId: id })} />
+              <BeanPicker beans={beans} value={s.beanId} onChange={(id) => curSetup.patch({ beanId: id })} suggestFor={isEspressoMode ? 'espresso' : 'filter'} />
             </div>
             <button className="icon-btn accent" aria-label="Add beans" onClick={() => navigate('/bean/new')}><PlusCircle size={24} /></button>
           </div>
           {bean && (
-            <div className="row" style={{ gap: 14 }}>
+            <div className="row bean-facts bean-wash" style={{ ...beanWash(bean), gap: 14 }}>
               <span className="bean-thumb"><BeanBagArt bean={bean} height={64} /></span>
               <div className="grow">
                 <div className="small muted" style={{ marginBottom: 7 }}>{[ROAST_NAMES[bean.roastLevel], daysOffRoast(bean) != null ? `${daysOffRoast(bean)} d off roast` : null, `${grams(bean.remaining)} left`].filter(Boolean).join(' · ')}</div>
@@ -242,6 +248,7 @@ export function BrewSetupScreen() {
               </div>
             </div>
           )}
+          {bean && <LastTip beanId={bean.id} recipeId={s.recipe.id} temp={s.waterTemp} onTemp={(waterTemp) => curSetup.patch({ waterTemp })} />}
           {!bean && <div className="small muted">Optional. You can also add the beans after brewing.</div>}
         </Card>
 
@@ -283,6 +290,7 @@ export function BrewSetupScreen() {
       </div>
       <div className="bottom-action">
         <button className="btn-primary" onClick={startBrew}>
+          <SnowOnTop />
           {isEspressoMode ? <Coffee size={20} /> : ready ? <Scale size={20} /> : <Timer size={20} />}
           {isEspressoMode ? 'Pull shot' : ready ? 'Start brew' : 'Start brew (timer only)'}
         </button>
@@ -296,16 +304,51 @@ export function BrewSetupScreen() {
 /** The time of day and today's cups. */
 function Greeting({ cups }: { cups: number }) {
   const hour = new Date().getHours()
+  const season = useSeason()
+  const picked = useStore(settings).seasonTheme !== 'auto'
+  const today = useToday()
+  const wish = season && seasonWish(season, picked ? null : today)
   const [title, Icon, tint] = hour >= 5 && hour < 11 ? ['Good morning', Sunrise, 'var(--honey)'] as const
     : hour >= 11 && hour < 17 ? ['Good afternoon', Sun, 'var(--honey)'] as const
       : hour >= 17 && hour < 22 ? ['Good evening', Sunset, 'var(--rose)'] as const : ['Still up?', MoonStar, 'var(--plum)'] as const
   return (
     <div className="row" style={{ padding: '2px 4px' }}>
       <div className="grow">
-        <h2 className="big-title">{title}</h2>
+        <h2 className="big-title"><SeasonTitle>{wish ?? title}</SeasonTitle></h2>
         <div className="small muted">{cups === 0 ? 'Ready for the first cup of the day?' : cups === 1 ? 'One cup down today. Another?' : `${cups} cups today. Going strong.`}</div>
       </div>
       <span className="float"><IconTile icon={Icon} tint={tint} size={48} /></span>
+    </div>
+  )
+}
+
+/** Suggests a bag for today and says why: ready to drink, a change, almost empty … Gone once taken or dismissed. */
+function DailyBeanCard({ selected, espresso, onPick }: { selected: string | null; espresso: boolean; onPick: (beanId: string) => void }) {
+  const data = useStore(repository.data)
+  const done = useStore(settings).dailyBeanDone
+  const [index, setIndex] = useState(0)
+  const now = new Date()
+  const moment = pickMoment(data.brews, now)
+  const picks = dailyBeans(data.beans, data.brews, espresso, now).slice(0, 5)
+  // The best one is chosen already: nothing to suggest.
+  if (done === moment || !picks.length || (index === 0 && picks[0].bean.id === selected)) return null
+  const { bean, reasons } = picks[index % picks.length]
+  const finish = () => settings.change((x) => ({ ...x, dailyBeanDone: moment }))
+  return (
+    <div className="card bean-wash" style={beanWash(bean)}>
+      <div className="daily-bean">
+        <div className="art"><BeanBagArt bean={bean} height={56} /></div>
+        <div className="grow">
+          <div className="small muted">For today</div>
+          <div className="title ellipsis">{beanDisplayName(bean)}</div>
+          <div className="small muted">{reasons.join('. ')}.</div>
+        </div>
+        <button className="icon-btn" aria-label="No suggestion now" onClick={finish} style={{ alignSelf: 'flex-start' }}><X size={18} /></button>
+      </div>
+      <div className="row" style={{ marginTop: 10, gap: 8 }}>
+        <button className="btn tinted grow" onClick={() => { onPick(bean.id); finish() }}><Leaf size={17} /> Use these beans</button>
+        {picks.length > 1 && <button className="btn" onClick={() => setIndex(index + 1)}><Shuffle size={17} /> Another</button>}
+      </div>
     </div>
   )
 }
@@ -407,6 +450,22 @@ export function GrindInput({ spec, value, onValue, text, onText, recommendation 
       {spec.rangeNote && <div className="tiny muted" style={{ textAlign: 'center' }}>Typical pour-over range: {spec.rangeNote}</div>}
     </>
   )
+}
+
+/** What the review of the last cup asked for, when it wasn't the grind (that one is filled in already). */
+function LastTip({ beanId, recipeId, temp, onTemp }: { beanId: string; recipeId: string; temp: number; onTemp: (temp: number) => void }) {
+  const data = useStore(repository.data)
+  const [samples, setSamples] = useState<WeightSample[]>([])
+  const brew = lastToImprove(beanId, recipeId, data.brews)
+  useEffect(() => {
+    if (brew) void repository.samples(brew.id).then(setSamples)
+  }, [brew?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const tip = brew ? analyzeBrew(brew, data.brews, data.beans.find((b) => b.id === beanId) ?? null, samples)?.suggestions[0] : null
+  if (!tip || tip.grindTarget != null) return null
+  const text = <><Sparkles size={18} className="accent" style={{ flexShrink: 0 }} /><span><strong>{tip.title}</strong><br /><span className="small muted">From your last cup of this bean</span></span></>
+  return tip.waterTemp != null && tip.waterTemp !== temp
+    ? <button className="recommend" style={{ marginTop: 10 }} onClick={() => onTemp(tip.waterTemp!)}>{text}</button>
+    : <div className="recommend" style={{ marginTop: 10 }}>{text}</div>
 }
 
 export function ScaleCard({ onClick }: { onClick: () => void }) {

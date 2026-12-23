@@ -163,16 +163,18 @@ extension BrewLogBackup {
         var usedScale = false
         var tds: Double?
         var beverageWeight: Double?
+        /// Milk drink: the milk weighed after the shot, in grams.
+        var milkWeight: Double?
         /// Hario Switch: poured back and drawn through again. Left out when false.
         var recirculated: Bool?
         var waterId: String?
         var waterName = ""
         /// Whole stars, rounded down.
         var rating = 0
-        /// The exact rating in half stars. Left out when it is the same.
+        /// The exact rating in tenths. Left out when it is the same.
         var stars: Double?
         /// `TasteAspect` raw values, 1–5. Left out when empty.
-        var tasteScores: [String: Int]?
+        var tasteScores: [String: Double]?
         /// Raw values, sorted.
         var feedback: [TasteFeedback] = []
         var notes = ""
@@ -302,14 +304,16 @@ extension BrewLogBackup.BrewRecord {
         usedScale = c.lenient(Bool.self, .usedScale) ?? false
         tds = c.optionalNumber(.tds, 0, Extraction.Limits.maxTDS).flatMap { $0 > 0 ? $0 : nil }
         beverageWeight = c.optionalNumber(.beverageWeight, 0, InputLimits.maxWater * 2).flatMap { $0 > 0 ? $0 : nil }
+        milkWeight = c.optionalNumber(.milkWeight, 0, InputLimits.maxWater).flatMap { $0 > 0 ? $0 : nil }
         recirculated = c.lenient(Bool.self, .recirculated) == true ? true : nil
         waterId = c.id(.waterId)
         waterName = c.text(.waterName, max: InputLimits.maxNameLength)
         rating = Int(c.number(.rating, 0, 5, default: 0).rounded())
         let exact = StarScore.snapped(c.number(.stars, 0, 5, default: 0))
         if exact > 0, StarScore.whole(exact) == rating { stars = exact }
-        let scores = (c.lenient([String: Lossy<Int>].self, .tasteScores) ?? [:]).compactMapValues(\.value)
+        let scores = (c.lenient([String: Lossy<Double>].self, .tasteScores) ?? [:]).compactMapValues(\.value)
             .filter { TasteAspect(rawValue: $0.key) != nil && (1...5).contains($0.value) }
+            .mapValues(StarScore.snapped)
         tasteScores = scores.isEmpty ? nil : scores
         let feedbackRaw = c.lenient([Lossy<TasteFeedback>].self, .feedback) ?? []
         feedback = Set(feedbackRaw.compactMap(\.value)).sorted { $0.rawValue < $1.rawValue }

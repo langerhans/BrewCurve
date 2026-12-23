@@ -57,6 +57,15 @@ enum SettingsKey {
     static let brewMode = "brewMode"
     /// Minutes after a brew until the reminder to review it; 0 = off.
     static let reviewReminder = "reviewReminder"
+    /// The festive look (`Season`): all of it, the look picked by hand (empty = by date), then its parts.
+    static let seasonal = "season.on"
+    static let seasonTheme = "season.theme"
+    static let seasonHats = "season.hats"
+    static let seasonFalling = "season.falling"
+    static let seasonTaps = "season.taps"
+    /// Suggests a bag for today (`DailyBean`), and the `DailyBean.moment` for which that is done.
+    static let dailyBean = "dailyBean.on"
+    static let dailyBeanDone = "dailyBean.done"
 
     // Last used setup
     static let lastRecipeID = "setup.recipeID"
@@ -109,6 +118,11 @@ enum AppSettings {
             SettingsKey.powerPlugOffInStandby: true,
             SettingsKey.powerCountdown: 30.0,
             SettingsKey.powerAutoOff: 0.0,
+            SettingsKey.seasonal: true,
+            SettingsKey.seasonHats: true,
+            SettingsKey.seasonFalling: true,
+            SettingsKey.seasonTaps: true,
+            SettingsKey.dailyBean: true,
         ])
     }
 

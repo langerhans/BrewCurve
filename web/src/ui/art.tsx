@@ -21,6 +21,8 @@ export const FEEDBACK_TINT: Record<TasteFeedback, string> = {
 const PROCESS_TINT: Partial<Record<ProcessMethod, string>> = {
   washed: 'var(--sky)', natural: 'var(--rose)', honey: 'var(--honey)', anaerobic: 'var(--plum)',
 }
+/** The color of a coffee: its drawn bag's, by process. */
+export const beanTint = (bean: Pick<Bean, 'process'>): string => PROCESS_TINT[bean.process] ?? 'var(--leaf)'
 const ROAST_COLOR: Record<RoastLevel, string> = {
   light: '#b98350', mediumLight: '#a06a3c', medium: '#80512c', mediumDark: '#613a1f', dark: '#432615',
 }
@@ -101,7 +103,7 @@ export function BeanGlyph({ filled = true, color = '#9e6135' }: { filled?: boole
 /** A coffee bag in the color of the process with a bean in the color of the roast. */
 export function BeanBagArt({ bean, height }: { bean: Pick<Bean, 'process' | 'roastLevel'>; height: number }) {
   return (
-    <span className="bean-bag" style={{ height, ['--tint' as string]: PROCESS_TINT[bean.process] ?? 'var(--leaf)' }}>
+    <span className="bean-bag" style={{ height, ['--tint' as string]: beanTint(bean) }}>
       <svg height={height * 0.8} viewBox="0 0 60 80" aria-hidden>
         <g transform="rotate(-4 30 40)">
           <rect x="4" y="3" width="52" height="74" rx="7" fill="var(--tint)" />

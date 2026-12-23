@@ -192,22 +192,7 @@ fun PillChip(title: String, selected: Boolean, icon: ImageVector? = null, tint: 
     }
 }
 
-data class PickerOption(val id: String, val name: String, val group: String? = null) {
-    companion object {
-        /** A bean: its name, listed under its roaster. */
-        fun bean(bean: com.brewlog.app.domain.Bean) = PickerOption(bean.id, bean.name, bean.roaster.trim())
-
-        /** Options under their headings: alphabetical (case-insensitive, first spelling wins), "Other" last. */
-        fun grouped(options: List<PickerOption>): List<Pair<String, List<PickerOption>>> =
-            options.groupBy { (it.group ?: "").lowercase() }
-                .toList()
-                .sortedWith(compareBy<Pair<String, List<PickerOption>>> { it.first.isEmpty() }.thenBy { it.first })
-                .map { (key, list) ->
-                    val title = if (key.isEmpty()) "Other" else list.first().group!!
-                    title to list.sortedBy { it.name.lowercase() }
-                }
-    }
-}
+data class PickerOption(val id: String, val name: String)
 
 /** "Title ……… Selection ⌃⌄" row with a dropdown. Long names truncate to one line. */
 @Composable
@@ -243,19 +228,8 @@ fun MenuPickerRow(
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 DropdownMenuItem(text = { Text(noneLabel) }, onClick = { onSelect(null); expanded = false })
-                if (options.any { it.group != null }) {
-                    // Beans: under their roaster, so name and roaster don't run together.
-                    PickerOption.grouped(options).forEach { (title, list) ->
-                        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 2.dp))
-                        list.forEach { option ->
-                            DropdownMenuItem(text = { Text(option.name) }, onClick = { onSelect(option.id); expanded = false })
-                        }
-                    }
-                } else {
-                    options.forEach { option ->
-                        DropdownMenuItem(text = { Text(option.name) }, onClick = { onSelect(option.id); expanded = false })
-                    }
+                options.forEach { option ->
+                    DropdownMenuItem(text = { Text(option.name) }, onClick = { onSelect(option.id); expanded = false })
                 }
             }
         }
@@ -323,17 +297,17 @@ val FindingLevel.color: Color
 
 fun suggestionIcon(key: String): ImageVector = when {
     key == "grind" -> Icons.Filled.Tune
-    key.startsWith("temp") -> Icons.Filled.Thermostat
+    key.startsWith("temp") || key == "heat" -> Icons.Filled.Thermostat
     key == "bloom" -> Icons.Filled.AutoAwesome
-    key.startsWith("ratio") || key == "dose-up" -> Icons.Filled.WaterDrop
-    key == "evenness" || key == "walls" -> Icons.Filled.CropFree
+    key.startsWith("ratio") || key == "dose-up" || key == "strength" -> Icons.Filled.WaterDrop
+    key == "evenness" || key == "walls" || key == "puck" -> Icons.Filled.CropFree
     key == "fines" -> Icons.Filled.Grain
-    key.startsWith("filter") -> Icons.Filled.FilterAlt
+    key == "paper" -> Icons.Filled.FilterAlt
     key == "drawdown" -> Icons.Filled.HourglassBottom
     key == "rest" || key == "fresh" -> Icons.Filled.CalendarToday
-    key.startsWith("steep") -> Icons.Filled.Timer
+    key == "steep" || key == "timing" || key == "preinfusion" -> Icons.Filled.Timer
     key == "history" || key == "repeat" -> Icons.Filled.Star
-    key == "agitation-up" -> Icons.Filled.Autorenew
+    key == "agitation-up" || key == "clean" -> Icons.Filled.Autorenew
     key == "gentle" || key == "rinse" || key == "water" -> Icons.Filled.Opacity
     key == "clarity" -> Icons.AutoMirrored.Filled.ShowChart
     else -> Icons.Filled.Coffee

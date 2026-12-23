@@ -65,17 +65,21 @@ A pour-over and espresso brewing companion for iPhone, with matching [Android](a
 - **Milk drinks** (iOS): a "Milk drink" switch at the top of the espresso Brew tab adds a milk step: weigh the milk before the shot, or after it while the machine heats up for steam (Settings → Shot → Weigh the milk). The machine switches to steam after the shot.
 - **Power & smart plug** (iOS): a power button on the espresso Brew tab shows the plug's state and switches the machine on and off. BrewCurve puts the machine in standby and switches the plug off after a countdown, can switch off after idling (auto-off) and asks after steaming. The plug is switched with two **Shortcuts** ("Machine on", "Machine off": HomeKit, Home Assistant or any plug app). Settings → Power & smart plug.
 - **Journal filters** (iOS, Android): Espresso / Filter, reviewed, bean and recipe. **Edit** on a brew also corrects the grinder and the **grind size** (a number on the grinder's scale, or text).
+- **Seasonal look** (iOS, Android, web): a hat on the page title and snow, leaves, petals or confetti behind the cards, by date: Christmas, New Year, winter, carnival, Valentine's Day, spring, Easter, summer, International Coffee Day, autumn and Halloween. Settings → Appearance switches the hat, the falling bits and the title's surprise off separately, or picks a look by hand.
+- **For today** (iOS, Android, web): with two or more bags open, the Brew tab suggests the one that fits now, with the reason: past its best soon, a change after several cups of the same coffee, one more cup to dial it in, decaf in the evening.
+- **Bean colors**: every bean gets the most striking color of its photo (without a photo that of its drawn bag). It marks the bean in the picker, on the Brew tab and in the Journal.
+- **Recently deleted** (iOS, Android, web): a deleted brew can be brought back for 30 days, right away with **Undo** or later from the Journal's menu. **Edit** has **Delete** next to **Save**.
 - **Appearance**: choose the **accent color** (copper, blue, green, purple, red, graphite; iOS and Android) and light, dark or system (iOS; Android has it in Settings → Appearance). The flow color on the live screens follows the accent.
 - **What's new** after an update (iOS, Android): a screen lists what changed, once per version, and only if the release changed something on that platform (the notes come from `RELEASE_NOTES.md`, see below). iOS also has it under Settings → About.
 - **Settings in pages** (iOS): Scale, Machine, Shot, Power, Brew assistant, Sound, Appearance, Recipes & backup & data. Each page has a one-line summary in the list. Tap a bean photo anywhere to see it full screen (pinch to zoom; iOS, Android).
 
 ## Taste feedback & analysis (no AI)
 
-After a brew you rate it (half stars, up to 5), say whether you *got the best out of it* and tag the taste: *Too sour, Too bitter, Too weak, Too strong, Dry/astringent, Flat/dull*. The pure-Swift `BrewAnalyzer` then:
+After a brew you rate it (slide over the stars, in tenths up to 5), say whether you *got the best out of it* and tag the taste: *Too sour, Too bitter, Too weak, Too strong, Dry/astringent, Flat/dull*. The pure-Swift `BrewAnalyzer` then:
 
 1. **Splits the scale curve into pours** and matches them to the recipe (start time, weight reached, flow). It also handles continuous pours that run through an intermediate target.
 2. **Measures** total time vs. target, drawdown, bloom size and length, pour rate vs. the recipe's range, final ratio, water temperature vs. roast level, bean age, and filter paper vs. roast.
-3. **Combines your taste with the data**, using standard extraction theory:
+3. **Combines your taste with the data**: every measurement becomes a signal from 0 to 1, and a table of about 230 weights ([`Shared/advice.json`](Shared/advice.json)) scores each possible tip, like a very small neural network that anyone can read. It also learns from your own cups: if a finer grind brought this bean more stars, finer gets a push. How it works: [docs/brew-tips.md](docs/brew-tips.md). The usual causes:
 
 | Taste | Usual cause | Data checked | Typical suggestion |
 |---|---|---|---|
@@ -86,7 +90,7 @@ After a brew you rate it (half stars, up to 5), say whether you *got the best ou
 | Weak / strong | brew ratio | final ratio | dose ±1 g, 4:6: number of pours, Switch: steep time |
 | Flat | stale beans, cool or poor water | days off roast, temperature | fresher beans, hotter water, 50–100 ppm hardness water, a clearer recipe for the same brewer (never the one you just brewed) or a faster paper |
 
-Grind advice is concrete. A typical result: *"Grind finer: go from 24 clicks to 22 clicks on your Comandante C40"*. The step size comes from your grinder's settings, and a very far-off time doubles it. If an earlier brew of the same bean overshot in the other direction, it **splits the difference** (24 sour, 18 bitter → try 21). If Finish is tapped right after the last pour, time-based advice is skipped because the drawdown wasn't recorded.
+Grind advice is concrete. A typical result: *"Grind finer: go from 24 clicks to 22 clicks on your Comandante C40"*. If this bean's earlier brews show how many seconds a step makes, the target is calculated from that; otherwise the step size comes from your grinder's settings, and a very far-off time doubles it. If an earlier brew of the same bean overshot in the other direction, it **splits the difference** (24 sour, 18 bitter → try 21). If Finish is tapped right after the last pour, time-based advice is skipped because the drawdown wasn't recorded.
 
 ## Requirements
 

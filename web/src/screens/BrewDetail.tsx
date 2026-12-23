@@ -1,5 +1,5 @@
 import {
-  BadgeCheck, CheckCircle2, ChevronDown, Coffee, Droplet, FileText, Leaf, Pencil, PlusCircle, RotateCcw, Sparkles, Thermometer, Timer, SlidersHorizontal, TriangleAlert, Wrench,
+  BadgeCheck, CheckCircle2, ChevronDown, Coffee, Droplet, FileText, Pencil, PlusCircle, RotateCcw, Sparkles, Thermometer, Timer, SlidersHorizontal, TriangleAlert, Wrench,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { allRecipes, goBack, navigate, presetRecipes, repository, setup, showsRefractometer } from '../app'
@@ -10,14 +10,15 @@ import { Extraction } from '../domain/extraction'
 import { fmt1, formatDate, grams, grams1, mmss, roundHalfAway } from '../domain/format'
 import {
   ASPECT_NAMES, FEEDBACK_INFO, TASTE_ASPECTS, TASTE_FEEDBACK, type Bean, type Brew, type MachineSample, type TasteAspect, type TasteFeedback, type WeightSample,
-  beanDisplayName, brewRatio, brewScore, formatGrind, grindDisplay, scoreWord, withScore,
+  brewRatio, brewScore, formatGrind, grindDisplay, withScore,
 } from '../domain/models'
 import { METHOD_NAMES } from '../domain/recipe'
 import { sanitized } from '../domain/validation'
 import { BrewChart, MachineChart } from '../ui/chart'
 import {
-  BeanVerdictChips, Card, Chip, FEEDBACK_ICONS, FEEDBACK_TINT, FINDING_STYLE, NumberInput, SectionHeader, SelectRow, StarRating, Stat, TopBar,
+  BeanVerdictChips, Card, Chip, FEEDBACK_ICONS, FEEDBACK_TINT, FINDING_STYLE, NumberInput, SectionHeader, AspectRow, StarRating, Stat, TopBar,
 } from '../ui/components'
+import { BeanPicker } from '../ui/beanPicker'
 import { ExtractionChart } from './Tools'
 
 /** Post-brew review (rating, taste, analysis, suggestions). Also the journal detail screen. */
@@ -38,6 +39,7 @@ export function BrewDetail({ brewId, isNew }: { brewId: string; isNew: boolean }
   const bean = brew ? data.beans.find((b) => b.id === brew.beanId) ?? null : null
   const analysis = brew ? analyzeBrew(brew, data.brews, bean, samples, machineSamples, presetRecipes()) : null
   const espresso = brew?.recipe?.method === 'espresso'
+  const next = analysis?.suggestions.find((s) => s.grindTarget != null || s.waterTemp != null)
 
   // Remember the grind the analysis suggests, so the next brew of this bean starts there.
   useEffect(() => {
@@ -92,9 +94,9 @@ export function BrewDetail({ brewId, isNew }: { brewId: string; isNew: boolean }
         <Details brew={brew} />
 
         {!isNew && (
-          <button className="btn tinted" style={{ justifyContent: 'center', padding: 14 }} onClick={() => brewAgain(brew)}>
+          <button className="btn tinted" style={{ justifyContent: 'center', padding: 14 }} onClick={() => brewAgain(brew, next?.waterTemp ?? null)}>
             <RotateCcw size={18} />
-            {brew.suggestedGrind != null && brew.suggestedGrind !== brew.grindValue ? 'Brew again with suggestions' : 'Brew again'}
+            {(brew.suggestedGrind != null && brew.suggestedGrind !== brew.grindValue) || next?.waterTemp != null ? 'Brew again with suggestions' : 'Brew again'}
           </button>
         )}
       </div>
@@ -111,7 +113,7 @@ function Rating({ brew, bean }: { brew: Brew; bean: Bean | null }) {
   const toggle = (item: TasteFeedback) => repository.updateBrew(brew.id, (b) => toggleFeedback(b, item))
   const setAspect = (aspect: TasteAspect, value: number) => repository.updateBrew(brew.id, (b) => {
     const next = { ...b.tasteScores }
-    if (next[aspect] === value) delete next[aspect]
+    if (!value) delete next[aspect]
     else next[aspect] = value
     return { ...b, tasteScores: Object.keys(next).length ? next : null }
   })
@@ -120,9 +122,6 @@ function Rating({ brew, bean }: { brew: Brew; bean: Bean | null }) {
       <SectionHeader title="This cup" />
       <Card>
         <StarRating rating={score} onChange={(value) => repository.updateBrew(brew.id, (b) => withScore(b, value))} />
-        <div className={`small ${score ? '' : 'muted'}`} style={{ textAlign: 'center', fontWeight: 600 }}>
-          {score ? `${score} · ${scoreWord(score)}` : scoreWord(0)}
-        </div>
         <button className={`best-button ${best ? 'selected' : ''}`} aria-pressed={best} onClick={() => toggle('perfect')}>
           <BadgeCheck size={24} />
           <span><strong>{FEEDBACK_INFO.perfect.title}</strong><span className="small muted">{FEEDBACK_INFO.perfect.subtitle}</span></span>
@@ -141,16 +140,9 @@ function Rating({ brew, bean }: { brew: Brew; bean: Bean | null }) {
         {details && (
           <div>
             {TASTE_ASPECTS.map((aspect) => (
-              <div key={aspect} className="aspect">
-                <span className="name">{ASPECT_NAMES[aspect]}</span>
-                {[1, 2, 3, 4, 5].map((value) => (
-                  <button key={value} className={value <= (scores[aspect] ?? 0) ? 'on' : ''} aria-label={`${ASPECT_NAMES[aspect]} ${value} of 5`}
-                    aria-pressed={scores[aspect] === value} onClick={() => setAspect(aspect, value)}><span /></button>
-                ))}
-                <span className="value tnum">{scores[aspect] ?? '–'}</span>
-              </div>
+              <AspectRow key={aspect} name={ASPECT_NAMES[aspect]} value={scores[aspect] ?? 0} onChange={(value) => setAspect(aspect, value)} />
             ))}
-            <div className="small muted">1 = barely there, 5 = very strong. Tap the same value again to clear it.</div>
+            <div className="small muted">1 = barely there, 5 = very strong. Slide for the values in between. Tap the same value again to clear it.</div>
           </div>
         )}
       </Card>
@@ -243,12 +235,12 @@ function toggleFeedback(brew: Brew, item: TasteFeedback): Brew {
   return { ...brew, feedback: [...set] }
 }
 
-function brewAgain(brew: Brew): void {
+function brewAgain(brew: Brew, waterTemp: number | null): void {
   const equipment = repository.data.get().equipment
   const exists = (id: string | null) => id != null && equipment.some((e) => e.id === id)
   if (brew.recipe) {
     setup.select(allRecipes().find((r) => r.id === brew.recipeId) ?? brew.recipe)
-    setup.patch({ dose: brew.dose, waterTemp: brew.waterTemp })
+    setup.patch({ dose: brew.dose, waterTemp: waterTemp ?? brew.waterTemp })
   }
   setup.patch({ beanId: brew.beanId, grindText: brew.grindSetting })
   if (exists(brew.brewerId)) setup.patch({ brewerId: brew.brewerId })
@@ -271,15 +263,17 @@ function Suggestions({ brew, analysis }: { brew: Brew; analysis: BrewAnalysis })
           <div key={i} className="row top">
             <Sparkles size={20} className="accent" style={{ flexShrink: 0, marginTop: 2 }} />
             <div className="grow">
+              {i === 0 && analysis.suggestions.length > 1 && <div className="tiny accent" style={{ fontWeight: 600 }}>Change this first</div>}
               <div style={{ fontWeight: 600 }}>{s.title}</div>
               <div className="small muted">{s.detail}</div>
-              {s.evidence.length > 0 && <div className="tiny muted">{s.evidence.join(' · ')}</div>}
+              {s.evidence.length > 0 && <div className="tiny muted" style={{ marginTop: 2 }}>Why: {s.evidence.join(' · ')}</div>}
             </div>
           </div>
         ))}
         {analysis.suggestions.length > 3 && (
           <button className="link" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show less' : `Show ${analysis.suggestions.length - 3} more`}</button>
         )}
+        {analysis.suggestions.length > 1 && <div className="tiny muted">One change at a time shows you what helped. The others can wait for the next cup.</div>}
         {next != null && brew.grinderSpec && brew.feedback.length > 0 && (
           <div className="row small accent" style={{ gap: 6 }}>
             <Sparkles size={16} />Next time BrewCurve will pre-fill {formatGrind(brew.grinderSpec, next)} for {brew.beanId ? 'this bean' : 'this recipe'}.
@@ -348,8 +342,7 @@ function Details({ brew }: { brew: Brew }) {
       <Card>
         <div className="row">
           <div className="grow">
-            <SelectRow label="Beans" icon={Leaf} options={beans.map((b) => ({ id: b.id, name: beanDisplayName(b) }))} value={brew.beanId}
-              onChange={(id) => repository.assignBean(brew.id, id)} />
+            <BeanPicker beans={beans} value={brew.beanId} onChange={(id) => repository.assignBean(brew.id, id)} />
           </div>
           <button className="icon-btn accent" aria-label="Add beans" onClick={() => navigate('/bean/new')}><PlusCircle size={22} /></button>
         </div>

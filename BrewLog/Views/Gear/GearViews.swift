@@ -44,7 +44,7 @@ struct GearListView: View {
                     Text("Your grinder's scale (clicks, numbers, dial) lets BrewCurve suggest exact grind changes. Filter flow speed and roast suitability are used in the analysis.")
                 }
             }
-            .navigationTitle("Gear")
+            .seasonTitle("Gear")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {

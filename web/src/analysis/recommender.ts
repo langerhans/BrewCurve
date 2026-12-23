@@ -1,4 +1,5 @@
-import { type Bean, type Brew, type Equipment, type MachineSample, type WeightSample, brewScore, formatGrind } from '../domain/models'
+import { type Bean, type Brew, type Equipment, type MachineSample, type WeightSample, brewRatio, brewScore, formatGrind, isReviewed } from '../domain/models'
+import { Extraction } from '../domain/extraction'
 import { PRESET_RECIPES } from '../domain/library'
 import type { Recipe } from '../domain/recipe'
 import { type AnalysisInput, type BrewAnalysis, type GrinderContext, analyze } from './analyzer'
@@ -30,9 +31,21 @@ export function analysisInput(brew: Brew, allBrews: Brew[], bean: Bean | null, s
     feedback: brew.feedback,
     history: relatedHistory(brew, allBrews).map((b) => ({
       date: b.date, recipeId: b.recipeId, grindValue: b.grindValue, rating: brewScore(b), feedback: b.feedback, totalTime: b.totalTime,
+      waterTemp: b.waterTemp, ratio: brewRatio(b),
     })),
     machine,
     alternatives,
+    score: brewScore(brew),
+    tasteScores: brew.tasteScores ?? {},
+    process: bean?.process ?? null,
+    extraction: brew.tds != null && brew.tds > 0
+      ? Extraction.yield(brew.tds, brew.drinkWeight ?? Extraction.estimatedBeverage(brew.finalWeight, brew.dose, brew.recipe.method === 'espresso'), brew.dose) : null,
+    tds: brew.tds || null,
+    waterLogged: brew.waterId != null,
+    elsewhere: allBrews
+      .filter((b) => b.id !== brew.id && b.beanId !== brew.beanId && b.feedback.length > 0 && b.date < brew.date
+        && (b.recipe?.method === 'espresso') === (brew.recipe?.method === 'espresso'))
+      .sort((a, b) => b.date - a.date).slice(0, 8).map((b) => b.feedback),
   }
 }
 
@@ -40,6 +53,13 @@ export function analyzeBrew(brew: Brew, allBrews: Brew[], bean: Bean | null, sam
   alternatives: Recipe[] = PRESET_RECIPES): BrewAnalysis | null {
   const input = analysisInput(brew, allBrews, bean, samples, machine, alternatives)
   return input ? analyze(input) : null
+}
+
+/** The last brew of this bean with this recipe, when its review left something to improve. */
+export function lastToImprove(beanId: string | null, recipeId: string, brews: Brew[]): Brew | null {
+  if (beanId == null) return null
+  const last = brews.filter((b) => b.beanId === beanId && b.recipeId === recipeId).reduce<Brew | null>((a, b) => (a == null || b.date > a.date ? b : a), null)
+  return last && isReviewed(last) && !last.feedback.includes('perfect') ? last : null
 }
 
 export interface GrindRecommendation { value: number; reason: string }

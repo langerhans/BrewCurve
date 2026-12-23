@@ -127,22 +127,25 @@ final class ToolsTests: XCTestCase {
         }
     }
 
-    /// The shared recipe list from the repository (tests run from the source tree).
+    /// The shared recipe list from the repository.
     static func recipesJSON() throws -> Data {
+        let data = try repositoryFile("Shared/recipes.json")
+        // The file is either a list or {"recipes": [...]}
+        if let object = try JSONSerialization.jsonObject(with: data) as? [String: Any], let list = object["recipes"] {
+            return try JSONSerialization.data(withJSONObject: list)
+        }
+        return data
+    }
+
+    /// A file of the repository (tests run from the source tree).
+    static func repositoryFile(_ path: String) throws -> Data {
         var url = URL(fileURLWithPath: #filePath)
         while url.pathComponents.count > 1 {
             url.deleteLastPathComponent()
-            let candidate = url.appendingPathComponent("Shared/recipes.json")
-            if FileManager.default.fileExists(atPath: candidate.path) {
-                let data = try Data(contentsOf: candidate)
-                // The file is either a list or {"recipes": [...]}
-                if let object = try JSONSerialization.jsonObject(with: data) as? [String: Any], let list = object["recipes"] {
-                    return try JSONSerialization.data(withJSONObject: list)
-                }
-                return data
-            }
+            let candidate = url.appendingPathComponent(path)
+            if FileManager.default.fileExists(atPath: candidate.path) { return try Data(contentsOf: candidate) }
         }
-        throw XCTSkip("Shared/recipes.json not found")
+        throw XCTSkip("\(path) not found")
     }
 
     // MARK: Label scan

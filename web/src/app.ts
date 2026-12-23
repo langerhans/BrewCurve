@@ -103,8 +103,8 @@ export function navigate(path: string, replace = false): void {
 }
 
 /** Back within the app; never leaves it (e.g. after opening a deep link), falls back to a tab instead. */
-export function goBack(fallback = '/brew'): void {
-  if (historyState().depth > 0) window.history.back()
+export function goBack(fallback = '/brew', steps = 1): void {
+  if (historyState().depth >= steps) window.history.go(-steps)
   else navigate(fallback, true)
 }
 

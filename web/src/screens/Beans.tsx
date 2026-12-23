@@ -8,6 +8,7 @@ import {
 } from '../domain/models'
 import { LIMITS, clamped, sanitized } from '../domain/validation'
 import { BeanVerdictChips, BeanVerdictIcons, Card, Chip, EmptyState, Field, NumberInput, SectionHeader, Stars, TextInput, Toggle, TopBar } from '../ui/components'
+import { SeasonTitle } from '../ui/season'
 import { BeanBagArt, RemainingBar } from '../ui/art'
 
 export function BeanList() {
@@ -40,7 +41,7 @@ export function BeanList() {
   }
   return (
     <div className="screen with-tabs">
-      <TopBar title="Beans" actions={<button className="icon-btn" aria-label="Add beans" onClick={() => navigate('/bean/new')}><Plus size={24} /></button>} />
+      <TopBar title={<h1><SeasonTitle>Beans</SeasonTitle></h1>} actions={<button className="icon-btn" aria-label="Add beans" onClick={() => navigate('/bean/new')}><Plus size={24} /></button>} />
       {beans.length === 0 ? (
         <EmptyState icon={Leaf} title="The shelf is empty" message="Add the coffees you're brewing to track freshness, remaining weight and the best grind for each."
           action={<button className="btn tinted" onClick={() => navigate('/bean/new')}>Add beans</button>} />

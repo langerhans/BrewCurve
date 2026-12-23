@@ -232,7 +232,7 @@ function parseTasteScores(raw: unknown): Brew['tasteScores'] {
   const scores: NonNullable<Brew['tasteScores']> = {}
   for (const aspect of TASTE_ASPECTS) {
     const value = raw[aspect]
-    if (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5) scores[aspect] = value
+    if (typeof value === 'number' && value >= 1 && value <= 5) scores[aspect] = snappedStars(value)
   }
   return Object.keys(scores).length ? scores : null
 }
@@ -309,6 +309,10 @@ export function parseAppData(raw: unknown): AppData {
     equipment: unique(list(data.equipment, LIMITS.maxEquipment, parseEquipment)),
     brews: unique(list(data.brews, LIMITS.maxBrews, parseBrew)),
     customRecipes: list(data.customRecipes, LIMITS.maxRecipes, parseRecipe).map((r) => ({ ...r, isCustom: true })),
+    deletedBrews: list(data.deletedBrews, LIMITS.maxBrews, (x) => {
+      const brew = isObj(x) ? parseBrew(x.brew) : null
+      return isObj(x) && brew ? { brew, deletedAt: time(x.deletedAt), putBack: x.putBack === true } : null
+    }),
   }
 }
 

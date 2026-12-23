@@ -4,7 +4,6 @@ import com.brewlog.app.domain.MachineSample
 import com.brewlog.app.domain.TasteFeedback
 import com.brewlog.app.domain.WeightSample
 import com.brewlog.app.domain.fmt1
-import com.brewlog.app.domain.formatDate
 import com.brewlog.app.domain.grams
 import com.brewlog.app.domain.mmss
 import com.brewlog.app.domain.roundHalfAway
@@ -12,7 +11,8 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-// Port of EspressoAnalyzer.swift (rule-based, no AI) — keep keys, thresholds and priorities identical.
+// Port of EspressoAnalyzer.swift (rule-based, no AI): keep thresholds and texts identical. The order of the tips comes
+// from Shared/advice.json (AdviceNet.kt).
 
 object EspressoAnalyzer {
     const val TIME_TOLERANCE = 3.0
@@ -127,8 +127,9 @@ object EspressoAnalyzer {
         }
 
         // Lean
-        val sour = TasteFeedback.SOUR in feedback
-        val bitter = TasteFeedback.BITTER in feedback || TasteFeedback.ASTRINGENT in feedback
+        val taste = input.tasteSignals()
+        val sour = taste.getValue("sour") >= 0.5
+        val bitter = max(taste.getValue("bitter"), taste.getValue("astringent")) >= 0.5
         val lean = when {
             (sour && bitter) || (channelSign && !timeLong) -> ExtractionLean.UNEVEN
             timeShort || pressureLow -> ExtractionLean.UNDER
@@ -138,126 +139,100 @@ object EspressoAnalyzer {
             else -> ExtractionLean.BALANCED
         }
 
-        // Suggestions
-        val suggestions = LinkedHashMap<String, Suggestion>()
-        fun add(key: String, title: String, detail: String, priority: Int, evidence: List<String> = emptyList(), grind: Double? = null) {
-            val existing = suggestions[key]
-            if (existing != null && existing.priority >= priority) {
-                suggestions[key] = existing.copy(evidence = existing.evidence + evidence.filter { it !in existing.evidence })
-                return
-            }
-            suggestions[key] = Suggestion(key, title, detail, priority, evidence, grind)
-        }
-        val timeEvidence = if (timeLong) {
-            "Shot took ${input.totalTime.mmss()}, ${timeDelta.toInt()} s longer than planned"
-        } else {
-            "Shot took ${input.totalTime.mmss()}, ${(-timeDelta).toInt()} s faster than planned"
-        }
-        fun grindSuggestion(coarser: Boolean, priority: Int, evidence: List<String>) {
-            val direction = if (coarser) "coarser" else "finer"
-            val why = if (coarser) "A coarser grind lets the water through faster, so the shot runs quicker and less bitter."
-            else "A finer grind slows the shot down and extracts more sweetness, so it tastes less sour."
-            val grinder = input.grinder
-            val value = grinder?.currentValue
-            when {
-                grinder != null && value != null -> {
-                    val target = BrewAnalyzer.bracketed(coarser, value, grinder, input.history)
-                        ?: grinder.spec.adjusted(value, coarser, if (timeVeryOff) 2.0 else 1.0)
-                    add("grind", "Grind $direction: ${grinder.spec.format(target)}",
-                        "Go from ${grinder.spec.format(value)} to ${grinder.spec.format(target)} on your ${grinder.name}. $why", priority, evidence, target)
-                }
-                grinder != null -> add("grind", "Grind $direction",
-                    "Adjust your ${grinder.name} a small step $direction. Log the setting next time for exact numbers. $why", priority, evidence)
-                else -> add("grind", "Grind $direction", "Make a small step $direction. $why Add your grinder in Gear to get exact recommendations.", priority, evidence)
-            }
-        }
-        fun yieldText(r: Double) = "1:${fmt1(r)} (${roundHalfAway(input.dose * r).toInt()} g)"
-        val ratioEvidence = listOf("Ratio 1:" + fmt1(ratio))
-
-        val channelEvidence = mutableListOf<String>()
+        // Suggestions: every number as a signal, 0.5 where it starts to stand out (Shared/advice.json has the weights)
+        val measured = pressure?.averageTemperature
+        val heat = measured ?: temp
+        val roast = roastIndex ?: 2
+        val light = if (roast == 0) 1.0 else if (roast == 1) 0.7 else 0.0
+        val dark = if (roast == 4) 1.0 else if (roast == 3) 0.7 else 0.0
+        val better = input.betterBefore()
+        val fast = ramp(-timeDelta, 1.0, 2 * TIME_TOLERANCE - 1)
+        val lowPressure = pressure?.let { ramp(targetPressure - it.peak, 1.0, 3.0) } ?: 0.0
+        val signals = taste + input.learnedSignals() + mapOf(
+            "timeShort" to fast,
+            "timeLong" to ramp(timeDelta, 1.0, 2 * TIME_TOLERANCE - 1),
+            "tooOpen" to max(fast, lowPressure),
+            "channel" to max(pressure?.let { ramp(it.suddenDrop, 1.0, 3.0) } ?: 0.0, drops?.let { ramp(4.5 - it, 0.0, 3.0) } ?: 0.0),
+            "heatOff" to (measured?.let { ramp(abs(it - temp), 1.0, 3.0) } ?: 0.0),
+            "tempLow" to max(ramp(recipe.temperature - heat, 0.0, 4.0), if (roast <= 1) ramp(94 - heat, 0.0, 4.0) else 0.0),
+            "tempHigh" to max(ramp(heat - recipe.temperature, 0.0, 4.0), if (roast >= 3) ramp(heat, 90.0, 94.0) else 0.0),
+            "hotWater" to ramp(heat, 95.0, 97.0),
+            "coolWater" to ramp(88 - heat, 0.0, 3.0),
+            "ratioLow" to if (ratio > 0) ramp(targetRatio - ratio, 0.0, 2 * RATIO_TOLERANCE) else 0.0,
+            "ratioHigh" to if (ratio > 0) ramp(ratio - targetRatio, 0.0, 2 * RATIO_TOLERANCE) else 0.0,
+            "yieldLow" to (input.extraction?.let { ramp(19 - it, 0.0, 2.0) } ?: 0.0),
+            "yieldHigh" to (input.extraction?.let { ramp(it - 21, 0.0, 2.0) } ?: 0.0),
+            "strengthLow" to (input.tds?.let { ramp(8 - it, 0.0, 2.0) } ?: 0.0),
+            "strengthHigh" to (input.tds?.let { ramp(it - 11, 0.0, 2.0) } ?: 0.0),
+            "light" to light, "dark" to dark,
+            "fresh" to (input.daysOffRoast?.let { ramp(6.0 - it, 0.0, 4.0) } ?: 0.0),
+            "stale" to (input.daysOffRoast?.let { ramp(it.toDouble(), 20.0, 40.0) } ?: 0.0),
+            "waterLogged" to input.waterLogged.signal(),
+            "betterBefore" to (better?.second ?: 0.0),
+        )
+        val took = "Shot took ${input.totalTime.mmss()}, ${abs(timeDelta).toInt()} s ${if (timeDelta > 0) "longer" else "faster"} than planned"
         val dropTime = pressure?.dropTime
-        if (pressure != null && pressure.suddenDrop >= 2 && dropTime != null) channelEvidence += "Pressure fell ${fmt1(pressure.suddenDrop)} bar at ${dropTime.mmss()}"
-        if (drops != null && drops < 3) channelEvidence += "First drops after ${drops.mmss()}"
-        if (lean == ExtractionLean.UNEVEN || TasteFeedback.ASTRINGENT in feedback) {
-            add("puck", "Improve the puck prep",
-                "Break up clumps with a WDT tool, level the bed and tamp straight. A channel lets water rush through one spot: that part over-extracts (bitter, drying) while the rest stays sour.",
-                110, channelEvidence)
-        }
-        if (sour) {
-            when {
-                timeShort || pressureLow -> grindSuggestion(false, 100,
-                    if (timeShort) listOf(timeEvidence) else pressure?.let { listOf("Peak pressure only ${fmt1(it.peak)} bar") } ?: emptyList())
-                ratioLow -> add("ratio", "Let it run to ${recipe.water.grams()}",
-                    "You stopped at ${input.finalWeight.grams()}. A longer shot extracts more sweetness and balances the acidity.", 95, ratioEvidence)
-                else -> add("ratio", "Longer ratio: ${yieldText(max(ratio, targetRatio) + 0.3)}",
-                    "The shot time was fine, so let it run a few grams longer instead of changing the grind.", 85)
-            }
-            if (temp < 96) {
-                add("temp-up", "Brew 1–2 °C hotter",
-                    "Try ${temp.toInt() + 1}–${temp.toInt() + 2} °C. ${if (roastIndex != null && roastIndex <= 1) "Light roasts need the heat." else "Hotter water extracts more sweetness."}",
-                    75, listOf("Brewed at ${temp.toInt()} °C"))
-            }
-        }
-        if (bitter) {
-            when {
-                timeLong -> grindSuggestion(true, 100, listOf(timeEvidence))
-                ratioHigh -> add("ratio", "Stop at ${recipe.water.grams()}",
-                    "You let it run to ${input.finalWeight.grams()}. The last grams of a shot are the most bitter.", 95, ratioEvidence)
-                else -> add("ratio", "Shorter ratio: ${yieldText(max(min(ratio, targetRatio) - 0.3, 1.0))}",
-                    "The shot time was fine, so stop a few grams earlier instead of changing the grind.", 85)
-            }
-            add("temp-down", "Brew 1–2 °C cooler",
-                "Try ${temp.toInt() - 2}–${temp.toInt() - 1} °C. ${if (roastIndex != null && roastIndex >= 3) "Darker roasts extract easily and turn bitter when hot." else "Cooler water extracts less of the harsh compounds."}",
-                75, listOf("Brewed at ${temp.toInt()} °C"))
-        }
-        if (TasteFeedback.WEAK in feedback) {
-            if (ratioHigh) add("strength", "Stop at ${recipe.water.grams()}", "More water in the cup means a thinner shot. Stick to the recipe's yield.", 90, ratioEvidence)
-            else add("strength", "Dose 1 g more (${fmt1(input.dose + 1)} g)",
-                "Keep the ratio and use a little more coffee for a stronger, heavier shot. Grind a touch coarser if it then runs slow.", 90)
-        }
-        if (TasteFeedback.STRONG in feedback) {
-            add("strength", "Longer ratio: ${yieldText(max(ratio, targetRatio) + 0.3)}",
-                "A few more grams in the cup make the shot less intense without changing the grind.", 90)
-        }
-        if (TasteFeedback.FLAT in feedback) {
-            val days = input.daysOffRoast
-            if (days != null && days > 30) {
-                add("fresh", "Use fresher beans", "At $days days off roast most of the aroma is gone. Espresso is best 7–21 days off roast.", 85, listOf("$days days off roast"))
-            }
-            add("temp-up", "Brew 1–2 °C hotter", "A little more heat brings back sweetness and aroma.", 70)
-        }
-        if (feedback.isEmpty()) {
-            if (timeShort) grindSuggestion(false, 60, listOf(timeEvidence))
-            if (timeLong) grindSuggestion(true, 60, listOf(timeEvidence))
-        }
-        val negative = feedback.isNotEmpty() && TasteFeedback.PERFECT !in feedback
-        val grinderContext = input.grinder
-        if (negative && grinderContext != null) {
-            val best = input.history.filter { it.grindValue != null && (it.rating >= 4 || TasteFeedback.PERFECT in it.feedback) }.maxByOrNull { it.rating }
-            val bestGrind = best?.grindValue
-            if (best != null && bestGrind != null && bestGrind != grinderContext.currentValue) {
-                add("history", "Your best shot of this bean: ${grinderContext.spec.format(bestGrind)}",
-                    "On ${formatDate(best.date)} it was rated ${com.brewlog.app.domain.StarScore.text(best.rating)}★ at ${grinderContext.spec.format(bestGrind)} (${best.totalTime.mmss()}).", 66)
-            }
-        }
-        if (TasteFeedback.PERFECT in feedback) {
-            suggestions.clear()
-            val grindText = grinderContext?.currentValue?.let { " at ${grinderContext.spec.format(it)}" } ?: ""
-            add("repeat", "Repeat it", "This shot is saved as your reference$grindText. BrewCurve will suggest the same settings next time you use this bean.", 100)
-        }
+        val reasons = input.commonReasons() + mapOf(
+            "timeShort" to took, "timeLong" to took,
+            "tooOpen" to if (fast >= lowPressure) took else "Peak pressure only ${fmt1(pressure?.peak ?: 0.0)} bar",
+            "channel" to if (pressure != null && pressure.suddenDrop >= 2 && dropTime != null) "Pressure fell ${fmt1(pressure.suddenDrop)} bar at ${dropTime.mmss()}"
+                else "First drops after ${(drops ?: 0.0).mmss()}",
+            "heatOff" to "Machine at ${fmt1(heat)} °C, ${temp.toInt()} °C planned",
+            "tempLow" to "Brewed at ${heat.toInt()} °C", "tempHigh" to "Brewed at ${heat.toInt()} °C",
+            "ratioLow" to "Ratio 1:${fmt1(ratio)}", "ratioHigh" to "Ratio 1:${fmt1(ratio)}",
+        )
+        fun yieldText(r: Double) = "1:${fmt1(r)} (${roundHalfAway(input.dose * r).toInt()} g)"
 
-        val sorted = suggestions.values.sortedByDescending { it.priority }
-        val suggestedGrind = if (TasteFeedback.PERFECT in feedback) input.grinder?.currentValue else sorted.firstOrNull { it.grindTarget != null }?.grindTarget
+        fun words(tip: String): TipWords? = when (tip) {
+            "puck" -> TipWords("Improve the puck prep",
+                "Break up clumps with a WDT tool, level the bed and tamp straight. Through a channel the water rushes past: one part turns bitter and dry while the rest stays sour.")
+            "grind-finer" -> input.grindWords(coarser = false, if (timeVeryOff) 2.0 else 1.0, "Finer coffee slows the shot down: sweeter, less sour.")
+            "grind-coarser" -> input.grindWords(coarser = true, if (timeVeryOff) 2.0 else 1.0, "Coarser coffee lets the water through faster: a quicker, less bitter shot.")
+            "ratio-longer" -> if (ratioLow) {
+                TipWords("Let it run to ${recipe.water.grams()}", "You stopped at ${input.finalWeight.grams()}. A longer shot is less intense and sweeter.")
+            } else {
+                TipWords("Longer ratio: ${yieldText(max(ratio, targetRatio) + 0.3)}", "A few more grams make the shot sweeter and less intense, without touching the grind.")
+            }
+            "ratio-shorter" -> if (ratioHigh) {
+                TipWords("Stop at ${recipe.water.grams()}", "You let it run to ${input.finalWeight.grams()}. The last grams are the thinnest and most bitter.")
+            } else {
+                TipWords("Shorter ratio: ${yieldText(max(min(ratio, targetRatio) - 0.3, 1.0))}", "Stop a few grams earlier: the last ones are the most bitter. The grind can stay.")
+            }
+            "dose-up" -> TipWords("Dose 1 g more (${fmt1(input.dose + 1)} g)", "Keep the ratio with a little more coffee for a heavier shot. Go a touch coarser if it then runs slow.")
+            "temp-up" -> {
+                val target = min(temp.toInt() + 2, 98)
+                TipWords("Brew hotter: $target °C", if (light > 0) "Light roasts need the heat to turn sweet." else "Hotter water brings out more sweetness and aroma.",
+                    waterTemp = target.toDouble())
+            }
+            "temp-down" -> {
+                val target = max(temp.toInt() - 2, 85)
+                TipWords("Brew cooler: $target °C", if (dark > 0) "Dark roasts give everything away easily and turn bitter when hot." else "Cooler water leaves more of the harsh part behind.",
+                    waterTemp = target.toDouble())
+            }
+            "preinfusion" -> TipWords("Pre-infuse longer", "Start with 5–8 s at 2–4 bar, so the whole puck is wet before the full pressure.")
+            "heat" -> TipWords("Let the machine heat up fully", "Wait a few minutes longer and flush through the portafilter before the shot.")
+            "fresh" -> TipWords("Use fresher beans", "Espresso shows it first when the aroma fades. It is best 7–21 days off roast.")
+            "rest" -> TipWords("Let the beans rest", "Fresh beans are full of gas: shots gush and channel. Give them a week.")
+            "water" -> TipWords("Check your water", "Very soft water tastes flat or sour, very hard water dulls everything and scales up the machine. Aim for about 50–100 ppm hardness.")
+            "clean" -> TipWords("Clean machine and grinder", "Old coffee oils taste bitter and dry, whatever the bean. Backflush and brush out the grinder.")
+            "history" -> better?.let { input.historyWords(it.first, "shot") }
+            else -> null
+        }
+        val perfect = TasteFeedback.PERFECT in feedback
+        val sorted = if (perfect) listOf(input.repeatTip("shot"))
+        else suggestions(AdviceNet.rank(espresso = true, signals), signals, reasons, better?.first, ::words)
+        val suggestedGrind = if (perfect) input.grinder?.currentValue else nextGrind(sorted)
 
         val headline = when {
-            feedback.isEmpty() -> when (lean) {
+            taste.getValue("quiet") > 0 -> "Tap what you tasted, then the tips get more exact."
+            taste.getValue("untasted") > 0 -> when (lean) {
                 ExtractionLean.BALANCED -> "The shot went to plan. Now taste it and tell BrewCurve how it was."
                 ExtractionLean.UNDER -> "The shot ran fast: watch for sourness."
                 ExtractionLean.OVER -> "The shot ran slow: watch for bitterness."
                 ExtractionLean.UNEVEN -> "The data hints at channeling. Taste it and tell BrewCurve how it was."
                 ExtractionLean.UNKNOWN -> "Taste it and tell BrewCurve how it was to get tailored tips."
             }
-            TasteFeedback.PERFECT in feedback -> "Nailed it. These settings are your reference for this coffee."
+            perfect -> "Nailed it. These settings are your reference for this coffee."
             lean == ExtractionLean.UNEVEN -> "Sour and bitter together points to channeling. Start with the puck prep."
             sour && timeShort -> "Under-extracted: the fast shot explains the sourness."
             bitter && timeLong -> "Over-extracted: the slow shot explains the bitterness."

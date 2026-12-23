@@ -33,14 +33,7 @@ struct RatingCard: View {
 
     private var cup: some View {
         VStack(alignment: .leading, spacing: 16) {
-            VStack(spacing: 6) {
-                StarRating(score: $brew.score)
-                Text(brew.score > 0 ? "\(StarScore.text(brew.score)) · \(StarScore.word(brew.score))" : StarScore.word(0))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(brew.score > 0 ? .primary : .secondary)
-                    .monospacedDigit()
-            }
-            .frame(maxWidth: .infinity)
+            StarRating(score: $brew.score).frame(maxWidth: .infinity)
             bestButton
             FlowLayout(spacing: 8) {
                 ForEach(TasteFeedback.allCases.filter { $0 != .perfect }) { item in
@@ -76,7 +69,7 @@ struct RatingCard: View {
                             get: { brew.tasteScores[aspect] ?? 0 },
                             set: { brew.tasteScores[aspect] = $0 == 0 ? nil : $0 }))
                     }
-                    Text("1 = barely there, 5 = very strong. Tap the same value again to clear it.")
+                    Text("1 = barely there, 5 = very strong. Slide for the values in between. Tap the same value again to clear it.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -133,39 +126,56 @@ struct RatingCard: View {
     }
 }
 
-/// Five segments for one part of the taste.
+/// Five segments for one part of the taste: tap for a whole value, slide for the ones in between.
 private struct AspectRow: View {
     let aspect: TasteAspect
-    @Binding var value: Int
+    @Binding var value: Double
+    /// While the finger slides; saved when it lifts.
+    @State private var draft: Double?
+
+    private var shown: Double { draft ?? value }
 
     var body: some View {
         HStack(spacing: 10) {
             Text(aspect.title).font(.subheadline).frame(width: 86, alignment: .leading)
             HStack(spacing: 4) {
                 ForEach(1...5, id: \.self) { index in
-                    Button {
-                        value = value == index ? 0 : index
-                        Haptics.tap()
-                    } label: {
-                        Capsule()
-                            .fill(index <= value ? aspect.tint : Color(.tertiarySystemFill))
-                            .animation(.spring(response: 0.3, dampingFraction: 0.6).delay(Double(index) * 0.02), value: value)
-                            .frame(height: 12)
-                            .frame(maxWidth: .infinity, minHeight: 40)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+                    let part = min(max(shown - Double(index - 1), 0), 1)
+                    Capsule()
+                        .fill(Color(.tertiarySystemFill))
+                        .overlay {
+                            GeometryReader { geo in Rectangle().fill(aspect.tint).frame(width: geo.size.width * part) }
+                        }
+                        .clipShape(Capsule())
+                        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: value)
+                        .frame(height: 12)
+                        .frame(maxWidth: .infinity, minHeight: 40)
                 }
             }
-            Text(value > 0 ? "\(value)" : "–")
+            .overlay {
+                SlideArea { part in
+                    let tapped = max((part * 5).rounded(.up), 1)
+                    value = value == tapped ? 0 : tapped
+                    Haptics.tap()
+                } onSlide: { part in
+                    // From 1 to 5 in tenths; all the way to the left clears it.
+                    let next = part < 0.05 ? 0 : min(max((part * 50).rounded() / 10, 1), 5)
+                    if Int(next * 2) != Int(shown * 2) { Haptics.tap() }
+                    draft = next
+                } onEnd: {
+                    if let draft { value = draft }
+                    draft = nil
+                }
+            }
+            Text(shown > 0 ? StarScore.text(shown) : "–")
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
-                .foregroundStyle(value > 0 ? .primary : .secondary)
-                .frame(width: 16, alignment: .trailing)
+                .foregroundStyle(shown > 0 ? .primary : .secondary)
+                .frame(width: 26, alignment: .trailing)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(aspect.title)
-        .accessibilityValue(value > 0 ? "\(value) of 5" : "Not rated")
+        .accessibilityValue(shown > 0 ? "\(StarScore.text(shown)) of 5" : "Not rated")
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: value = min(value + 1, 5)

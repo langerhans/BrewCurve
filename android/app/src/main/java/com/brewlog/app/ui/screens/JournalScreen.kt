@@ -7,6 +7,8 @@ import com.brewlog.app.ui.components.Palette
 import com.brewlog.app.ui.components.Segment
 import com.brewlog.app.ui.components.SegmentBar
 import com.brewlog.app.ui.components.SectionHeader
+import com.brewlog.app.ui.components.beanWash
+import com.brewlog.app.ui.components.rememberBeanColor
 import com.brewlog.app.ui.components.rememberBeanPhoto
 import com.brewlog.app.ui.components.riseIn
 import com.brewlog.app.ui.components.tint
@@ -164,6 +166,13 @@ fun JournalScreen(nav: NavHostController) {
                         },
                     )
                     DropdownMenuItem(
+                        text = { Text("Recently deleted") },
+                        onClick = {
+                            showMenu = false
+                            nav.navigate(Routes.DELETED)
+                        },
+                    )
+                    DropdownMenuItem(
                         text = { Text("Export backup (JSON)") },
                         onClick = {
                             showMenu = false
@@ -249,7 +258,7 @@ fun JournalScreen(nav: NavHostController) {
         AlertDialog(
             onDismissRequest = { toDelete = null },
             title = { Text("Delete this brew?") },
-            text = { Text("${brew.recipeName} · ${formatDate(brew.date, withTime = true)}") },
+            text = { Text("${brew.recipeName} · ${formatDate(brew.date, withTime = true)}\nYou can restore it from here for ${com.brewlog.app.domain.Trash.DAYS} days.") },
             confirmButton = {
                 TextButton(onClick = { container.repository.deleteBrew(brew.id); toDelete = null }) { Text("Delete", color = Color(0xFFFF3B30)) }
             },
@@ -414,7 +423,7 @@ private fun LastWeekCard(brews: List<Brew>) {
 private fun BrewRow(brew: Brew, bean: com.brewlog.app.domain.Bean?) {
     val method = brew.recipe?.method ?: BrewMethod.UNIVERSAL
     val photo = rememberBeanPhoto(bean?.id)
-    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.beanWash(bean?.let { rememberBeanColor(it) }).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box {
             if (photo != null) {
                 Image(photo, null, Modifier.size(60.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)

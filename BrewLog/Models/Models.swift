@@ -385,9 +385,9 @@ final class Brew {
     var waterName: String = ""
     /// Whole stars, 0 = not rated. Set together with `stars` through `score`.
     var rating: Int = 0
-    /// The same rating in half stars (0.5–5). 0 for brews rated before half stars existed.
+    /// The exact rating (0.5–5, in tenths). 0 for brews rated before half stars existed.
     var stars: Double = 0
-    /// How strong each `TasteAspect` came through (1–5), e.g. "acidity:4,body:2".
+    /// How strong each `TasteAspect` came through (1–5, in tenths), e.g. "acidity:4.3,body:2".
     var tasteScoresRaw: String = ""
     var feedbackRaw: String = ""
     var notes: String = ""
@@ -416,7 +416,7 @@ final class Brew {
         set { feedbackRaw = newValue.map(\.rawValue).sorted().joined(separator: ",") }
     }
 
-    /// The rating in half stars, 0 = not rated.
+    /// The exact rating, 0 = not rated.
     var score: Double {
         get { StarScore.score(rating: rating, stars: stars) }
         set {
@@ -425,20 +425,20 @@ final class Brew {
         }
     }
 
-    var tasteScores: [TasteAspect: Int] {
+    var tasteScores: [TasteAspect: Double] {
         get {
-            var scores: [TasteAspect: Int] = [:]
+            var scores: [TasteAspect: Double] = [:]
             for entry in tasteScoresRaw.split(separator: ",") {
                 let parts = entry.split(separator: ":")
                 guard parts.count == 2, let aspect = TasteAspect(rawValue: String(parts[0])),
-                      let value = Int(parts[1]), (1...5).contains(value) else { continue }
+                      let value = Double(parts[1]), (1...5).contains(value) else { continue }
                 scores[aspect] = value
             }
             return scores
         }
         set {
             tasteScoresRaw = TasteAspect.allCases
-                .compactMap { aspect in newValue[aspect].map { "\(aspect.rawValue):\($0)" } }
+                .compactMap { aspect in newValue[aspect].map { "\(aspect.rawValue):\(StarScore.text($0))" } }
                 .joined(separator: ",")
         }
     }

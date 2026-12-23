@@ -61,6 +61,8 @@ fun BrewScreen(
     actions: @Composable RowScope.() -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     titleContent: (@Composable () -> Unit)? = null,
+    /** A tab's title: wears the season's hat. */
+    seasonal: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
@@ -70,6 +72,8 @@ fun BrewScreen(
                 title = {
                     if (titleContent != null) {
                         titleContent()
+                    } else if (seasonal) {
+                        com.brewlog.app.ui.components.SeasonTitle(title)
                     } else {
                         Text(title, fontWeight = FontWeight.SemiBold)
                     }

@@ -186,14 +186,14 @@ enum class BuyAgain(val title: String) {
 }
 
 /**
- * Half-star ratings. Whole stars stay in [Brew.rating] (rounded down), so brews rated before half stars existed, older
+ * Ratings in tenths of a star (a tap gives halves, sliding the rest). Whole stars stay in [Brew.rating] (rounded down), so brews rated before half stars existed, older
  * app versions and backups keep working; the exact value is kept in [Brew.stars]. Same rules as `StarScore` on iOS.
  */
 object StarScore {
     fun snapped(value: Double): Double =
-        if (value > 0) (kotlin.math.floor(value * 2 + 0.5) / 2).coerceIn(0.5, 5.0) else 0.0
+        if (value > 0) (kotlin.math.floor(value * 10 + 0.5) / 10).coerceIn(0.5, 5.0) else 0.0
 
-    /** Whole stars for a half-star rating: 4.5 → 4, and 0.5 → 1 so it still counts as rated. */
+    /** Whole stars for an exact rating: 4.5 → 4, and 0.5 → 1 so it still counts as rated. */
     fun whole(stars: Double): Int = if (stars > 0) stars.toInt().coerceIn(1, 5) else 0
 
     /** The exact rating. Whole stars win when both don't belong together. */
@@ -204,7 +204,7 @@ object StarScore {
     fun text(score: Double): String = if (score == kotlin.math.floor(score)) score.toInt().toString() else fmt1(score)
 
     fun word(score: Double): String = when {
-        score < 0.5 -> "Tap to rate"
+        score < 0.5 -> "Tap or slide to rate"
         score < 1.5 -> "Not for me"
         score < 2.5 -> "Below average"
         score < 3.5 -> "Decent"
@@ -321,10 +321,10 @@ data class Brew(
     val waterName: String = "",
     /** Whole stars, 0 = not rated. Set together with [stars] through [withScore]. */
     val rating: Int = 0,
-    /** The same rating in half stars (0.5–5); null for brews rated before half stars existed. */
+    /** The exact rating (0.5–5, in tenths); null for brews rated before half stars existed. */
     val stars: Double? = null,
-    /** How strong each [TasteAspect] came through (1–5), by its key. */
-    val tasteScores: Map<String, Int> = emptyMap(),
+    /** How strong each [TasteAspect] came through (1–5, in tenths), by its key. */
+    val tasteScores: Map<String, Double> = emptyMap(),
     val feedback: Set<TasteFeedback> = emptySet(),
     val notes: String = "",
     val externalId: String? = null,
@@ -336,7 +336,7 @@ data class Brew(
     val ratio: Double get() = if (dose > 0) finalWeight / dose else 0.0
     val isReviewed: Boolean get() = rating > 0 || feedback.isNotEmpty() || tasteScores.isNotEmpty()
 
-    /** The rating in half stars, 0 = not rated. */
+    /** The exact rating, 0 = not rated. */
     val score: Double get() = StarScore.score(rating, stars)
 
     fun withScore(value: Double): Brew {
@@ -366,6 +366,8 @@ data class AppData(
     val equipment: List<Equipment> = emptyList(),
     val brews: List<Brew> = emptyList(),
     val customRecipes: List<Recipe> = emptyList(),
+    /** "Recently deleted", newest first ([Trash]). Not part of backups. */
+    val deletedBrews: List<DeletedBrew> = emptyList(),
 )
 
 enum class PingLeadMode(val raw: String, val title: String) {
@@ -447,6 +449,15 @@ data class AppSettings(
     val landscapeChart: Boolean = true,
     /** The TDS reading and extraction are off unless you say you have a refractometer; null = never asked. */
     val refractometer: Boolean? = null,
+    /** Settings → Appearance: the festive look ([seasonTheme] = Season.raw, empty = by date) and its parts. */
+    val seasonal: Boolean = true,
+    val seasonTheme: String = "",
+    val seasonHats: Boolean = true,
+    val seasonFalling: Boolean = true,
+    val seasonTaps: Boolean = true,
+    /** Suggests beans for today; [dailyBeanDone] = the moment one was taken or dismissed (DailyBean.moment). */
+    val dailyBean: Boolean = true,
+    val dailyBeanDone: String = "",
 )
 
 /** Settings → After the shot: switch GaggiMate to steam for the milk. */

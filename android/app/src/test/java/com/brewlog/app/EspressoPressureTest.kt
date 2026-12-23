@@ -20,6 +20,8 @@ import java.io.File
 
 /** Espresso with the BOOKOO Espresso Monitor (no machine connection): pressure starts the shot and makes the curve. */
 class EspressoPressureTest {
+    init { loadAdvice() }
+
     private val presets by lazy { RecipeLibrary.parse(File("../../Shared/recipes.json").readText()) }
 
     private class FakeScale : ScaleCommands {

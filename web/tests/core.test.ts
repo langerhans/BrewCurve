@@ -436,13 +436,13 @@ describe('grind recommender', () => {
     setup.patch({ brewerId: 'gone', grinderId: 'g1' })
     const gear = (id: string, type: Equipment['type']): Equipment => ({ ...grinderItem, id, name: id, type })
     setup.adopt({
-      version: 1, customRecipes: [],
+      version: 1, customRecipes: [], deletedBrews: [],
       equipment: [gear('v60', 'brewer'), gear('switch', 'brewer'), gear('g1', 'grinder'), gear('paper', 'filter')],
       beans: [newBean({ id: 'old', name: 'Old', createdAt: 1 }), newBean({ id: 'new', name: 'New', createdAt: 2 })],
       brews: [brew('old', 20, 9, { brewerId: 'v60' }), brew('old', 22, 1, { brewerId: 'switch' })],
     })
     expect(setup.value).toMatchObject({ brewerId: 'switch', grinderId: 'g1', filterId: 'paper', beanId: 'old', grindValue: null })
-    setup.adopt({ version: 1, customRecipes: [], equipment: [], brews: [], beans: [newBean({ id: 'b2', name: 'Fresh' })] })
+    setup.adopt({ version: 1, customRecipes: [], deletedBrews: [], equipment: [], brews: [], beans: [newBean({ id: 'b2', name: 'Fresh' })] })
     expect(setup.value).toMatchObject({ brewerId: null, grinderId: null, filterId: null, beanId: 'b2' })
   })
 

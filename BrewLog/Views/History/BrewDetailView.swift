@@ -25,8 +25,9 @@ struct BrewDetailView: View {
     @State private var confirmDiscard = false
     /// The best other cup with this recipe and bean, to compare the curve with.
     @State private var bestCup: [WeightSample] = []
-    /// The brew was discarded: nothing may touch it any more.
+    /// The brew was discarded or deleted: nothing may touch it any more.
     @State private var discarded = false
+    @State private var deleteRequested = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -115,8 +116,13 @@ struct BrewDetailView: View {
         .onChange(of: discarded ? false : brew.isReviewed) { _, reviewed in
             if reviewed { ReviewReminder.shared.cancel(brewID: brew.id) }
         }
-        .sheet(isPresented: $showEditor) {
-            NavigationStack { BrewEditorView(brew: brew) }
+        .sheet(isPresented: $showEditor, onDismiss: { if deleteRequested { delete() } }) {
+            NavigationStack {
+                BrewEditorView(brew: brew) {
+                    deleteRequested = true
+                    showEditor = false
+                }
+            }
         }
         .sheet(isPresented: $showNewBean) {
             NavigationStack {
@@ -149,15 +155,10 @@ struct BrewDetailView: View {
                 .tint(.red)
                 .controlSize(.large)
                 .accessibilityIdentifier("brew.discard")
+                .modifier(DiscardQuestion(isPresented: $confirmDiscard, discard: discard))
             }
         }
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.red.opacity(0.6), lineWidth: 1.5))
-        .confirmationDialog("Discard this brew?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-            Button("Discard brew", role: .destructive) { discard() }
-            Button("Keep it", role: .cancel) {}
-        } message: {
-            Text("It is not saved and the beans are put back.")
-        }
     }
 
     /// The plain version at the bottom of the rating screen.
@@ -167,23 +168,26 @@ struct BrewDetailView: View {
         }
         .padding(.top, 4)
         .accessibilityIdentifier("brew.discard")
-        .confirmationDialog("Discard this brew?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-            Button("Discard brew", role: .destructive) { discard() }
-            Button("Keep it", role: .cancel) {}
-        } message: {
-            Text("It is not saved and the beans are put back.")
-        }
+        .modifier(DiscardQuestion(isPresented: $confirmDiscard, discard: discard))
     }
 
     /// Throws the brew away and gives its coffee back to the bean.
     private func discard() {
         discarded = true
-        ReviewReminder.shared.cancel(brewID: brew.id)
-        if let bean = brew.bean { bean.remaining += brew.dose }
-        context.delete(brew)
-        try? context.save()
+        BrewTrash.shared.delete([brew], from: context, putBack: true)
         WidgetSync.update(context: context, pourOver: pourOverSetup, espresso: espressoSetup)
         onDone?()
+    }
+
+    /// From the editor: goes back first, so the page isn't on screen any more when its brew goes away.
+    private func delete() {
+        discarded = true
+        dismiss()
+        let brew = self.brew, context = self.context
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(600))
+            BrewTrash.shared.delete([brew], from: context)
+        }
     }
 
     // MARK: Summary
@@ -277,7 +281,11 @@ struct BrewDetailView: View {
                     let visible = showAllSuggestions ? analysis.suggestions : Array(analysis.suggestions.prefix(3))
                     ForEach(Array(visible.enumerated()), id: \.element.id) { index, suggestion in
                         if index > 0 { Divider() }
-                        SuggestionRow(suggestion: suggestion, rank: index + 1)
+                        SuggestionRow(suggestion: suggestion, rank: index + 1, only: analysis.suggestions.count == 1)
+                    }
+                    if analysis.suggestions.count > 1 {
+                        Text("One change at a time shows you what helped. The others can wait for the next cup.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                     if analysis.suggestions.count > 3 {
                         Button(showAllSuggestions ? "Show less" : "Show \(analysis.suggestions.count - 3) more") {
@@ -364,9 +372,7 @@ struct BrewDetailView: View {
             Card {
                 VStack(spacing: 12) {
                     HStack(spacing: 10) {
-                        let options = (beans + (brew.bean.map { $0.isArchived ? [$0] : [] } ?? []))
-                            .map { PickerOption.bean($0) }
-                        MenuPickerRow(title: "Beans", symbol: "leaf.fill", options: options,
+                        BeanPickerRow(beans: beans + (brew.bean.map { $0.isArchived ? [$0] : [] } ?? []),
                                       selection: Binding(get: { brew.bean?.id }, set: { id in
                                           assignBean((beans + [brew.bean].compactMap { $0 }).first { $0.id == id })
                                       }))
@@ -434,7 +440,10 @@ struct BrewDetailView: View {
     // MARK: Brew again
 
     private func brewAgainButton(_ analysis: BrewAnalysis?) -> some View {
-        Button {
+        // One change at a time: the grind (remembered with the brew) or the water temperature.
+        let waterTemp = analysis.flatMap { AdviceNet.nextSetting($0.suggestions)?.waterTemp }
+        let changes = waterTemp != nil || (brew.suggestedGrind != nil && brew.suggestedGrind != brew.grindValue)
+        return Button {
             // Espresso brews go back to the espresso setup, pour-over to the pour-over one.
             let mode: BrewMode = brew.isEspresso ? .espresso : .filter
             let setup = mode == .espresso ? espressoSetup : pourOverSetup
@@ -444,7 +453,7 @@ struct BrewDetailView: View {
                 let base = RecipeLibrary.preset(id: brew.recipeID) ?? recipe
                 setup.select(base)
                 setup.dose = brew.dose
-                setup.waterTemp = brew.waterTemp
+                setup.waterTemp = waterTemp ?? brew.waterTemp
             }
             setup.beanID = brew.bean?.id
             if let id = brew.brewerID, equipment.contains(where: { $0.id == id }) { setup.brewerID = id }
@@ -455,7 +464,7 @@ struct BrewDetailView: View {
             router.tab = .brew
             dismiss()
         } label: {
-            Label(brew.suggestedGrind != nil && brew.suggestedGrind != brew.grindValue ? "Brew again with suggestions" : "Brew again",
+            Label(changes ? "Brew again with suggestions" : "Brew again",
                   systemImage: "arrow.counterclockwise")
                 .font(.headline)
                 .frame(maxWidth: .infinity)
@@ -470,6 +479,7 @@ struct BrewDetailView: View {
 private struct SuggestionRow: View {
     let suggestion: Suggestion
     let rank: Int
+    let only: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -478,6 +488,9 @@ private struct SuggestionRow: View {
                 Image(systemName: suggestion.symbol).foregroundStyle(Color.accentColor)
             }
             VStack(alignment: .leading, spacing: 4) {
+                if rank == 1 && !only {
+                    Text("Change this first").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
+                }
                 Text(suggestion.title).font(.subheadline.weight(.semibold))
                 Text(suggestion.detail).font(.caption).foregroundStyle(.secondary)
                 ForEach(suggestion.evidence, id: \.self) { evidence in
@@ -486,6 +499,21 @@ private struct SuggestionRow: View {
                         .foregroundStyle(Color.accentColor)
                 }
             }
+        }
+    }
+}
+
+/// Asked right at the button that was tapped.
+private struct DiscardQuestion: ViewModifier {
+    @Binding var isPresented: Bool
+    let discard: () -> Void
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog("Discard this brew?", isPresented: $isPresented, titleVisibility: .visible) {
+            Button("Discard brew", role: .destructive, action: discard)
+            Button("Keep it", role: .cancel) {}
+        } message: {
+            Text("The beans are put back. You can restore the brew from the journal for \(BrewTrash.days) days.")
         }
     }
 }

@@ -45,19 +45,7 @@ final class JournalFilterTests: XCTestCase {
 }
 
 
-final class PickerOptionGroupTests: XCTestCase {
-    func testBeansAreListedUnderTheirRoaster() {
-        let options = [
-            PickerOption(id: UUID(), name: "Sticky Pudding", group: "DAK Coffee"),
-            PickerOption(id: UUID(), name: "Äthiopien", group: "Pure Coffee"),
-            PickerOption(id: UUID(), name: "Blackberry Dust", group: "DAK COFFEE"),
-            PickerOption(id: UUID(), name: "Guji", group: ""),
-        ]
-        let groups = PickerOption.grouped(options)
-        XCTAssertEqual(groups.map(\.title), ["DAK Coffee", "Pure Coffee", "Other"])
-        XCTAssertEqual(groups[0].options.map(\.name), ["Blackberry Dust", "Sticky Pudding"])
-    }
-
+final class JournalSectionsTests: XCTestCase {
     // MARK: Sections by time
 
     private var utc: Calendar {

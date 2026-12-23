@@ -99,49 +99,71 @@ struct TasteProfileView: View {
 
 // MARK: - Stars
 
-/// Five stars in half steps: tap the left half of a star for the half. The same value again clears the rating.
+/// Five stars: tap the left half of a star for the half (the same value again clears the rating), slide sideways for
+/// the values in between. What it means stands below.
 struct StarRating: View {
     @Binding var score: Double
     var size: CGFloat = 34
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// While the finger slides; saved when it lifts.
+    @State private var draft: Double?
+
+    private static let spacing: CGFloat = 4
+    private var shown: Double { draft ?? score }
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(1...5, id: \.self) { index in
-                Image(systemName: StarsLabel.symbol(index, score: score))
-                    .font(.system(size: size))
-                    .foregroundStyle(Double(index) - 0.5 <= score ? Color.orange : Color.secondary.opacity(0.4))
-                    .symbolEffect(.bounce, value: reduceMotion || Double(index) - 0.5 > score ? 0 : score)
-                    .frame(width: size + 14, height: size + 14)
-                    .overlay {
-                        HStack(spacing: 0) {
-                            half(Double(index) - 0.5)
-                            half(Double(index))
-                        }
-                    }
+        VStack(spacing: 6) {
+            HStack(spacing: Self.spacing) {
+                ForEach(1...5, id: \.self) { index in star(index) }
             }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Rating")
-        .accessibilityValue(score > 0 ? "\(StarScore.text(score)) of 5 stars" : "Not rated")
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: score = min(score + 0.5, 5)
-            case .decrement: score = max(score - 0.5, 0)
-            @unknown default: break
+            .overlay {
+                SlideArea { part in
+                    let value = max((part * 10).rounded(.up) / 2, 0.5)
+                    score = score == value ? 0 : value
+                    Haptics.tap()
+                } onSlide: { part in
+                    slide(to: part < 0.05 ? 0 : StarScore.snapped(part * 5))
+                } onEnd: {
+                    if let draft { score = draft }
+                    draft = nil
+                }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Rating")
+            .accessibilityValue(shown > 0 ? "\(StarScore.text(shown)) of 5 stars" : "Not rated")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: score = min(score + 0.5, 5)
+                case .decrement: score = max(score - 0.5, 0)
+                @unknown default: break
+                }
+            }
+            .accessibilityIdentifier("rating.stars")
+            Text(shown > 0 ? "\(StarScore.text(shown)) · \(StarScore.word(shown))" : StarScore.word(0))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(shown > 0 ? .primary : .secondary)
+                .monospacedDigit()
         }
-        .accessibilityIdentifier("rating.stars")
     }
 
-    private func half(_ value: Double) -> some View {
-        Button {
-            score = score == value ? 0 : value
-            Haptics.tap()
-        } label: {
-            Color.clear.contentShape(Rectangle())
+    private func star(_ index: Int) -> some View {
+        let part = min(max(shown - Double(index - 1), 0), 1)
+        let lit = Double(index) - 0.5 <= score
+        return ZStack {
+            Image(systemName: "star").foregroundStyle(Color.secondary.opacity(0.4))
+            Image(systemName: "star.fill")
+                .foregroundStyle(Color.orange)
+                .symbolEffect(.bounce, value: reduceMotion || !lit ? 0 : score)
+                .mask(alignment: .leading) { Rectangle().frame(width: (size + 14) * part) }
         }
-        .buttonStyle(.plain)
+        .font(.system(size: size))
+        .frame(width: size + 14, height: size + 14)
+    }
+
+    private func slide(to value: Double) {
+        // A tick at every half star.
+        if Int(value * 2) != Int(shown * 2) { Haptics.tap() }
+        draft = value
     }
 }
 
@@ -235,32 +257,6 @@ struct FlowLayout: Layout {
 struct PickerOption: Identifiable, Hashable {
     let id: UUID
     let name: String
-    /// A heading the option is listed under (a bean's roaster); nil = no headings.
-    var group: String? = nil
-
-    /// A bean: its name, listed under its roaster.
-    static func bean(_ bean: Bean) -> PickerOption {
-        PickerOption(id: bean.id, name: bean.name, group: bean.roaster.trimmingCharacters(in: .whitespaces))
-    }
-
-    /// Options under their headings: headings alphabetical (case-insensitive, the first spelling wins), options
-    /// without one last under "Other", each group's options by name.
-    static func grouped(_ options: [PickerOption]) -> [(title: String, options: [PickerOption])] {
-        var order: [String] = []
-        var groups: [String: (title: String, options: [PickerOption])] = [:]
-        for option in options {
-            let title = option.group ?? ""
-            let key = title.lowercased()
-            if groups[key] == nil { order.append(key); groups[key] = (title, []) }
-            groups[key]?.options.append(option)
-        }
-        return order
-            .sorted { a, b in a.isEmpty != b.isEmpty ? !a.isEmpty : a < b }
-            .compactMap { key in groups[key].map { group in
-                (group.title.isEmpty ? "Other" : group.title,
-                 group.options.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending })
-            } }
-    }
 }
 
 /// A compact "Title ……… Selection ⌃⌄" row. Long names truncate to one line instead of wrapping.
@@ -283,19 +279,8 @@ struct MenuPickerRow: View {
             Menu {
                 Picker(title, selection: $selection) {
                     Text(noneLabel).tag(UUID?.none)
-                    if options.contains(where: { $0.group != nil }) {
-                        // Beans: under their roaster, so name and roaster don't run together.
-                        ForEach(PickerOption.grouped(options), id: \.title) { group in
-                            Section(group.title) {
-                                ForEach(group.options) { option in
-                                    Text(option.name).tag(Optional(option.id))
-                                }
-                            }
-                        }
-                    } else {
-                        ForEach(options) { option in
-                            Text(option.name).tag(Optional(option.id))
-                        }
+                    ForEach(options) { option in
+                        Text(option.name).tag(Optional(option.id))
                     }
                 }
             } label: {

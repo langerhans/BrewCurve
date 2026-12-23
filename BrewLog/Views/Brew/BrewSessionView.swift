@@ -122,10 +122,6 @@ struct BrewSessionView: View {
         .padding(.horizontal)
         .padding(.top, 8)
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        .confirmationDialog("Discard this brew?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-            Button("Discard", role: .destructive) { dismiss() }
-            Button("Keep brewing", role: .cancel) {}
-        }
         .animation(.easeInOut(duration: 0.25), value: session.phase)
         .animation(.easeInOut(duration: 0.25), value: session.stopRequested)
         .modifier(MachineWarningAlert())
@@ -202,6 +198,11 @@ struct BrewSessionView: View {
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel("Close")
             .accessibilityIdentifier("brew.close")
+            // On the button: from iOS 26 on the question points at the view it belongs to.
+            .confirmationDialog("Discard this brew?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Discard", role: .destructive) { dismiss() }
+                Button("Keep brewing", role: .cancel) {}
+            }
             Spacer()
             VStack(spacing: 2) {
                 Text(session.recipe.name).font(.headline)

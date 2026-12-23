@@ -66,6 +66,10 @@ class AppContainer(context: Context) {
         }
     }
     val bundledRecipes: List<Recipe> = context.assets.open("recipes.json").bufferedReader().use { RecipeLibrary.parse(it.readText()) }
+    init {
+        // The weights of the brew tips.
+        com.brewlog.app.analysis.AdviceNet.load(context.assets.open("advice.json").bufferedReader().use { it.readText() })
+    }
     val recipeFeed = com.brewlog.app.data.RecipeFeed(
         bundledRecipes = bundledRecipes,
         cacheDirectory = context.filesDir,

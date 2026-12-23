@@ -130,6 +130,7 @@ fun RecipeListScreen(nav: NavHostController) {
 
     BrewScreen(
         title = "Recipes",
+        seasonal = true,
         actions = {
             androidx.compose.foundation.layout.Box {
                 IconButton(onClick = { showMenu = true }) {

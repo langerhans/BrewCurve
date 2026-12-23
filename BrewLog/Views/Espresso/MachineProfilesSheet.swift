@@ -28,8 +28,9 @@ struct MachineProfilesSheet: View {
                         Button { choose(profile) } label: { MachineProfileRow(profile: profile) }
                             .buttonStyle(.plain)
                             .disabled(!machine.isConnected)
+                            .confirmsProfileDeletion(of: profile, asking: $deleting)
                             .swipeActions {
-                                Button("Delete", systemImage: "trash", role: .destructive) { deleting = profile }
+                                Button("Delete", systemImage: "trash") { deleting = profile }.tint(.red)
                             }
                     }
                 } footer: {
@@ -47,17 +48,6 @@ struct MachineProfilesSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .refreshable { machine.refreshProfiles() }
-            .confirmationDialog("Delete \(deleting?.label ?? "profile") from \(machine.displayName)?",
-                                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                                titleVisibility: .visible) {
-                Button("Delete", role: .destructive) {
-                    if let profile = deleting { machine.deleteProfile(profile.id) }
-                    deleting = nil
-                }
-                Button("Cancel", role: .cancel) { deleting = nil }
-            } message: {
-                Text("The profile is removed from the machine. Recipes in BrewCurve stay.")
-            }
             .task { machine.refreshProfiles() }
         }
         .presentationDetents([.medium, .large])
@@ -123,5 +113,29 @@ enum MachineProfileRecipe {
         if let existing = savedRecipe(recipe.id) { return existing }
         _ = try? DataImporter.importRecipes([recipe], into: context)
         return recipe
+    }
+}
+
+extension View {
+    /// Asks right at the profile's row before it is deleted from the machine.
+    func confirmsProfileDeletion(of profile: MachineProfileSummary, asking: Binding<MachineProfileSummary?>) -> some View {
+        modifier(ProfileDeletion(profile: profile, asking: asking))
+    }
+}
+
+private struct ProfileDeletion: ViewModifier {
+    let profile: MachineProfileSummary
+    @Binding var asking: MachineProfileSummary?
+    @Environment(MachineManager.self) private var machine
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog("Delete \(profile.label) from \(machine.displayName)?",
+                                   isPresented: Binding(get: { asking?.id == profile.id }, set: { if !$0 { asking = nil } }),
+                                   titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { machine.deleteProfile(profile.id) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The profile is removed from the machine. Recipes in BrewCurve stay.")
+        }
     }
 }

@@ -1,16 +1,16 @@
 import Foundation
 
-/// Half-star ratings. Whole stars stay in `Brew.rating` (rounded down), so brews rated before half stars existed, older
+/// Ratings in tenths of a star (a tap gives halves, sliding the rest). Whole stars stay in `Brew.rating` (rounded down), so brews rated before half stars existed, older
 /// app versions and backups keep working; the exact value is kept next to it.
 enum StarScore {
     static func snapped(_ value: Double) -> Double {
-        value.isFinite && value > 0 ? min(max((value * 2).rounded() / 2, 0.5), 5) : 0
+        value.isFinite && value > 0 ? min(max((value * 10).rounded() / 10, 0.5), 5) : 0
     }
 
-    /// Whole stars for a half-star rating: 4.5 → 4, and 0.5 → 1 so it still counts as rated.
+    /// Whole stars for an exact rating: 4.5 → 4, and 0.5 → 1 so it still counts as rated.
     static func whole(_ stars: Double) -> Int { stars > 0 ? max(Int(stars), 1) : 0 }
 
-    /// The exact rating. Whole stars win when both don't belong together (never rated in half stars, or changed by an
+    /// The exact rating. Whole stars win when both don't belong together (never rated exactly, or changed by an
     /// older version).
     static func score(rating: Int, stars: Double) -> Double {
         stars > 0 && whole(stars) == rating ? stars : Double(rating)
@@ -23,7 +23,7 @@ enum StarScore {
 
     static func word(_ score: Double) -> String {
         switch score {
-        case ..<0.5: return "Tap to rate"
+        case ..<0.5: return "Tap or slide to rate"
         case ..<1.5: return "Not for me"
         case ..<2.5: return "Below average"
         case ..<3.5: return "Decent"

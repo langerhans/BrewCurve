@@ -35,7 +35,7 @@ struct RecipeListView: View {
                 }
             }
             .animation(.spring(response: 0.4, dampingFraction: 0.8), value: filterRaw)
-            .navigationTitle("Recipes")
+            .seasonTitle("Recipes")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -171,8 +171,9 @@ struct RecipePickerView: View {
                             MachineProfileRow(profile: profile)
                         }
                         .buttonStyle(.plain)
+                        .confirmsProfileDeletion(of: profile, asking: $deletingProfile)
                         .swipeActions {
-                            Button("Delete", systemImage: "trash", role: .destructive) { deletingProfile = profile }
+                            Button("Delete", systemImage: "trash") { deletingProfile = profile }.tint(.red)
                         }
                         .contextMenu {
                             Button("Delete from \(machine.displayName)", systemImage: "trash", role: .destructive) {
@@ -196,17 +197,6 @@ struct RecipePickerView: View {
         }
         .task { if showsMachineProfiles { machine.refreshProfiles() } }
         .navigationDestination(item: $detailRecipe) { RecipeDetailView(recipe: $0) }
-        .confirmationDialog("Delete \(deletingProfile?.label ?? "profile") from \(machine.displayName)?",
-                            isPresented: Binding(get: { deletingProfile != nil }, set: { if !$0 { deletingProfile = nil } }),
-                            titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                if let profile = deletingProfile { machine.deleteProfile(profile.id) }
-                deletingProfile = nil
-            }
-            Button("Cancel", role: .cancel) { deletingProfile = nil }
-        } message: {
-            Text("The profile is removed from the machine. Recipes in BrewCurve stay.")
-        }
         .navigationTitle("Choose recipe")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -462,17 +452,17 @@ struct RecipeDetailView: View {
                         Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
                     }
                 } label: { Image(systemName: "ellipsis.circle") }
+                .confirmationDialog("Delete this recipe?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                    Button("Delete", role: .destructive) {
+                        if let item = saved.first(where: { $0.id == recipe.id }) { context.delete(item) }
+                        try? context.save()
+                        dismiss()
+                    }
+                }
             }
         }
         .sheet(item: $editing) { draft in
             NavigationStack { RecipeEditorView(recipe: draft, isNew: draft.id != recipe.id) }
-        }
-        .confirmationDialog("Delete this recipe?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                if let item = saved.first(where: { $0.id == recipe.id }) { context.delete(item) }
-                try? context.save()
-                dismiss()
-            }
         }
     }
 }

@@ -3,6 +3,7 @@ import type { Recipe } from '../domain/recipe'
 import { LIMITS, parseAppData, parseMachineSamples, parseSamples, validatedRecipe } from '../domain/validation'
 import { type ImportSummary, type ParsedImport, importBeanconqueror, importRecipes, mergeAppData } from '../import/importer'
 import { dbDelete, dbGet, dbKeys, dbSet } from './db'
+import { expiredBrews, restoreBrew, trashBrew } from '../domain/trash'
 import { Store } from './store'
 
 const DATA_KEY = 'appdata'
@@ -14,6 +15,9 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,120}$/
 /** All app data in IndexedDB. Weight curves are stored per brew so the main record stays small. */
 export class Repository {
   readonly data = new Store<AppData>(emptyAppData())
+  /** The brew the undo bar offers to bring back. */
+  readonly justDeleted = new Store<string | null>(null)
+  private undoTimer: ReturnType<typeof setTimeout> | null = null
   private readonly samplesCache = new Map<string, WeightSample[]>()
   private saveTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -24,6 +28,7 @@ export class Repository {
     } catch {
       this.data.set(emptyAppData())
     }
+    this.purgeBrews(expiredBrews(this.data.get(), Date.now()))
   }
 
   update(transform: (data: AppData) => AppData): void {
@@ -73,10 +78,26 @@ export class Repository {
     })
   }
 
-  deleteBrew(id: string): void {
-    this.update((d) => ({ ...d, brews: d.brews.filter((b) => b.id !== id) }))
-    this.samplesCache.delete(id)
-    if (SAFE_ID.test(id)) {
+  /** Moves a brew to "Recently deleted"; its curves stay until it is purged. */
+  deleteBrew(id: string, putBack = false): void {
+    this.update((d) => trashBrew(d, id, putBack, Date.now()))
+    this.justDeleted.set(id)
+    if (this.undoTimer) clearTimeout(this.undoTimer)
+    this.undoTimer = setTimeout(() => this.justDeleted.set(null), 8000)
+  }
+
+  restoreBrew(id: string): void {
+    this.update((d) => restoreBrew(d, id))
+    if (this.justDeleted.get() === id) this.justDeleted.set(null)
+  }
+
+  /** Deletes brews from "Recently deleted" for good. */
+  purgeBrews(ids: string[]): void {
+    if (!ids.length) return
+    this.update((d) => ({ ...d, deletedBrews: d.deletedBrews.filter((x) => !ids.includes(x.brew.id)) }))
+    for (const id of ids) {
+      this.samplesCache.delete(id)
+      if (!SAFE_ID.test(id)) continue
       void dbDelete(SAMPLES_PREFIX + id)
       void dbDelete(MACHINE_PREFIX + id)
     }
@@ -148,16 +169,20 @@ export class Repository {
    */
   async exportBackup(): Promise<string> {
     this.flush()
+    const { deletedBrews, ...data } = this.data.get()
+    const deleted = new Set(deletedBrews.map((d) => d.brew.id))
     const samples: Record<string, [number, number][]> = {}
     for (const key of await dbKeys(SAMPLES_PREFIX)) {
       const id = key.slice(SAMPLES_PREFIX.length)
+      if (deleted.has(id)) continue
       samples[id] = parseSamples(await dbGet(key)).map((s) => [s.t, s.w])
     }
     const machine: Record<string, MachineSample[]> = {}
     for (const key of await dbKeys(MACHINE_PREFIX)) {
-      machine[key.slice(MACHINE_PREFIX.length)] = parseMachineSamples(await dbGet(key))
+      const id = key.slice(MACHINE_PREFIX.length)
+      if (!deleted.has(id)) machine[id] = parseMachineSamples(await dbGet(key))
     }
-    return JSON.stringify({ app: 'BrewLog', format: 1, exportedAt: new Date().toISOString(), data: this.data.get(), samples, machine })
+    return JSON.stringify({ app: 'BrewLog', format: 1, exportedAt: new Date().toISOString(), data, samples, machine })
   }
 
   /**
@@ -190,6 +215,8 @@ export class Repository {
     }
     await store(SAMPLES_PREFIX, raw.samples, parseSamples)
     await store(MACHINE_PREFIX, raw.machine, parseMachineSamples)
+    // A brew that came back with the backup isn't deleted any more.
+    result.data.deletedBrews = result.data.deletedBrews.filter((d) => !result.newBrewIds.has(d.brew.id))
     this.data.set(result.data)
     await dbSet(DATA_KEY, result.data)
     return result.summary

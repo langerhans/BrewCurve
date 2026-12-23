@@ -5,6 +5,8 @@ import SwiftData
 /// Edits go to a draft and are only written on Save. The analysis is recalculated from the new values.
 struct BrewEditorView: View {
     let brew: Brew
+    /// Closes the editor and deletes the brew (it stays in Recently deleted for a while).
+    let onDelete: () -> Void
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -26,9 +28,11 @@ struct BrewEditorView: View {
     @State private var grindValue: Double?
     @State private var grindText: String
     @FocusState private var focused: Bool
+    @State private var confirmDelete = false
 
-    init(brew: Brew) {
+    init(brew: Brew, onDelete: @escaping () -> Void) {
         self.brew = brew
+        self.onDelete = onDelete
         _date = State(initialValue: brew.date)
         _recipeID = State(initialValue: brew.recipe == nil ? "" : brew.recipeID)
         _dose = State(initialValue: brew.dose)
@@ -107,6 +111,18 @@ struct BrewEditorView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(role: .destructive) { confirmDelete = true } label: { Image(systemName: "trash") }
+                    .tint(.red)
+                    .accessibilityLabel("Delete brew")
+                    .accessibilityIdentifier("brew.delete")
+                    .confirmationDialog("Delete this brew?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive, action: onDelete)
+                        Button("Keep it", role: .cancel) {}
+                    } message: {
+                        Text("You can restore it from the journal for \(BrewTrash.days) days.")
+                    }
+            }
             ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.fontWeight(.semibold) }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
