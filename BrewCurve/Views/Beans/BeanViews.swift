@@ -17,11 +17,11 @@ struct BeanListView: View {
             Group {
                 if beans.isEmpty {
                     ContentUnavailableView {
-                        Label("The shelf is empty", systemImage: "leaf")
+                        Label(tr("The shelf is empty"), systemImage: "leaf")
                     } description: {
-                        Text("Add the coffees you're brewing to track freshness, remaining weight and the best grind for each.")
+                        Text(tr("Add the coffees you're brewing to track freshness, remaining weight and the best grind for each."))
                     } actions: {
-                        Button("Add beans") { showNew = true }.buttonStyle(.borderedProminent)
+                        Button(tr("Add beans")) { showNew = true }.buttonStyle(.borderedProminent)
                     }
                 } else if asTiles {
                     tiles
@@ -29,7 +29,7 @@ struct BeanListView: View {
                     list
                 }
             }
-            .seasonTitle("Beans")
+            .seasonTitle(tr("Beans"))
             .overlay(alignment: .bottom) { undoBanner }
             .animation(.spring(response: 0.4, dampingFraction: 0.75), value: undo?.bean.id)
             .toolbar {
@@ -39,11 +39,11 @@ struct BeanListView: View {
                     } label: {
                         Image(systemName: asTiles ? "list.bullet" : "square.grid.2x2")
                     }
-                    .accessibilityLabel(asTiles ? "Show as list" : "Show as tiles")
+                    .accessibilityLabel(tr(asTiles ? "Show as list" : "Show as tiles"))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showNew = true } label: { Image(systemName: "plus") }
-                        .accessibilityLabel("Add beans")
+                        .accessibilityLabel(tr("Add beans"))
                 }
             }
             .sheet(isPresented: $showNew) {
@@ -62,13 +62,13 @@ struct BeanListView: View {
                         link(bean) { BeanRow(bean: bean) }
                             .listRowBackground(bean.isFrozen ? Color(.secondarySystemGroupedBackground).overlay { IceFrame() } : nil)
                             .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                                Button { finish(bean) } label: { Label("Finished", systemImage: "checkmark.circle") }
+                                Button { finish(bean) } label: { Label(tr("Finished"), systemImage: "checkmark.circle") }
                                     .tint(.green)
                             }
                     }
                     .onDelete { delete(active, $0) }
                 } header: {
-                    ShelfHeader(title: "On the shelf", count: active.count).textCase(nil)
+                    ShelfHeader(title: tr("On the shelf"), count: active.count).textCase(nil)
                 }
             }
             if !archived.isEmpty {
@@ -77,7 +77,7 @@ struct BeanListView: View {
                         ForEach(archived) { bean in
                             link(bean) { BeanRow(bean: bean) }
                                 .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                                    Button { restore(bean) } label: { Label("Restore", systemImage: "arrow.uturn.backward.circle") }
+                                    Button { restore(bean) } label: { Label(tr("Restore"), systemImage: "arrow.uturn.backward.circle") }
                                         .tint(.accentColor)
                                 }
                         }
@@ -105,7 +105,7 @@ struct BeanListView: View {
             let archived = beans.filter(\.isArchived)
             VStack(alignment: .leading, spacing: 12) {
                 if !active.isEmpty {
-                    ShelfHeader(title: "On the shelf", count: active.count).padding(.top, 8)
+                    ShelfHeader(title: tr("On the shelf"), count: active.count).padding(.top, 8)
                     grid(active)
                 }
                 if !archived.isEmpty {
@@ -127,10 +127,10 @@ struct BeanListView: View {
             withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) { finishedFolded.toggle() }
             Haptics.tap()
         } label: {
-            ShelfHeader(title: "Finished", count: count, folded: finishedFolded)
+            ShelfHeader(title: tr("Finished"), count: count, folded: finishedFolded)
         }
         .buttonStyle(PressableButtonStyle())
-        .accessibilityValue(finishedFolded ? "Collapsed" : "Expanded")
+        .accessibilityValue(tr(finishedFolded ? "Collapsed" : "Expanded"))
         .accessibilityIdentifier("beans.finished")
     }
 
@@ -141,11 +141,11 @@ struct BeanListView: View {
                     .buttonStyle(PressableButtonStyle())
                     .contextMenu {
                         if bean.isArchived {
-                            Button("Restore", systemImage: "arrow.uturn.backward.circle") { restore(bean) }
+                            Button(tr("Restore"), systemImage: "arrow.uturn.backward.circle") { restore(bean) }
                         } else {
-                            Button("Finished", systemImage: "checkmark.circle") { finish(bean) }
+                            Button(tr("Finished"), systemImage: "checkmark.circle") { finish(bean) }
                         }
-                        Button("Delete", systemImage: "trash", role: .destructive) {
+                        Button(tr("Delete"), systemImage: "trash", role: .destructive) {
                             context.delete(bean)
                             try? context.save()
                         }
@@ -159,7 +159,7 @@ struct BeanListView: View {
     @ViewBuilder
     private var undoBanner: some View {
         if let undo {
-            UndoBanner(symbol: "checkmark.circle.fill", tint: .green, text: "\(undo.bean.name) finished") { undoFinish() }
+            UndoBanner(symbol: "checkmark.circle.fill", tint: .green, text: tr("{name} finished", ["name": undo.bean.name])) { undoFinish() }
         }
     }
 
@@ -209,13 +209,13 @@ private struct BeanRatingLine: View {
         let count = bean.brews?.count ?? 0
         HStack(spacing: 6) {
             if ratings.isEmpty {
-                Text("Not rated")
+                Text(tr("Not rated"))
             } else {
                 let average = ratings.reduce(0, +) / Double(ratings.count)
                 StarsLabel(score: StarScore.snapped(average))
-                Text(String(format: "%.1f", average)).fontWeight(.semibold).foregroundStyle(.primary)
+                Text(num1(average)).fontWeight(.semibold).foregroundStyle(.primary)
             }
-            Text("· \(count) \(count == 1 ? "brew" : "brews")")
+            Text("· " + tr(count == 1 ? "{n} brew" : "{n} brews", ["n": count]))
         }
         .font(.caption.weight(.medium))
         .foregroundStyle(.secondary)
@@ -291,14 +291,14 @@ struct RestLine: View {
             if BeanAge.phase(days) == .resting {
                 HStack(spacing: 6) {
                     Image(systemName: "hourglass").foregroundStyle(Palette.honey)
-                    Text("Resting")
+                    Text(tr("Resting"))
                     Spacer()
-                    Text("\(days) of \(BeanAge.restDays) days").monospacedDigit()
+                    Text(tr("{n} of {total} days", ["n": days, "total": BeanAge.restDays])).monospacedDigit()
                 }
                 .font(.subheadline.weight(.semibold))
                 ShareBar(share: Double(max(days, 0)) / Double(BeanAge.restDays), color: Palette.honey)
             }
-            Text(BeanAge.rest(days, ready: ready.formatted(.dateTime.month(.abbreviated).day())))
+            Text(BeanAge.rest(days, ready: ready.formatted(.dateTime.month(.abbreviated).day().locale(Lang.locale))))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -423,7 +423,7 @@ private struct BeanTile: View {
                     BeanRatingLine(bean: bean)
                 } else {
                     HStack {
-                        Text(bean.remaining.grams + " left").foregroundStyle(.primary)
+                        Text(tr("{amount} left", ["amount": bean.remaining.grams])).foregroundStyle(.primary)
                         Spacer(minLength: 4)
                         Text(bean.roastLevel.displayName).foregroundStyle(.secondary)
                     }
@@ -505,7 +505,7 @@ struct BeanRow: View {
                         fact(age, bean.ageSymbol)
                             .foregroundStyle(bean.isPastPrime ? Color.orange : Color.secondary)
                     }
-                    fact(bean.remaining.grams + " left", "bag")
+                    fact(tr("{amount} left", ["amount": bean.remaining.grams]), "bag")
                     fact("\(bean.brews?.count ?? 0)", "cup.and.saucer")
                 }
                 .font(.caption.weight(.medium))
@@ -554,7 +554,7 @@ struct BeanDetailView: View {
             VStack(spacing: 18) {
                 picture
                 titleCard.riseIn(1)
-                section("Your verdict", "heart.fill") {
+                section(tr("Your verdict"), "heart.fill") {
                     BeanVerdictChips(verdict: $bean.verdict, buyAgain: $bean.buyAgain)
                 }
                 .riseIn(2)
@@ -570,7 +570,7 @@ struct BeanDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Edit") { showEditor = true }.accessibilityIdentifier("bean.edit")
+                Button(tr("Edit")) { showEditor = true }.accessibilityIdentifier("bean.edit")
             }
         }
         .onDisappear { try? context.save() }
@@ -591,7 +591,7 @@ struct BeanDetailView: View {
             .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             .onTapGesture { if bean.photo != nil { showPhoto = true } }
             .accessibilityElement()
-            .accessibilityLabel(bean.photo == nil ? "No photo" : "Bean photo")
+            .accessibilityLabel(tr(bean.photo == nil ? "No photo" : "Bean photo"))
             .accessibilityAddTraits(bean.photo == nil ? [] : .isButton)
     }
 
@@ -607,17 +607,17 @@ struct BeanDetailView: View {
                     tag(bean.roastLevel.displayName, "flame.fill", Palette.coral)
                     tag(bean.process.displayName, "drop.fill", bean.process.tint)
                     if bean.isFrozen {
-                        tag("Frozen", "snowflake", Palette.sky)
+                        tag(tr("Frozen"), "snowflake", Palette.sky)
                     } else if let days = bean.daysOffRoast {
-                        tag("\(days) days off roast", "calendar", Palette.plum)
+                        tag(tr(days == 1 ? "{n} day off roast" : "{n} days off roast", ["n": days]), "calendar", Palette.plum)
                     }
                 }
                 if !bean.isArchived {
                     VStack(spacing: 7) {
                         HStack {
-                            Text(bean.remaining.grams + " left").font(.headline)
+                            Text(tr("{amount} left", ["amount": bean.remaining.grams])).font(.headline)
                             Spacer()
-                            Text("of " + bean.bagWeight.grams).font(.subheadline).foregroundStyle(.secondary)
+                            Text(tr("of {amount}", ["amount": bean.bagWeight.grams])).font(.subheadline).foregroundStyle(.secondary)
                         }
                         .monospacedDigit()
                         RemainingBar(remaining: bean.remaining, bag: bean.bagWeight)
@@ -630,7 +630,7 @@ struct BeanDetailView: View {
     }
 
     private var notes: some View {
-        section("Notes", "square.and.pencil") {
+        section(tr("Notes"), "square.and.pencil") {
             VStack(alignment: .leading, spacing: 8) {
                 if !bean.tastingNotes.isEmpty { Text(bean.tastingNotes).font(.subheadline.weight(.medium)) }
                 if !bean.notes.isEmpty { Text(bean.notes).font(.subheadline).foregroundStyle(.secondary) }
@@ -639,7 +639,7 @@ struct BeanDetailView: View {
     }
 
     private func brewLog(_ brews: [Brew]) -> some View {
-        section("Grind log", "gearshape.2.fill") {
+        section(tr("Grind log"), "gearshape.2.fill") {
             VStack(spacing: 14) {
                 ForEach(brews.prefix(20)) { brew in
                     let method = brew.recipe?.method ?? .universal
@@ -647,7 +647,7 @@ struct BeanDetailView: View {
                         BrewerTile(method: method, level: brew.score > 0 ? brew.score / 5 : 0.5, size: 44)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(brew.recipeName).font(.subheadline.weight(.semibold)).lineLimit(1)
-                            Text(brew.date.formatted(date: .abbreviated, time: .omitted) + " · " + brew.totalTime.mmss)
+                            Text(brew.date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: Lang.locale)) + " · " + brew.totalTime.mmss)
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 6)
@@ -672,7 +672,7 @@ struct BeanDetailView: View {
             Haptics.tap()
             router.tab = .brew
         } label: {
-            Label("Brew these beans", systemImage: "drop.fill")
+            Label(tr("Brew these beans"), systemImage: "drop.fill")
                 .font(.headline)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
@@ -744,17 +744,17 @@ struct BeanEditorView: View {
             if bean != nil && Features.askAI {
                 Section {
                     Button { showAdvice = true } label: {
-                        Label("Ask Claude how to brew it", systemImage: "sparkles")
+                        Label(tr("Ask Claude how to brew it"), systemImage: "sparkles")
                     }
                     .accessibilityIdentifier("bean.askClaude")
                 } footer: {
-                    Text("Best recipe, ratio and grind for your gear, from your brews and what others say about this coffee. Needs your API key in Settings → AI.")
+                    Text(tr("Best recipe, ratio and grind for your gear, from your brews and what others say about this coffee. Needs your API key in Settings → AI."))
                 }
             }
-            Section("Coffee") {
-                TextField("Name (e.g. Ethiopia Guji)", text: $name)
+            Section(tr("Coffee")) {
+                TextField(tr("Name (e.g. Ethiopia Guji)"), text: $name)
                 HStack {
-                    TextField("Roaster", text: $roaster)
+                    TextField(tr("Roaster"), text: $roaster)
                         .focused($roasterFocused)
                         .accessibilityIdentifier("bean.roaster")
                     if !knownRoasters.isEmpty {
@@ -765,7 +765,7 @@ struct BeanEditorView: View {
                         } label: {
                             Image(systemName: "chevron.down.circle")
                         }
-                        .accessibilityLabel("Roasters")
+                        .accessibilityLabel(tr("Roasters"))
                     }
                 }
                 if roasterFocused {
@@ -779,49 +779,50 @@ struct BeanEditorView: View {
                         .font(.subheadline)
                     }
                 }
-                TextField("Origin", text: $origin)
-                TextField("Varietal", text: $varietal)
-                Picker("Process", selection: $process) {
+                TextField(tr("Origin"), text: $origin)
+                TextField(tr("Varietal"), text: $varietal)
+                Picker(tr("Process"), selection: $process) {
                     ForEach(ProcessMethod.allCases) { Text($0.displayName).tag($0) }
                 }
             }
             Section {
-                Picker("Roast level", selection: $roastLevel) {
+                Picker(tr("Roast level"), selection: $roastLevel) {
                     ForEach(RoastLevel.allCases) { Text($0.displayName).tag($0) }
                 }
-                Toggle("Roast date known", isOn: $hasRoastDate)
+                Toggle(tr("Roast date known"), isOn: $hasRoastDate)
                 if hasRoastDate {
-                    DatePicker("Roasted on", selection: $roastDate, in: ...Date(), displayedComponents: .date)
+                    DatePicker(tr("Roasted on"), selection: $roastDate, in: ...Date(), displayedComponents: .date)
+                        .environment(\.locale, Lang.locale)
                     if !isArchived, !isFrozen { RestLine(roastDate: roastDate) }
                 }
                 Toggle(isOn: $isFrozen) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Frozen")
+                        Text(tr("Frozen"))
                         if isFrozen {
-                            Text("Frozen beans hardly age, so the roast date doesn't count.")
+                            Text(tr("Frozen beans hardly age, so the roast date doesn't count."))
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
                     }
                 }
             } header: {
-                Text("Roast")
+                Text(tr("Roast"))
             } footer: {
-                Text("Roast level and age are used in the analysis. Light roasts need hotter water, beans that haven't rested extract unevenly, and old beans taste flat.")
+                Text(tr("Roast level and age are used in the analysis. Light roasts need hotter water, beans that haven't rested extract unevenly, and old beans taste flat."))
             }
-            Section("Bag") {
-                gramsRow("Bag weight", value: $bagWeight)
-                gramsRow("Remaining", value: $remaining)
-                Toggle("Finished / archived", isOn: $isArchived)
+            Section(tr("Bag")) {
+                gramsRow(tr("Bag weight"), value: $bagWeight)
+                gramsRow(tr("Remaining"), value: $remaining)
+                Toggle(tr("Finished / archived"), isOn: $isArchived)
             }
             if bean != nil {
-                Section("Your verdict") {
+                Section(tr("Your verdict")) {
                     BeanVerdictChips(verdict: $verdict, buyAgain: $buyAgain).padding(.vertical, 4)
                 }
             }
-            Section("Notes") {
-                TextField("Tasting notes from the roaster", text: $tastingNotes, axis: .vertical).lineLimit(1...4)
-                TextField("Your notes", text: $notes, axis: .vertical).lineLimit(2...6)
+            Section(tr("Notes")) {
+                TextField(tr("Tasting notes from the roaster"), text: $tastingNotes, axis: .vertical).lineLimit(1...4)
+                TextField(tr("Your notes"), text: $notes, axis: .vertical).lineLimit(2...6)
             }
             if let bean, let brews = bean.brews, !brews.isEmpty {
                 Section {
@@ -829,7 +830,7 @@ struct BeanEditorView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(brew.recipeName).font(.subheadline.weight(.semibold))
-                                Text(brew.date.formatted(date: .abbreviated, time: .omitted) + " · " + brew.totalTime.mmss)
+                                Text(brew.date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: Lang.locale)) + " · " + brew.totalTime.mmss)
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
@@ -840,16 +841,16 @@ struct BeanEditorView: View {
                         }
                     }
                 } header: {
-                    Text("Grind log")
+                    Text(tr("Grind log"))
                 } footer: {
-                    Text("Your brews of this bean, so you can see which grind worked best.")
+                    Text(tr("Your brews of this bean, so you can see which grind worked best."))
                 }
             }
         }
-        .navigationTitle(bean == nil ? "New beans" : "Edit beans")
+        .navigationTitle(tr(bean == nil ? "New beans" : "Edit beans"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
             if bean != nil {
                 // One tap when the bag is empty: remaining 0, archived, saved. On a finished bean it brings it back.
                 ToolbarItem(placement: .primaryAction) {
@@ -865,12 +866,12 @@ struct BeanEditorView: View {
                     } label: {
                         Image(systemName: isArchived ? "arrow.uturn.backward.circle" : "checkmark.circle")
                     }
-                    .accessibilityLabel(isArchived ? "Restore beans" : "Finished: bag empty, archive")
+                    .accessibilityLabel(tr(isArchived ? "Restore beans" : "Finished: bag empty, archive"))
                     .disabled(name.sanitized(maxLength: InputLimits.maxNameLength).isEmpty)
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { save() }
+                Button(tr("Save")) { save() }
                     .fontWeight(.semibold)
                     .disabled(name.sanitized(maxLength: InputLimits.maxNameLength).isEmpty)
             }

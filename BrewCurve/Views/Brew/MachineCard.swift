@@ -13,10 +13,10 @@ struct MachineCard: View {
             VStack(alignment: .leading, spacing: 14) {
                 header
                 if machine.kind == .none {
-                    Text("Connect a GaggiMate, a Decent DE1 or a La Marzocco to record pressure and temperature and start shots from here. Without one, BrewCurve times the shot with your scale.")
+                    Text(tr("Connect a GaggiMate, a Decent DE1 or a La Marzocco to record pressure and temperature and start shots from here. Without one, BrewCurve times the shot with your scale."))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    Button("Set up machine", action: onOpenSettings)
+                    Button(tr("Set up machine"), action: onOpenSettings)
                         .font(.subheadline.weight(.semibold))
                 } else if machine.isConnected {
                     connectedControls
@@ -38,7 +38,7 @@ struct MachineCard: View {
         HStack(spacing: 10) {
             IconTile(symbol: "cup.and.saucer.fill", size: 40)
             VStack(alignment: .leading, spacing: 1) {
-                Text(machine.kind == .none ? "Espresso machine" : machine.displayName)
+                Text(machine.kind == .none ? tr("Espresso machine") : machine.displayName)
                     .font(.headline)
                     .lineLimit(1)
                 if machine.kind != .none {
@@ -65,7 +65,7 @@ struct MachineCard: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
-            .accessibilityLabel("Machine settings")
+            .accessibilityLabel(tr("Machine settings"))
         }
     }
 
@@ -75,8 +75,8 @@ struct MachineCard: View {
         if machine.kind == .laMarzocco {
             // The cloud has no live temperature or profiles: the boiler's state and target instead.
             HStack(spacing: 16) {
-                StatView(value: boilerText(status.systemState), label: "Boiler", symbol: "thermometer.medium")
-                StatView(value: status.targetTemperature.map { String(format: "%.1f°", $0) } ?? "–", label: "Target")
+                StatView(value: boilerText(status.systemState), label: tr("Boiler"), symbol: "thermometer.medium")
+                StatView(value: status.targetTemperature.map { num1($0) + "°" } ?? "–", label: tr("Target"))
             }
         } else {
             readings(status)
@@ -89,7 +89,7 @@ struct MachineCard: View {
                 .lineLimit(1)
         }
         if machine.kind.capabilities.contains(.startStop) {
-            Picker("Mode", selection: Binding(get: { MachineMode(rawValue: status.mode ?? 0) ?? .standby },
+            Picker(tr("Mode"), selection: Binding(get: { MachineMode(rawValue: status.mode ?? 0) ?? .standby },
                                               set: { machine.setMode($0) })) {
                 ForEach(MachineMode.allCases) { Text($0.title).tag($0) }
             }
@@ -97,7 +97,7 @@ struct MachineCard: View {
         } else if machine.kind.capabilities.contains(.power) {
             Toggle(isOn: Binding(get: { status.mode == MachineMode.brew.rawValue },
                                  set: { machine.setPower($0) })) {
-                Label("Machine on", systemImage: "power")
+                Label(tr("Machine on"), systemImage: "power")
             }
             .font(.subheadline)
         }
@@ -125,21 +125,21 @@ struct MachineCard: View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(status.temperature.map { String(format: "%.1f°", $0) } ?? "–").font(big)
+                    Text(status.temperature.map { num1($0) + "°" } ?? "–").font(big)
                     if let target = status.targetTemperature {
                         Text(String(format: "/ %.0f°", target)).font(.title3).foregroundStyle(.secondary)
                     }
                 }
-                Text("Boiler").font(.caption).foregroundStyle(.secondary)
+                Text(tr("Boiler")).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
             if machine.readsPressure {
                 VStack(alignment: .trailing, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(status.pressure.map { String(format: "%.1f", $0) } ?? "–").font(big)
+                        Text(status.pressure.map { num1($0) } ?? "–").font(big)
                         Text("bar").font(.title3).foregroundStyle(.secondary)
                     }
-                    Text("Pressure").font(.caption).foregroundStyle(.secondary)
+                    Text(tr("Pressure")).font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
@@ -149,7 +149,7 @@ struct MachineCard: View {
         if let progress = heatProgress {
             ProgressView(value: progress)
                 .tint(isAtTemperature ? .green : .orange)
-                .accessibilityLabel(isAtTemperature ? "At temperature" : "Heating")
+                .accessibilityLabel(tr(isAtTemperature ? "At temperature" : "Heating"))
         }
     }
 
@@ -159,12 +159,12 @@ struct MachineCard: View {
             Button { machine.nudgeTemperature(up: false) } label: {
                 Image(systemName: "minus").frame(width: 40, height: 34)
             }
-            .accessibilityLabel("1 °C cooler")
+            .accessibilityLabel(tr("1 °C cooler"))
             Image(systemName: "thermometer.medium").font(.subheadline).foregroundStyle(.secondary)
             Button { machine.nudgeTemperature(up: true) } label: {
                 Image(systemName: "plus").frame(width: 40, height: 34)
             }
-            .accessibilityLabel("1 °C hotter")
+            .accessibilityLabel(tr("1 °C hotter"))
         }
         .font(.subheadline.weight(.semibold))
         .buttonStyle(.plain)
@@ -186,39 +186,39 @@ struct MachineCard: View {
 
     private var stateText: (String, Color) {
         switch machine.state {
-        case .off: return ("Off", .secondary)
-        case .connecting: return ("Connecting…", .orange)
-        case .unreachable: return ("Offline", .red)
+        case .off: return (tr("Off"), .secondary)
+        case .connecting: return (tr("Connecting…"), .orange)
+        case .unreachable: return (tr("Offline"), .red)
         case .connected:
-            if machine.status.isBrewing { return ("Brewing", .green) }
-            if heatProgress != nil { return isAtTemperature ? ("Ready", .green) : ("Heating", .orange) }
-            return ("Connected", .green)
+            if machine.status.isBrewing { return (tr("Brewing|state"), .green) }
+            if heatProgress != nil { return isAtTemperature ? (tr("Ready"), .green) : (tr("Heating"), .orange) }
+            return (tr("Connected"), .green)
         }
     }
 
     private func boilerText(_ state: String?) -> String {
         switch state {
-        case "ready": return "Ready"
-        case "heating": return "Heating"
-        case "standby": return "Off"
-        case "error": return "Check"
+        case "ready": return tr("Ready")
+        case "heating": return tr("Heating")
+        case "standby": return tr("Off")
+        case "error": return tr("Check")
         default: return "–"
         }
     }
 
     private var unreachableText: String {
         if machine.kind == .laMarzocco {
-            if !machine.laMarzocco.isReady { return "Sign in to your La Marzocco account in the machine settings." }
-            return machine.state == .connecting ? "Connecting to La Marzocco…"
-                : (machine.notice ?? "Can't reach the machine through La Marzocco right now.")
+            if !machine.laMarzocco.isReady { return tr("Sign in to your La Marzocco account in the machine settings.") }
+            return machine.state == .connecting ? tr("Connecting to La Marzocco…")
+                : (machine.notice ?? tr("Can't reach the machine through La Marzocco right now."))
         }
         if machine.kind == .decent {
-            if !machine.decent.hasSavedMachine { return "Pair your DE1 in the machine settings." }
-            return machine.state == .connecting ? "Connecting to the DE1 over Bluetooth…"
-                : "Can't reach the DE1. Is it on and nearby?"
+            if !machine.decent.hasSavedMachine { return tr("Pair your DE1 in the machine settings.") }
+            return machine.state == .connecting ? tr("Connecting to the DE1 over Bluetooth…")
+                : tr("Can't reach the DE1. Is it on and nearby?")
         }
-        return machine.state == .connecting ? "Connecting to \(machine.host)…"
-            : "Can't reach \(machine.host). Is the machine on and in the same Wi-Fi?"
+        return machine.state == .connecting ? tr("Connecting to {host}…", ["host": machine.host])
+            : tr("Can't reach {host}. Is the machine on and in the same Wi-Fi?", ["host": machine.host])
     }
 }
 
@@ -234,7 +234,7 @@ struct EspressoScaleRow: View {
             Button { showScale = true } label: {
                 HStack(spacing: 10) {
                     IconTile(symbol: "scalemass.fill")
-                    Text("Scale")
+                    Text(tr("Scale"))
                     Spacer(minLength: 8)
                     Circle().fill(scale.isReady || machineWeight != nil ? Color.green : Color.secondary.opacity(0.5))
                         .frame(width: 6, height: 6)
@@ -243,7 +243,7 @@ struct EspressoScaleRow: View {
                     } else if let machineWeight {
                         Text(machineWeight.grams1).monospacedDigit().fontWeight(.semibold)
                     } else {
-                        Text("Connect").foregroundStyle(Color.accentColor)
+                        Text(tr("Connect")).foregroundStyle(Color.accentColor)
                     }
                 }
                 .contentShape(Rectangle())

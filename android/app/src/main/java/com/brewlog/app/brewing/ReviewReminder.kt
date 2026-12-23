@@ -12,6 +12,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.brewlog.app.MainActivity
 import com.brewlog.app.R
+import com.brewlog.app.domain.tr
 
 /**
  * A nudge some time after a brew to rate it while you still remember the cup (same as iOS). The delay is set in
@@ -24,10 +25,10 @@ object ReviewReminder {
     private const val EXTRA_NAME = "name"
 
     fun title(minutes: Int): String = when {
-        minutes == 0 -> "Off"
-        minutes == 60 -> "After 1 hour"
-        minutes % 60 == 0 -> "After ${minutes / 60} hours"
-        else -> "After $minutes min"
+        minutes == 0 -> tr("Off")
+        minutes == 60 -> tr("After 1 hour")
+        minutes % 60 == 0 -> tr("After {n} hours", "n" to minutes / 60)
+        else -> tr("After {n} min", "n" to minutes)
     }
 
     fun schedule(context: Context, brewId: String, name: String, minutes: Int) {
@@ -61,8 +62,8 @@ object ReviewReminder {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Review reminder", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Reminds you to rate a brew a while after making it"
+                NotificationChannel(CHANNEL_ID, tr("Review reminder"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = tr("Reminds you to rate a brew a while after making it")
                 },
             )
         }
@@ -72,12 +73,12 @@ object ReviewReminder {
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val content = PendingIntent.getActivity(context, brewId.hashCode(), open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val text = if (name.isEmpty()) "Rate your brew while you still taste it. BrewCurve turns it into a tip for next time."
-        else "Rate your $name while you still taste it. BrewCurve turns it into a tip for next time."
+        val text = if (name.isEmpty()) tr("Rate your brew while you still taste it. BrewCurve turns it into a tip for next time.")
+        else tr("Rate your {name} while you still taste it. BrewCurve turns it into a tip for next time.", "name" to name)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF6B35C9.toInt())
-            .setContentTitle("How was it?")
+            .setContentTitle(tr("How was it?"))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)

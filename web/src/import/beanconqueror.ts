@@ -1,3 +1,4 @@
+import { tr } from '../domain/lang'
 import type { ProcessMethod, RoastLevel } from '../domain/models'
 import type { BrewMethod } from '../domain/recipe'
 import { isZip, ZipArchive } from './zip'
@@ -119,9 +120,9 @@ export async function parseBeanconqueror(bytes: Uint8Array): Promise<Beanconquer
   if (isZip(bytes)) {
     const zip = new ZipArchive(bytes)
     const mainEntry = zip.entry(MAIN_FILE_NAME)
-    if (!mainEntry) throw new Error("The ZIP file doesn't contain a Beanconqueror.json.")
+    if (!mainEntry) throw new Error(tr("The ZIP file doesn't contain a Beanconqueror.json."))
     const main = JSON.parse(await zip.text(mainEntry)) as unknown
-    if (!isObj(main)) throw new Error("This file isn't a Beanconqueror backup.")
+    if (!isObj(main)) throw new Error(tr("This file isn't a Beanconqueror backup."))
     // Large backups are split: the first chunk is in the main file, the rest in Beanconqueror_<Name>_<n>.json.
     for (const [key, fileName] of [['BREWS', 'Brews'], ['BEANS', 'Beans']] as const) {
       const items: unknown[] = Array.isArray(main[key]) ? [...(main[key] as unknown[])] : []
@@ -139,9 +140,9 @@ export async function parseBeanconqueror(bytes: Uint8Array): Promise<Beanconquer
   try {
     value = JSON.parse(new TextDecoder().decode(bytes))
   } catch {
-    throw new Error("This file isn't a Beanconqueror backup.")
+    throw new Error(tr("This file isn't a Beanconqueror backup."))
   }
-  if (!looksLikeBackup(value)) throw new Error("This file isn't a Beanconqueror backup.")
+  if (!looksLikeBackup(value)) throw new Error(tr("This file isn't a Beanconqueror backup."))
   return parseBackupObject(value as Obj)
 }
 

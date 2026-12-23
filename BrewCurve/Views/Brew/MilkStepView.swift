@@ -38,9 +38,9 @@ struct MilkStepView: View {
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
-            Label("Weigh the milk", systemImage: "drop.halffull")
+            Label(tr("Weigh the milk"), systemImage: "drop.halffull")
                 .font(.title2.weight(.semibold))
-            Text("Pitcher on the scale, tare, then pour to \(target.grams).")
+            Text(tr("Pitcher on the scale, tare, then pour to {amount}.", ["amount": target.grams]))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -53,13 +53,13 @@ struct MilkStepView: View {
                 ProgressView(value: MilkStep.progress(weight: weight, target: target))
                     .tint(weight >= target - 2 ? .green : .accentColor)
                     .padding(.horizontal, 32)
-                ActionTile(title: "Tare", symbol: "arrow.down.to.line", tinted: true) {
+                ActionTile(title: tr("Tare"), symbol: "arrow.down.to.line", tinted: true) {
                     if scale.isReady { scale.tare() } else { machine.tareScale() }
                     Haptics.tap()
                 }
                 .frame(maxWidth: 200)
             } else {
-                Text("No scale connected. Pour \(target.grams) of milk.")
+                Text(tr("No scale connected. Pour {amount} of milk.", ["amount": target.grams]))
                     .foregroundStyle(.secondary)
             }
 
@@ -68,11 +68,11 @@ struct MilkStepView: View {
             Button {
                 onDone(weight.flatMap(MilkStep.recorded))
             } label: {
-                Text("Done").frame(maxWidth: .infinity)
+                Text(tr("Done")).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            Button("Skip") { onDone(nil) }
+            Button(tr("Skip")) { onDone(nil) }
                 .foregroundStyle(.secondary)
         }
         .padding(24)
@@ -83,12 +83,13 @@ struct MilkStepView: View {
         let status = machine.status
         if let temperature = status.temperature, let steamTarget = status.targetTemperature, steamTarget > 0 {
             let ready = temperature >= steamTarget - 2
-            Label(ready ? "Steam ready" : String(format: "Steam heating · %.0f / %.0f °C", temperature, steamTarget),
+            Label(ready ? tr("Steam ready")
+                        : tr("Steam heating") + String(format: " · %.0f / %.0f °C", temperature, steamTarget),
                   systemImage: ready ? "checkmark.circle.fill" : "flame")
                 .foregroundStyle(ready ? .green : .orange)
                 .font(.subheadline.weight(.medium))
         } else {
-            Label("Steam heating", systemImage: "flame")
+            Label(tr("Steam heating"), systemImage: "flame")
                 .foregroundStyle(.orange)
                 .font(.subheadline.weight(.medium))
         }

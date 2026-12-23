@@ -66,11 +66,12 @@ final class RecipeFeed {
         let updated = after.filter { recipe in old[recipe.id].map { $0 != recipe } ?? false }.count
         var text: String
         switch added.count {
-        case 0: text = "No new recipes"
-        case 1: text = "1 new recipe found: \(added[0].name)"
-        default: text = "\(added.count) new recipes found: " + added.map(\.name).joined(separator: ", ")
+        case 0: text = tr("No new recipes")
+        case 1: text = tr("1 new recipe found: {name}", ["name": added[0].name])
+        default:
+            text = tr("{n} new recipes found: {names}", ["n": added.count, "names": added.map(\.name).joined(separator: ", ")])
         }
-        if updated > 0 { text += updated == 1 ? " · 1 recipe updated" : " · \(updated) recipes updated" }
+        if updated > 0 { text += " · " + tr(updated == 1 ? "{n} recipe updated" : "{n} recipes updated", ["n": updated]) }
         return text
     }
 

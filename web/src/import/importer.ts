@@ -1,4 +1,5 @@
 import { newId } from '../domain/format'
+import { tr } from '../domain/lang'
 import { type AppData, type Bean, type Brew, type Equipment, defaultGrinderSpec } from '../domain/models'
 import type { Recipe } from '../domain/recipe'
 import { GRINDER_PRESETS } from '../domain/library'
@@ -29,17 +30,17 @@ export const emptySummary = (): ImportSummary =>
 
 export function summaryMessage(s: ImportSummary): string {
   const parts: string[] = []
-  const add = (count: number, singular: string, plural: string) => {
-    if (count > 0) parts.push(`${count} ${count === 1 ? singular : plural}`)
+  const add = (count: number, text: string) => { if (count > 0) parts.push(text) }
+  add(s.recipesAdded, tr(s.recipesAdded === 1 ? '{n} new recipe' : '{n} new recipes', { n: s.recipesAdded }))
+  add(s.recipesUpdated, tr(s.recipesUpdated === 1 ? '{n} updated recipe' : '{n} updated recipes', { n: s.recipesUpdated }))
+  add(s.brews, tr(s.brews === 1 ? '{n} brew' : '{n} brews', { n: s.brews }))
+  add(s.beans, tr(s.beans === 1 ? '{n} bean' : '{n} beans', { n: s.beans }))
+  add(s.grinders, tr(s.grinders === 1 ? '{n} grinder' : '{n} grinders', { n: s.grinders }))
+  add(s.brewers, tr(s.brewers === 1 ? '{n} brewer' : '{n} brewers', { n: s.brewers }))
+  let text = parts.length ? tr('Imported {list}.', { list: parts.join(', ') }) : tr('Nothing new to import.')
+  if (s.skippedBrews > 0) {
+    text += ' ' + tr(s.skippedBrews === 1 ? '{n} brew was already in your journal.' : '{n} brews were already in your journal.', { n: s.skippedBrews })
   }
-  add(s.recipesAdded, 'new recipe', 'new recipes')
-  add(s.recipesUpdated, 'updated recipe', 'updated recipes')
-  add(s.brews, 'brew', 'brews')
-  add(s.beans, 'bean', 'beans')
-  add(s.grinders, 'grinder', 'grinders')
-  add(s.brewers, 'brewer', 'brewers')
-  let text = parts.length ? `Imported ${parts.join(', ')}.` : 'Nothing new to import.'
-  if (s.skippedBrews > 0) text += ` ${s.skippedBrews} ${s.skippedBrews === 1 ? 'brew was' : 'brews were'} already in your journal.`
   return text
 }
 
@@ -55,13 +56,13 @@ export type ParsedImport =
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 export async function parseImport(bytes: Uint8Array): Promise<ParsedImport> {
-  if (bytes.length > MAX_FILE_SIZE) throw new Error('This file is too large to import.')
+  if (bytes.length > MAX_FILE_SIZE) throw new Error(tr('This file is too large to import.'))
   if (isZip(bytes)) return { kind: 'beanconqueror', backup: await parseBeanconqueror(bytes) }
   let value: unknown
   try {
     value = JSON.parse(new TextDecoder().decode(bytes))
   } catch {
-    throw new Error('No recipes found. A recipe file needs at least a "name" and "steps".')
+    throw new Error(tr('No recipes found. A recipe file needs at least a "name" and "steps".'))
   }
   if (looksLikeBackup(value)) return { kind: 'beanconqueror', backup: await parseBeanconqueror(bytes) }
   if (GaggiMateProfileImport.looksLikeProfiles(value)) {
@@ -150,7 +151,7 @@ export function importBeanconqueror(data: AppData, backup: BeanconquerorBackup, 
     const used = backup.brews.filter((b) => b.beanId === item.uuid).reduce((sum, b) => sum + b.dose, 0)
     const bean: Bean = {
       id: newId(),
-      name: sanitized(item.name, LIMITS.maxNameLength) || 'Imported beans',
+      name: sanitized(item.name, LIMITS.maxNameLength) || tr('Imported beans'),
       roaster: sanitized(item.roaster, LIMITS.maxNameLength),
       origin: [item.country, item.region].map((t) => sanitized(t, LIMITS.maxNameLength)).filter(Boolean).join(', '),
       varietal: sanitized(item.variety, LIMITS.maxNameLength),

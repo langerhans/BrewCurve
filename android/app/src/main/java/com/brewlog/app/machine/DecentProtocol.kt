@@ -1,5 +1,6 @@
 package com.brewlog.app.machine
 
+import com.brewlog.app.domain.tr
 import java.util.UUID
 
 /**
@@ -138,9 +139,9 @@ object DecentProtocol {
     val stopShot: ByteArray = byteArrayOf(State.IDLE.value.toByte())
 
     private fun errorMessage(substate: Int, state: Int): String = when (substate) {
-        204 -> "Temperature sensor error"
-        205 -> "Pressure sensor error"
-        206 -> "Water level error"
-        else -> if (substate >= 200) "Machine error $substate" else "Machine error (state $state)"
+        204 -> tr("Temperature sensor error")
+        205 -> tr("Pressure sensor error")
+        206 -> tr("Water level error")
+        else -> if (substate >= 200) tr("Machine error {code}", "code" to substate) else tr("Machine error (state {state})", "state" to state)
     }
 }

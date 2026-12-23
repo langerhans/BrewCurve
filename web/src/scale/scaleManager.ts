@@ -1,4 +1,5 @@
 import { Store } from '../data/store'
+import { tr } from '../domain/lang'
 import { pourSteps, type Recipe } from '../domain/recipe'
 import { sanitized } from '../domain/validation'
 import { COMMAND_CHAR_UUID, type Command, PacketValidator, SERVICE_UUID, WEIGHT_CHAR_UUID, commandPacket } from './bookoo'
@@ -12,10 +13,10 @@ export const monotonicMillis = (): number => performance.now()
 
 export type ConnectionState = 'unsupported' | 'idle' | 'connecting' | 'connected'
 export const CONNECTION_LABELS: Record<ConnectionState, string> = {
-  unsupported: 'Bluetooth not available in this browser',
-  idle: 'Not connected',
-  connecting: 'Connecting…',
-  connected: 'Connected',
+  get unsupported() { return tr('Bluetooth not available in this browser') },
+  get idle() { return tr('Not connected') },
+  get connecting() { return tr('Connecting…') },
+  get connected() { return tr('Connected') },
 }
 
 export interface ScaleState {
@@ -78,7 +79,7 @@ export class ScaleManager implements ScaleCommands {
 
   get displayName(): string {
     const s = this.state.get()
-    return s.isDemo ? 'Demo scale' : s.name ?? 'Scale'
+    return s.isDemo ? tr('Demo scale') : s.name ?? tr('Scale')
   }
 
   onReading(listener: ReadingListener): () => void {

@@ -54,7 +54,10 @@ import com.brewlog.app.analysis.statsEntry
 import com.brewlog.app.data.BrewRepository
 import com.brewlog.app.domain.Bean
 import com.brewlog.app.domain.Brew
+import com.brewlog.app.domain.appLocale
 import com.brewlog.app.domain.mmss
+import com.brewlog.app.domain.num
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.CapsuleOption
 import com.brewlog.app.ui.components.CapsuleSwitch
@@ -111,17 +114,17 @@ fun StatsContent(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CapsuleSwitch(
                 options = listOf(
-                    CapsuleOption("pourOver", "Pour-over", Icons.Filled.WaterDrop),
-                    CapsuleOption("espresso", "Espresso", Icons.Filled.Coffee),
+                    CapsuleOption("pourOver", tr("Pour-over"), Icons.Filled.WaterDrop),
+                    CapsuleOption("espresso", tr("Espresso"), Icons.Filled.Coffee),
                 ),
                 selection = kind,
                 onSelectionChanged = { kind = it },
             )
             CapsuleSwitch(
                 options = listOf(
-                    CapsuleOption(30, "30 days"),
-                    CapsuleOption(90, "90 days"),
-                    CapsuleOption(0, "All"),
+                    CapsuleOption(30, tr("30 days")),
+                    CapsuleOption(90, tr("90 days")),
+                    CapsuleOption(0, tr("All")),
                 ),
                 selection = rangeDays,
                 onSelectionChanged = { rangeDays = it },
@@ -133,22 +136,22 @@ fun StatsContent(
             Row(Modifier.fillMaxWidth()) {
                 StatView(
                     value = summary.brews.toString(),
-                    label = if (espresso) "Shots" else "Brews",
+                    label = tr(if (espresso) "Shots" else "Brews"),
                 )
                 StatView(
-                    value = summary.averageRating?.let { String.format(Locale.US, "%.1f★", it) } ?: "–",
-                    label = "Avg rating",
+                    value = summary.averageRating?.let { num(String.format(Locale.US, "%.1f★", it)) } ?: "–",
+                    label = tr("Avg rating"),
                 )
                 StatView(
                     value = summary.trend?.title ?: "–",
-                    label = "Trend",
+                    label = tr("Trend"),
                 )
             }
         }
 
         // Section: Activity
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader("Activity", icon = Icons.Filled.BarChart)
+            SectionHeader(tr("Activity"), icon = Icons.Filled.BarChart)
             BrewCard {
                 if (summary.brews == 0) {
                     EmptyRangeNotice()
@@ -160,7 +163,7 @@ fun StatsContent(
 
         // Section: Rating
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader("Rating", icon = Icons.Filled.Star)
+            SectionHeader(tr("Rating"), icon = Icons.Filled.Star)
             BrewCard {
                 if (summary.brews == 0) {
                     EmptyRangeNotice()
@@ -172,7 +175,7 @@ fun StatsContent(
 
         // Section: Shots or Brewing
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader(if (espresso) "Shots" else "Brewing", icon = if (espresso) Icons.Filled.Coffee else Icons.Filled.WaterDrop)
+            SectionHeader(tr(if (espresso) "Shots" else "Brewing|stats"), icon = if (espresso) Icons.Filled.Coffee else Icons.Filled.WaterDrop)
             BrewCard {
                 if (summary.brews == 0) {
                     EmptyRangeNotice()
@@ -186,7 +189,7 @@ fun StatsContent(
 
         // Section: Beans
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader("Beans", icon = Icons.Filled.Eco)
+            SectionHeader(tr("Beans"), icon = Icons.Filled.Eco)
             BrewCard {
                 GroupsList(summary.beans, showsBest = true)
             }
@@ -194,7 +197,7 @@ fun StatsContent(
 
         // Section: Recipes
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader("Recipes", icon = Icons.AutoMirrored.Filled.MenuBook)
+            SectionHeader(tr("Recipes"), icon = Icons.AutoMirrored.Filled.MenuBook)
             BrewCard {
                 GroupsList(summary.recipes, showsBest = false)
             }
@@ -207,13 +210,13 @@ fun StatsContent(
 @Composable
 private fun PourOverStatsRows(summary: BrewStats.Summary) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatRow("Average time", summary.averageTime?.let { it.mmss() } ?: "–")
-        StatRow("Against the recipe", summary.averageTimeDelta?.let { BrewStats.signedSeconds(it) } ?: "–")
-        StatRow("Average ratio", summary.averageRatio?.let { String.format(Locale.US, "1:%.1f", it) } ?: "–")
+        StatRow(tr("Average time"), summary.averageTime?.let { it.mmss() } ?: "–")
+        StatRow(tr("Against the recipe"), summary.averageTimeDelta?.let { BrewStats.signedSeconds(it) } ?: "–")
+        StatRow(tr("Average ratio"), summary.averageRatio?.let { num(String.format(Locale.US, "1:%.1f", it)) } ?: "–")
         if (summary.extractionCount > 0 || com.brewlog.app.LocalContainer.current.settings.current.refractometer == true) StatRow(
-            title = "Extraction",
-            value = summary.averageExtraction?.let { String.format(Locale.US, "%.1f %%", it) } ?: "–",
-            detail = if (summary.extractionCount > 0) "${summary.extractionCount} with TDS" else "Log TDS to see it",
+            title = tr("Extraction"),
+            value = summary.averageExtraction?.let { num(String.format(Locale.US, "%.1f %%", it)) } ?: "–",
+            detail = if (summary.extractionCount > 0) tr("{n} with TDS", "n" to summary.extractionCount) else tr("Log TDS to see it"),
         )
     }
 }
@@ -221,22 +224,22 @@ private fun PourOverStatsRows(summary: BrewStats.Summary) {
 @Composable
 private fun EspressoStatsRows(summary: BrewStats.Summary) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatRow("Shot time", summary.averageTime?.let { String.format(Locale.US, "%.0f s", it) } ?: "–")
-        StatRow("Ratio", summary.averageRatio?.let { String.format(Locale.US, "1:%.1f", it) } ?: "–")
+        StatRow(tr("Shot time"), summary.averageTime?.let { num(String.format(Locale.US, "%.0f s", it)) } ?: "–")
+        StatRow(tr("Ratio"), summary.averageRatio?.let { num(String.format(Locale.US, "1:%.1f", it)) } ?: "–")
         StatRow(
-            title = "First drops",
-            value = summary.averageFirstDrops?.let { String.format(Locale.US, "%.0f s", it) } ?: "–",
-            detail = "${summary.firstDropsCount} of ${summary.brews} shots",
+            title = tr("First drops"),
+            value = summary.averageFirstDrops?.let { num(String.format(Locale.US, "%.0f s", it)) } ?: "–",
+            detail = tr("{n} of {total} shots", "n" to summary.firstDropsCount, "total" to summary.brews),
         )
         StatRow(
-            title = "Peak pressure",
-            value = summary.averagePeakPressure?.let { String.format(Locale.US, "%.1f bar", it) } ?: "–",
-            detail = "${summary.pressureCount} of ${summary.brews} shots",
+            title = tr("Peak pressure"),
+            value = summary.averagePeakPressure?.let { num(String.format(Locale.US, "%.1f bar", it)) } ?: "–",
+            detail = tr("{n} of {total} shots", "n" to summary.pressureCount, "total" to summary.brews),
         )
         StatRow(
-            title = "Signs of channeling",
-            value = "${summary.channelingShots} shot${if (summary.channelingShots == 1) "" else "s"}",
-            detail = "Sudden pressure drop or first drops under 3 s",
+            title = tr("Signs of channeling"),
+            value = tr(if (summary.channelingShots == 1) "{n} shot" else "{n} shots", "n" to summary.channelingShots),
+            detail = tr("Sudden pressure drop or first drops under 3 s"),
         )
         if (summary.points.isNotEmpty()) {
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
@@ -287,17 +290,17 @@ private fun GroupsList(groups: List<BrewStats.Group>, showsBest: Boolean) {
                         maxLines = 1,
                     )
                     Text(
-                        group.averageRating?.let { String.format(Locale.US, "%.1f★", it) } ?: "–",
+                        group.averageRating?.let { num(String.format(Locale.US, "%.1f★", it)) } ?: "–",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
-                val parts = mutableListOf("${group.brews} brew${if (group.brews == 1) "" else "s"}")
+                val parts = mutableListOf(tr(if (group.brews == 1) "{n} brew" else "{n} brews", "n" to group.brews))
                 if (showsBest) {
-                    group.bestRecipe?.let { parts.add("best: $it") }
-                    group.bestGrind?.let { parts.add("grind $it") }
+                    group.bestRecipe?.let { parts.add(tr("best: {recipe}", "recipe" to it)) }
+                    group.bestGrind?.let { parts.add(tr("grind {grind}", "grind" to it)) }
                 }
-                parts.add("last ${formatDayMonth(group.lastBrewed)}")
+                parts.add(tr("last {date}", "date" to formatDayMonth(group.lastBrewed)))
                 Text(
                     parts.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
@@ -312,7 +315,7 @@ private fun GroupsList(groups: List<BrewStats.Group>, showsBest: Boolean) {
 @Composable
 private fun EmptyRangeNotice() {
     Text(
-        "No brews in this range yet.",
+        tr("No brews in this range yet."),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth(),
@@ -330,7 +333,7 @@ fun WeeklyBrewsChart(weeks: List<BrewStats.Week>) {
         selectedWeek?.let { week ->
             ChartCalloutBadge(
                 title = formatDayMonth(week.start),
-                value = "${week.brews} brew${if (week.brews == 1) "" else "s"}",
+                value = tr(if (week.brews == 1) "{n} brew" else "{n} brews", "n" to week.brews),
             )
         }
         Box(
@@ -393,14 +396,18 @@ fun RatingTrendChart(weeks: List<BrewStats.Week>, trend: BrewStats.Trend?) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (trend != null) {
             Text(
-                "${trend.title} rating trend",
+                when (trend) {
+                    BrewStats.Trend.IMPROVING -> tr("Improving rating trend")
+                    BrewStats.Trend.STEADY -> tr("Steady rating trend")
+                    BrewStats.Trend.DECLINING -> tr("Declining rating trend")
+                },
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = primaryColor,
             )
         } else {
             Text(
-                "Rate brews in 3 different weeks to see a trend.",
+                tr("Rate brews in 3 different weeks to see a trend."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -411,7 +418,7 @@ fun RatingTrendChart(weeks: List<BrewStats.Week>, trend: BrewStats.Trend?) {
             if (rating != null) {
                 ChartCalloutBadge(
                     title = formatDayMonth(week.start),
-                    value = String.format(Locale.US, "%.1f ★", rating),
+                    value = num(String.format(Locale.US, "%.1f ★", rating)),
                 )
             }
         }
@@ -497,8 +504,8 @@ fun ShotScatterChart(points: List<BrewStats.Point>) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         selectedPoint?.let { pt ->
             ChartCalloutBadge(
-                title = String.format(Locale.US, "%.0f s · 1:%.1f", pt.time, pt.ratio),
-                value = if (pt.rating > 0) "${com.brewlog.app.domain.StarScore.text(pt.rating)} ★" else "Not rated",
+                title = num(String.format(Locale.US, "%.0f s · 1:%.1f", pt.time, pt.ratio)),
+                value = if (pt.rating > 0) "${num(com.brewlog.app.domain.StarScore.text(pt.rating))} ★" else tr("Not rated"),
             )
         }
 
@@ -582,6 +589,6 @@ private fun ChartCalloutBadge(title: String, value: String) {
 }
 
 private fun formatDayMonth(millis: Long): String {
-    val sdf = SimpleDateFormat("d MMM", Locale.getDefault())
+    val sdf = SimpleDateFormat(tr("d MMM"), appLocale())
     return sdf.format(Date(millis))
 }

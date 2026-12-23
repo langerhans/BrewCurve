@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import com.brewlog.app.domain.Recipe
 import com.brewlog.app.domain.StepKind
+import com.brewlog.app.domain.tr
 import com.brewlog.app.scale.monotonicMillis
 import com.brewlog.app.sync.SecretStore
 import kotlinx.coroutines.CoroutineScope
@@ -39,12 +40,14 @@ enum class MachineCapability {
     PROFILES, TEMPERATURE_NUDGE, MACHINE_SCALE, START_STOP, POWER
 }
 
-enum class MachineKind(val raw: String, val title: String) {
-    NONE("none", "None"),
-    GAGGIMATE("gaggimate", "GaggiMate"),
-    DECENT("decent", "Decent DE1"),
-    LA_MARZOCCO("laMarzocco", "La Marzocco"),
-    DEMO("demo", "Demo machine");
+enum class MachineKind(val raw: String, private val shown: () -> String) {
+    NONE("none", { tr("None") }),
+    GAGGIMATE("gaggimate", { "GaggiMate" }),
+    DECENT("decent", { "Decent DE1" }),
+    LA_MARZOCCO("laMarzocco", { "La Marzocco" }),
+    DEMO("demo", { tr("Demo machine") });
+
+    val title: String get() = shown()
 
     val capabilities: Set<MachineCapability>
         get() = when (this) {
@@ -61,11 +64,11 @@ enum class MachineKind(val raw: String, val title: String) {
 
     val connectionNote: String
         get() = when (this) {
-            NONE -> "Shots are timed with your scale"
-            GAGGIMATE -> "Over your Wi-Fi"
-            DECENT -> "Over Bluetooth"
-            LA_MARZOCCO -> "Through your La Marzocco account"
-            DEMO -> "Simulated, to try it out"
+            NONE -> tr("Shots are timed with your scale")
+            GAGGIMATE -> tr("Over your Wi-Fi")
+            DECENT -> tr("Over Bluetooth")
+            LA_MARZOCCO -> tr("Through your La Marzocco account")
+            DEMO -> tr("Simulated, to try it out")
         }
 
     companion object {
@@ -85,8 +88,10 @@ enum class MachineKind(val raw: String, val title: String) {
     }
 }
 
-enum class MachineConnection(val label: String) {
-    OFF("Off"), CONNECTING("Connecting…"), CONNECTED("Connected"), UNREACHABLE("Offline"),
+enum class MachineConnection(private val shown: () -> String) {
+    OFF({ tr("Off") }), CONNECTING({ tr("Connecting…") }), CONNECTED({ tr("Connected") }), UNREACHABLE({ tr("Offline") });
+
+    val label: String get() = shown()
 }
 
 data class MachineState(
@@ -173,8 +178,8 @@ class MachineManager(
             MachineKind.GAGGIMATE -> "GaggiMate"
             MachineKind.DECENT -> "Decent DE1"
             MachineKind.LA_MARZOCCO -> laMarzocco.machine.value?.name ?: "La Marzocco"
-            MachineKind.DEMO -> "Demo machine"
-            MachineKind.NONE -> "No machine"
+            MachineKind.DEMO -> tr("Demo machine")
+            MachineKind.NONE -> tr("No machine")
         }
 
     fun onShot(listener: (Boolean, Long) -> Unit): () -> Unit {
@@ -211,7 +216,7 @@ class MachineManager(
         if (_state.value.kind == MachineKind.DECENT) return run { writeToDecent(DecentProtocol.command(mode)) }
         if (_state.value.kind == MachineKind.LA_MARZOCCO) {
             if (mode != MachineMode.STANDBY && mode != MachineMode.BREW) {
-                _state.update { it.copy(notice = "Steam and hot water are set on the machine.") }
+                _state.update { it.copy(notice = tr("Steam and hot water are set on the machine.")) }
                 return
             }
             setPower(mode == MachineMode.BREW)
@@ -227,7 +232,7 @@ class MachineManager(
             if (!writeToDecent(DecentProtocol.startShot)) return
             main.postDelayed({
                 if (_state.value.kind == MachineKind.DECENT && isConnected && !decent.isInEspressoState) {
-                    _state.update { it.copy(notice = "Start the shot on the machine.") }
+                    _state.update { it.copy(notice = tr("Start the shot on the machine.")) }
                 }
             }, 2_000)
             return
@@ -258,7 +263,7 @@ class MachineManager(
             val recent = pendingTarget?.takeIf { now - it.second < 10_000L }?.first
             val current = recent ?: status.targetTemperature
             if (current == null) {
-                _state.update { it.copy(notice = "Waiting for the machine's temperature.") }
+                _state.update { it.copy(notice = tr("Waiting for the machine's temperature.")) }
                 return
             }
             val next = min(max(current + if (up) 1.0 else -1.0, 80.0), 100.0)
@@ -291,14 +296,14 @@ class MachineManager(
     fun sendProfile(recipe: Recipe, dose: Double, temperature: Double) {
         if (_state.value.kind == MachineKind.DEMO) {
             demo.setTargetTemperature(temperature)
-            _state.update { it.copy(notice = "Demo machine: ${recipe.name} selected") }
+            _state.update { it.copy(notice = tr("Demo machine: {recipe} selected", "recipe" to recipe.name)) }
             return
         }
         val key = "machine.profile.${recipe.id}"
         val savedId = prefs.getString(key, null)
         var profile = GaggiMateProfile.make(recipe, dose, temperature, status.hasPressure ?: true, status.scaleConnected)
         if (savedId != null) profile = JsonObject(profile + ("id" to JsonPrimitive(savedId)))
-        _state.update { it.copy(notice = "Sending ${recipe.name}…") }
+        _state.update { it.copy(notice = tr("Sending {recipe}…", "recipe" to recipe.name)) }
         send(buildJsonObject { put("tp", "req:profiles:save"); put("profile", profile) }) { response ->
             val saved = ((response?.get("profile") as? JsonObject)?.get("id") as? JsonPrimitive)?.takeIf { it.isString }?.content
             if (response == null || response["error"] != null || saved == null) {
@@ -307,13 +312,16 @@ class MachineManager(
                     sendProfile(recipe, dose, temperature)
                 } else {
                     val error = (response?.get("error") as? JsonPrimitive)?.content
-                    _state.update { it.copy(notice = "The machine didn't accept the profile" + (error?.let { e -> ": $e" } ?: ".")) }
+                    _state.update {
+                        it.copy(notice = if (error != null) tr("The machine didn't accept the profile: {error}", "error" to error)
+                            else tr("The machine didn't accept the profile."))
+                    }
                 }
                 return@send
             }
             prefs.edit().putString(key, saved).apply()
             send(buildJsonObject { put("tp", "req:profiles:select"); put("id", saved) }) {
-                _state.update { s -> s.copy(notice = "${recipe.name} is selected on the machine") }
+                _state.update { s -> s.copy(notice = tr("{recipe} is selected on the machine", "recipe" to recipe.name)) }
             }
         }
     }
@@ -351,7 +359,7 @@ class MachineManager(
                 s.copy(
                     profilesLoading = false,
                     profiles = summaries ?: s.profiles,
-                    notice = if (summaries == null) "Couldn't read the profiles from the machine." else s.notice,
+                    notice = if (summaries == null) tr("Couldn't read the profiles from the machine.") else s.notice,
                 )
             }
             if (refreshAgain) {
@@ -374,7 +382,7 @@ class MachineManager(
             return
         }
         if (!isConnected) {
-            _state.update { it.copy(notice = "The machine isn't connected.") }
+            _state.update { it.copy(notice = tr("The machine isn't connected.")) }
             completion(false)
             return
         }
@@ -382,7 +390,7 @@ class MachineManager(
         _state.update { s -> s.copy(profiles = s.profiles.map { it.copy(isSelected = it.id == id) }) }
         send(buildJsonObject { put("tp", "req:profiles:select"); put("id", id) }) { response ->
             val error = (response?.get("error") as? JsonPrimitive)?.content
-            _state.update { it.copy(notice = error?.let { e -> "The machine didn't select the profile: $e" }) }
+            _state.update { it.copy(notice = error?.let { e -> tr("The machine didn't select the profile: {error}", "error" to e) }) }
             refreshProfiles()
             completion(error == null)
         }
@@ -400,7 +408,7 @@ class MachineManager(
         if (_state.value.kind != MachineKind.GAGGIMATE || !isConnected) return
         send(buildJsonObject { put("tp", "req:profiles:delete"); put("id", id) }) { response ->
             val error = (response?.get("error") as? JsonPrimitive)?.content
-            if (error != null) _state.update { it.copy(notice = "The machine didn't delete the profile: $error") }
+            if (error != null) _state.update { it.copy(notice = tr("The machine didn't delete the profile: {error}", "error" to error)) }
             refreshProfiles()
         }
     }
@@ -434,7 +442,7 @@ class MachineManager(
 
     private fun writeToDecent(command: ByteArray): Boolean {
         if (!decent.write(command)) {
-            _state.update { it.copy(notice = "The machine isn't connected.") }
+            _state.update { it.copy(notice = tr("The machine isn't connected.")) }
             return false
         }
         _state.update { it.copy(notice = null) }
@@ -563,7 +571,7 @@ class MachineManager(
     private fun send(payload: JsonObject, complete: ((JsonObject?) -> Unit)? = null) {
         val socket = socket
         if (socket == null || !isConnected) {
-            _state.update { it.copy(notice = "The machine isn't connected.") }
+            _state.update { it.copy(notice = tr("The machine isn't connected.")) }
             complete?.invoke(null)
             return
         }

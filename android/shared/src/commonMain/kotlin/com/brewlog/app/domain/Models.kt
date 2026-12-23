@@ -10,55 +10,74 @@ import kotlin.math.max
 
 // Port of BrewCurve/Models/Models.swift (value types + persisted records).
 
+/** A text of a built-in recipe or preset in the language of the app. One the user wrote isn't in the file and stays, also with a "|" in it. */
+internal fun builtIn(text: String): String = if ('|' in text) text else tr(text)
+
 @Serializable
-enum class RoastLevel(val displayName: String) {
-    @SerialName("light") LIGHT("Light"),
-    @SerialName("mediumLight") MEDIUM_LIGHT("Medium-light"),
-    @SerialName("medium") MEDIUM("Medium"),
-    @SerialName("mediumDark") MEDIUM_DARK("Medium-dark"),
-    @SerialName("dark") DARK("Dark");
+enum class RoastLevel(val english: String, private val shown: () -> String) {
+    @SerialName("light") LIGHT("Light", { tr("Light|roast") }),
+    @SerialName("mediumLight") MEDIUM_LIGHT("Medium-light", { tr("Medium-light|roast") }),
+    @SerialName("medium") MEDIUM("Medium", { tr("Medium|roast") }),
+    @SerialName("mediumDark") MEDIUM_DARK("Medium-dark", { tr("Medium-dark|roast") }),
+    @SerialName("dark") DARK("Dark", { tr("Dark|roast") });
+
+    val displayName: String get() = shown()
 
     /** 0 = lightest, 4 = darkest */
     val index: Int get() = ordinal
 }
 
 @Serializable
-enum class ProcessMethod(val displayName: String) {
-    @SerialName("washed") WASHED("Washed"),
-    @SerialName("natural") NATURAL("Natural"),
-    @SerialName("honey") HONEY("Honey"),
-    @SerialName("anaerobic") ANAEROBIC("Anaerobic"),
-    @SerialName("other") OTHER("Other"),
+enum class ProcessMethod(val english: String, private val shown: () -> String) {
+    @SerialName("washed") WASHED("Washed", { tr("Washed") }),
+    @SerialName("natural") NATURAL("Natural", { tr("Natural") }),
+    @SerialName("honey") HONEY("Honey", { tr("Honey") }),
+    @SerialName("anaerobic") ANAEROBIC("Anaerobic", { tr("Anaerobic") }),
+    @SerialName("other") OTHER("Other", { tr("Other") });
+
+    val displayName: String get() = shown()
 }
 
 @Serializable
-enum class EquipmentType(val displayName: String) {
-    @SerialName("brewer") BREWER("Brewers"),
-    @SerialName("grinder") GRINDER("Grinders"),
-    @SerialName("kettle") KETTLE("Kettles"),
-    @SerialName("filter") FILTER("Filters"),
-    @SerialName("scale") SCALE("Scales"),
-    @SerialName("water") WATER("Water"),
+enum class EquipmentType(private val shown: () -> String) {
+    @SerialName("brewer") BREWER({ tr("Brewers") }),
+    @SerialName("grinder") GRINDER({ tr("Grinders") }),
+    @SerialName("kettle") KETTLE({ tr("Kettles") }),
+    @SerialName("filter") FILTER({ tr("Filters") }),
+    @SerialName("scale") SCALE({ tr("Scales") }),
+    @SerialName("water") WATER({ tr("Water") });
+
+    val displayName: String get() = shown()
 }
 
 /** How fast water passes through a filter paper. This has a big effect on drawdown time. */
 @Serializable
-enum class FilterFlow(val displayName: String) {
-    @SerialName("fast") FAST("Fast"),
-    @SerialName("medium") MEDIUM("Medium"),
-    @SerialName("slow") SLOW("Slow"),
+enum class FilterFlow(private val shown: () -> String) {
+    @SerialName("fast") FAST({ tr("Fast") }),
+    @SerialName("medium") MEDIUM({ tr("Medium") }),
+    @SerialName("slow") SLOW({ tr("Slow") });
+
+    val displayName: String get() = shown()
+
+    /** "Fast flow". */
+    val flowText: String get() = when (this) {
+        FAST -> tr("Fast flow")
+        MEDIUM -> tr("Medium flow")
+        SLOW -> tr("Slow flow")
+    }
 }
 
 enum class PaperShape { CONE, FLAT, CHEMEX }
 
 /** How a grinder's setting is expressed. */
 @Serializable
-enum class GrindUnit(val displayName: String, internal val word: String) {
-    @SerialName("clicks") CLICKS("Clicks", "clicks"),
-    @SerialName("numbers") NUMBERS("Numbers", ""),
-    @SerialName("dial") DIAL("Dial", ""),
-    @SerialName("microns") MICRONS("Microns", "µm");
+enum class GrindUnit(val english: String, private val shown: () -> String, internal val word: String) {
+    @SerialName("clicks") CLICKS("Clicks", { tr("Clicks") }, "clicks"),
+    @SerialName("numbers") NUMBERS("Numbers", { tr("Numbers") }, ""),
+    @SerialName("dial") DIAL("Dial", { tr("Dial") }, ""),
+    @SerialName("microns") MICRONS("Microns", { tr("Microns") }, "µm");
 
+    val displayName: String get() = shown()
     val suffix: String get() = tr(word)
 }
 
@@ -79,6 +98,9 @@ data class GrinderSpec(
     /** µm one smallest step moves the burrs, for the grind converter (optional). */
     val micronsPerStep: Double? = null,
 ) {
+    /** The range of a preset in the language of the app; your own as you wrote it. */
+    val shownRange: String get() = builtIn(rangeNote)
+
     private val decimals: Int get() = if (step < 1) (if (step < 0.1) 2 else 1) else 0
 
     fun format(value: Double): String {
@@ -156,38 +178,47 @@ data class PressureSample(
 )
 
 @Serializable
-enum class TasteFeedback(val title: String, val subtitle: String) {
-    @SerialName("perfect") PERFECT("Got the best out of it", "Nothing left to change: these settings become your reference"),
-    @SerialName("sour") SOUR("Too sour", "Sharp, salty, thin, short finish"),
-    @SerialName("bitter") BITTER("Too bitter", "Harsh, burnt, lingering bitterness"),
-    @SerialName("weak") WEAK("Too weak", "Watery, lacking flavour"),
-    @SerialName("strong") STRONG("Too strong", "Heavy, intense, muddy"),
-    @SerialName("astringent") ASTRINGENT("Dry / astringent", "Drying, rough, mouth-puckering"),
-    @SerialName("flat") FLAT("Flat / dull", "Lifeless, hollow, no sparkle"),
+enum class TasteFeedback(val english: String, private val shown: () -> String, private val shownDetail: () -> String) {
+    @SerialName("perfect") PERFECT("Got the best out of it", { tr("Got the best out of it") }, { tr("Nothing left to change: these settings become your reference") }),
+    @SerialName("sour") SOUR("Too sour", { tr("Too sour") }, { tr("Sharp, salty, thin, short finish") }),
+    @SerialName("bitter") BITTER("Too bitter", { tr("Too bitter") }, { tr("Harsh, burnt, lingering bitterness") }),
+    @SerialName("weak") WEAK("Too weak", { tr("Too weak") }, { tr("Watery, lacking flavour") }),
+    @SerialName("strong") STRONG("Too strong", { tr("Too strong") }, { tr("Heavy, intense, muddy") }),
+    @SerialName("astringent") ASTRINGENT("Dry / astringent", { tr("Dry / astringent") }, { tr("Drying, rough, mouth-puckering") }),
+    @SerialName("flat") FLAT("Flat / dull", { tr("Flat / dull") }, { tr("Lifeless, hollow, no sparkle") });
+
+    val title: String get() = shown()
+    val subtitle: String get() = shownDetail()
 }
 
 /** What can be scored one by one, by how strongly it came through (1–5). */
-enum class TasteAspect(val key: String, val title: String) {
-    AROMA("aroma", "Aroma"),
-    SWEETNESS("sweetness", "Sweetness"),
-    ACIDITY("acidity", "Acidity"),
-    BODY("body", "Body"),
-    AFTERTASTE("aftertaste", "Aftertaste"),
+enum class TasteAspect(val key: String, private val shown: () -> String) {
+    AROMA("aroma", { tr("Aroma") }),
+    SWEETNESS("sweetness", { tr("Sweetness") }),
+    ACIDITY("acidity", { tr("Acidity") }),
+    BODY("body", { tr("Body") }),
+    AFTERTASTE("aftertaste", { tr("Aftertaste") });
+
+    val title: String get() = shown()
 }
 
 /** How good the coffee itself is. A well brewed cup can still be nothing special. */
 @Serializable
-enum class BeanVerdict(val title: String) {
-    @SerialName("standout") STANDOUT("Standout"),
-    @SerialName("solid") SOLID("Solid"),
-    @SerialName("ordinary") ORDINARY("Nothing special"),
+enum class BeanVerdict(private val shown: () -> String) {
+    @SerialName("standout") STANDOUT({ tr("Standout") }),
+    @SerialName("solid") SOLID({ tr("Solid") }),
+    @SerialName("ordinary") ORDINARY({ tr("Nothing special") });
+
+    val title: String get() = shown()
 }
 
 @Serializable
-enum class BuyAgain(val title: String) {
-    @SerialName("yes") YES("Buy again"),
-    @SerialName("maybe") MAYBE("Maybe"),
-    @SerialName("no") NO("Not again"),
+enum class BuyAgain(private val shown: () -> String) {
+    @SerialName("yes") YES({ tr("Buy again") }),
+    @SerialName("maybe") MAYBE({ tr("Maybe") }),
+    @SerialName("no") NO({ tr("Not again") });
+
+    val title: String get() = shown()
 }
 
 /**
@@ -205,17 +236,20 @@ object StarScore {
     fun score(rating: Int, stars: Double?): Double =
         if (stars != null && stars > 0 && stars <= 5 && whole(stars) == rating) stars else rating.toDouble()
 
-    /** "4" or "4.5". */
-    fun text(score: Double): String = if (score == kotlin.math.floor(score)) score.toInt().toString() else fmt1(score)
+    /** "4" or "4.5" ("4,5" in German). */
+    fun text(score: Double): String = num(plain(score))
+
+    /** "4.5" in every language: for the question to Claude, which is in English. */
+    fun plain(score: Double): String = if (score == kotlin.math.floor(score)) score.toInt().toString() else fmt1(score)
 
     fun word(score: Double): String = when {
-        score < 0.5 -> "Tap or slide to rate"
-        score < 1.5 -> "Not for me"
-        score < 2.5 -> "Below average"
-        score < 3.5 -> "Decent"
-        score < 4.5 -> "Good"
-        score < 5 -> "Great"
-        else -> "Outstanding"
+        score < 0.5 -> tr("Tap or slide to rate")
+        score < 1.5 -> tr("Not for me")
+        score < 2.5 -> tr("Below average")
+        score < 3.5 -> tr("Decent")
+        score < 4.5 -> tr("Good")
+        score < 5 -> tr("Great")
+        else -> tr("Outstanding")
     }
 }
 
@@ -253,7 +287,7 @@ data class Bean(
         roastDate?.takeIf { frozenAt == null || now < frozenAt }?.let { ((now - it) / 86_400_000L).toInt() }
 
     /** "Frozen", "Ready in 9 days" or "16 d off roast"; null without a roast date. */
-    val ageText: String? get() = if (isFrozen) "Frozen" else daysOffRoast()?.let(BeanAge::text)
+    val ageText: String? get() = if (isFrozen) tr("Frozen") else daysOffRoast()?.let(BeanAge::text)
 }
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -280,14 +314,24 @@ data class Equipment(
     val subtitle: String
         get() = when (type) {
             EquipmentType.FILTER -> listOfNotNull(
-                filterFlow?.let { "${it.displayName} flow" },
-                idealRoast?.let { "for ${it.displayName.lowercase()} roasts" },
+                filterFlow?.flowText,
+                when (idealRoast) {
+                    RoastLevel.LIGHT -> tr("for light roasts")
+                    RoastLevel.MEDIUM_LIGHT -> tr("for medium-light roasts")
+                    RoastLevel.MEDIUM -> tr("for medium roasts")
+                    RoastLevel.MEDIUM_DARK -> tr("for medium-dark roasts")
+                    RoastLevel.DARK -> tr("for dark roasts")
+                    null -> null
+                },
             ).joinToString(" · ")
-            EquipmentType.GRINDER -> "Adjust in steps of ${grinder.formatDelta(grinder.adjustStep)}" +
-                if (grinder.rangeNote.isEmpty()) "" else " · pour-over ${grinder.rangeNote}"
+            EquipmentType.GRINDER -> tr("Adjust in steps of {step}", "step" to grinder.formatDelta(grinder.adjustStep)) +
+                if (grinder.rangeNote.isEmpty()) "" else " · " + tr("pour-over {range}", "range" to grinder.shownRange)
             EquipmentType.BREWER -> method?.displayName ?: ""
-            else -> notes
+            else -> shownNotes
         }
+
+    /** The notes of a preset in the language of the app; your own as you wrote them. */
+    val shownNotes: String get() = builtIn(notes)
 }
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -383,26 +427,32 @@ data class AppData(
     val deletedBrews: List<DeletedBrew> = emptyList(),
 )
 
-enum class PingLeadMode(val raw: String, val title: String) {
-    AUTO("auto", "Automatic (flow based)"),
-    FIXED("fixed", "Fixed grams"),
+enum class PingLeadMode(val raw: String, private val shown: () -> String) {
+    AUTO("auto", { tr("Automatic (flow based)") }),
+    FIXED("fixed", { tr("Fixed grams") });
+
+    val title: String get() = shown()
 }
 
-enum class DarkMode(val raw: String, val title: String) {
-    SYSTEM("system", "System"),
-    LIGHT("light", "Light"),
-    DARK("dark", "Dark"),
+enum class DarkMode(val raw: String, private val shown: () -> String) {
+    SYSTEM("system", { tr("System") }),
+    LIGHT("light", { tr("Light|mode") }),
+    DARK("dark", { tr("Dark|mode") });
+
+    val title: String get() = shown()
 }
 
 /** The app's accent color (Settings → Appearance), as sRGB hex for light and dark mode, plus the matching color for flow rates (the second data color next to
  * the accent). Same colors as on iOS. */
-enum class AccentChoice(val raw: String, val title: String, val light: Long, val dark: Long, val flow: Long = 0xFF30B0C7) {
-    COPPER("copper", "Copper", 0xFFB86D3C, 0xFFE29961),
-    BLUE("blue", "Blue", 0xFF0A6CFF, 0xFF5AA2FF, 0xFF25B7A5),
-    GREEN("green", "Green", 0xFF2E9E5B, 0xFF4CC17D, 0xFF3A86FF),
-    PURPLE("purple", "Purple", 0xFF7B5CE0, 0xFFA58BFF),
-    RED("red", "Red", 0xFFD6403A, 0xFFFF6B63),
-    GRAPHITE("graphite", "Graphite", 0xFF5F6368, 0xFFA8ADB3);
+enum class AccentChoice(val raw: String, private val shown: () -> String, val light: Long, val dark: Long, val flow: Long = 0xFF30B0C7) {
+    COPPER("copper", { tr("Copper") }, 0xFFB86D3C, 0xFFE29961),
+    BLUE("blue", { tr("Blue") }, 0xFF0A6CFF, 0xFF5AA2FF, 0xFF25B7A5),
+    GREEN("green", { tr("Green") }, 0xFF2E9E5B, 0xFF4CC17D, 0xFF3A86FF),
+    PURPLE("purple", { tr("Purple") }, 0xFF7B5CE0, 0xFFA58BFF),
+    RED("red", { tr("Red") }, 0xFFD6403A, 0xFFFF6B63),
+    GRAPHITE("graphite", { tr("Graphite") }, 0xFF5F6368, 0xFFA8ADB3);
+
+    val title: String get() = shown()
 
     companion object {
         fun fromRaw(raw: String?) = entries.firstOrNull { it.raw == raw } ?: COPPER
@@ -410,12 +460,14 @@ enum class AccentChoice(val raw: String, val title: String, val light: Long, val
 }
 
 /** How the brew cues sound (Settings → Sound & haptics). */
-enum class SoundTheme(val raw: String, val title: String) {
-    CHIME("chime", "Chime"),
-    MARIMBA("marimba", "Marimba"),
-    BOWL("bowl", "Singing bowl"),
-    SOFT("soft", "Soft"),
-    DIGITAL("digital", "Digital"),
+enum class SoundTheme(val raw: String, private val shown: () -> String) {
+    CHIME("chime", { tr("Chime") }),
+    MARIMBA("marimba", { tr("Marimba") }),
+    BOWL("bowl", { tr("Singing bowl") }),
+    SOFT("soft", { tr("Soft|sound") }),
+    DIGITAL("digital", { tr("Digital") });
+
+    val title: String get() = shown()
 }
 
 data class AppSettings(
@@ -474,8 +526,10 @@ data class AppSettings(
 )
 
 /** Settings → After the shot: switch GaggiMate to steam for the milk. */
-enum class SteamAfterShot(val raw: String, val title: String) {
-    ASK("ask", "Ask"),
-    STEAM("steam", "Switch to steam"),
-    OFF("off", "Off"),
+enum class SteamAfterShot(val raw: String, private val shown: () -> String) {
+    ASK("ask", { tr("Ask") }),
+    STEAM("steam", { tr("Switch to steam") }),
+    OFF("off", { tr("Off") });
+
+    val title: String get() = shown()
 }

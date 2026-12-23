@@ -1,5 +1,5 @@
 import { roundHalfAway } from './format'
-import { num1 } from './lang'
+import { num1, tr } from './lang'
 
 // Port of Recipe.swift / Recipe.kt. JSON field names are identical, so recipes.json is shared by all platforms.
 
@@ -8,23 +8,23 @@ export const BREW_METHODS: BrewMethod[] = ['v60', 'switch', 'kalita', 'universal
 export const METHOD_NAMES: Record<BrewMethod, string> = {
   v60: 'V60',
   switch: 'Hario Switch',
-  kalita: 'Flat bottom',
-  universal: 'Any pour-over',
+  get kalita() { return tr('Flat bottom') },
+  get universal() { return tr('Any pour-over') },
   espresso: 'Espresso',
 }
 
 export type StepKind = 'bloom' | 'pour' | 'swirl' | 'stir' | 'closeValve' | 'openValve' | 'remove' | 'preinfuse' | 'extract'
 export const STEP_KINDS: StepKind[] = ['bloom', 'pour', 'swirl', 'stir', 'closeValve', 'openValve', 'remove', 'preinfuse', 'extract']
 export const STEP_TITLES: Record<StepKind, string> = {
-  bloom: 'Bloom',
-  pour: 'Pour',
-  swirl: 'Swirl',
-  stir: 'Stir',
-  closeValve: 'Close valve',
-  openValve: 'Open valve',
-  remove: 'Remove dripper',
-  preinfuse: 'Pre-infusion',
-  extract: 'Extract',
+  get bloom() { return tr('Bloom') },
+  get pour() { return tr('Pour') },
+  get swirl() { return tr('Swirl') },
+  get stir() { return tr('Stir') },
+  get closeValve() { return tr('Close valve') },
+  get openValve() { return tr('Open valve') },
+  get remove() { return tr('Remove dripper') },
+  get preinfuse() { return tr('Pre-infusion') },
+  get extract() { return tr('Extract') },
 }
 /** Steps with a cumulative weight target on the scale. */
 export const isPour = (kind: StepKind): boolean => kind === 'bloom' || kind === 'pour' || kind === 'extract'
@@ -124,10 +124,16 @@ export const ratio = (recipe: Recipe): number => (recipe.dose > 0 ? recipe.water
 export const ratioText = (recipe: Recipe): string => `1:${num1(ratio(recipe))}`
 export const pourSteps = (recipe: Recipe): RecipeStep[] => recipe.steps.filter((s) => isPour(s.kind) && s.target != null)
 
+/** A built-in text in the language of the app; a text someone typed isn't in the file and stays as it is. */
+export const shownText = (text: string | null | undefined): string => (!text || text.includes('|') ? text ?? '' : tr(text))
+// Only for showing, never in editors, exports or comparisons.
+export const shownSummary = (recipe: Pick<Recipe, 'summary'>): string => shownText(recipe.summary)
+export const shownTasteNotes = (recipe: Pick<Recipe, 'tasteNotes'>): string => shownText(recipe.tasteNotes)
+export const shownNote = (step: Pick<RecipeStep, 'note'>): string => shownText(step.note)
+
 export function stepHeadline(step: RecipeStep): string {
   if (isPour(step.kind) && step.target != null) {
-    const verb = step.kind === 'bloom' ? 'Bloom to' : step.kind === 'extract' ? 'Extract to' : 'Pour to'
-    return `${verb} ${roundHalfAway(step.target)} g`
+    return tr(step.kind === 'bloom' ? 'Bloom to {n} g' : step.kind === 'extract' ? 'Extract to {n} g' : 'Pour to {n} g', { n: roundHalfAway(step.target) })
   }
   return STEP_TITLES[step.kind]
 }

@@ -9,28 +9,32 @@ import kotlin.math.min
 // Port of BrewCurve/Recipes/Recipe.swift. JSON field names are identical, so recipes.json is shared with iOS.
 
 @Serializable
-enum class BrewMethod(val displayName: String) {
+enum class BrewMethod(val english: String, private val shown: () -> String = { english }) {
     @SerialName("v60") V60("V60"),
     @SerialName("switch") HYBRID("Hario Switch"),
-    @SerialName("kalita") KALITA("Flat bottom"),
-    @SerialName("universal") UNIVERSAL("Any pour-over"),
+    @SerialName("kalita") KALITA("Flat bottom", { tr("Flat bottom") }),
+    @SerialName("universal") UNIVERSAL("Any pour-over", { tr("Any pour-over") }),
     // Espresso recipes come with the shared recipes.json / online list (iOS has the full espresso mode).
-    @SerialName("espresso") ESPRESSO("Espresso");
+    @SerialName("espresso") ESPRESSO("Espresso", { tr("Espresso") });
+
+    val displayName: String get() = shown()
 
     val isEspresso: Boolean get() = this == ESPRESSO
 }
 
 @Serializable
-enum class StepKind(val title: String) {
-    @SerialName("bloom") BLOOM("Bloom"),
-    @SerialName("pour") POUR("Pour"),
-    @SerialName("swirl") SWIRL("Swirl"),
-    @SerialName("stir") STIR("Stir"),
-    @SerialName("closeValve") CLOSE_VALVE("Close valve"),
-    @SerialName("openValve") OPEN_VALVE("Open valve"),
-    @SerialName("remove") REMOVE("Remove dripper"),
-    @SerialName("preinfuse") PREINFUSE("Pre-infusion"),
-    @SerialName("extract") EXTRACT("Extract");
+enum class StepKind(private val shown: () -> String) {
+    @SerialName("bloom") BLOOM({ tr("Bloom") }),
+    @SerialName("pour") POUR({ tr("Pour") }),
+    @SerialName("swirl") SWIRL({ tr("Swirl") }),
+    @SerialName("stir") STIR({ tr("Stir") }),
+    @SerialName("closeValve") CLOSE_VALVE({ tr("Close valve") }),
+    @SerialName("openValve") OPEN_VALVE({ tr("Open valve") }),
+    @SerialName("remove") REMOVE({ tr("Remove dripper") }),
+    @SerialName("preinfuse") PREINFUSE({ tr("Pre-infusion") }),
+    @SerialName("extract") EXTRACT({ tr("Extract") });
+
+    val title: String get() = shown()
 
     val isPour: Boolean get() = this == BLOOM || this == POUR || this == EXTRACT
 }
@@ -59,14 +63,17 @@ data class RecipeStep(
     val effectiveTarget: Double? get() = target ?: water
     val effectiveNote: String? get() = note ?: description
 
+    /** The note of a built-in recipe in the language of the app; your own as you wrote it. */
+    val shownNote: String? get() = effectiveNote?.let(::builtIn)
+
     val headline: String
         get() = if (kind.isPour && effectiveTarget != null) {
-            val verb = when (kind) {
-                StepKind.BLOOM -> "Bloom to"
-                StepKind.EXTRACT -> "Extract to"
-                else -> "Pour to"
+            val amount = "${roundHalfAway(effectiveTarget!!).toLong()} g"
+            when (kind) {
+                StepKind.BLOOM -> tr("Bloom to {amount}", "amount" to amount)
+                StepKind.EXTRACT -> tr("Extract to {amount}", "amount" to amount)
+                else -> tr("Pour to {amount}", "amount" to amount)
             }
-            "$verb ${roundHalfAway(effectiveTarget!!).toLong()} g"
         } else {
             kind.title
         }
@@ -123,6 +130,12 @@ data class Recipe(
     val pressureProfile: List<PressurePhase>? = null,
 ) {
     val isEspresso: Boolean get() = method == BrewMethod.ESPRESSO
+
+    /** The texts of a built-in recipe in the language of the app; your own as you wrote them. */
+    val shownSummary: String get() = builtIn(summary)
+    val shownTasteNotes: String get() = builtIn(tasteNotes)
+    val shownGrind: String get() = builtIn(grind)
+    val shownTips: List<String> get() = tips.map(::builtIn)
 
     val ratio: Double get() = if (dose > 0) water / dose else 0.0
 

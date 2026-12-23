@@ -1,3 +1,4 @@
+import { tr } from './lang'
 import { clamped } from './validation'
 
 export interface WaterProfilePreset {
@@ -33,12 +34,12 @@ export const WaterChemistry = {
   MAX_LITRES: 50.0,
 
   presets: [
-    { name: 'SCA standard', hardness: 68.0, alkalinity: 40.0, note: 'The SCA target for brewing water: 68 ppm hardness, 40 ppm alkalinity.' },
-    { name: 'Rao', hardness: 76.0, alkalinity: 50.0, note: "Close to Scott Rao's recommendation. A bit more buffer, rounder and less bright." },
-    { name: 'Barista Hustle', hardness: 81.0, alkalinity: 40.0, note: "Barista Hustle's original recipe. Lots of hardness for sweetness and body." },
-    { name: 'Hendon', hardness: 100.0, alkalinity: 31.0, note: "Centre of Hendon's and Colonna-Dashwood's ideal zone. High hardness, low buffer, very bright." },
-    { name: 'World of Coffee Budapest', hardness: 51.0, alkalinity: 40.0, note: 'Competition water. Balanced and clean.' },
-    { name: 'Melbourne', hardness: 24.0, alkalinity: 12.0, note: 'Very soft, like Melbourne tap water. Clear and delicate, great for light roasts.' },
+    { name: 'SCA standard', hardness: 68.0, alkalinity: 40.0, get note() { return tr('The SCA target for brewing water: 68 ppm hardness, 40 ppm alkalinity.') } },
+    { name: 'Rao', hardness: 76.0, alkalinity: 50.0, get note() { return tr("Close to Scott Rao's recommendation. A bit more buffer, rounder and less bright.") } },
+    { name: 'Barista Hustle', hardness: 81.0, alkalinity: 40.0, get note() { return tr("Barista Hustle's original recipe. Lots of hardness for sweetness and body.") } },
+    { name: 'Hendon', hardness: 100.0, alkalinity: 31.0, get note() { return tr("Centre of Hendon's and Colonna-Dashwood's ideal zone. High hardness, low buffer, very bright.") } },
+    { name: 'World of Coffee Budapest', hardness: 51.0, alkalinity: 40.0, get note() { return tr('Competition water. Balanced and clean.') } },
+    { name: 'Melbourne', hardness: 24.0, alkalinity: 12.0, get note() { return tr('Very soft, like Melbourne tap water. Clear and delicate, great for light roasts.') } },
   ] as WaterProfilePreset[],
 
   calculate(hardness: number, alkalinity: number, litres: number, magnesiumShare = 1.0): WaterRecipeCalculations {
@@ -72,22 +73,22 @@ export const WaterChemistry = {
   },
 
   character(hardness: number, alkalinity: number): string {
-    if (hardness <= 0 && alkalinity <= 0) return 'Pure water: flat, sour coffee. Add minerals.'
+    if (hardness <= 0 && alkalinity <= 0) return tr('Pure water: flat, sour coffee. Add minerals.')
     const parts: string[] = []
     if (alkalinity < 20) {
-      parts.push('Low buffer: bright, more acidity.')
+      parts.push(tr('Low buffer: bright, more acidity.'))
     } else if (alkalinity > 60) {
-      parts.push('High buffer: mutes acidity, can taste chalky.')
+      parts.push(tr('High buffer: mutes acidity, can taste chalky.'))
     } else {
-      parts.push('Moderate buffer: balanced acidity.')
+      parts.push(tr('Moderate buffer: balanced acidity.'))
     }
 
     if (hardness < 30) {
-      parts.push('Soft: clean but less sweetness and body.')
+      parts.push(tr('Soft: clean but less sweetness and body.'))
     } else if (hardness > 120) {
-      parts.push('Very hard: heavy, can over-extract and scales machines.')
+      parts.push(tr('Very hard: heavy, can over-extract and scales machines.'))
     } else {
-      parts.push('Hardness extracts sweetness well.')
+      parts.push(tr('Hardness extracts sweetness well.'))
     }
     return parts.join(' ')
   },

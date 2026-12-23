@@ -94,6 +94,7 @@ import com.brewlog.app.domain.RoastLevel
 import com.brewlog.app.domain.StepKind
 import com.brewlog.app.domain.TasteAspect
 import com.brewlog.app.domain.TasteFeedback
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.theme.GoodGreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -146,8 +147,8 @@ val BrewMethod.tint: Color
 val BrewMethod.shortName: String
     get() = when (this) {
         BrewMethod.HYBRID -> "Switch"
-        BrewMethod.KALITA -> "Flat"
-        BrewMethod.UNIVERSAL -> "Any"
+        BrewMethod.KALITA -> tr("Flat|brewer")
+        BrewMethod.UNIVERSAL -> tr("Any|brewer")
         else -> displayName
     }
 
@@ -398,8 +399,8 @@ fun RestLine(roastDate: Long, modifier: Modifier = Modifier) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.HourglassBottom, null, Modifier.size(16.dp), tint = Palette.honey)
                 Spacer(Modifier.width(6.dp))
-                Text("Resting", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                Text("$days of ${BeanAge.REST_DAYS} days", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Resting"), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                Text(tr("{n} of {total} days", "n" to days, "total" to BeanAge.REST_DAYS), style = MaterialTheme.typography.labelLarge)
             }
             Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
                 Box(Modifier.fillMaxWidth(days.coerceAtLeast(0) / BeanAge.REST_DAYS.toFloat()).fillMaxHeight().clip(CircleShape).background(Palette.honey))
@@ -493,7 +494,7 @@ fun <T> SegmentBar(options: List<Segment<T>>, selection: T, modifier: Modifier =
                     .clickable(source, null, role = Role.Tab) { onPick(option.value); haptics.tap() }
                     .semantics {
                         selected = chosen
-                        if (option.marked) contentDescription = "${option.title}, your brewer"
+                        if (option.marked) contentDescription = tr("{name}, your brewer", "name" to option.title)
                     }
                 val icon: @Composable () -> Unit = {
                     Box {

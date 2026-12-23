@@ -3,6 +3,7 @@ package com.brewlog.app.analysis
 import com.brewlog.app.domain.Brew
 import com.brewlog.app.domain.MachineSample
 import com.brewlog.app.domain.WeightSample
+import com.brewlog.app.domain.tr
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneId
@@ -39,10 +40,12 @@ object BrewStats {
         val averageRating: Double?,
     )
 
-    enum class Trend(val title: String) {
-        IMPROVING("Improving"),
-        STEADY("Steady"),
-        DECLINING("Declining");
+    enum class Trend(private val shown: () -> String) {
+        IMPROVING({ tr("Improving") }),
+        STEADY({ tr("Steady") }),
+        DECLINING({ tr("Declining") });
+
+        val title: String get() = shown()
 
         val symbol: String
             get() = when (this) {
@@ -96,7 +99,7 @@ object BrewStats {
     /** Same thresholds as EspressoAnalyzer: sudden drop of 2 bar or first drops before 3 s hint at channeling. */
     const val CHANNELING_DROP = 2.0
     const val CHANNELING_FIRST_DROPS = 3.0
-    const val NO_BEAN_NAME = "No bean"
+    val NO_BEAN_NAME: String get() = tr("No bean")
 
     fun summary(
         entries: List<Entry>,
@@ -268,7 +271,7 @@ object BrewStats {
     /** "+12 s" / "−5 s" against the recipe's target time. */
     fun signedSeconds(delta: Double): String {
         val seconds = delta.roundToInt()
-        if (seconds == 0) return "on time"
+        if (seconds == 0) return tr("on time")
         return if (seconds > 0) "+$seconds s" else "−${-seconds} s"
     }
 }

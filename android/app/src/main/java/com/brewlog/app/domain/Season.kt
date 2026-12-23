@@ -9,40 +9,44 @@ private val confetti = listOf("bit_confetti1", "bit_confetti2", "bit_confetti3")
  * Which festive look the app wears on a day: feasts first (movable ones follow Easter), else the season.
  * Mirrors BrewCurve/App/Season.swift and web/src/domain/season.ts.
  *
- * @param shows when it shows, for the settings.
  * @param hat drawing in art/season, like [falling] (what drifts down behind the cards; empty: nothing falls) and
  *   [burst] (what flies out of a tapped title).
  */
 enum class Season(
-    val raw: String, val title: String, val shows: String, val hat: String,
+    val raw: String, private val shownTitle: () -> String, private val shownDates: () -> String, val hat: String,
     val falling: List<String>, val burst: List<String>, val snow: Boolean = false,
 ) {
-    CHRISTMAS("christmas", "Christmas", "1–26 December", "hat_santa",
+    CHRISTMAS("christmas", { tr("Christmas") }, { tr("1–26 December") }, "hat_santa",
         listOf("bit_snow", "bit_snow", "bit_flake"), listOf("bit_flake", "bit_star", "bit_snow"), snow = true),
-    NEW_YEAR("newYear", "New Year", "31 December and 1 January", "hat_party", confetti, listOf("bit_star") + confetti),
-    WINTER("winter", "Winter", "December to February", "hat_beanie",
+    NEW_YEAR("newYear", { tr("New Year") }, { tr("31 December and 1 January") }, "hat_party", confetti, listOf("bit_star") + confetti),
+    WINTER("winter", { tr("Winter") }, { tr("December to February") }, "hat_beanie",
         listOf("bit_snow", "bit_snow", "bit_flake"), listOf("bit_flake", "bit_snow"), snow = true),
-    CARNIVAL("carnival", "Carnival", "Thursday to Tuesday before Ash Wednesday", "hat_jester", confetti, confetti),
-    VALENTINE("valentine", "Valentine's Day", "14 February", "hat_hearts", listOf("bit_heart"), listOf("bit_heart")),
-    SPRING("spring", "Spring", "March to May", "hat_blossom", listOf("bit_petal"), listOf("bit_petal")),
-    EASTER("easter", "Easter", "Palm Sunday to Easter Monday", "hat_bunny", listOf("bit_petal"), listOf("bit_egg", "bit_petal")),
-    SUMMER("summer", "Summer", "June to August", "hat_straw", emptyList(), listOf("bit_ice")),
-    COFFEE_DAY("coffeeDay", "International Coffee Day", "1 October", "hat_crown", listOf("bit_bean"), listOf("bit_bean", "bit_star")),
-    AUTUMN("autumn", "Autumn", "September to November", "hat_leaf",
+    CARNIVAL("carnival", { tr("Carnival") }, { tr("Thursday to Tuesday before Ash Wednesday") }, "hat_jester", confetti, confetti),
+    VALENTINE("valentine", { tr("Valentine's Day") }, { tr("14 February") }, "hat_hearts", listOf("bit_heart"), listOf("bit_heart")),
+    SPRING("spring", { tr("Spring") }, { tr("March to May") }, "hat_blossom", listOf("bit_petal"), listOf("bit_petal")),
+    EASTER("easter", { tr("Easter") }, { tr("Palm Sunday to Easter Monday") }, "hat_bunny", listOf("bit_petal"), listOf("bit_egg", "bit_petal")),
+    SUMMER("summer", { tr("Summer") }, { tr("June to August") }, "hat_straw", emptyList(), listOf("bit_ice")),
+    COFFEE_DAY("coffeeDay", { tr("International Coffee Day") }, { tr("1 October") }, "hat_crown", listOf("bit_bean"), listOf("bit_bean", "bit_star")),
+    AUTUMN("autumn", { tr("Autumn") }, { tr("September to November") }, "hat_leaf",
         listOf("bit_leaf_red", "bit_leaf_gold"), listOf("bit_leaf_red", "bit_leaf_gold")),
-    HALLOWEEN("halloween", "Halloween", "24–31 October", "hat_witch", listOf("bit_bat", "bit_leaf_gold"), listOf("bit_bat"));
+    HALLOWEEN("halloween", { tr("Halloween") }, { tr("24–31 October") }, "hat_witch", listOf("bit_bat", "bit_leaf_gold"), listOf("bit_bat"));
+
+    val title: String get() = shownTitle()
+
+    /** When it shows, for the settings. */
+    val shows: String get() = shownDates()
 
     /** The wish that replaces "Good morning" on the feast itself. [date] null: the look was picked by hand. */
     fun wish(date: LocalDate?): String? {
         val day = date?.dayOfMonth
         return when (this) {
-            CHRISTMAS -> "Merry Christmas".takeIf { day == null || day >= 24 }
-            NEW_YEAR -> if (day == 31) "New Year's Eve" else "Happy New Year"
-            CARNIVAL -> "Happy Carnival"
-            VALENTINE -> "Happy Valentine's"
-            EASTER -> "Happy Easter".takeIf { date == null || fromEaster(date) >= 0 }
-            COFFEE_DAY -> "Happy Coffee Day"
-            HALLOWEEN -> "Happy Halloween".takeIf { day == null || day == 31 }
+            CHRISTMAS -> tr("Merry Christmas").takeIf { day == null || day >= 24 }
+            NEW_YEAR -> if (day == 31) tr("New Year's Eve") else tr("Happy New Year")
+            CARNIVAL -> tr("Happy Carnival")
+            VALENTINE -> tr("Happy Valentine's")
+            EASTER -> tr("Happy Easter").takeIf { date == null || fromEaster(date) >= 0 }
+            COFFEE_DAY -> tr("Happy Coffee Day")
+            HALLOWEEN -> tr("Happy Halloween").takeIf { day == null || day == 31 }
             WINTER, SPRING, SUMMER, AUTUMN -> null
         }
     }

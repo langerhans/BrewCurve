@@ -30,9 +30,9 @@ extension BrewMethod {
     /// For tight spots such as the filter bar.
     var shortName: String {
         switch self {
-        case .hybrid: return "Switch"
-        case .kalita: return "Flat"
-        case .universal: return "Any"
+        case .hybrid: return tr("Switch")
+        case .kalita: return tr("Flat")
+        case .universal: return tr("Any")
         default: return displayName
         }
     }
@@ -189,7 +189,7 @@ struct SegmentBar<Value: Hashable>: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressableButtonStyle())
-        .accessibilityLabel(option.marked ? "\(option.title), your brewer" : option.title)
+        .accessibilityLabel(option.marked ? tr("{name}, your brewer", ["name": option.title]) : option.title)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(option.identifier ?? option.title)
     }
@@ -242,7 +242,7 @@ struct AmountStepper: View {
             IconTile(symbol: symbol)
             Text(title).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 4)
-            button("minus", -step).accessibilityLabel("Less \(title)")
+            button("minus", -step).accessibilityLabel(tr("Less {what}", ["what": title]))
             Text(text)
                 .font(.headline)
                 .monospacedDigit()
@@ -250,7 +250,7 @@ struct AmountStepper: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(width: 70)
-            button("plus", step).accessibilityLabel("More \(title)")
+            button("plus", step).accessibilityLabel(tr("More {what}", ["what": title]))
         }
     }
 

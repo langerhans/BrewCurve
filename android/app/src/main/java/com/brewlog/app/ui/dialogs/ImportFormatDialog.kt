@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.brewlog.app.domain.RecipeFile
+import com.brewlog.app.domain.tr
 
 /**
  * Dialog providing format guidelines for recipe/backup import and offering
@@ -77,9 +78,9 @@ fun ImportFormatDialog(
                 context.contentResolver.openOutputStream(uri)?.use { stream ->
                     stream.write(RecipeFile.EXAMPLE_RECIPE_JSON.toByteArray(Charsets.UTF_8))
                 }
-                Toast.makeText(context, "Example recipe saved to your storage!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, tr("Example recipe saved to your storage!"), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                Toast.makeText(context, "Failed to save file: ${e.localizedMessage ?: "Unknown error"}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, tr("Failed to save file: {error}", "error" to (e.localizedMessage ?: tr("Unknown error"))), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -97,7 +98,7 @@ fun ImportFormatDialog(
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = "Import Recipes & Data",
+                    text = tr("Import Recipes & Data"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
@@ -110,7 +111,7 @@ fun ImportFormatDialog(
                     .verticalScroll(rememberScrollState()),
             ) {
                 Text(
-                    text = "BrewCurve supports importing custom recipes, multi-recipe packs, full app backups, and Beanconqueror files.",
+                    text = tr("BrewCurve supports importing custom recipes, multi-recipe packs, full app backups, and Beanconqueror files."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -128,27 +129,24 @@ fun ImportFormatDialog(
                             Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                "Recipe Format Parameters",
+                                tr("Recipe Format Parameters"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                             )
                         }
 
                         Spacer(Modifier.height(8.dp))
-                        FormatFieldRow("name", "Recipe title (required, e.g. \"My V60\")")
-                        FormatFieldRow("method", "\"v60\", \"switch\", \"kalita\", or \"universal\"")
-                        FormatFieldRow("dose", "Coffee dose in grams (e.g. 15.0)")
-                        FormatFieldRow("water", "Total water in grams (e.g. 250.0)")
-                        FormatFieldRow("temperature", "Brew water temp in °C (e.g. 93.0)")
-                        FormatFieldRow("grind", "Grind size description / setting (optional)")
-                        FormatFieldRow("steps", "List of brew steps (required):")
+                        FormatFieldRow("name", tr("Recipe title (required, e.g. \"My V60\")"))
+                        FormatFieldRow("method", tr("\"v60\", \"switch\", \"kalita\", or \"universal\""))
+                        FormatFieldRow("dose", tr("Coffee dose in grams (e.g. 15.0)"))
+                        FormatFieldRow("water", tr("Total water in grams (e.g. 250.0)"))
+                        FormatFieldRow("temperature", tr("Brew water temp in °C (e.g. 93.0)"))
+                        FormatFieldRow("grind", tr("Grind size description / setting (optional)"))
+                        FormatFieldRow("steps", tr("List of brew steps (required):"))
 
                         Column(Modifier.padding(start = 14.dp, top = 4.dp)) {
                             Text(
-                                "• kind: \"bloom\", \"pour\", \"swirl\", \"stir\", \"openValve\", \"closeValve\", or \"remove\"\n" +
-                                "• time: Start time in seconds (e.g. 0, 45, 90)\n" +
-                                "• target: Cumulative scale weight in grams (e.g. 50, 150, 250)\n" +
-                                "• note: Step guidance or instructions (optional)",
+                                tr("• kind: \"bloom\", \"pour\", \"swirl\", \"stir\", \"openValve\", \"closeValve\", or \"remove\"\n• time: Start time in seconds (e.g. 0, 45, 90)\n• target: Cumulative scale weight in grams (e.g. 50, 150, 250)\n• note: Step guidance or instructions (optional)"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 lineHeight = 18.sp,
@@ -170,7 +168,7 @@ fun ImportFormatDialog(
                             Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                "Example Template File",
+                                tr("Example Template File"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -178,7 +176,7 @@ fun ImportFormatDialog(
 
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Export our pre-configured template JSON to your phone to easily adjust water, dose, and step timings.",
+                            tr("Export our pre-configured template JSON to your phone to easily adjust water, dose, and step timings."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -196,19 +194,19 @@ fun ImportFormatDialog(
                             ) {
                                 Icon(Icons.Filled.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Save JSON", fontSize = 13.sp)
+                                Text(tr("Save JSON"), fontSize = 13.sp)
                             }
 
                             OutlinedButton(
                                 onClick = {
                                     clipboardManager.setText(AnnotatedString(RecipeFile.EXAMPLE_RECIPE_JSON))
-                                    Toast.makeText(context, "Example recipe JSON copied to clipboard!", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, tr("Example recipe JSON copied to clipboard!"), Toast.LENGTH_SHORT).show()
                                 },
                                 contentPadding = ButtonDefaults.TextButtonContentPadding,
                             ) {
                                 Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Copy", fontSize = 13.sp)
+                                Text(tr("Copy"), fontSize = 13.sp)
                             }
 
                             OutlinedButton(
@@ -218,7 +216,7 @@ fun ImportFormatDialog(
                                         putExtra(Intent.EXTRA_TEXT, RecipeFile.EXAMPLE_RECIPE_JSON)
                                         type = "application/json"
                                     }
-                                    context.startActivity(Intent.createChooser(sendIntent, "Share example recipe template"))
+                                    context.startActivity(Intent.createChooser(sendIntent, tr("Share example recipe template")))
                                 },
                                 contentPadding = ButtonDefaults.TextButtonContentPadding,
                             ) {
@@ -233,7 +231,7 @@ fun ImportFormatDialog(
                         ) {
                             Icon(Icons.Filled.Code, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (showRawJson) "Hide JSON preview" else "View JSON preview")
+                            Text(if (showRawJson) tr("Hide JSON preview") else tr("View JSON preview"))
                         }
 
                         if (showRawJson) {
@@ -270,12 +268,12 @@ fun ImportFormatDialog(
             ) {
                 Icon(Icons.Filled.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Select file to import")
+                Text(tr("Select file to import"))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismissRequest) {
-                Text("Cancel")
+                Text(tr("Cancel"))
             }
         },
     )

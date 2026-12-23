@@ -1,4 +1,5 @@
 import { roundHalfAway } from '../domain/format'
+import { tr } from '../domain/lang'
 import { scaled, type Recipe } from '../domain/recipe'
 
 // Port of MachineStatus.swift: GaggiMate's WebSocket protocol (docs/websocket-api.yaml in jniebuhr/gaggimate).
@@ -105,7 +106,8 @@ export function gaggiMateUrl(input: string): string | null {
 }
 
 export const MACHINE_MODES = [
-  { mode: 0, title: 'Standby' }, { mode: 1, title: 'Brew' }, { mode: 2, title: 'Steam' }, { mode: 3, title: 'Water' },
+  { mode: 0, get title() { return tr('Standby') } }, { mode: 1, get title() { return tr('Brew') } },
+  { mode: 2, get title() { return tr('Steam') } }, { mode: 3, get title() { return tr('Water') } },
 ] as const
 
 export const PROFILE_LABEL_PREFIX = 'BrewCurve · '

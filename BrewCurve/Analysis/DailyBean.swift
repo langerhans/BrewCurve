@@ -55,40 +55,40 @@ enum DailyBean {
             }
 
             let own = history.filter { $0.bean == bag.id }
-            if bag.decaf && hour >= 17 { add(60, "Decaf for the evening") } else if bag.decaf { add(-30) }
+            if bag.decaf && hour >= 17 { add(60, tr("Decaf for the evening")) } else if bag.decaf { add(-30) }
 
-            if bag.remaining < dose * 2 { add(45, "Enough for one last cup") }
+            if bag.remaining < dose * 2 { add(45, tr("Enough for one last cup")) }
             if let days = bag.daysOffRoast {
                 if BeanAge.phase(days) == .old {
-                    add(35, "Drink it soon, \(days) days off roast")
+                    add(35, tr("Drink it soon, {n} days off roast", ["n": days]))
                 } else if days < BeanAge.restDays + 7 {
-                    add(40, "Rested \(days) days, ready now")
+                    add(40, tr("Rested {n} days, ready now", ["n": days]))
                 } else {
-                    add(25, "In its prime, \(days) days off roast")
+                    add(25, tr("In its prime, {n} days off roast", ["n": days]))
                 }
             }
 
             if let newest = own.first {
                 let ago = Int(now.timeIntervalSince(newest.date) / 86_400)
-                if ago >= 7 { add(20, "You last had it \(ago) days ago") }
+                if ago >= 7 { add(20, tr("You last had it {n} days ago", ["n": ago])) }
             } else {
-                add(weekend ? 45 : 30, weekend ? "Weekend, time to open a new one" : "You haven't tried it yet")
+                add(weekend ? 45 : 30, tr(weekend ? "Weekend, time to open a new one" : "You haven't tried it yet"))
             }
 
             if let last {
                 if bag.id == last.id {
                     add(-40)
                 } else if sameProcess >= 3 && bag.process != last.process && last.process != .other {
-                    add(40, "A change after \(sameProcess) \(last.process.rawValue) coffees")
+                    add(40, change(after: sameProcess, last.process))
                 } else if sameBean >= 3 {
-                    add(30, "A change after \(sameBean) cups of \(last.name)")
+                    add(30, tr("A change after {n} cups of {bean}", ["n": sameBean, "bean": last.name]))
                 }
             }
 
             let stars = own.map(\.score).filter { $0 > 0 }
             let average = stars.reduce(0, +) / Double(max(stars.count, 1))
             if bag.standout || (stars.count >= 2 && average >= 4.3) {
-                add(20, stars.isEmpty ? "One of your best" : "One of your best, \(String(format: "%.1f", average)) stars")
+                add(20, stars.isEmpty ? tr("One of your best") : tr("One of your best, {stars} stars", ["stars": num1(average)]))
             } else if bag.neverAgain || (stars.count >= 2 && average < 2.8) {
                 add(-25)
             }
@@ -99,7 +99,7 @@ enum DailyBean {
             } else if here == 0 && bag.roast == (espresso ? .light : .dark) {
                 add(-15)
             }
-            if !weekend && (5..<10).contains(hour) && here >= 2 && average >= 3.5 { add(12, "Dialed in, quick for the morning") }
+            if !weekend && (5..<10).contains(hour) && here >= 2 && average >= 3.5 { add(12, tr("Dialed in, quick for the morning")) }
 
             // Equal weights keep their order, like the other platforms' stable sort.
             let top = reasons.enumerated().sorted { ($1.element.weight, $0.offset) < ($0.element.weight, $1.offset) }
@@ -109,6 +109,17 @@ enum DailyBean {
             .filter { $0.score > 0 && !$0.pick.reasons.isEmpty }
             .sorted { $0.score != $1.score ? $0.score > $1.score : $0.bag.name.localizedCompare($1.bag.name) == .orderedAscending }
             .map(\.pick)
+    }
+
+    /// "A change after 3 washed coffees".
+    private static func change(after count: Int, _ process: ProcessMethod) -> String? {
+        switch process {
+        case .washed: return tr("A change after {n} washed coffees", ["n": count])
+        case .natural: return tr("A change after {n} natural coffees", ["n": count])
+        case .honey: return tr("A change after {n} honey coffees", ["n": count])
+        case .anaerobic: return tr("A change after {n} anaerobic coffees", ["n": count])
+        case .other: return nil
+        }
     }
 
     /// "2026-12-24#1": a pick stays taken or dismissed until the next cup or the next day.

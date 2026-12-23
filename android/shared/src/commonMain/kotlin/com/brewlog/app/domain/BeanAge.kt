@@ -20,18 +20,18 @@ object BeanAge {
 
     /** "Ready in 9 days" while the beans rest, then "16 d off roast". */
     fun text(days: Int): String = when {
-        phase(days) != Phase.RESTING -> "$days d off roast"
-        days == REST_DAYS - 1 -> "Ready tomorrow"
-        else -> "Ready in ${REST_DAYS - days} days"
+        phase(days) != Phase.RESTING -> tr("{n} d off roast", "n" to days)
+        days == REST_DAYS - 1 -> tr("Ready tomorrow")
+        else -> tr("Ready in {n} days", "n" to REST_DAYS - days)
     }
 
     /** For a small label: "Ready in 9 d", then "16 d". */
-    fun short(days: Int): String = if (phase(days) == Phase.RESTING) "Ready in ${REST_DAYS - days} d" else "$days d"
+    fun short(days: Int): String = if (phase(days) == Phase.RESTING) tr("Ready in {n} d", "n" to REST_DAYS - days) else tr("{n} d", "n" to days)
 
     /** One line on where the beans stand. [ready] = the day they have rested for two weeks, written out. */
     fun rest(days: Int, ready: String): String = when (phase(days)) {
-        Phase.RESTING -> "Best from $ready, two weeks after roasting"
-        Phase.PRIME -> "Rested and in its prime"
-        Phase.OLD -> "Past its prime, drink it soon"
+        Phase.RESTING -> tr("Best from {ready}, two weeks after roasting", "ready" to ready)
+        Phase.PRIME -> tr("Rested and in its prime")
+        Phase.OLD -> tr("Past its prime, drink it soon")
     }
 }

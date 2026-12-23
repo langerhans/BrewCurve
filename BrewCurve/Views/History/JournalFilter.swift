@@ -8,9 +8,9 @@ struct JournalFilter: Equatable {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .all: return "All"
-            case .filter: return "Filter"
-            case .espresso: return "Espresso"
+            case .all: return tr("All")
+            case .filter: return tr("Filter")
+            case .espresso: return tr("Espresso")
             }
         }
     }
@@ -91,13 +91,13 @@ enum JournalSections {
 
     static func title(_ date: Date, now: Date, calendar: Calendar) -> String {
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 0
-        if days <= 0 { return "Today" }
-        if days == 1 { return "Yesterday" }
-        if days < 7 { return "Last 7 days" }
+        if days <= 0 { return tr("Today") }
+        if days == 1 { return tr("Yesterday") }
+        if days < 7 { return tr("Last 7 days") }
         let formatter = DateFormatter()
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
-        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.locale = Lang.locale
         formatter.dateFormat = calendar.isDate(date, equalTo: now, toGranularity: .year) ? "MMMM" : "MMMM yyyy"
         return formatter.string(from: date)
     }

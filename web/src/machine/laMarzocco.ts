@@ -1,3 +1,4 @@
+import { tr } from '../domain/lang'
 import type { MachineStatus } from '../domain/models'
 
 // Synchronous SHA-256 implementation so proof vectors and key derivation can be pure and synchronous.
@@ -424,7 +425,7 @@ export const LaMarzoccoProtocol = {
           const boilerStatus = typeof out.status === 'string' ? out.status : ''
           if (boilerStatus === 'NoWater') {
             next.systemState = 'error'
-            next.systemMessage = 'No water in the tank'
+            next.systemMessage = tr('No water in the tank')
           } else if (boilerStatus === 'HeatingUp') {
             next.systemState = 'heating'
             next.systemMessage = null

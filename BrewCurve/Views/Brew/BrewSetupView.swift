@@ -46,8 +46,8 @@ struct BrewSetupView: View {
             .animation(.easeInOut(duration: 0.25), value: mode)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    CapsuleSwitch(options: [CapsuleOption(value: BrewMode.filter.rawValue, title: "Filter", symbol: "drop.fill"),
-                                            CapsuleOption(value: BrewMode.espresso.rawValue, title: "Espresso", symbol: "cup.and.saucer.fill")],
+                    CapsuleSwitch(options: [CapsuleOption(value: BrewMode.filter.rawValue, title: tr("Filter"), symbol: "drop.fill"),
+                                            CapsuleOption(value: BrewMode.espresso.rawValue, title: tr("Espresso"), symbol: "cup.and.saucer.fill")],
                                   selection: $modeRaw, commitDelay: 0,
                                   // The scale's weight widens the button on the left: icons only, so they don't overlap.
                                   compact: scale.isReady)
@@ -191,7 +191,7 @@ private struct SetupScreen: View {
             }
             .ignoresSafeArea()
         }
-        .navigationTitle("Brew")
+        .navigationTitle(tr("Brew"))
         // Inline: the Filter | Espresso switch takes the title's place. A large title would be drawn over the cards
         // (two scroll views sit behind the bar, so it can't collapse with them).
         .navigationBarTitleDisplayMode(.inline)
@@ -210,11 +210,11 @@ private struct SetupScreen: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showSettings = true } label: { Image(systemName: "gearshape") }
-                    .accessibilityLabel("Settings")
+                    .accessibilityLabel(tr("Settings"))
             }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") { grindFocused = false }
+                Button(tr("Done")) { grindFocused = false }
             }
     }
 
@@ -331,11 +331,11 @@ private struct SetupScreen: View {
                     .font(.title2)
                     .foregroundStyle(Color.accentColor)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Set up your gear").font(.headline)
-                    Text("Add your brewer, filter and grinder in about a minute so tips can be precise.")
+                    Text(tr("Set up your gear")).font(.headline)
+                    Text(tr("Add your brewer, filter and grinder in about a minute so tips can be precise."))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    Button("Start setup") { router.present(.onboarding) }
+                    Button(tr("Start setup")) { router.present(.onboarding) }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("brew.startSetup")
                 }
@@ -346,7 +346,7 @@ private struct SetupScreen: View {
                     Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Dismiss")
+                .accessibilityLabel(tr("Dismiss"))
             }
         }
     }
@@ -447,10 +447,10 @@ private struct SetupScreen: View {
         @Bindable var setup = setup
         let recipe = setup.scaledRecipe
         return VStack(spacing: 12) {
-            AmountStepper(title: "Coffee", symbol: "circle.grid.3x3.fill", text: setup.dose.grams1, value: $setup.dose,
+            AmountStepper(title: tr("Coffee"), symbol: "circle.grid.3x3.fill", text: setup.dose.grams1, value: $setup.dose,
                           range: 5...60, step: 0.5)
-            ValueLabel(title: "Water", value: "\(recipe.water.grams) · \(recipe.ratioText)", symbol: "drop.fill")
-            AmountStepper(title: "Temperature", symbol: "thermometer.medium", text: "\(Int(setup.waterTemp)) °C",
+            ValueLabel(title: tr("Water"), value: "\(recipe.water.grams) · \(recipe.ratioText)", symbol: "drop.fill")
+            AmountStepper(title: tr("Temperature"), symbol: "thermometer.medium", text: "\(Int(setup.waterTemp)) °C",
                           value: $setup.waterTemp, range: 70...100, step: 1)
         }
     }
@@ -467,7 +467,7 @@ private struct SetupScreen: View {
                 Button { showNewBean = true } label: {
                     Image(systemName: "plus.circle.fill").font(.title3)
                 }
-                .accessibilityLabel("Add beans")
+                .accessibilityLabel(tr("Add beans"))
             }
             if let bean = selectedBean {
                 HStack(spacing: 14) {
@@ -477,7 +477,7 @@ private struct SetupScreen: View {
                             beanFact(bean.roastLevel.displayName, "flame")
                             if let age = bean.ageText { beanFact(age, bean.ageSymbol) }
                         }
-                        beanFact(bean.remaining.grams + " left", "bag")
+                        beanFact(tr("{amount} left", ["amount": bean.remaining.grams]), "bag")
                         RemainingBar(remaining: bean.remaining, bag: bean.bagWeight)
                     }
                 }
@@ -488,7 +488,7 @@ private struct SetupScreen: View {
                 .transition(.scale(scale: 0.92).combined(with: .opacity))
                 if let lastTip, lastTip.grindTarget == nil { LastTip(tip: lastTip, waterTemp: $setup.waterTemp) }
             } else {
-                Text("Optional. You can also add the beans after brewing.")
+                Text(tr("Optional. You can also add the beans after brewing."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -510,11 +510,12 @@ private struct SetupScreen: View {
     private var gearSection: some View {
         @Bindable var setup = setup
         return VStack(spacing: 14) {
-            gearRow(espresso ? "Machine" : "Brewer", symbol: "cup.and.saucer.fill", items: brewers, selection: $setup.brewerID)
+            gearRow(tr(espresso ? "Machine" : "Brewer"), add: tr(espresso ? "Add machine" : "Add brewer"),
+                    symbol: "cup.and.saucer.fill", items: brewers, selection: $setup.brewerID)
             Divider()
             if !espresso {
                 VStack(spacing: 4) {
-                    gearRow("Filter", symbol: "doc.fill", items: filters, selection: $setup.filterID)
+                    gearRow(tr("Filter"), add: tr("Add filter"), symbol: "doc.fill", items: filters, selection: $setup.filterID)
                     if let filter = filters.first(where: { $0.id == setup.filterID }), !filter.subtitle.isEmpty {
                         Text(filter.subtitle)
                             .font(.caption)
@@ -524,11 +525,11 @@ private struct SetupScreen: View {
                 }
                 Divider()
             }
-            gearRow("Grinder", symbol: "gearshape.2.fill", items: grinders, selection: $setup.grinderID)
+            gearRow(tr("Grinder"), add: tr("Add grinder"), symbol: "gearshape.2.fill", items: grinders, selection: $setup.grinderID)
             GrindInputView(spec: selectedGrinder?.grinderSpec, value: grindByHand, text: $setup.grindText,
                            recommendation: recommendation, focus: $grindFocused)
             if !setup.recipe.grind.isEmpty {
-                Label("Recipe: \(setup.recipe.grind)", systemImage: "dial.medium")
+                Label(tr("Recipe: {grind}", ["grind": shownText(setup.recipe.grind)]), systemImage: "dial.medium")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -541,9 +542,9 @@ private struct SetupScreen: View {
             }
             if !waters.isEmpty {
                 Divider()
-                MenuPickerRow(title: "Water", symbol: "drop.triangle.fill",
+                MenuPickerRow(title: tr("Water"), symbol: "drop.triangle.fill",
                               options: waters.map { PickerOption(id: $0.id, name: $0.name) },
-                              selection: $setup.waterID, noneLabel: "Not set")
+                              selection: $setup.waterID, noneLabel: tr("Not set"))
             }
         }
     }
@@ -552,11 +553,11 @@ private struct SetupScreen: View {
     private var grindSection: some View {
         @Bindable var setup = setup
         return VStack(spacing: 14) {
-            gearRow("Grinder", symbol: "gearshape.2.fill", items: grinders, selection: $setup.grinderID)
+            gearRow(tr("Grinder"), add: tr("Add grinder"), symbol: "gearshape.2.fill", items: grinders, selection: $setup.grinderID)
             GrindInputView(spec: selectedGrinder?.grinderSpec, value: grindByHand, text: $setup.grindText,
                        recommendation: recommendation, focus: $grindFocused)
             if !setup.recipe.grind.isEmpty {
-            Label("Recipe: \(setup.recipe.grind)", systemImage: "dial.medium")
+            Label(tr("Recipe: {grind}", ["grind": shownText(setup.recipe.grind)]), systemImage: "dial.medium")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -569,9 +570,9 @@ private struct SetupScreen: View {
             }
             if !waters.isEmpty {
             Divider()
-            MenuPickerRow(title: "Water", symbol: "drop.triangle.fill",
+            MenuPickerRow(title: tr("Water"), symbol: "drop.triangle.fill",
                           options: waters.map { PickerOption(id: $0.id, name: $0.name) },
-                          selection: $setup.waterID, noneLabel: "Not set")
+                          selection: $setup.waterID, noneLabel: tr("Not set"))
             }
         }
     }
@@ -580,16 +581,16 @@ private struct SetupScreen: View {
     private var recipeGrindHint: String? {
         guard let grinder = selectedGrinder else { return nil }
         let spec = GrindConverter.calibrated(grinder.grinderSpec, name: grinder.name)
-        return GrindConverter.hint(recipeGrind: setup.recipe.grind, spec: spec).map { "Recipe \($0) on your grinder" }
+        return GrindConverter.hint(recipeGrind: setup.recipe.grind, spec: spec).map { tr("Recipe {grind} on your grinder", ["grind": $0]) }
     }
 
     @ViewBuilder
-    private func gearRow(_ title: String, symbol: String, items: [Equipment], selection: Binding<UUID?>) -> some View {
+    private func gearRow(_ title: String, add: String, symbol: String, items: [Equipment], selection: Binding<UUID?>) -> some View {
         if items.isEmpty {
             HStack {
                 Label(title, systemImage: symbol).foregroundStyle(.secondary)
                 Spacer()
-                Button("Add \(title.lowercased())") { showPresets = true }
+                Button(add) { showPresets = true }
             }
             .font(.subheadline)
         } else {
@@ -630,8 +631,8 @@ private struct SetupScreen: View {
     }
 
     private var startTitle: String {
-        if espresso { return "Pull shot" }
-        return scale.isReady ? "Start brew" : "Start brew (timer only)"
+        if espresso { return tr("Pull shot") }
+        return tr(scale.isReady ? "Start brew" : "Start brew (timer only)")
     }
 
     /// The grind as typed or stepped by hand: remembered for the selected grinder.
@@ -690,7 +691,7 @@ struct GrindInputView: View {
         if let spec {
             VStack(spacing: 10) {
                 HStack {
-                    stepButton(title: "Finer", symbol: "minus", coarser: false, spec: spec)
+                    stepButton(title: tr("Finer"), symbol: "minus", coarser: false, spec: spec)
                     Spacer()
                     VStack(spacing: 0) {
                         TextField("–", value: $value, format: .number.precision(.fractionLength(0...2)))
@@ -701,12 +702,12 @@ struct GrindInputView: View {
                             .focused(focus)
                             .frame(maxWidth: 140)
                             .accessibilityIdentifier(fieldIdentifier)
-                        Text(spec.unit.suffix.isEmpty ? spec.unit.displayName.lowercased() : spec.unit.suffix)
+                        Text(spec.unit.suffix.isEmpty ? tr(spec.unit == .dial ? "dial" : "numbers") : spec.unit.suffix)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    stepButton(title: "Coarser", symbol: "plus", coarser: true, spec: spec)
+                    stepButton(title: tr("Coarser"), symbol: "plus", coarser: true, spec: spec)
                 }
                 if let recommendation, recommendation.value != value {
                     Button {
@@ -716,7 +717,7 @@ struct GrindInputView: View {
                         HStack(alignment: .top) {
                             Image(systemName: "wand.and.stars")
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Use \(spec.format(recommendation.value))").font(.subheadline.weight(.semibold))
+                                Text(tr("Use {grind}", ["grind": spec.format(recommendation.value)])).font(.subheadline.weight(.semibold))
                                 Text(recommendation.reason).font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
@@ -731,17 +732,17 @@ struct GrindInputView: View {
                         .foregroundStyle(.secondary)
                 }
                 if !spec.rangeNote.isEmpty {
-                    Text("Typical pour-over range: \(spec.rangeNote)")
+                    Text(tr("Typical pour-over range: {range}", ["range": spec.shownRange]))
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }
             }
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                TextField("Grind setting (e.g. medium-fine)", text: $text)
+                TextField(tr("Grind setting (e.g. medium-fine)"), text: $text)
                     .textFieldStyle(.roundedBorder)
                     .focused(focus)
-                Text("Add your grinder in Gear to track exact settings and get click-by-click suggestions.")
+                Text(tr("Add your grinder in Gear to track exact settings and get click-by-click suggestions."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -814,11 +815,11 @@ private struct ScaleToolbarButton: View {
         }
         .contextMenu {
             if scale.isReady {
-                Button("Tare", systemImage: "arrow.down.to.line") { scale.tare() }
+                Button(tr("Tare"), systemImage: "arrow.down.to.line") { scale.tare() }
             }
-            Button(scale.isReady ? "Scale settings" : "Connect scale", systemImage: "scalemass") { showConnect = true }
+            Button(tr(scale.isReady ? "Scale settings" : "Connect scale"), systemImage: "scalemass") { showConnect = true }
         }
-        .accessibilityLabel(scale.isReady ? "Scale, \(scale.weight.grams1). Weigh" : "Weigh, scale not connected")
+        .accessibilityLabel(scale.isReady ? tr("Scale, {weight}. Weigh", ["weight": scale.weight.grams1]) : tr("Weigh, scale not connected"))
         .sheet(isPresented: $showConnect) { ScaleConnectSheet() }
     }
 }
@@ -832,19 +833,19 @@ struct Greeting {
     init(hour: Int) {
         switch hour {
         case 5..<11:
-            title = "Good morning"
+            title = tr("Good morning")
             symbol = "sun.horizon.fill"
             tint = Palette.coral
         case 11..<17:
-            title = "Good afternoon"
+            title = tr("Good afternoon")
             symbol = "sun.max.fill"
             tint = Palette.honey
         case 17..<22:
-            title = "Good evening"
+            title = tr("Good evening")
             symbol = "cloud.moon.fill"
             tint = Palette.plum
         default:
-            title = "Still up?"
+            title = tr("Still up?")
             symbol = "moon.stars.fill"
             tint = Palette.plum
         }
@@ -852,9 +853,9 @@ struct Greeting {
 
     static func subtitle(cupsToday: Int) -> String {
         switch cupsToday {
-        case 0: return "Ready for the first cup of the day?"
-        case 1: return "One cup down today. Another?"
-        default: return "\(cupsToday) cups today. Going strong."
+        case 0: return tr("Ready for the first cup of the day?")
+        case 1: return tr("One cup down today. Another?")
+        default: return tr("{n} cups today. Going strong.", ["n": cupsToday])
         }
     }
 }
@@ -872,7 +873,7 @@ private struct LastTip: View {
                 Image(systemName: "wand.and.stars").foregroundStyle(Color.accentColor)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(tip.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                    Text("From your last cup of this bean").font(.caption).foregroundStyle(.secondary)
+                    Text(tr("From your last cup of this bean")).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
             }

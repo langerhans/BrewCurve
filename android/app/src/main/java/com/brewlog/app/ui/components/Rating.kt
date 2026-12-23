@@ -63,6 +63,7 @@ import com.brewlog.app.domain.BuyAgain
 import com.brewlog.app.domain.StarScore
 import com.brewlog.app.domain.TasteAspect
 import com.brewlog.app.domain.TasteFeedback
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.theme.GoodGreen
 import com.brewlog.app.ui.theme.StarOrange
 import kotlin.math.sin
@@ -136,7 +137,7 @@ fun StarRating(score: Double, onChange: (Double) -> Unit) {
                         for (value in listOf(i - 0.5, i.toDouble())) {
                             Box(
                                 Modifier.weight(1f).fillMaxHeight()
-                                    .semantics { contentDescription = "${StarScore.text(value)} stars" }
+                                    .semantics { contentDescription = tr(if (value == 1.0) "{n} star" else "{n} stars", "n" to StarScore.text(value)) }
                                     .clickable(remember { MutableInteractionSource() }, indication = null) {
                                         tapped += 1
                                         onChange(if (score == value) 0.0 else value)
@@ -157,7 +158,7 @@ fun StarRating(score: Double, onChange: (Double) -> Unit) {
 
 @Composable
 fun StarsLabel(score: Double) {
-    Row(Modifier.semantics { contentDescription = "${StarScore.text(score)} of 5 stars" }) {
+    Row(Modifier.semantics { contentDescription = tr("{n} of 5 stars", "n" to StarScore.text(score)) }) {
         for (i in 1..5) PartStar(share(score, i), 11.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f))
     }
 }
@@ -207,7 +208,7 @@ fun AspectRow(aspect: TasteAspect, value: Double, onChange: (Double) -> Unit) {
             for (i in 1..5) {
                 Box(
                     Modifier.weight(1f).height(44.dp)
-                        .semantics { contentDescription = "${aspect.title} $i of 5" }
+                        .semantics { contentDescription = tr("{aspect} {n} of 5", "aspect" to aspect.title, "n" to i) }
                         .clickable(remember { MutableInteractionSource() }, indication = null) { onChange(if (value == i.toDouble()) 0.0 else i.toDouble()) }
                         .padding(horizontal = 2.dp),
                     contentAlignment = Alignment.Center,
@@ -225,7 +226,7 @@ fun AspectRow(aspect: TasteAspect, value: Double, onChange: (Double) -> Unit) {
 /** Is the coffee a standout or nothing special, and would you buy it again? Kept with the bean, not the brew. */
 @Composable
 fun BeanVerdictChips(verdict: BeanVerdict?, buyAgain: BuyAgain?, onVerdict: (BeanVerdict?) -> Unit, onBuyAgain: (BuyAgain?) -> Unit) {
-    Text("Overall", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(tr("Overall"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(8.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BeanVerdict.entries.forEach { item ->
@@ -235,7 +236,7 @@ fun BeanVerdictChips(verdict: BeanVerdict?, buyAgain: BuyAgain?, onVerdict: (Bea
         }
     }
     Spacer(Modifier.height(14.dp))
-    Text("Would you buy it again?", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(tr("Would you buy it again?"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(8.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BuyAgain.entries.forEach { item ->

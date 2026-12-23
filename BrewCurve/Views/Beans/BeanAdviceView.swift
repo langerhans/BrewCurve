@@ -19,12 +19,12 @@ struct BeanAdviceView: View {
                 if isLoading {
                     HStack(spacing: 10) {
                         ProgressView()
-                        Text(webSearch ? "Searching the web and thinking… this can take a minute." : "Thinking…")
+                        Text(tr(webSearch ? "Searching the web and thinking… this can take a minute." : "Thinking…"))
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                 } else if let error {
                     Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-                    Button("Try again") { Task { await ask() } }.buttonStyle(.bordered)
+                    Button(tr("Try again")) { Task { await ask() } }.buttonStyle(.bordered)
                 } else if let answer {
                     Card {
                         Text(Self.markdown(answer.text))
@@ -33,16 +33,16 @@ struct BeanAdviceView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if !answer.sources.isEmpty { sources(answer.sources) }
-                    Text("AI answers can be wrong. Taste and adjust.").font(.caption).foregroundStyle(.secondary)
+                    Text(tr("AI answers can be wrong. Taste and adjust.")).font(.caption).foregroundStyle(.secondary)
                 }
             }
             .padding()
         }
         .background(Color(.systemGroupedBackground))
-        .navigationTitle("Ask Claude")
+        .navigationTitle(tr("Ask Claude"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } }
         }
         .task { if answer == nil && error == nil { await ask() } }
     }
@@ -60,7 +60,7 @@ struct BeanAdviceView: View {
 
     private func sources(_ sources: [BeanAdvisor.Source]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Sources")
+            SectionHeader(title: tr("Sources"))
             Card {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(sources) { source in
@@ -90,7 +90,8 @@ struct BeanAdviceView: View {
         isLoading = true
         error = nil
         defer { isLoading = false }
-        let language = Locale.preferredLanguages.first.flatMap { Locale(identifier: "en").localizedString(forIdentifier: $0) } ?? "English"
+        // "German": the question is in English, the answer in the language of the app.
+        let language = Locale(identifier: "en").localizedString(forIdentifier: Lang.current) ?? "English"
         do {
             answer = try await BeanAdvisor.ask(context: context, apiKey: Keychain.get(BeanAdvisor.keyAccount) ?? "",
                                                language: language, webSearch: webSearch)
@@ -100,6 +101,10 @@ struct BeanAdviceView: View {
     }
 
     private var context: BeanAdvisor.Context {
+        // The question to Claude is in English whatever the language of the app, also the names of roast, method and taste.
+        let shown = Lang.current
+        Lang.current = "en"
+        defer { Lang.current = shown }
         let brews = (bean.brews ?? []).sorted { $0.date > $1.date }
         let gearTypes: Set<EquipmentType> = [.brewer, .grinder, .filter, .water]
         return BeanAdvisor.Context(
@@ -129,27 +134,27 @@ struct AISettingsSection: View {
     var body: some View {
         Section {
             if hasKey {
-                LabeledContent("API key", value: "Saved in the Keychain")
-                Button("Remove key", role: .destructive) {
+                LabeledContent(tr("API key"), value: tr("Saved in the Keychain"))
+                Button(tr("Remove key"), role: .destructive) {
                     Keychain.set(nil, for: BeanAdvisor.keyAccount)
                     hasKey = false
                 }
             } else {
-                SecureField("Anthropic API key (sk-ant-…)", text: $key)
+                SecureField(tr("Anthropic API key (sk-ant-…)"), text: $key)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                Button("Save key") {
+                Button(tr("Save key")) {
                     Keychain.set(key.trimmingCharacters(in: .whitespacesAndNewlines), for: BeanAdvisor.keyAccount)
                     key = ""
                     hasKey = Keychain.get(BeanAdvisor.keyAccount) != nil
                 }
                 .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            Toggle("Search the web", isOn: $webSearch)
+            Toggle(tr("Search the web"), isOn: $webSearch)
         } header: {
-            Text("AI (optional)")
+            Text(tr("AI (optional)"))
         } footer: {
-            Text("\"Ask Claude\" on a bean sends that bean, your gear and your brews of it to Anthropic, using your own API key from console.anthropic.com (billed to you). With web search, Claude also looks for the roaster's notes and community posts about the coffee. Nothing is sent unless you tap Ask Claude.")
+            Text(tr("\"Ask Claude\" on a bean sends that bean, your gear and your brews of it to Anthropic, using your own API key from console.anthropic.com (billed to you). With web search, Claude also looks for the roaster's notes and community posts about the coffee. Nothing is sent unless you tap Ask Claude."))
         }
     }
 }

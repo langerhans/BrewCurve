@@ -17,10 +17,12 @@ struct SnapshotProvider<Options: WidgetConfigurationIntent>: AppIntentTimelinePr
     typealias Intent = Options
 
     func placeholder(in context: Context) -> SnapshotEntry<Options> {
-        SnapshotEntry(date: Date(), snapshot: .placeholder, options: Options())
+        Lang.refresh()
+        return SnapshotEntry(date: Date(), snapshot: .placeholder, options: Options())
     }
 
     func snapshot(for configuration: Options, in context: Context) async -> SnapshotEntry<Options> {
+        Lang.refresh()
         // The widget gallery shows examples until there is a first brew.
         let stored = SharedStore.load()
         let empty = context.isPreview && stored?.lastBrew == nil
@@ -28,6 +30,7 @@ struct SnapshotProvider<Options: WidgetConfigurationIntent>: AppIntentTimelinePr
     }
 
     func timeline(for configuration: Options, in context: Context) async -> Timeline<SnapshotEntry<Options>> {
+        Lang.refresh()
         let snapshot = SharedStore.load()
         let entries = WidgetTimes.dates(from: Date()).map { SnapshotEntry(date: $0, snapshot: snapshot, options: configuration) }
         return Timeline(entries: entries, policy: .atEnd)

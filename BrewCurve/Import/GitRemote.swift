@@ -44,10 +44,10 @@ struct GitRemote: Codable, Equatable {
         case host, repository, branch, path
         var message: String {
             switch self {
-            case .host: return "Enter the server, e.g. git.example.com."
-            case .repository: return "Enter the repository as owner/name."
-            case .branch: return "Enter a branch name, e.g. main."
-            case .path: return "Enter a file path ending in .json, e.g. brewlog/backup.json."
+            case .host: return tr("Enter the server, e.g. git.example.com.")
+            case .repository: return tr("Enter the repository as owner/name.")
+            case .branch: return tr("Enter a branch name, e.g. main.")
+            case .path: return tr("Enter a file path ending in .json, e.g. brewlog/backup.json.")
             }
         }
     }

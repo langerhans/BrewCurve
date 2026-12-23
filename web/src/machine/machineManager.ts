@@ -1,4 +1,5 @@
 import { Store } from '../data/store'
+import { tr } from '../domain/lang'
 import type { Recipe } from '../domain/recipe'
 import {
   type MachineKind,
@@ -92,7 +93,7 @@ export class MachineManager {
   }
   get displayName(): string {
     const kind = this.state.get().kind
-    return MACHINE_TITLES[kind] ?? 'No machine'
+    return MACHINE_TITLES[kind] ?? tr('No machine')
   }
   get canControl(): boolean {
     return machineCanControl(this.state.get().kind, this.isConnected)
@@ -182,7 +183,7 @@ export class MachineManager {
   sendProfile(recipe: Recipe, dose: number, temperature: number): void {
     if (this.state.get().kind === 'demo') {
       this.demo.setTargetTemperature(temperature)
-      this.patch({ notice: `Demo machine: ${recipe.name} selected` })
+      this.patch({ notice: tr('Demo machine: {recipe} selected', { recipe: recipe.name }) })
       return
     }
     if (this.state.get().kind !== 'gaggimate') return
@@ -192,7 +193,7 @@ export class MachineManager {
     const key = `brewlog.machineProfile.${recipe.id}`
     const savedId = localStorage.getItem(key)
     if (savedId) profile.id = savedId
-    this.patch({ notice: `Sending ${recipe.name}…` })
+    this.patch({ notice: tr('Sending {recipe}…', { recipe: recipe.name }) })
     this.send({ tp: 'req:profiles:save', profile }, (response) => {
       const saved =
         response && !response.error && typeof response.profile === 'object' && response.profile
@@ -204,14 +205,16 @@ export class MachineManager {
           this.sendProfile(recipe, dose, temperature)
         } else {
           this.patch({
-            notice: `The machine didn't accept the profile${typeof response?.error === 'string' ? `: ${response.error}` : '.'}`,
+            notice: typeof response?.error === 'string'
+              ? tr("The machine didn't accept the profile: {error}", { error: response.error })
+              : tr("The machine didn't accept the profile."),
           })
         }
         return
       }
       localStorage.setItem(key, saved)
       this.send({ tp: 'req:profiles:select', id: saved }, () =>
-        this.patch({ notice: `${recipe.name} is selected on the machine` }),
+        this.patch({ notice: tr('{recipe} is selected on the machine', { recipe: recipe.name }) }),
       )
     })
   }
@@ -401,7 +404,7 @@ export class MachineManager {
   private send(payload: Record<string, unknown>, complete?: (message: Record<string, unknown> | null) => void): void {
     const socket = this.socket
     if (!socket || socket.readyState !== WebSocket.OPEN) {
-      this.patch({ notice: "The machine isn't connected." })
+      this.patch({ notice: tr("The machine isn't connected.") })
       complete?.(null)
       return
     }

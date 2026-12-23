@@ -12,6 +12,7 @@ import com.anthropic.models.messages.MessageCreateParams
 import com.anthropic.models.messages.OutputConfig
 import com.anthropic.models.messages.StopReason
 import com.anthropic.models.messages.WebSearchTool20260209
+import com.brewlog.app.domain.tr
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
@@ -93,7 +94,7 @@ object BeanAdvisor {
                 if (brew.temperature > 0) parts += "${brew.temperature.toInt()} °C"
                 if (brew.time > 0) parts += "${brew.time.toInt()} s"
                 if (brew.grind.isNotEmpty()) parts += "grind ${brew.grind}"
-                if (brew.rating > 0) parts += "rated ${com.brewlog.app.domain.StarScore.text(brew.rating)}/5"
+                if (brew.rating > 0) parts += "rated ${com.brewlog.app.domain.StarScore.plain(brew.rating)}/5"
                 if (brew.feedback.isNotEmpty()) parts += "taste: " + brew.feedback.joinToString(", ")
                 val notes = brew.notes.take(MAX_NOTES)
                 if (notes.isNotEmpty()) parts += "notes: $notes"
@@ -135,32 +136,32 @@ object BeanAdvisor {
 
     /** Runs the request (blocking, call off the main thread), continuing up to three times when a long web search pauses. */
     fun ask(context: Context, apiKey: String, language: String, webSearch: Boolean): Answer {
-        if (apiKey.isBlank()) throw AdvisorException("Add your Anthropic API key in Settings → Ask Claude first.")
+        if (apiKey.isBlank()) throw AdvisorException(tr("Add your Anthropic API key in Settings → Ask Claude first."))
         val client = AnthropicOkHttpClient.builder().apiKey(apiKey).timeout(Duration.ofMinutes(5)).build()
         try {
             val builder = params(context, language, webSearch)
             repeat(4) {
                 val message = client.messages().create(builder.build())
                 val stop = message.stopReason().orElse(null)
-                if (stop == StopReason.REFUSAL) throw AdvisorException("Claude declined to answer this request.")
+                if (stop == StopReason.REFUSAL) throw AdvisorException(tr("Claude declined to answer this request."))
                 if (stop == StopReason.PAUSE_TURN) {
                     builder.addMessage(message)
                 } else {
                     return answer(message)
                 }
             }
-            throw AdvisorException("No answer came back. Try again.")
+            throw AdvisorException(tr("No answer came back. Try again."))
         } catch (e: UnauthorizedException) {
-            throw AdvisorException("The API key was refused. Check it in Settings → Ask Claude.")
+            throw AdvisorException(tr("The API key was refused. Check it in Settings → Ask Claude."))
         } catch (e: PermissionDeniedException) {
-            throw AdvisorException("The API key was refused. Check it in Settings → Ask Claude.")
+            throw AdvisorException(tr("The API key was refused. Check it in Settings → Ask Claude."))
         } catch (e: RateLimitException) {
-            throw AdvisorException("Too many requests right now. Try again in a minute.")
+            throw AdvisorException(tr("Too many requests right now. Try again in a minute."))
         } catch (e: AnthropicServiceException) {
             val code = e.statusCode()
-            throw AdvisorException(if (code == 529 || code == 503) "The service is busy. Try again in a moment." else "Error $code.")
+            throw AdvisorException(if (code == 529 || code == 503) tr("The service is busy. Try again in a moment.") else tr("Error {code}.", "code" to code))
         } catch (e: AnthropicIoException) {
-            throw AdvisorException("No connection. Check your internet and try again.")
+            throw AdvisorException(tr("No connection. Check your internet and try again."))
         } finally {
             client.close()
         }
@@ -178,7 +179,7 @@ object BeanAdvisor {
             }
         }
         val trimmed = text.toString().trim()
-        if (trimmed.isEmpty()) throw AdvisorException("No answer came back. Try again.")
+        if (trimmed.isEmpty()) throw AdvisorException(tr("No answer came back. Try again."))
         return Answer(trimmed, sources(citations))
     }
 }

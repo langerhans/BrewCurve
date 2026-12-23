@@ -19,11 +19,11 @@ enum WidgetTap: String, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .start: return "Brew"
-        case .brew: return "Brew tab"
-        case .weigh: return "Weigh"
-        case .journal: return "Journal"
-        case .beans: return "Beans"
+        case .start: return tr("Brew")
+        case .brew: return tr("Brew tab")
+        case .weigh: return tr("Weigh")
+        case .journal: return tr("Journal")
+        case .beans: return tr("Beans")
         }
     }
 
@@ -96,19 +96,19 @@ extension WidgetSnapshot.BeanInfo {
 
     /// "≈ 10 cups left", or grams before the first brew.
     var amountText: String {
-        cupsLeft.map { $0 == 1 ? "≈ 1 cup left" : "≈ \($0) cups left" } ?? "\(Int(remaining)) g left"
+        cupsLeft.map { tr($0 == 1 ? "≈ {n} cup left" : "≈ {n} cups left", ["n": $0]) } ?? tr("{n} g left", ["n": Int(remaining)])
     }
 
     /// "Frozen", "Ready in 9 days" or "16 d off roast"; nil without a roast date.
     func ageText(now: Date) -> String? {
-        isFrozen == true ? "Frozen" : daysOffRoast(now: now).map { BeanAge.text($0) }
+        isFrozen == true ? tr("Frozen") : daysOffRoast(now: now).map { BeanAge.text($0) }
     }
 
     func freshnessText(now: Date) -> String? {
-        if isFrozen == true { return "Frozen" }
+        if isFrozen == true { return tr("Frozen") }
         guard let days = daysOffRoast(now: now), let freshness = freshness(now: now) else { return nil }
-        if freshness == .resting { return "Resting · \(BeanAge.short(days).lowercased())" }
-        return "\(freshness.title) · day \(days)"
+        if freshness == .resting { return tr("Resting · ready in {n} d", ["n": BeanAge.restDays - days]) }
+        return tr(freshness == .peak ? "In its prime · day {n}" : "Past its peak · day {n}", ["n": days])
     }
 }
 
@@ -212,7 +212,7 @@ struct WidgetStars: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(format: "%.1f stars", score))
+        .accessibilityLabel(tr("{stars} stars", ["stars": num1(score)]))
     }
 }
 
@@ -294,7 +294,7 @@ struct WidgetWeek: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Brews per day this week: " + perDay.map(String.init).joined(separator: ", "))
+        .accessibilityLabel(tr("Brews per day this week: {counts}", ["counts": perDay.map(String.init).joined(separator: ", ")]))
     }
 
     /// Weekday initials for the last 7 days, today last.
@@ -303,7 +303,7 @@ struct WidgetWeek: View {
         let today = calendar.startOfDay(for: date)
         return (0..<7).reversed().map { offset in
             let day = calendar.date(byAdding: .day, value: -offset, to: today) ?? today
-            return String(day.formatted(.dateTime.weekday(.narrow)))
+            return String(day.formatted(.dateTime.weekday(.narrow).locale(Lang.locale)))
         }
     }
 }
@@ -328,7 +328,7 @@ struct DayBars: View {
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
         }
-        .accessibilityLabel("Brews per day this week: " + perDay.map(String.init).joined(separator: ", "))
+        .accessibilityLabel(tr("Brews per day this week: {counts}", ["counts": perDay.map(String.init).joined(separator: ", ")]))
     }
 }
 
@@ -372,7 +372,7 @@ struct WidgetLinkButton: View {
 
 /// Before the app has shared anything (or without the App Group).
 struct WidgetEmpty: View {
-    var text = "Open BrewCurve once to see your coffee here."
+    var text = tr("Open BrewCurve once to see your coffee here.")
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

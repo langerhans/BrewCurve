@@ -7,7 +7,8 @@ import { weightDelta, type BrewAnalysis } from '../analysis/analyzer'
 import { analyzeBrew } from '../analysis/recommender'
 import { useStore } from '../data/store'
 import { Extraction } from '../domain/extraction'
-import { fmt1, formatDate, grams, grams1, mmss, roundHalfAway } from '../domain/format'
+import { formatDate, grams, grams1, mmss, roundHalfAway } from '../domain/format'
+import { num1, tr } from '../domain/lang'
 import {
   ASPECT_NAMES, FEEDBACK_INFO, TASTE_ASPECTS, TASTE_FEEDBACK, type Bean, type Brew, type MachineSample, type TasteAspect, type TasteFeedback, type WeightSample,
   brewRatio, brewScore, formatGrind, grindDisplay, withScore,
@@ -19,7 +20,7 @@ import {
   BeanVerdictChips, Card, Chip, FEEDBACK_ICONS, FEEDBACK_TINT, FINDING_STYLE, NumberInput, SectionHeader, AspectRow, StarRating, Stat, TopBar,
 } from '../ui/components'
 import { BeanPicker } from '../ui/beanPicker'
-import { ExtractionChart } from './Tools'
+import { ExtractionChart, strengthWord } from './Tools'
 
 /** Post-brew review (rating, taste, analysis, suggestions). Also the journal detail screen. */
 export function BrewDetail({ brewId, isNew }: { brewId: string; isNew: boolean }) {
@@ -52,9 +53,9 @@ export function BrewDetail({ brewId, isNew }: { brewId: string; isNew: boolean }
 
   return (
     <div className="screen">
-      <TopBar title={isNew ? 'How was it?' : brew.recipeName} onBack={isNew ? undefined : () => goBack('/journal')}
-        actions={isNew ? <button className="link" style={{ padding: 8 }} onClick={() => navigate('/journal', true)}>Save</button>
-          : <button className="icon-btn" aria-label="Edit" onClick={() => navigate(`/brew-edit/${brew.id}`)}><Pencil size={20} /></button>} />
+      <TopBar title={isNew ? tr('How was it?') : brew.recipeName} onBack={isNew ? undefined : () => goBack('/journal')}
+        actions={isNew ? <button className="link" style={{ padding: 8 }} onClick={() => navigate('/journal', true)}>{tr('Save')}</button>
+          : <button className="icon-btn" aria-label={tr('Edit')} onClick={() => navigate(`/brew-edit/${brew.id}`)}><Pencil size={20} /></button>} />
       <div className="content">
         <Card>
           <div className="row top">
@@ -65,10 +66,10 @@ export function BrewDetail({ brewId, isNew }: { brewId: string; isNew: boolean }
             {brew.recipe && <span className="badge">{METHOD_NAMES[brew.recipe.method]}</span>}
           </div>
           <div className="stats">
-            <Stat value={mmss(brew.totalTime)} label="Time" icon={Timer} />
-            <Stat value={grams(brew.finalWeight)} label={espresso ? 'Yield' : 'Water'} icon={Droplet} />
-            <Stat value={`1:${fmt1(brewRatio(brew))}`} label="Ratio" />
-            <Stat value={grindDisplay(brew) || '–'} label="Grind" icon={SlidersHorizontal} />
+            <Stat value={mmss(brew.totalTime)} label={tr('Time')} icon={Timer} />
+            <Stat value={grams(brew.finalWeight)} label={espresso ? tr('Yield') : tr('Water')} icon={Droplet} />
+            <Stat value={`1:${num1(brewRatio(brew))}`} label={tr('Ratio')} />
+            <Stat value={grindDisplay(brew) || '–'} label={tr('Grind')} icon={SlidersHorizontal} />
           </div>
         </Card>
 
@@ -76,13 +77,13 @@ export function BrewDetail({ brewId, isNew }: { brewId: string; isNew: boolean }
 
         {brew.usedScale && brew.recipe && samples.length > 0 && (
           <>
-            <SectionHeader title="Pour curve" />
+            <SectionHeader title={tr('Pour curve')} />
             <Card><BrewChart samples={samples} recipe={brew.recipe} height={230} showFlowRange /></Card>
           </>
         )}
         {machineSamples.length > 0 && (
           <>
-            <SectionHeader title="Pressure & flow" />
+            <SectionHeader title={tr('Pressure & flow')} />
             <Card><MachineChart samples={machineSamples} targetPressure={brew.recipe?.pressure} height={160} /></Card>
           </>
         )}
@@ -96,7 +97,7 @@ export function BrewDetail({ brewId, isNew }: { brewId: string; isNew: boolean }
         {!isNew && (
           <button className="btn tinted" style={{ justifyContent: 'center', padding: 14 }} onClick={() => brewAgain(brew, next?.waterTemp ?? null)}>
             <RotateCcw size={18} />
-            {(brew.suggestedGrind != null && brew.suggestedGrind !== brew.grindValue) || next?.waterTemp != null ? 'Brew again with suggestions' : 'Brew again'}
+            {(brew.suggestedGrind != null && brew.suggestedGrind !== brew.grindValue) || next?.waterTemp != null ? tr('Brew again with suggestions') : tr('Brew again')}
           </button>
         )}
       </div>
@@ -119,7 +120,7 @@ function Rating({ brew, bean }: { brew: Brew; bean: Bean | null }) {
   })
   return (
     <>
-      <SectionHeader title="This cup" />
+      <SectionHeader title={tr('This cup')} />
       <Card>
         <StarRating rating={score} onChange={(value) => repository.updateBrew(brew.id, (b) => withScore(b, value))} />
         <button className={`best-button ${best ? 'selected' : ''}`} aria-pressed={best} onClick={() => toggle('perfect')}>
@@ -134,7 +135,7 @@ function Rating({ brew, bean }: { brew: Brew; bean: Bean | null }) {
         {brew.feedback.length === 1 && !best && <div className="small muted">{FEEDBACK_INFO[brew.feedback[0]].subtitle}</div>}
         <div className="divider" />
         <button className="link row" aria-expanded={details} onClick={() => setDetails(!details)}>
-          <span className="grow" style={{ textAlign: 'left' }}>Rate in detail</span>
+          <span className="grow" style={{ textAlign: 'left' }}>{tr('Rate in detail')}</span>
           <ChevronDown size={18} style={{ transform: details ? 'rotate(180deg)' : undefined }} />
         </button>
         {details && (
@@ -142,13 +143,13 @@ function Rating({ brew, bean }: { brew: Brew; bean: Bean | null }) {
             {TASTE_ASPECTS.map((aspect) => (
               <AspectRow key={aspect} name={ASPECT_NAMES[aspect]} value={scores[aspect] ?? 0} onChange={(value) => setAspect(aspect, value)} />
             ))}
-            <div className="small muted">1 = barely there, 5 = very strong. Slide for the values in between. Tap the same value again to clear it.</div>
+            <div className="small muted">{tr('1 = barely there, 5 = very strong. Slide for the values in between. Tap the same value again to clear it.')}</div>
           </div>
         )}
       </Card>
       {bean && (
         <>
-          <SectionHeader title="The coffee" />
+          <SectionHeader title={tr('The coffee')} />
           <Card>
             <div className="title">{bean.name}</div>
             <BeanVerdictChips bean={bean} onChange={(patch) => repository.upsertBean({ ...bean, ...patch })} />
@@ -167,24 +168,24 @@ function BrewExtractionCard({ brew, espresso }: { brew: Brew; espresso: boolean 
 
   return (
     <>
-      <SectionHeader title="Extraction" />
+      <SectionHeader title={tr('Extraction')} />
       <Card>
         <div className="row">
-          <span className="grow muted">TDS (%)</span>
+          <span className="grow muted">{tr('TDS (%)')}</span>
           <NumberInput
-            label="TDS"
+            label={tr('TDS')}
             value={brew.tds ?? null}
             onChange={(v) => repository.updateBrew(brew.id, (b) => ({ ...b, tds: v }))}
             max={30}
             decimals={2}
-            placeholder={espresso ? 'e.g. 9.5' : 'e.g. 1.35'}
+            placeholder={espresso ? tr('e.g. 9.5') : tr('e.g. 1.35')}
             style={{ width: 100, textAlign: 'right' }}
           />
         </div>
         <div className="row">
-          <span className="grow muted">{espresso ? 'Shot weight (g)' : 'Drink weight (g)'}</span>
+          <span className="grow muted">{espresso ? tr('Shot weight (g)') : tr('Drink weight (g)')}</span>
           <NumberInput
-            label="Drink weight"
+            label={tr('Drink weight')}
             value={brew.drinkWeight ?? null}
             onChange={(v) => repository.updateBrew(brew.id, (b) => ({ ...b, drinkWeight: v }))}
             max={2000}
@@ -197,16 +198,16 @@ function BrewExtractionCard({ brew, espresso }: { brew: Brew; espresso: boolean 
           <>
             <div className="divider" />
             <div className="row">
-              <span className="grow muted">Extraction yield</span>
-              <span style={{ fontWeight: 600, fontSize: 16 }}>{fmt1(reading.yield)} %</span>
+              <span className="grow muted">{tr('Extraction yield')}</span>
+              <span style={{ fontWeight: 600, fontSize: 16 }}>{num1(reading.yield)} %</span>
             </div>
             <div className="row">
-              <span className="grow muted">Strength</span>
-              <span style={{ fontWeight: 600 }}>{fmt1(reading.tds)} % TDS · {reading.strength}</span>
+              <span className="grow muted">{tr('Strength')}</span>
+              <span style={{ fontWeight: 600 }}>{num1(reading.tds)} % TDS · {strengthWord(reading.strength)}</span>
             </div>
             <div className="row" style={{ color: reading.verdict === 'ideal' ? 'var(--good)' : 'var(--warn)' }}>
               {reading.verdict === 'ideal' ? <CheckCircle2 size={18} /> : <TriangleAlert size={18} />}
-              <span style={{ fontWeight: 600 }}>{reading.verdict === 'ideal' ? 'Ideal extraction' : reading.verdict === 'under' ? 'Under-extracted' : 'Over-extracted'}</span>
+              <span style={{ fontWeight: 600 }}>{reading.verdict === 'ideal' ? tr('Ideal extraction') : reading.verdict === 'under' ? tr('Under-extracted') : tr('Over-extracted')}</span>
             </div>
             <div className="small muted">{reading.advice}</div>
             <div className="divider" />
@@ -214,7 +215,7 @@ function BrewExtractionCard({ brew, espresso }: { brew: Brew; espresso: boolean 
           </>
         ) : (
           <div className="small muted">
-            Have a refractometer? Enter the TDS to see the extraction yield and whether your brew was under- or over-extracted.
+            {tr('Have a refractometer? Enter the TDS to see the extraction yield and whether your brew was under- or over-extracted.')}
           </div>
         )}
       </Card>
@@ -257,26 +258,27 @@ function Suggestions({ brew, analysis }: { brew: Brew; analysis: BrewAnalysis })
   const next = analysis.suggestedGrind
   return (
     <>
-      <SectionHeader title="Suggestions for next time" />
+      <SectionHeader title={tr('Suggestions for next time')} />
       <Card>
         {visible.map((s, i) => (
           <div key={i} className="row top">
             <Sparkles size={20} className="accent" style={{ flexShrink: 0, marginTop: 2 }} />
             <div className="grow">
-              {i === 0 && analysis.suggestions.length > 1 && <div className="tiny accent" style={{ fontWeight: 600 }}>Change this first</div>}
+              {i === 0 && analysis.suggestions.length > 1 && <div className="tiny accent" style={{ fontWeight: 600 }}>{tr('Change this first')}</div>}
               <div style={{ fontWeight: 600 }}>{s.title}</div>
               <div className="small muted">{s.detail}</div>
-              {s.evidence.length > 0 && <div className="tiny muted" style={{ marginTop: 2 }}>Why: {s.evidence.join(' · ')}</div>}
+              {s.evidence.length > 0 && <div className="tiny muted" style={{ marginTop: 2 }}>{tr('Why: {reasons}', { reasons: s.evidence.join(' · ') })}</div>}
             </div>
           </div>
         ))}
         {analysis.suggestions.length > 3 && (
-          <button className="link" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show less' : `Show ${analysis.suggestions.length - 3} more`}</button>
+          <button className="link" onClick={() => setShowAll(!showAll)}>{showAll ? tr('Show less') : tr('Show {n} more', { n: analysis.suggestions.length - 3 })}</button>
         )}
-        {analysis.suggestions.length > 1 && <div className="tiny muted">One change at a time shows you what helped. The others can wait for the next cup.</div>}
+        {analysis.suggestions.length > 1 && <div className="tiny muted">{tr('One change at a time shows you what helped. The others can wait for the next cup.')}</div>}
         {next != null && brew.grinderSpec && brew.feedback.length > 0 && (
           <div className="row small accent" style={{ gap: 6 }}>
-            <Sparkles size={16} />Next time BrewCurve will pre-fill {formatGrind(brew.grinderSpec, next)} for {brew.beanId ? 'this bean' : 'this recipe'}.
+            <Sparkles size={16} />{tr(brew.beanId ? 'Next time BrewCurve will pre-fill {grind} for this bean.' : 'Next time BrewCurve will pre-fill {grind} for this recipe.',
+              { grind: formatGrind(brew.grinderSpec, next) })}
           </div>
         )}
       </Card>
@@ -289,7 +291,7 @@ function Findings({ analysis }: { analysis: BrewAnalysis }) {
   const visible = showAll ? analysis.findings : analysis.findings.slice(0, 5)
   return (
     <>
-      <SectionHeader title="Brew data" />
+      <SectionHeader title={tr('Brew data')} />
       <Card>
         {visible.map((f, i) => {
           const { icon: Icon, color } = FINDING_STYLE[f.level]
@@ -301,7 +303,7 @@ function Findings({ analysis }: { analysis: BrewAnalysis }) {
           )
         })}
         {analysis.findings.length > 5 && (
-          <button className="link" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show less' : `Show all ${analysis.findings.length}`}</button>
+          <button className="link" onClick={() => setShowAll(!showAll)}>{showAll ? tr('Show less') : tr('Show all {n}', { n: analysis.findings.length })}</button>
         )}
       </Card>
     </>
@@ -311,10 +313,10 @@ function Findings({ analysis }: { analysis: BrewAnalysis }) {
 function Pours({ analysis }: { analysis: BrewAnalysis }) {
   return (
     <>
-      <SectionHeader title="Pours" />
+      <SectionHeader title={tr('Pours')} />
       <Card>
         <div className="grid4">
-          <span className="head">#</span><span className="head">Plan</span><span className="head">Actual</span><span className="head">Flow</span>
+          <span className="head">#</span><span className="head">{tr('Plan')}</span><span className="head">{tr('Actual')}</span><span className="head">{tr('Flow')}</span>
           {analysis.pours.map((p) => {
             const off = Math.abs(weightDelta(p) ?? 0) > Math.max(3, p.target * 0.04)
             return [
@@ -322,8 +324,8 @@ function Pours({ analysis }: { analysis: BrewAnalysis }) {
               <span key={`p${p.stepIndex}`} className="tnum">{mmss(p.step.time)} → {Math.trunc(p.target)} g</span>,
               p.actualStart != null
                 ? <span key={`a${p.stepIndex}`} className="tnum" style={{ color: off ? 'var(--warn)' : undefined }}>{mmss(p.actualStart)} → {roundHalfAway(p.reached ?? 0)} g</span>
-                : <span key={`a${p.stepIndex}`} className="muted">not detected</span>,
-              <span key={`f${p.stepIndex}`} className="tnum">{p.averageFlow != null ? fmt1(p.averageFlow) : '–'}</span>,
+                : <span key={`a${p.stepIndex}`} className="muted">{tr('not detected')}</span>,
+              <span key={`f${p.stepIndex}`} className="tnum">{p.averageFlow != null ? num1(p.averageFlow) : '–'}</span>,
             ]
           })}
         </div>
@@ -338,34 +340,34 @@ function Details({ brew }: { brew: Brew }) {
   const beans = data.beans.filter((b) => !b.isArchived || b.id === brew.beanId)
   return (
     <>
-      <SectionHeader title="Details" />
+      <SectionHeader title={tr('Details')} />
       <Card>
         <div className="row">
           <div className="grow">
             <BeanPicker beans={beans} value={brew.beanId} onChange={(id) => repository.assignBean(brew.id, id)} />
           </div>
-          <button className="icon-btn accent" aria-label="Add beans" onClick={() => navigate('/bean/new')}><PlusCircle size={22} /></button>
+          <button className="icon-btn accent" aria-label={tr('Add beans')} onClick={() => navigate('/bean/new')}><PlusCircle size={22} /></button>
         </div>
         <div className="divider" />
         {brew.grinderSpec ? (
           <div className="row">
             <Wrench size={18} className="muted" />
             <span className="grow muted">{brew.grinderName}</span>
-            <NumberInput label="Grind" value={brew.grindValue} onChange={(v) => repository.updateBrew(brew.id, (b) => ({ ...b, grindValue: v }))}
+            <NumberInput label={tr('Grind')} value={brew.grindValue} onChange={(v) => repository.updateBrew(brew.id, (b) => ({ ...b, grindValue: v }))}
               max={10_000} decimals={brew.grinderSpec.step < 1 ? 2 : 0} style={{ width: 100, textAlign: 'right' }} />
           </div>
         ) : (
-          <input className="input" aria-label="Grind" placeholder="Grind" value={brew.grindSetting}
+          <input className="input" aria-label={tr('Grind')} placeholder={tr('Grind')} value={brew.grindSetting}
             onChange={(e) => repository.updateBrew(brew.id, (b) => ({ ...b, grindSetting: e.target.value.slice(0, 80) }))} />
         )}
         <div className="divider" />
-        <DetailRow icon={Coffee} label="Brewer" value={brew.brewerName} />
-        {(brew.recipe?.method !== 'espresso' || brew.filterName) && <DetailRow icon={FileText} label="Filter" value={brew.filterName} />}
-        {brew.waterName && <DetailRow icon={Droplet} label="Water" value={brew.waterName} />}
-        {brew.profileName && <DetailRow icon={SlidersHorizontal} label="Profile" value={brew.profileName} />}
-        <DetailRow icon={Droplet} label="Dose" value={grams1(brew.dose)} />
-        <DetailRow icon={Thermometer} label="Water temp" value={`${Math.round(brew.waterTemp)} °C`} />
-        <textarea className="input" aria-label="Notes" placeholder="Notes: aroma, flavours, what you changed…" value={notes}
+        <DetailRow icon={Coffee} label={tr('Brewer')} value={brew.brewerName} />
+        {(brew.recipe?.method !== 'espresso' || brew.filterName) && <DetailRow icon={FileText} label={tr('Filter')} value={brew.filterName} />}
+        {brew.waterName && <DetailRow icon={Droplet} label={tr('Water')} value={brew.waterName} />}
+        {brew.profileName && <DetailRow icon={SlidersHorizontal} label={tr('Profile')} value={brew.profileName} />}
+        <DetailRow icon={Droplet} label={tr('Dose')} value={grams1(brew.dose)} />
+        <DetailRow icon={Thermometer} label={tr('Water temp')} value={`${Math.round(brew.waterTemp)} °C`} />
+        <textarea className="input" aria-label={tr('Notes')} placeholder={tr('Notes: aroma, flavours, what you changed…')} value={notes}
           onChange={(e) => {
             setNotes(e.target.value.slice(0, 2_000))
             repository.updateBrew(brew.id, (b) => ({ ...b, notes: sanitized(e.target.value, 2_000) }))

@@ -4,7 +4,7 @@ import Foundation
 enum PourStyle: String, Codable, Hashable, CaseIterable {
     case circular, straight
 
-    var label: String { self == .circular ? "In circles" : "Straight, in the middle" }
+    var label: String { tr(self == .circular ? "In circles" : "Straight, in the middle") }
 }
 
 extension RecipeStep {

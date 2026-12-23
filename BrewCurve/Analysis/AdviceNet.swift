@@ -326,7 +326,7 @@ extension AnalysisInput {
     /// `section`: "tips" for a brew, "espresso-tips" for a shot.
     func historyWords(_ best: PastBrew, section: String) -> AdviceNet.Words? {
         guard let grinder, let value = best.grindValue else { return nil }
-        return .init("\(section).history", ["grind": grinder.spec.format(value), "date": best.date.formatted(date: .abbreviated, time: .omitted),
+        return .init("\(section).history", ["grind": grinder.spec.format(value), "date": best.date.formatted(.dateTime.day().month().year().locale(Lang.locale)),
                                             "stars": num(StarScore.text(best.rating)), "time": best.totalTime.mmss])
     }
 

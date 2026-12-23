@@ -10,7 +10,7 @@ struct DecentMachineRow: View {
             HStack {
                 Label("DE1", systemImage: "antenna.radiowaves.left.and.right")
                 Spacer()
-                Text(machine.decent.hasSavedMachine ? (machine.decent.connectedName ?? "Paired") : "Find machine")
+                Text(machine.decent.hasSavedMachine ? (machine.decent.connectedName ?? tr("Paired")) : tr("Find machine"))
                     .foregroundStyle(.secondary)
             }
         }
@@ -34,15 +34,15 @@ struct DecentConnectSheet: View {
                         if decent.state == .scanning || decent.state == .connecting { ProgressView() }
                     }
                     if decent.hasSavedMachine {
-                        Button("Disconnect & forget", role: .destructive) { machine.forgetDecent() }
+                        Button(tr("Disconnect & forget"), role: .destructive) { machine.forgetDecent() }
                     }
                 } footer: {
-                    Text("Switch the DE1 on and keep the phone nearby. Close the Decent tablet app first: the DE1 talks to one app at a time.")
+                    Text(tr("Switch the DE1 on and keep the phone nearby. Close the Decent tablet app first: the DE1 talks to one app at a time."))
                 }
                 if decent.state != .connected {
-                    Section("Nearby machines") {
+                    Section(tr("Nearby machines")) {
                         if decent.discovered.isEmpty {
-                            Text(decent.state == .scanning ? "Searching…" : "Tap Search to find your DE1")
+                            Text(tr(decent.state == .scanning ? "Searching…" : "Tap Search to find your DE1"))
                                 .foregroundStyle(.secondary)
                         }
                         ForEach(decent.discovered) { device in
@@ -55,7 +55,7 @@ struct DecentConnectSheet: View {
                                 }
                             }
                         }
-                        Button(decent.state == .scanning ? "Stop searching" : "Search") {
+                        Button(tr(decent.state == .scanning ? "Stop searching" : "Search")) {
                             decent.state == .scanning ? decent.stopScan() : decent.startScan()
                         }
                     }
@@ -64,7 +64,7 @@ struct DecentConnectSheet: View {
             .navigationTitle("Decent DE1")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } }
             }
             .onAppear { if decent.state != .connected { decent.startScan() } }
             .onDisappear { decent.stopScan() }

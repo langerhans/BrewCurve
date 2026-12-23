@@ -1,7 +1,7 @@
 import { ageText } from './beanAge'
-import { num, tr } from './lang'
+import { num, tr, type Language } from './lang'
 import { newId, roundHalfAway } from './format'
-import type { BrewMethod, Recipe } from './recipe'
+import { METHOD_NAMES, shownText, type BrewMethod, type Recipe } from './recipe'
 import type { Season } from './season'
 
 // Port of Models.swift / Models.kt.
@@ -9,11 +9,11 @@ import type { Season } from './season'
 export type RoastLevel = 'light' | 'mediumLight' | 'medium' | 'mediumDark' | 'dark'
 export const ROAST_LEVELS: RoastLevel[] = ['light', 'mediumLight', 'medium', 'mediumDark', 'dark']
 export const ROAST_NAMES: Record<RoastLevel, string> = {
-  light: 'Light',
-  mediumLight: 'Medium-light',
-  medium: 'Medium',
-  mediumDark: 'Medium-dark',
-  dark: 'Dark',
+  get light() { return tr('Light|roast') },
+  get mediumLight() { return tr('Medium-light|roast') },
+  get medium() { return tr('Medium|roast') },
+  get mediumDark() { return tr('Medium-dark|roast') },
+  get dark() { return tr('Dark|roast') },
 }
 /** 0 = lightest, 4 = darkest */
 export const roastIndex = (level: RoastLevel): number => ROAST_LEVELS.indexOf(level)
@@ -21,25 +21,31 @@ export const roastIndex = (level: RoastLevel): number => ROAST_LEVELS.indexOf(le
 export type ProcessMethod = 'washed' | 'natural' | 'honey' | 'anaerobic' | 'other'
 export const PROCESS_METHODS: ProcessMethod[] = ['washed', 'natural', 'honey', 'anaerobic', 'other']
 export const PROCESS_NAMES: Record<ProcessMethod, string> = {
-  washed: 'Washed', natural: 'Natural', honey: 'Honey', anaerobic: 'Anaerobic', other: 'Other',
+  get washed() { return tr('Washed') }, get natural() { return tr('Natural') }, get honey() { return tr('Honey') },
+  get anaerobic() { return tr('Anaerobic') }, get other() { return tr('Other') },
 }
 
 export type EquipmentType = 'brewer' | 'grinder' | 'kettle' | 'filter' | 'scale' | 'water'
 export const EQUIPMENT_TYPES: EquipmentType[] = ['brewer', 'grinder', 'kettle', 'filter', 'scale', 'water']
 export const EQUIPMENT_NAMES: Record<EquipmentType, string> = {
-  brewer: 'Brewers', grinder: 'Grinders', kettle: 'Kettles', filter: 'Filters', scale: 'Scales', water: 'Water',
+  get brewer() { return tr('Brewers') }, get grinder() { return tr('Grinders') }, get kettle() { return tr('Kettles') },
+  get filter() { return tr('Filters') }, get scale() { return tr('Scales') }, get water() { return tr('Water') },
 }
 
 /** How fast water passes through a filter paper. This has a big effect on drawdown time. */
 export type FilterFlow = 'fast' | 'medium' | 'slow'
 export const FILTER_FLOWS: FilterFlow[] = ['fast', 'medium', 'slow']
-export const FLOW_NAMES: Record<FilterFlow, string> = { fast: 'Fast', medium: 'Medium', slow: 'Slow' }
+export const FLOW_NAMES: Record<FilterFlow, string> = {
+  get fast() { return tr('Fast') }, get medium() { return tr('Medium') }, get slow() { return tr('Slow') },
+}
 
 export type PaperShape = 'cone' | 'flat' | 'chemex'
 
 export type GrindUnit = 'clicks' | 'numbers' | 'dial' | 'microns'
 export const GRIND_UNITS: GrindUnit[] = ['clicks', 'numbers', 'dial', 'microns']
-export const GRIND_UNIT_NAMES: Record<GrindUnit, string> = { clicks: 'Clicks', numbers: 'Numbers', dial: 'Dial', microns: 'Microns' }
+export const GRIND_UNIT_NAMES: Record<GrindUnit, string> = {
+  get clicks() { return tr('Clicks') }, get numbers() { return tr('Numbers') }, get dial() { return tr('Dial') }, get microns() { return tr('Microns') },
+}
 const GRIND_SUFFIX: Record<GrindUnit, string> = { clicks: 'clicks', numbers: '', dial: '', microns: 'µm' }
 export const grindSuffix = (unit: GrindUnit): string => tr(GRIND_SUFFIX[unit])
 
@@ -59,6 +65,9 @@ export interface GrinderSpec {
   /** Microns per step, for grind conversion. */
   micronsPerStep?: number | null
 }
+
+/** The range as shown: the presets' in the language of the app, a typed one as it is. */
+export const shownRange = (spec: GrinderSpec): string => shownText(spec.rangeNote)
 
 export const defaultGrinderSpec = (): GrinderSpec => ({ unit: 'clicks', step: 1, adjustStep: 2, finerIsLower: true, rangeNote: '' })
 
@@ -116,29 +125,34 @@ export interface WeightSample {
 export type TasteFeedback = 'perfect' | 'sour' | 'bitter' | 'weak' | 'strong' | 'astringent' | 'flat'
 export const TASTE_FEEDBACK: TasteFeedback[] = ['perfect', 'sour', 'bitter', 'weak', 'strong', 'astringent', 'flat']
 export const FEEDBACK_INFO: Record<TasteFeedback, { title: string; subtitle: string }> = {
-  perfect: { title: 'Got the best out of it', subtitle: 'Nothing left to change: these settings become your reference' },
-  sour: { title: 'Too sour', subtitle: 'Sharp, salty, thin, short finish' },
-  bitter: { title: 'Too bitter', subtitle: 'Harsh, burnt, lingering bitterness' },
-  weak: { title: 'Too weak', subtitle: 'Watery, lacking flavour' },
-  strong: { title: 'Too strong', subtitle: 'Heavy, intense, muddy' },
-  astringent: { title: 'Dry / astringent', subtitle: 'Drying, rough, mouth-puckering' },
-  flat: { title: 'Flat / dull', subtitle: 'Lifeless, hollow, no sparkle' },
+  perfect: { get title() { return tr('Got the best out of it') }, get subtitle() { return tr('Nothing left to change: these settings become your reference') } },
+  sour: { get title() { return tr('Too sour') }, get subtitle() { return tr('Sharp, salty, thin, short finish') } },
+  bitter: { get title() { return tr('Too bitter') }, get subtitle() { return tr('Harsh, burnt, lingering bitterness') } },
+  weak: { get title() { return tr('Too weak') }, get subtitle() { return tr('Watery, lacking flavour') } },
+  strong: { get title() { return tr('Too strong') }, get subtitle() { return tr('Heavy, intense, muddy') } },
+  astringent: { get title() { return tr('Dry / astringent') }, get subtitle() { return tr('Drying, rough, mouth-puckering') } },
+  flat: { get title() { return tr('Flat / dull') }, get subtitle() { return tr('Lifeless, hollow, no sparkle') } },
 }
 
 /** What can be scored one by one, by how strongly it came through (1–5). */
 export type TasteAspect = 'aroma' | 'sweetness' | 'acidity' | 'body' | 'aftertaste'
 export const TASTE_ASPECTS: TasteAspect[] = ['aroma', 'sweetness', 'acidity', 'body', 'aftertaste']
 export const ASPECT_NAMES: Record<TasteAspect, string> = {
-  aroma: 'Aroma', sweetness: 'Sweetness', acidity: 'Acidity', body: 'Body', aftertaste: 'Aftertaste',
+  get aroma() { return tr('Aroma') }, get sweetness() { return tr('Sweetness') }, get acidity() { return tr('Acidity') },
+  get body() { return tr('Body') }, get aftertaste() { return tr('Aftertaste') },
 }
 
 /** How good the coffee itself is. A well brewed cup can still be nothing special. */
 export type BeanVerdict = 'standout' | 'solid' | 'ordinary'
 export const BEAN_VERDICTS: BeanVerdict[] = ['standout', 'solid', 'ordinary']
-export const VERDICT_NAMES: Record<BeanVerdict, string> = { standout: 'Standout', solid: 'Solid', ordinary: 'Nothing special' }
+export const VERDICT_NAMES: Record<BeanVerdict, string> = {
+  get standout() { return tr('Standout') }, get solid() { return tr('Solid') }, get ordinary() { return tr('Nothing special') },
+}
 export type BuyAgain = 'yes' | 'maybe' | 'no'
 export const BUY_AGAIN: BuyAgain[] = ['yes', 'maybe', 'no']
-export const BUY_AGAIN_NAMES: Record<BuyAgain, string> = { yes: 'Buy again', maybe: 'Maybe', no: 'Not again' }
+export const BUY_AGAIN_NAMES: Record<BuyAgain, string> = {
+  get yes() { return tr('Buy again') }, get maybe() { return tr('Maybe') }, get no() { return tr('Not again') },
+}
 
 export interface Bean {
   id: string
@@ -181,7 +195,7 @@ export const daysOffRoast = ({ roastDate, frozenAt }: Aging, now = Date.now()): 
 /** "Frozen", "Ready in 9 days" or "16 d off roast"; null without a roast date. */
 export function beanAgeText(bean: Aging): string | null {
   const days = daysOffRoast(bean)
-  return bean.frozenAt != null ? 'Frozen' : days != null ? ageText(days) : null
+  return bean.frozenAt != null ? tr('Frozen') : days != null ? ageText(days) : null
 }
 
 export interface WaterProfile {
@@ -213,20 +227,31 @@ export interface Equipment {
   externalId?: string | null
 }
 
+/** The notes as shown: the presets' in the language of the app, typed ones as they are. */
+export const shownNotes = (gear: { notes?: string | null }): string => shownText(gear.notes)
+
+const flowText = (flow: FilterFlow): string => tr(flow === 'fast' ? 'Fast flow' : flow === 'medium' ? 'Medium flow' : 'Slow flow')
+function forRoasts(level: RoastLevel): string {
+  switch (level) {
+    case 'light': return tr('for light roasts')
+    case 'mediumLight': return tr('for medium-light roasts')
+    case 'medium': return tr('for medium roasts')
+    case 'mediumDark': return tr('for medium-dark roasts')
+    case 'dark': return tr('for dark roasts')
+  }
+}
+
 export function equipmentSubtitle(item: Equipment): string {
   switch (item.type) {
     case 'filter':
-      return [item.filterFlow && `${item.filterFlow[0].toUpperCase()}${item.filterFlow.slice(1)} flow`,
-        item.idealRoast && `for ${ROAST_NAMES[item.idealRoast].toLowerCase()} roasts`].filter(Boolean).join(' · ')
+      return [item.filterFlow && flowText(item.filterFlow), item.idealRoast && forRoasts(item.idealRoast)].filter(Boolean).join(' · ')
     case 'grinder':
-      return `Adjust in steps of ${formatGrindDelta(item.grinder, item.grinder.adjustStep)}` +
-        (item.grinder.rangeNote ? ` · pour-over ${item.grinder.rangeNote}` : '')
-    case 'brewer': {
-      const names: Record<string, string> = { v60: 'V60', switch: 'Hario Switch', kalita: 'Flat bottom', universal: 'Any pour-over', espresso: 'Espresso' }
-      return item.method ? names[item.method] : ''
-    }
+      return [tr('Adjust in steps of {step}', { step: formatGrindDelta(item.grinder, item.grinder.adjustStep) }),
+        item.grinder.rangeNote && tr('pour-over {range}', { range: shownRange(item.grinder) })].filter(Boolean).join(' · ')
+    case 'brewer':
+      return item.method ? METHOD_NAMES[item.method] : ''
     default:
-      return item.notes
+      return shownNotes(item)
   }
 }
 
@@ -306,12 +331,12 @@ export const withScore = (brew: Brew, score: number): Brew => {
   return { ...brew, rating: wholeStars(stars), stars: stars || null }
 }
 export function scoreWord(score: number): string {
-  if (score < 0.5) return 'Tap or slide to rate'
-  if (score < 1.5) return 'Not for me'
-  if (score < 2.5) return 'Below average'
-  if (score < 3.5) return 'Decent'
-  if (score < 4.5) return 'Good'
-  return score < 5 ? 'Great' : 'Outstanding'
+  if (score < 0.5) return tr('Tap or slide to rate')
+  if (score < 1.5) return tr('Not for me')
+  if (score < 2.5) return tr('Below average')
+  if (score < 3.5) return tr('Decent')
+  if (score < 4.5) return tr('Good')
+  return tr(score < 5 ? 'Great' : 'Outstanding')
 }
 export const grindDisplay = (brew: Brew): string =>
   brew.grindValue != null ? formatGrind(brew.grinderSpec ?? defaultGrinderSpec(), brew.grindValue) : brew.grindSetting
@@ -340,11 +365,11 @@ export type MachineKind = 'none' | 'gaggimate' | 'decent' | 'laMarzocco' | 'demo
 export const MACHINE_KINDS: MachineKind[] = ['none', 'gaggimate', 'decent', 'laMarzocco', 'demo']
 
 export const MACHINE_TITLES: Record<MachineKind, string> = {
-  none: 'None',
+  get none() { return tr('None') },
   gaggimate: 'GaggiMate',
   decent: 'Decent DE1',
   laMarzocco: 'La Marzocco',
-  demo: 'Demo machine',
+  get demo() { return tr('Demo machine') },
 }
 
 export type MachineCapability = 'profiles' | 'temperatureNudge' | 'machineScale' | 'startStop' | 'power'
@@ -442,10 +467,12 @@ export type PingLeadMode = 'auto' | 'fixed'
 export const SOUND_THEMES = ['chime', 'marimba', 'bowl', 'soft', 'digital'] as const
 export type SoundTheme = (typeof SOUND_THEMES)[number]
 export const SOUND_THEME_NAMES: Record<SoundTheme, string> = {
-  chime: 'Chime', marimba: 'Marimba', bowl: 'Singing bowl', soft: 'Soft', digital: 'Digital',
+  get chime() { return tr('Chime') }, get marimba() { return tr('Marimba') }, get bowl() { return tr('Singing bowl') },
+  get soft() { return tr('Soft') }, get digital() { return tr('Digital') },
 }
 
 export interface AppSettings {
+  language: Language
   autoStartThreshold: number
   pingLeadMode: PingLeadMode
   pingLeadGrams: number
@@ -497,6 +524,7 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  language: 'en',
   autoStartThreshold: 1.5,
   pingLeadMode: 'auto',
   pingLeadGrams: 3,

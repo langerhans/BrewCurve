@@ -8,11 +8,21 @@ enum RoastLevel: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var displayName: String {
         switch self {
-        case .light: return "Light"
-        case .mediumLight: return "Medium-light"
-        case .medium: return "Medium"
-        case .mediumDark: return "Medium-dark"
-        case .dark: return "Dark"
+        case .light: return tr("Light|roast")
+        case .mediumLight: return tr("Medium-light|roast")
+        case .medium: return tr("Medium|roast")
+        case .mediumDark: return tr("Medium-dark|roast")
+        case .dark: return tr("Dark|roast")
+        }
+    }
+    /// What a filter paper is made for.
+    fileprivate var forRoasts: String {
+        switch self {
+        case .light: return tr("for light roasts")
+        case .mediumLight: return tr("for medium-light roasts")
+        case .medium: return tr("for medium roasts")
+        case .mediumDark: return tr("for medium-dark roasts")
+        case .dark: return tr("for dark roasts")
         }
     }
     /// 0 = lightest, 4 = darkest
@@ -22,7 +32,15 @@ enum RoastLevel: String, Codable, CaseIterable, Identifiable {
 enum ProcessMethod: String, Codable, CaseIterable, Identifiable {
     case washed, natural, honey, anaerobic, other
     var id: String { rawValue }
-    var displayName: String { rawValue.capitalized }
+    var displayName: String {
+        switch self {
+        case .washed: return tr("Washed")
+        case .natural: return tr("Natural")
+        case .honey: return tr("Honey")
+        case .anaerobic: return tr("Anaerobic")
+        case .other: return tr("Other")
+        }
+    }
 }
 
 @Model
@@ -90,8 +108,8 @@ final class Bean {
     var daysOffRoast: Int? { daysOffRoast(at: Date()) }
 
     /// "Frozen", "Ready in 9 days" or "16 d off roast"; nil without a roast date.
-    var ageText: String? { isFrozen ? "Frozen" : daysOffRoast.map { BeanAge.text($0) } }
-    var shortAge: String? { isFrozen ? "Frozen" : daysOffRoast.map { BeanAge.short($0) } }
+    var ageText: String? { isFrozen ? tr("Frozen") : daysOffRoast.map { BeanAge.text($0) } }
+    var shortAge: String? { isFrozen ? tr("Frozen") : daysOffRoast.map { BeanAge.short($0) } }
     var ageSymbol: String { isFrozen ? "snowflake" : (isResting ? "hourglass" : "calendar") }
     var isPastPrime: Bool { daysOffRoast.map { BeanAge.phase($0) == .old } ?? false }
 
@@ -107,12 +125,12 @@ enum EquipmentType: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var displayName: String {
         switch self {
-        case .brewer: return "Brewers"
-        case .grinder: return "Grinders"
-        case .kettle: return "Kettles"
-        case .filter: return "Filters"
-        case .scale: return "Scales"
-        case .water: return "Water"
+        case .brewer: return tr("Brewers")
+        case .grinder: return tr("Grinders")
+        case .kettle: return tr("Kettles")
+        case .filter: return tr("Filters")
+        case .scale: return tr("Scales")
+        case .water: return tr("Water")
         }
     }
     var symbol: String {
@@ -131,7 +149,13 @@ enum EquipmentType: String, Codable, CaseIterable, Identifiable {
 enum FilterFlow: String, Codable, CaseIterable, Identifiable {
     case fast, medium, slow
     var id: String { rawValue }
-    var displayName: String { rawValue.capitalized }
+    var displayName: String {
+        switch self {
+        case .fast: return tr("Fast")
+        case .medium: return tr("Medium")
+        case .slow: return tr("Slow")
+        }
+    }
 }
 
 /// How a grinder's setting is expressed.
@@ -140,10 +164,10 @@ enum GrindUnit: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var displayName: String {
         switch self {
-        case .clicks: return "Clicks"
-        case .numbers: return "Numbers"
-        case .dial: return "Dial"
-        case .microns: return "Microns"
+        case .clicks: return tr("Clicks")
+        case .numbers: return tr("Numbers")
+        case .dial: return tr("Dial")
+        case .microns: return tr("Microns")
         }
     }
     /// Suffix shown after the value, e.g. "24 clicks"
@@ -172,6 +196,9 @@ struct GrinderSpec: Hashable, Codable {
     var defaultGrind: Double? = nil
     /// How far one smallest step moves the burrs, in µm. Used to translate settings between grinders (`GrindConverter`).
     var micronsPerStep: Double? = nil
+
+    /// `rangeNote` as it is shown: those of the presets are translated.
+    var shownRange: String { shownText(rangeNote) }
 
     func format(_ value: Double) -> String {
         let decimals = step < 1 ? (step < 0.1 ? 2 : 1) : 0
@@ -289,25 +316,28 @@ final class Equipment {
         set { idealRoastRaw = newValue?.rawValue }
     }
 
+    /// The notes as they are shown: those of the presets are translated, your own stay as they are.
+    var shownNotes: String { shownText(notes) }
+
     var subtitle: String {
         switch type {
         case .filter:
             var parts: [String] = []
-            if let filterFlow { parts.append("\(filterFlow.displayName) flow") }
-            if let idealRoast { parts.append("for \(idealRoast.displayName.lowercased()) roasts") }
+            if let filterFlow { parts.append(tr(filterFlow == .fast ? "Fast flow" : (filterFlow == .medium ? "Medium flow" : "Slow flow"))) }
+            if let idealRoast { parts.append(idealRoast.forRoasts) }
             return parts.joined(separator: " · ")
         case .grinder:
             let spec = grinderSpec
-            var text = "Adjust in steps of \(spec.formatDelta(spec.adjustStep))"
-            if !spec.rangeNote.isEmpty { text += " · pour-over \(spec.rangeNote)" }
+            var text = tr("Adjust in steps of {step}", ["step": spec.formatDelta(spec.adjustStep)])
+            if !spec.rangeNote.isEmpty { text += " · " + tr("pour-over {range}", ["range": spec.shownRange]) }
             return text
         case .brewer:
             return method?.displayName ?? ""
         case .water:
-            guard let waterHardness, let waterAlkalinity else { return notes }
+            guard let waterHardness, let waterAlkalinity else { return shownNotes }
             return WaterChemistry.summary(hardness: waterHardness, alkalinity: waterAlkalinity)
         default:
-            return notes
+            return shownNotes
         }
     }
 }
@@ -327,25 +357,25 @@ enum TasteFeedback: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .perfect: return "Got the best out of it"
-        case .sour: return "Too sour"
-        case .bitter: return "Too bitter"
-        case .weak: return "Too weak"
-        case .strong: return "Too strong"
-        case .astringent: return "Dry / astringent"
-        case .flat: return "Flat / dull"
+        case .perfect: return tr("Got the best out of it")
+        case .sour: return tr("Too sour")
+        case .bitter: return tr("Too bitter")
+        case .weak: return tr("Too weak")
+        case .strong: return tr("Too strong")
+        case .astringent: return tr("Dry / astringent")
+        case .flat: return tr("Flat / dull")
         }
     }
 
     var subtitle: String {
         switch self {
-        case .perfect: return "Nothing left to change: these settings become your reference"
-        case .sour: return "Sharp, salty, thin, short finish"
-        case .bitter: return "Harsh, burnt, lingering bitterness"
-        case .weak: return "Watery, lacking flavour"
-        case .strong: return "Heavy, intense, muddy"
-        case .astringent: return "Drying, rough, mouth-puckering"
-        case .flat: return "Lifeless, hollow, no sparkle"
+        case .perfect: return tr("Nothing left to change: these settings become your reference")
+        case .sour: return tr("Sharp, salty, thin, short finish")
+        case .bitter: return tr("Harsh, burnt, lingering bitterness")
+        case .weak: return tr("Watery, lacking flavour")
+        case .strong: return tr("Heavy, intense, muddy")
+        case .astringent: return tr("Drying, rough, mouth-puckering")
+        case .flat: return tr("Lifeless, hollow, no sparkle")
         }
     }
 
@@ -461,7 +491,7 @@ final class Brew {
         }
         set {
             tasteScoresRaw = TasteAspect.allCases
-                .compactMap { aspect in newValue[aspect].map { "\(aspect.rawValue):\(StarScore.text($0))" } }
+                .compactMap { aspect in newValue[aspect].map { "\(aspect.rawValue):\(StarScore.plain($0))" } }
                 .joined(separator: ",")
         }
     }

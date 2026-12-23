@@ -18,13 +18,13 @@ object WaterChemistry {
 
     data class Profile(val name: String, val hardness: Double, val alkalinity: Double, val note: String = "")
 
-    val presets = listOf(
-        Profile("SCA standard", 68.0, 40.0, "The SCA target for brewing water: 68 ppm hardness, 40 ppm alkalinity."),
-        Profile("Rao", 76.0, 50.0, "Close to Scott Rao's recommendation. A bit more buffer, rounder and less bright."),
-        Profile("Barista Hustle", 81.0, 40.0, "Barista Hustle's original recipe. Lots of hardness for sweetness and body."),
-        Profile("Hendon", 100.0, 31.0, "Centre of Hendon's and Colonna-Dashwood's ideal zone. High hardness, low buffer, very bright."),
-        Profile("World of Coffee Budapest", 51.0, 40.0, "Competition water. Balanced and clean."),
-        Profile("Melbourne", 24.0, 12.0, "Very soft, like Melbourne tap water. Clear and delicate, great for light roasts."),
+    val presets: List<Profile> get() = listOf(
+        Profile("SCA standard", 68.0, 40.0, tr("The SCA target for brewing water: 68 ppm hardness, 40 ppm alkalinity.")),
+        Profile("Rao", 76.0, 50.0, tr("Close to Scott Rao's recommendation. A bit more buffer, rounder and less bright.")),
+        Profile("Barista Hustle", 81.0, 40.0, tr("Barista Hustle's original recipe. Lots of hardness for sweetness and body.")),
+        Profile("Hendon", 100.0, 31.0, tr("Centre of Hendon's and Colonna-Dashwood's ideal zone. High hardness, low buffer, very bright.")),
+        Profile("World of Coffee Budapest", 51.0, 40.0, tr("Competition water. Balanced and clean.")),
+        Profile("Melbourne", 24.0, 12.0, tr("Very soft, like Melbourne tap water. Clear and delicate, great for light roasts.")),
     )
 
     /** [magnesiumShare]: 0 = only calcium chloride, 1 = only Epsom salt (brighter vs rounder). */
@@ -50,17 +50,17 @@ object WaterChemistry {
 
     /** What the water does to the cup, from the hardness and the buffer. */
     fun character(hardness: Double, alkalinity: Double): String {
-        if (hardness <= 0 && alkalinity <= 0) return "Pure water: flat, sour coffee. Add minerals."
+        if (hardness <= 0 && alkalinity <= 0) return tr("Pure water: flat, sour coffee. Add minerals.")
         val parts = mutableListOf<String>()
         parts += when {
-            alkalinity < 20 -> "Low buffer: bright, more acidity."
-            alkalinity > 60 -> "High buffer: mutes acidity, can taste chalky."
-            else -> "Moderate buffer: balanced acidity."
+            alkalinity < 20 -> tr("Low buffer: bright, more acidity.")
+            alkalinity > 60 -> tr("High buffer: mutes acidity, can taste chalky.")
+            else -> tr("Moderate buffer: balanced acidity.")
         }
         parts += when {
-            hardness < 30 -> "Soft: clean but less sweetness and body."
-            hardness > 120 -> "Very hard: heavy, can over-extract and scales machines."
-            else -> "Hardness extracts sweetness well."
+            hardness < 30 -> tr("Soft: clean but less sweetness and body.")
+            hardness > 120 -> tr("Very hard: heavy, can over-extract and scales machines.")
+            else -> tr("Hardness extracts sweetness well.")
         }
         return parts.joinToString(" ")
     }

@@ -81,9 +81,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.brewlog.app.LocalContainer
 import com.brewlog.app.domain.Brew
-import com.brewlog.app.domain.fmt1
+import com.brewlog.app.domain.appLocale
 import com.brewlog.app.domain.formatDate
 import com.brewlog.app.domain.mmss
+import com.brewlog.app.domain.num1
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.Routes
 import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.CapsuleOption
@@ -130,7 +132,7 @@ fun JournalScreen(nav: NavHostController) {
                     importResult = summary.message
                 }
             } catch (e: Exception) {
-                importResult = "Import failed: ${e.localizedMessage ?: "Unknown error"}"
+                importResult = tr("Import failed: {error}", "error" to (e.localizedMessage ?: tr("Unknown error")))
             }
         }
     }
@@ -146,22 +148,22 @@ fun JournalScreen(nav: NavHostController) {
                     val json = com.brewlog.app.data.DataImporter.exportBackup(container.repository)
                     checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(json.toByteArray()) }
                 }
-                "Backup saved"
+                tr("Backup saved")
             } catch (e: Exception) {
-                "Backup failed: ${e.localizedMessage ?: "Unknown error"}"
+                tr("Backup failed: {error}", "error" to (e.localizedMessage ?: tr("Unknown error")))
             }
             android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
     BrewScreen(
-        title = if (brews.isEmpty()) "Journal" else "",
+        title = if (brews.isEmpty()) tr("Journal") else "",
         titleContent = if (brews.isNotEmpty()) {
             {
                 CapsuleSwitch(
                     options = listOf(
-                        CapsuleOption("journal", "Journal"),
-                        CapsuleOption("stats", "Stats"),
+                        CapsuleOption("journal", tr("Journal")),
+                        CapsuleOption("stats", tr("Stats")),
                     ),
                     selection = journalMode,
                     onSelectionChanged = { journalMode = it },
@@ -174,7 +176,7 @@ fun JournalScreen(nav: NavHostController) {
                 IconButton(onClick = { showMenu = true }) {
                     Icon(
                         Icons.Filled.MoreVert,
-                        contentDescription = "More",
+                        contentDescription = tr("More"),
                     )
                 }
                 DropdownMenu(
@@ -182,21 +184,21 @@ fun JournalScreen(nav: NavHostController) {
                     onDismissRequest = { showMenu = false },
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Import backup / recipes…") },
+                        text = { Text(tr("Import backup / recipes…")) },
                         onClick = {
                             showMenu = false
                             showImportDialog = true
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Recently deleted") },
+                        text = { Text(tr("Recently deleted")) },
                         onClick = {
                             showMenu = false
                             nav.navigate(Routes.DELETED)
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Export backup (JSON)") },
+                        text = { Text(tr("Export backup (JSON)")) },
                         onClick = {
                             showMenu = false
                             backupSaver.launch("brewcurve-backup-${java.time.LocalDate.now()}.json")
@@ -217,12 +219,12 @@ fun JournalScreen(nav: NavHostController) {
         if (brews.isEmpty()) {
             Box(Modifier.padding(padding)) {
                 EmptyState(
-                    title = "No coffee here yet",
-                    message = "Time for the first one. Every brew you finish is saved here with its pour curve, rating and suggestions.",
+                    title = tr("No coffee here yet"),
+                    message = tr("Time for the first one. Every brew you finish is saved here with its pour curve, rating and suggestions."),
                     icon = Icons.Filled.Coffee,
                     action = {
                         Button(onClick = { showImportDialog = true }) {
-                            Text("Import recipes or backup")
+                            Text(tr("Import recipes or backup"))
                         }
                     },
                 )
@@ -232,7 +234,7 @@ fun JournalScreen(nav: NavHostController) {
         CardList(padding) {
             item {
                 OutlinedTextField(search, { search = it.take(80) }, Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text("Recipe, bean, roaster, notes") }, leadingIcon = { Icon(Icons.Filled.Search, null) })
+                    placeholder = { Text(tr("Recipe, bean, roaster, notes")) }, leadingIcon = { Icon(Icons.Filled.Search, null) })
             }
             item {
                 JournalFilterBar(
@@ -245,8 +247,8 @@ fun JournalScreen(nav: NavHostController) {
             if (filtered.isEmpty()) {
                 item {
                     BrewCard {
-                        Text("No matching brews", style = MaterialTheme.typography.titleMedium)
-                        TextButton(onClick = { filter = JournalFilter(); search = "" }) { Text("Show all") }
+                        Text(tr("No matching brews"), style = MaterialTheme.typography.titleMedium)
+                        TextButton(onClick = { filter = JournalFilter(); search = "" }) { Text(tr("Show all")) }
                     }
                 }
             }
@@ -265,7 +267,7 @@ fun JournalScreen(nav: NavHostController) {
                 }
             }
             item {
-                Text("Long-press a brew to delete it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Text(tr("Long-press a brew to delete it."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp))
             }
         }
@@ -274,12 +276,13 @@ fun JournalScreen(nav: NavHostController) {
     toDelete?.let { brew ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Delete this brew?") },
-            text = { Text("${brew.recipeName} · ${formatDate(brew.date, withTime = true)}\nYou can restore it from here for ${com.brewlog.app.domain.Trash.DAYS} days.") },
+            title = { Text(tr("Delete this brew?")) },
+            text = { Text("${brew.recipeName} · ${formatDate(brew.date, withTime = true)}\n" +
+                tr("You can restore it from here for {n} days.", "n" to com.brewlog.app.domain.Trash.DAYS)) },
             confirmButton = {
-                TextButton(onClick = { container.repository.deleteBrew(brew.id); toDelete = null }) { Text("Delete", color = Color(0xFFFF3B30)) }
+                TextButton(onClick = { container.repository.deleteBrew(brew.id); toDelete = null }) { Text(tr("Delete"), color = Color(0xFFFF3B30)) }
             },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text(tr("Cancel")) } },
         )
     }
     if (showImportDialog) {
@@ -295,10 +298,10 @@ fun JournalScreen(nav: NavHostController) {
     importResult?.let { message ->
         AlertDialog(
             onDismissRequest = { importResult = null },
-            title = { Text("Import") },
+            title = { Text(tr("Import")) },
             text = { Text(message) },
             confirmButton = {
-                TextButton(onClick = { importResult = null }) { Text("OK") }
+                TextButton(onClick = { importResult = null }) { Text(tr("OK")) }
             },
         )
     }
@@ -315,17 +318,17 @@ private fun JournalFilterBar(filter: JournalFilter, beans: List<com.brewlog.app.
     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SegmentBar(
             listOf(
-                Segment(JournalFilter.Kind.ALL, "All", Icons.Filled.GridView, MaterialTheme.colorScheme.primary),
-                Segment(JournalFilter.Kind.FILTER, "Filter", Icons.Filled.WaterDrop, Palette.sky),
-                Segment(JournalFilter.Kind.ESPRESSO, "Espresso", Icons.Filled.Coffee, Palette.mocha),
+                Segment(JournalFilter.Kind.ALL, tr("All"), Icons.Filled.GridView, MaterialTheme.colorScheme.primary),
+                Segment(JournalFilter.Kind.FILTER, tr("Filter"), Icons.Filled.WaterDrop, Palette.sky),
+                Segment(JournalFilter.Kind.ESPRESSO, tr("Espresso"), Icons.Filled.Coffee, Palette.mocha),
             ),
             filter.kind,
         ) { onChange(filter.copy(kind = it)) }
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (beans.isNotEmpty()) BeanChip(beans, filter.bean, Modifier.weight(1f)) { onChange(filter.copy(bean = it)) }
-            if (recipes.size > 1) ChoiceChip("Recipe", recipes, filter.recipe, Modifier.weight(1f)) { onChange(filter.copy(recipe = it)) }
+            if (recipes.size > 1) ChoiceChip(tr("Recipe"), tr("Any recipe"), recipes, filter.recipe, Modifier.weight(1f)) { onChange(filter.copy(recipe = it)) }
             FilterField(
-                "To review",
+                tr("To review"),
                 if (filter.toReview) Icons.Filled.Star else Icons.Outlined.StarOutline,
                 active = filter.toReview, chevron = false, modifier = Modifier.weight(1f),
             ) { onChange(filter.copy(toReview = !filter.toReview)); haptics.tap() }
@@ -364,11 +367,11 @@ private fun BeanChip(beans: List<com.brewlog.app.domain.Bean>, selection: String
     val groups = beans.groupBy { it.roaster.trim() }.toList()
         .sortedWith(compareBy<Pair<String, List<com.brewlog.app.domain.Bean>>> { it.first.isEmpty() }.thenBy { it.first.lowercase() })
     Box(modifier) {
-        FilterField(chosen?.name ?: "Bean", Icons.Filled.Eco, active = selection != null, modifier = Modifier.fillMaxWidth()) { open = true }
+        FilterField(chosen?.name ?: tr("Bean"), Icons.Filled.Eco, active = selection != null, modifier = Modifier.fillMaxWidth()) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("Any bean") }, onClick = { onSelect(null); open = false })
+            DropdownMenuItem(text = { Text(tr("Any bean")) }, onClick = { onSelect(null); open = false })
             groups.forEach { (roaster, list) ->
-                Text(roaster.ifEmpty { "No roaster" }, style = MaterialTheme.typography.labelMedium,
+                Text(roaster.ifEmpty { tr("No roaster") }, style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 2.dp))
                 list.sortedBy { it.name.lowercase() }.forEach { bean ->
                     DropdownMenuItem(
@@ -383,12 +386,12 @@ private fun BeanChip(beans: List<com.brewlog.app.domain.Bean>, selection: String
 
 /** A chip that opens a menu: "Any …" or one of the options. */
 @Composable
-private fun ChoiceChip(title: String, options: List<String>, selection: String?, modifier: Modifier = Modifier, onSelect: (String?) -> Unit) {
+private fun ChoiceChip(title: String, anyTitle: String, options: List<String>, selection: String?, modifier: Modifier = Modifier, onSelect: (String?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         FilterField(selection ?: title, Icons.AutoMirrored.Filled.MenuBook, active = selection != null, modifier = Modifier.fillMaxWidth()) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("Any ${title.lowercase()}") }, onClick = { onSelect(null); open = false })
+            DropdownMenuItem(text = { Text(anyTitle) }, onClick = { onSelect(null); open = false })
             options.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(if (option == selection) "✓ $option" else option) },
@@ -409,11 +412,11 @@ private fun LastWeekCard(brews: List<Brew>) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("$cups", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, fontFamily = RoundedFont)
             Spacer(Modifier.width(6.dp))
-            Text(if (cups == 1) "cup in 7 days" else "cups in 7 days", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr(if (cups == 1) "cup in 7 days" else "cups in 7 days"), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (rated.isNotEmpty()) {
-                Icon(Icons.Filled.Star, "Average rating", tint = Palette.honey, modifier = Modifier.size(20.dp))
+                Icon(Icons.Filled.Star, tr("Average rating"), tint = Palette.honey, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(3.dp))
-                Text(fmt1(rated.map { it.score }.average()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(num1(rated.map { it.score }.average()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -427,7 +430,7 @@ private fun LastWeekCard(brews: List<Brew>) {
                             style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text(day.dayOfWeek.name.take(1), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
+                    Text(day.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, appLocale()), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
                         color = if (index == 6) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -461,7 +464,7 @@ private fun BrewRow(brew: Brew, bean: com.brewlog.app.domain.Bean?) {
             // The bean, then its roaster a shade lighter, so the two don't run together.
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
-                    append(bean?.name ?: "No beans")
+                    append(bean?.name ?: tr("No beans"))
                     if (bean != null && bean.roaster.isNotEmpty()) {
                         withStyle(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))) {
                             append("  ·  " + bean.roaster)
@@ -482,7 +485,7 @@ private fun BrewRow(brew: Brew, bean: com.brewlog.app.domain.Bean?) {
             if (brew.rating > 0) {
                 StarsLabel(brew.score)
             } else if (!brew.isReviewed) {
-                Text("Review", Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                Text(tr("Review"), Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
                     .padding(horizontal = 8.dp, vertical = 3.dp),
                     style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }

@@ -50,7 +50,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.brewlog.app.domain.Lang
 import com.brewlog.app.domain.clamped
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.components.springy
 
 /** Screen with a top app bar (optional back button) on the grouped background. */
@@ -80,7 +82,7 @@ fun BrewScreen(
                 },
                 navigationIcon = {
                     if (onBack != null) {
-                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back")) }
                     }
                 },
                 actions = actions,
@@ -168,7 +170,7 @@ fun TareChip(onClick: () -> Unit) {
     ) {
         Icon(Icons.Filled.VerticalAlignBottom, null, Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
-        Text("Tare", fontWeight = FontWeight.SemiBold)
+        Text(tr("Tare"), fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -181,9 +183,9 @@ fun StepperRow(label: String, value: String, icon: ImageVector? = null, onMinus:
             Spacer(Modifier.width(8.dp))
         }
         Text(label, Modifier.weight(1f))
-        OutlinedIconButton(onClick = onMinus) { Icon(Icons.Filled.Remove, contentDescription = "Less") }
+        OutlinedIconButton(onClick = onMinus) { Icon(Icons.Filled.Remove, contentDescription = tr("Less")) }
         Text(value, Modifier.width(72.dp), fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        OutlinedIconButton(onClick = onPlus) { Icon(Icons.Filled.Add, contentDescription = "More") }
+        OutlinedIconButton(onClick = onPlus) { Icon(Icons.Filled.Add, contentDescription = tr("More")) }
     }
 }
 
@@ -214,6 +216,9 @@ fun NumberField(
         modifier = modifier,
     )
 }
+
+/** A word that starts with a capital as a label, inside a line: "clicks". Other languages keep their own capitals. */
+fun String.inSentence(): String = if (Lang.language == "en") lowercase() else this
 
 fun parseNumber(text: String): Double? = text.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }
 

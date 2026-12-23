@@ -2,8 +2,9 @@ import { ChartLine, Check, ChevronLeft, Circle, CircleCheck, Coffee, Droplet, Fi
 import { useState } from 'react'
 import { espressoSetup, machine, navigate, repository, scale, settings, setup, showsRefractometer } from '../app'
 import { useStore } from '../data/store'
+import { tr } from '../domain/lang'
 import { BREWER_PRESETS, FILTER_PRESETS, GRINDER_PRESETS, makeEquipment, specFor, type EquipmentPreset } from '../domain/library'
-import { FLOW_NAMES, GRIND_UNIT_NAMES, ROAST_LEVELS, ROAST_NAMES, formatGrind, newBean, suggestMachineKind, type Equipment, type GrindUnit, type RoastLevel } from '../domain/models'
+import { GRIND_UNIT_NAMES, ROAST_LEVELS, ROAST_NAMES, formatGrind, newBean, shownRange, suggestMachineKind, type Equipment, type FilterFlow, type GrindUnit, type RoastLevel } from '../domain/models'
 import { METHOD_NAMES } from '../domain/recipe'
 import { LIMITS, sanitized } from '../domain/validation'
 import { Card, Chip, SectionHeader, TextInput, Toggle, iconTint } from '../ui/components'
@@ -90,18 +91,18 @@ export function Onboarding() {
       <div className="onboarding">
         <div className="welcome">
           <img src="./icon.svg" width={112} height={112} alt="" />
-          <h1 className="big-title" style={{ fontSize: 30 }}>Welcome to BrewCurve</h1>
-          <div className="muted">Brew better pour-overs with live guidance from your scale and simple tips after every cup.</div>
-          <Feature icon={Droplet} title="Guided pours" text="Soft pings tell you when to stop and when the next pour starts." />
-          <Feature icon={ChartLine} title="Every brew logged" text="Pour curve, grind, beans and how it tasted." />
-          <Feature icon={Sparkles} title="Tips for your gear" text="“Grind 2 clicks finer” instead of guesswork." />
+          <h1 className="big-title" style={{ fontSize: 30 }}>{tr('Welcome to BrewCurve')}</h1>
+          <div className="muted">{tr('Brew better pour-overs with live guidance from your scale and simple tips after every cup.')}</div>
+          <Feature icon={Droplet} title={tr('Guided pours')} text={tr('Soft pings tell you when to stop and when the next pour starts.')} />
+          <Feature icon={ChartLine} title={tr('Every brew logged')} text={tr('Pour curve, grind, beans and how it tasted.')} />
+          <Feature icon={Sparkles} title={tr('Tips for your gear')} text={tr('“Grind 2 clicks finer” instead of guesswork.')} />
           <button className="btn-primary" style={{ height: 64, flexDirection: 'column', gap: 0, marginTop: 8 }} onClick={() => go('brewer')}>
-            Set up my gear<span className="tiny" style={{ fontWeight: 400 }}>About 1 minute</span>
+            {tr('Set up my gear')}<span className="tiny" style={{ fontWeight: 400 }}>{tr('About 1 minute')}</span>
           </button>
           <button className="link" onClick={() => { settings.change((s) => ({ ...s, onboardingDone: true })); navigate('/brew', true); navigate('/weigh') }}>
-            <Scale size={18} />Skip, just use the scale
+            <Scale size={18} />{tr('Skip, just use the scale')}
           </button>
-          <div className="small muted">You can run the setup any time from the Gear tab.</div>
+          <div className="small muted">{tr('You can run the setup any time from the Gear tab.')}</div>
         </div>
       </div>
     )
@@ -113,46 +114,46 @@ export function Onboarding() {
   return (
     <div className="onboarding">
       <div className="row" style={{ padding: '0 8px 8px' }}>
-        <button className="icon-btn" aria-label="Back" onClick={() => go(STEPS[index - 1])}><ChevronLeft size={26} /></button>
+        <button className="icon-btn" aria-label={tr('Back')} onClick={() => go(STEPS[index - 1])}><ChevronLeft size={26} /></button>
         <div className="dots">
           {QUESTIONS.map((q) => <span key={q} className={`${STEPS.indexOf(q) <= index ? 'on' : ''} ${q === step ? 'current' : ''}`} />)}
         </div>
-        <button className="link" style={{ width: 48, visibility: step === 'done' ? 'hidden' : 'visible' }} onClick={finish}>Skip</button>
+        <button className="link" style={{ minWidth: 48, visibility: step === 'done' ? 'hidden' : 'visible' }} onClick={finish}>{tr('Skip')}</button>
       </div>
       <div className="body">
         {step === 'brewer' && (
-          <TileStep title="What do you brew with?" subtitle="Pick one or more. The first one becomes your default."
+          <TileStep title={tr('What do you brew with?')} subtitle={tr('Pick one or more. The first one becomes your default.')}
             presets={BREWER_PRESETS} selection={brewers} onToggle={(n) => toggle(brewers, setBrewers, n)}
             describe={(p) => [p.method ? METHOD_NAMES[p.method] : '', Coffee]}
-            sectionTitle={(index) => index === 0 ? 'Pour-over brewers' : BREWER_PRESETS[index].method === 'espresso' && BREWER_PRESETS[index - 1]?.method !== 'espresso' ? 'Espresso machines' : null} />
+            sectionTitle={(index) => index === 0 ? tr('Pour-over brewers') : BREWER_PRESETS[index].method === 'espresso' && BREWER_PRESETS[index - 1]?.method !== 'espresso' ? tr('Espresso machines') : null} />
         )}
         {step === 'filter' && <FilterStep brewers={brewers} filters={filters} onToggle={(n) => toggle(filters, setFilters, n)} />}
         {step === 'grinder' && (
           <>
-            <StepHeader title="Which grinder do you use?" subtitle="BrewCurve learns your grinder's scale, so tips can say exactly how many clicks to change." />
+            <StepHeader title={tr('Which grinder do you use?')} subtitle={tr("BrewCurve learns your grinder's scale, so tips can say exactly how many clicks to change.")} />
             {GRINDER_PRESETS.map((p) => (
               <ListRow key={p.name} name={p.name} selected={grinder === p.name}
-                detail={p.grinder ? (p.grinder.rangeNote ? `${GRIND_UNIT_NAMES[p.grinder.unit]} · pour-over ${p.grinder.rangeNote}` : GRIND_UNIT_NAMES[p.grinder.unit]) : ''}
+                detail={p.grinder ? (p.grinder.rangeNote ? tr('{unit} · pour-over {range}', { unit: GRIND_UNIT_NAMES[p.grinder.unit], range: shownRange(p.grinder) }) : GRIND_UNIT_NAMES[p.grinder.unit]) : ''}
                 onClick={() => { setGrinder(grinder === p.name ? null : p.name); setGrindValue(null) }} />
             ))}
-            <ListRow name="Other grinder" detail="Type its name and how its setting works" selected={grinder === CUSTOM}
+            <ListRow name={tr('Other grinder')} detail={tr('Type its name and how its setting works')} selected={grinder === CUSTOM}
               onClick={() => { setGrinder(grinder === CUSTOM ? null : CUSTOM); setGrindValue(null) }} />
             {grinder === CUSTOM && (
               <Card>
-                <TextInput label="Grinder name" value={customName} onChange={setCustomName} />
+                <TextInput label={tr('Grinder name')} value={customName} onChange={setCustomName} />
                 <div className="chips">{(['clicks', 'numbers', 'dial'] as GrindUnit[]).map((u) => <Chip key={u} title={GRIND_UNIT_NAMES[u]} selected={customUnit === u} onClick={() => setCustomUnit(u)} />)}</div>
-                <div className="small muted">You can fine-tune step sizes later in Gear.</div>
+                <div className="small muted">{tr('You can fine-tune step sizes later in Gear.')}</div>
               </Card>
             )}
           </>
         )}
         {step === 'beans' && (
           <>
-            <StepHeader title="Got a bag of beans open?" subtitle="Optional. Roast level and age help BrewCurve explain sour or flat cups. You can also add beans after a brew." />
+            <StepHeader title={tr('Got a bag of beans open?')} subtitle={tr('Optional. Roast level and age help BrewCurve explain sour or flat cups. You can also add beans after a brew.')} />
             <Card>
-              <TextInput label="Coffee name, e.g. Ethiopia Guji" value={beanName} onChange={setBeanName} />
-              <TextInput label="Roaster (optional)" value={roaster} onChange={setRoaster} />
-              <div style={{ fontWeight: 600 }}>Roast level</div>
+              <TextInput label={tr('Coffee name, e.g. Ethiopia Guji')} value={beanName} onChange={setBeanName} />
+              <TextInput label={tr('Roaster (optional)')} value={roaster} onChange={setRoaster} />
+              <div style={{ fontWeight: 600 }}>{tr('Roast level')}</div>
               <div className="chips">{ROAST_LEVELS.map((r) => <Chip key={r} title={ROAST_NAMES[r]} selected={roastLevel === r} onClick={() => setRoastLevel(r)} />)}</div>
             </Card>
           </>
@@ -167,14 +168,14 @@ export function Onboarding() {
       {step === 'grinder' && grinderSpec && (
         <div style={{ padding: '8px 16px 0' }}>
           <Card>
-            <div className="small muted" style={{ fontWeight: 600 }}>Your usual pour-over setting (optional)</div>
+            <div className="small muted" style={{ fontWeight: 600 }}>{tr('Your usual pour-over setting (optional)')}</div>
             <GrindInput spec={grinderSpec} value={grindValue} onValue={setGrindValue} text="" onText={() => undefined} recommendation={null} />
           </Card>
         </div>
       )}
       <div style={{ padding: '10px 16px 0' }}>
         <button className={`btn-primary ${hasChoice ? '' : 'muted-btn'}`} onClick={() => (step === 'done' ? finish() : go(STEPS[index + 1]))}>
-          {step === 'done' ? 'Start brewing' : step === 'scale' ? 'Continue' : step === 'beans' ? (hasChoice ? 'Continue' : 'Add beans later') : hasChoice ? 'Continue' : 'Skip this step'}
+          {step === 'done' ? tr('Start brewing') : step === 'scale' || hasChoice ? tr('Continue') : step === 'beans' ? tr('Add beans later') : tr('Skip this step')}
         </button>
       </div>
       {showScale && <ScaleSheet onClose={() => setShowScale(false)} />}
@@ -223,7 +224,7 @@ function TileStep({ title, subtitle, presets, selection, onToggle, describe, sec
                   {selected ? <CircleCheck size={22} color="var(--accent)" /> : <Circle size={22} color="var(--muted)" opacity={0.4} />}
                 </span>
                 <span className="name">{preset.name}</span>
-                <span className="small muted">{detail}{position === 0 && selection.length > 1 ? <span className="badge" style={{ marginLeft: 6 }}>Default</span> : null}</span>
+                <span className="small muted">{detail}{position === 0 && selection.length > 1 ? <span className="badge" style={{ marginLeft: 6 }}>{tr('Default')}</span> : null}</span>
               </button>
             </div>
           )
@@ -233,16 +234,34 @@ function TileStep({ title, subtitle, presets, selection, onToggle, describe, sec
   )
 }
 
+function flowText(flow: FilterFlow): string {
+  switch (flow) {
+    case 'fast': return tr('Fast flow')
+    case 'medium': return tr('Medium flow')
+    case 'slow': return tr('Slow flow')
+  }
+}
+
+function roastsText(roast: RoastLevel): string {
+  switch (roast) {
+    case 'light': return tr('light roasts')
+    case 'mediumLight': return tr('medium-light roasts')
+    case 'medium': return tr('medium roasts')
+    case 'mediumDark': return tr('medium-dark roasts')
+    case 'dark': return tr('dark roasts')
+  }
+}
+
 function FilterStep({ brewers, filters, onToggle }: { brewers: string[]; filters: string[]; onToggle: (name: string) => void }) {
   const shapes = new Set(brewers.map((n) => BREWER_PRESETS.find((p) => p.name === n)?.shape).filter(Boolean))
   const matching = shapes.size ? FILTER_PRESETS.filter((p) => !p.shape || shapes.has(p.shape)) : FILTER_PRESETS
   const others = shapes.size ? FILTER_PRESETS.filter((p) => !matching.includes(p)) : []
   return (
-    <TileStep title="Which filter papers do you use?" subtitle="Paper flow speed changes drawdown time, so BrewCurve uses it in your tips."
+    <TileStep title={tr('Which filter papers do you use?')} subtitle={tr('Paper flow speed changes drawdown time, so BrewCurve uses it in your tips.')}
       presets={[...matching, ...others]} selection={filters} onToggle={onToggle}
-      sectionTitle={(i) => (!shapes.size ? null : i === 0 ? 'Fits your brewer' : i === matching.length && others.length ? 'Other papers' : null)}
+      sectionTitle={(i) => (!shapes.size ? null : i === 0 ? tr('Fits your brewer') : i === matching.length && others.length ? tr('Other papers') : null)}
       describe={(p) => [
-        [p.flow ? `${FLOW_NAMES[p.flow]} flow` : null, p.idealRoast ? `${ROAST_NAMES[p.idealRoast].toLowerCase()} roasts` : null].filter(Boolean).join(' · '),
+        [p.flow ? flowText(p.flow) : null, p.idealRoast ? roastsText(p.idealRoast) : null].filter(Boolean).join(' · '),
         p.flow === 'fast' ? Gauge : FileText,
       ]} />
   )
@@ -262,13 +281,13 @@ function ScaleStep({ onOpen }: { onOpen: () => void }) {
   useStore(settings)
   return (
     <>
-      <StepHeader title="Connect your scale" subtitle="BrewCurve works with Bluetooth scales (BOOKOO Themis Mini, Timemore Dot). Switch it on and tap below. No scale? The timer works on its own." />
+      <StepHeader title={tr('Connect your scale')} subtitle={tr('BrewCurve works with Bluetooth scales (BOOKOO Themis Mini, Timemore Dot). Switch it on and tap below. No scale? The timer works on its own.')} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <ScaleCard onClick={onOpen} />
-        <Card><Toggle label="Demo scale" detail="Simulated pours to try BrewCurve without a scale" checked={st.isDemo} onChange={(v) => scale.setDemo(v)} /></Card>
-        <Card><Toggle label="I have a refractometer" detail="Shows the TDS fields and the extraction of your brews" checked={showsRefractometer()}
+        <Card><Toggle label={tr('Demo scale')} detail={tr('Simulated pours to try BrewCurve without a scale')} checked={st.isDemo} onChange={(v) => scale.setDemo(v)} /></Card>
+        <Card><Toggle label={tr('I have a refractometer')} detail={tr('Shows the TDS fields and the extraction of your brews')} checked={showsRefractometer()}
           onChange={(v) => settings.change((s) => ({ ...s, refractometer: v }))} /></Card>
-        <div className="small muted">You can connect any time from the Brew tab. On iPhone, Bluetooth needs the free Bluefy browser.</div>
+        <div className="small muted">{tr('You can connect any time from the Brew tab. On iPhone, Bluetooth needs the free Bluefy browser.')}</div>
       </div>
     </>
   )
@@ -278,20 +297,20 @@ function DoneStep({ brewer, filter, grinder, bean }: { brewer?: string; filter?:
   const st = useStore(scale.state)
   const ready = st.isDemo || st.connection === 'connected'
   const rows: [string, LucideIcon, string | undefined][] = [
-    ['Brewer', Coffee, brewer], ['Filter', FileText, filter], ['Grinder', SlidersHorizontal, grinder], ['Beans', Leaf, bean],
-    ['Scale', Scale, ready ? (st.isDemo ? 'Demo scale' : st.name ?? 'Connected scale') : 'Timer only for now'],
+    [tr('Brewer'), Coffee, brewer], [tr('Filter'), FileText, filter], [tr('Grinder'), SlidersHorizontal, grinder], [tr('Beans'), Leaf, bean],
+    [tr('Scale'), Scale, ready ? (st.isDemo ? tr('Demo scale') : st.name ?? tr('Connected scale')) : tr('Timer only for now')],
   ]
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18, paddingTop: 16 }}>
       <div className="logo" style={{ width: 96, height: 96, background: 'var(--good)' }}><Check size={48} /></div>
-      <h2 className="big-title" style={{ fontSize: 30 }}>You're all set</h2>
-      <div className="muted">Change anything later in the Gear and Beans tabs.</div>
+      <h2 className="big-title" style={{ fontSize: 30 }}>{tr("You're all set")}</h2>
+      <div className="muted">{tr('Change anything later in the Gear and Beans tabs.')}</div>
       <Card style={{ alignSelf: 'stretch' }}>
         {rows.map(([title, Icon, value]) => (
           <div key={title} className="row">
             <Icon size={18} className="muted" />
             <span className="grow muted">{title}</span>
-            <span style={{ maxWidth: '68%', textAlign: 'right', overflowWrap: 'anywhere', color: value ? undefined : 'var(--muted)' }}>{value ?? 'Skipped'}</span>
+            <span style={{ maxWidth: '68%', textAlign: 'right', overflowWrap: 'anywhere', color: value ? undefined : 'var(--muted)' }}>{value ?? tr('Skipped')}</span>
           </div>
         ))}
       </Card>

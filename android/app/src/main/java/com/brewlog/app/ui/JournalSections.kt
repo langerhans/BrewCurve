@@ -1,11 +1,12 @@
 package com.brewlog.app.ui
 
+import com.brewlog.app.domain.appLocale
+import com.brewlog.app.domain.tr
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 /** The journal by time: Today, Yesterday, Last 7 days, then month by month (same as iOS). */
 object JournalSections {
@@ -16,10 +17,10 @@ object JournalSections {
     fun title(date: LocalDate, today: LocalDate): String {
         val days = ChronoUnit.DAYS.between(date, today)
         return when {
-            days <= 0 -> "Today"
-            days == 1L -> "Yesterday"
-            days < 7 -> "Last 7 days"
-            else -> date.format(DateTimeFormatter.ofPattern(if (date.year == today.year) "MMMM" else "MMMM yyyy", Locale.ENGLISH))
+            days <= 0 -> tr("Today")
+            days == 1L -> tr("Yesterday")
+            days < 7 -> tr("Last 7 days")
+            else -> date.format(DateTimeFormatter.ofPattern(if (date.year == today.year) "MMMM" else "MMMM yyyy", appLocale()))
         }
     }
 

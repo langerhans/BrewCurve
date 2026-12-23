@@ -38,7 +38,9 @@ import com.brewlog.app.domain.Extraction
 import com.brewlog.app.domain.GrindConverter
 import com.brewlog.app.domain.GrinderSpec
 import com.brewlog.app.domain.WaterChemistry
-import com.brewlog.app.domain.fmt1
+import com.brewlog.app.domain.num
+import com.brewlog.app.domain.num1
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.PillChip
 import com.brewlog.app.ui.components.SectionHeader
@@ -48,7 +50,7 @@ import java.util.Locale
 
 // Gear → Tools: extraction calculator, water recipes and grind converter. Port of ToolViews.swift.
 
-private fun fmt2(value: Double) = String.format(Locale.US, "%.2f", value)
+private fun num2(value: Double) = num(String.format(Locale.US, "%.2f", value))
 
 // MARK: - Extraction
 
@@ -64,25 +66,26 @@ fun ExtractionCalculatorScreen(nav: NavHostController) {
     val drink = beverage ?: Extraction.estimatedBeverage(water ?: 0.0, d, espresso)
     val reading = tds?.let { Extraction.evaluate(it, drink, d, espresso) }
 
-    BrewScreen(title = "Extraction", onBack = { nav.popBackStack() }) { padding ->
+    BrewScreen(title = tr("Extraction"), onBack = { nav.popBackStack() }) { padding ->
         CardList(padding) {
             item {
                 BrewCard {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PillChip("Filter", !espresso) { espresso = false }
-                        PillChip("Espresso", espresso) { espresso = true }
+                        PillChip(tr("Filter"), !espresso) { espresso = false }
+                        PillChip(tr("Espresso"), espresso) { espresso = true }
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumberField("Coffee (g)", dose, { dose = it }, Modifier.weight(1f), 0.0..150.0)
-                        NumberField("TDS (%)", tds, { tds = it }, Modifier.weight(1f), 0.0..Extraction.MAX_TDS, decimals = 2)
+                        NumberField(tr("Coffee (g)"), dose, { dose = it }, Modifier.weight(1f), 0.0..150.0)
+                        NumberField(tr("TDS (%)"), tds, { tds = it }, Modifier.weight(1f), 0.0..Extraction.MAX_TDS, decimals = 2)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumberField(if (espresso) "Yield (g)" else "Water poured (g)", water, { water = it }, Modifier.weight(1f), 0.0..3000.0)
-                        NumberField("Drink weighed (g)", beverage, { beverage = it }, Modifier.weight(1f), 0.0..3000.0)
+                        NumberField(tr(if (espresso) "Yield (g)" else "Water poured (g)"), water, { water = it }, Modifier.weight(1f), 0.0..3000.0)
+                        NumberField(tr("Drink weighed (g)"), beverage, { beverage = it }, Modifier.weight(1f), 0.0..3000.0)
                     }
                     if (beverage == null) {
-                        Text("Drink estimated as ${fmt1(drink)} g" + if (espresso) " (the yield)." else " (water − 2 × coffee, the grounds hold it back).",
+                        Text(tr(if (espresso) "Drink estimated as {weight} g (the yield)."
+                            else "Drink estimated as {weight} g (water − 2 × coffee, the grounds hold it back).", "weight" to num1(drink)),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -97,12 +100,12 @@ fun ExtractionCalculatorScreen(nav: NavHostController) {
 fun ExtractionResult(reading: Extraction.Reading?, espresso: Boolean) {
     BrewCard {
         if (reading == null) {
-            Text("Enter a TDS reading from your refractometer to see the extraction yield.",
+            Text(tr("Enter a TDS reading from your refractometer to see the extraction yield."),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             val color = if (reading.verdict == Extraction.Verdict.IDEAL) GoodGreen else WarnOrange
-            Text("${fmt1(reading.yield)} % extraction", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = color)
-            Text("${reading.verdict.title}, ${reading.strength.title} (TDS ${fmt2(reading.tds)} %)", fontWeight = FontWeight.Medium)
+            Text(tr("{percent} % extraction", "percent" to num1(reading.yield)), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = color)
+            Text("${reading.verdict.title}, ${reading.strength.title} (TDS ${num2(reading.tds)} %)", fontWeight = FontWeight.Medium)
             Text(reading.advice, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(10.dp))
@@ -130,9 +133,10 @@ fun ExtractionChart(reading: Extraction.Reading?, espresso: Boolean) {
             reading?.let { drawCircle(accent, 9f, Offset(x(it.yield), y(it.tds))) }
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            Text("EY ${eyRange.start.toInt()} %", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("EY {percent} %", "percent" to eyRange.start.toInt()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
-            Text("ideal ${zone.yield.start.toInt()}–${zone.yield.endInclusive.toInt()} % · TDS ${fmt2(zone.tds.start)}–${fmt2(zone.tds.endInclusive)} %",
+            Text(tr("ideal {from}–{to} % · TDS {tdsFrom}–{tdsTo} %", "from" to zone.yield.start.toInt(), "to" to zone.yield.endInclusive.toInt(),
+                "tdsFrom" to num2(zone.tds.start), "tdsTo" to num2(zone.tds.endInclusive)),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
             Text("${eyRange.endInclusive.toInt()} %", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -146,22 +150,22 @@ fun BrewExtractionCard(brew: Brew, onChange: (tds: Double?, beverage: Double?) -
     val espresso = brew.recipe?.isEspresso == true
     val drink = brew.beverageWeight ?: Extraction.estimatedBeverage(brew.finalWeight, brew.dose, espresso)
     val reading = brew.tds?.let { Extraction.evaluate(it, drink, brew.dose, espresso) }
-    SectionHeader("Extraction")
+    SectionHeader(tr("Extraction"))
     Spacer(Modifier.height(8.dp))
     BrewCard {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField("TDS (%)", brew.tds, { onChange(it?.takeIf { v -> v > 0 }, brew.beverageWeight) }, Modifier.weight(1f), 0.0..Extraction.MAX_TDS, decimals = 2)
-            NumberField("Drink (g)", brew.beverageWeight, { onChange(brew.tds, it?.takeIf { v -> v > 0 }) }, Modifier.weight(1f), 0.0..3000.0)
+            NumberField(tr("TDS (%)"), brew.tds, { onChange(it?.takeIf { v -> v > 0 }, brew.beverageWeight) }, Modifier.weight(1f), 0.0..Extraction.MAX_TDS, decimals = 2)
+            NumberField(tr("Drink (g)"), brew.beverageWeight, { onChange(brew.tds, it?.takeIf { v -> v > 0 }) }, Modifier.weight(1f), 0.0..3000.0)
         }
         if (reading != null) {
             val color = if (reading.verdict == Extraction.Verdict.IDEAL) GoodGreen else WarnOrange
-            Text("${fmt1(reading.yield)} % extraction · ${reading.verdict.title}", fontWeight = FontWeight.SemiBold, color = color,
+            Text(tr("{percent} % extraction", "percent" to num1(reading.yield)) + " · ${reading.verdict.title}", fontWeight = FontWeight.SemiBold, color = color,
                 modifier = Modifier.padding(top = 6.dp))
             Text(reading.advice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
             ExtractionChart(reading, espresso)
         } else {
-            Text("Measured with a refractometer? Enter the TDS to see the extraction yield.",
+            Text(tr("Measured with a refractometer? Enter the TDS to see the extraction yield."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -182,11 +186,11 @@ fun WaterCalculatorScreen(nav: NavHostController) {
 
     val recipe = WaterChemistry.Recipe(hardness ?: 0.0, alkalinity ?: 0.0, litres ?: 0.0, magnesium.toDouble())
 
-    BrewScreen(title = "Water recipes", onBack = { nav.popBackStack() }) { padding ->
+    BrewScreen(title = tr("Water recipes"), onBack = { nav.popBackStack() }) { padding ->
         CardList(padding) {
             item {
                 BrewCard {
-                    Text("Start from", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Start from"), style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(6.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         WaterChemistry.presets.forEach { p ->
@@ -201,12 +205,13 @@ fun WaterCalculatorScreen(nav: NavHostController) {
             item {
                 BrewCard {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumberField("Hardness GH (ppm)", hardness, { hardness = it; saved = false }, Modifier.weight(1f), 0.0..WaterChemistry.MAX_PPM, decimals = 0)
-                        NumberField("Alkalinity KH (ppm)", alkalinity, { alkalinity = it; saved = false }, Modifier.weight(1f), 0.0..WaterChemistry.MAX_PPM, decimals = 0)
+                        NumberField(tr("Hardness GH (ppm)"), hardness, { hardness = it; saved = false }, Modifier.weight(1f), 0.0..WaterChemistry.MAX_PPM, decimals = 0)
+                        NumberField(tr("Alkalinity KH (ppm)"), alkalinity, { alkalinity = it; saved = false }, Modifier.weight(1f), 0.0..WaterChemistry.MAX_PPM, decimals = 0)
                     }
-                    NumberField("Litres of water", litres, { litres = it }, Modifier.fillMaxWidth(), 0.0..WaterChemistry.MAX_LITRES, decimals = 2)
+                    NumberField(tr("Litres of water"), litres, { litres = it }, Modifier.fillMaxWidth(), 0.0..WaterChemistry.MAX_LITRES, decimals = 2)
                     Spacer(Modifier.height(8.dp))
-                    Text("Hardness from: ${(magnesium * 100).toInt()} % Epsom salt (brighter), ${100 - (magnesium * 100).toInt()} % calcium chloride (rounder)",
+                    Text(tr("Hardness from: {epsom} % Epsom salt (brighter), {calcium} % calcium chloride (rounder)",
+                        "epsom" to (magnesium * 100).toInt(), "calcium" to 100 - (magnesium * 100).toInt()),
                         style = MaterialTheme.typography.bodySmall)
                     Slider(magnesium, { magnesium = (it * 10).toInt() / 10f }, valueRange = 0f..1f, steps = 9)
                     Text(WaterChemistry.character(hardness ?: 0.0, alkalinity ?: 0.0),
@@ -216,32 +221,33 @@ fun WaterCalculatorScreen(nav: NavHostController) {
             item {
                 BrewCard {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PillChip("Dry minerals", !concentrates) { concentrates = false }
-                        PillChip("Concentrates", concentrates) { concentrates = true }
+                        PillChip(tr("Dry minerals"), !concentrates) { concentrates = false }
+                        PillChip(tr("Concentrates"), concentrates) { concentrates = true }
                     }
                     Spacer(Modifier.height(8.dp))
                     if (concentrates) {
-                        ResultRow("Epsom concentrate", "${fmt1(recipe.hardnessConcentrateGrams)} g")
-                        if (magnesium < 1f) ResultRow("Calcium chloride concentrate", "${fmt1(recipe.calciumConcentrateGrams)} g")
-                        ResultRow("Baking soda concentrate", "${fmt1(recipe.bufferConcentrateGrams)} g")
-                        ResultRow("Distilled water", "${fmt1(recipe.distilledGrams)} g")
-                        Text("Concentrates: 2.46 g Epsom salt, 1.47 g calcium chloride or 1.68 g baking soda in 1 L of distilled water each (1000 ppm).",
+                        ResultRow(tr("Epsom concentrate"), "${num1(recipe.hardnessConcentrateGrams)} g")
+                        if (magnesium < 1f) ResultRow(tr("Calcium chloride concentrate"), "${num1(recipe.calciumConcentrateGrams)} g")
+                        ResultRow(tr("Baking soda concentrate"), "${num1(recipe.bufferConcentrateGrams)} g")
+                        ResultRow(tr("Distilled water"), "${num1(recipe.distilledGrams)} g")
+                        Text(tr("Concentrates: 2.46 g Epsom salt, 1.47 g calcium chloride or 1.68 g baking soda in 1 L of distilled water each (1000 ppm)."),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
-                        ResultRow("Epsom salt (MgSO₄·7H₂O)", "${fmt2(recipe.epsomGrams)} g")
-                        if (magnesium < 1f) ResultRow("Calcium chloride (CaCl₂·2H₂O)", "${fmt2(recipe.calciumChlorideGrams)} g")
-                        ResultRow("Baking soda (NaHCO₃)", "${fmt2(recipe.bakingSodaGrams)} g")
-                        Text("Dissolved in ${fmt1(litres ?: 0.0)} L of distilled or reverse-osmosis water. Small amounts: use a 0.01 g scale or concentrates.",
+                        ResultRow(tr("Epsom salt (MgSO₄·7H₂O)"), "${num2(recipe.epsomGrams)} g")
+                        if (magnesium < 1f) ResultRow(tr("Calcium chloride (CaCl₂·2H₂O)"), "${num2(recipe.calciumChlorideGrams)} g")
+                        ResultRow(tr("Baking soda (NaHCO₃)"), "${num2(recipe.bakingSodaGrams)} g")
+                        Text(tr("Dissolved in {litres} L of distilled or reverse-osmosis water. Small amounts: use a 0.01 g scale or concentrates.",
+                            "litres" to num1(litres ?: 0.0)),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
             item {
                 BrewCard {
-                    androidx.compose.material3.OutlinedTextField(name, { name = it.take(80); saved = false }, label = { Text("Name") },
+                    androidx.compose.material3.OutlinedTextField(name, { name = it.take(80); saved = false }, label = { Text(tr("Name")) },
                         singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    PrimaryButton(if (saved) "Saved as water profile" else "Save as water profile", enabled = !saved && name.isNotBlank()) {
+                    PrimaryButton(tr(if (saved) "Saved as water profile" else "Save as water profile"), enabled = !saved && name.isNotBlank()) {
                         container.repository.upsertEquipment(Equipment(
                             name = name.trim(), type = EquipmentType.WATER,
                             notes = WaterChemistry.summary(hardness ?: 0.0, alkalinity ?: 0.0),
@@ -250,7 +256,7 @@ fun WaterCalculatorScreen(nav: NavHostController) {
                         container.haptics.tap()
                         saved = true
                     }
-                    Text("Water profiles show up in Gear and can be picked per brew on the Brew tab.",
+                    Text(tr("Water profiles show up in Gear and can be picked per brew on the Brew tab."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -288,36 +294,36 @@ fun GrindConverterScreen(nav: NavHostController) {
     var value by rememberSaveable { mutableStateOf<Double?>(from?.spec?.defaultGrind) }
     val result = if (from != null && to != null && value != null) GrindConverter.convert(value!!, from.spec, to.spec) else null
 
-    BrewScreen(title = "Grind converter", onBack = { nav.popBackStack() }) { padding ->
+    BrewScreen(title = tr("Grind converter"), onBack = { nav.popBackStack() }) { padding ->
         CardList(padding) {
             if (grinders.size < 2) {
                 item {
                     BrewCard {
-                        Text("Add two calibrated grinders (a filter starting point and µm per step in the grinder's settings) to convert between them.",
+                        Text(tr("Add two calibrated grinders (a filter starting point and µm per step in the grinder's settings) to convert between them."),
                             style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 return@CardList
             }
-            item { GrinderPicker("From", grinders, fromName) { fromName = it; value = grinders.firstOrNull { g -> g.name == it }?.spec?.defaultGrind } }
+            item { GrinderPicker(tr("From"), grinders, fromName) { fromName = it; value = grinders.firstOrNull { g -> g.name == it }?.spec?.defaultGrind } }
             item {
                 BrewCard {
-                    NumberField("Setting on ${from?.name ?: "grinder"}", value, { value = it }, Modifier.fillMaxWidth(), 0.0..10_000.0, decimals = 2)
+                    NumberField(from?.let { tr("Setting on {grinder}", "grinder" to it.name) } ?: tr("Setting on grinder"), value, { value = it }, Modifier.fillMaxWidth(), 0.0..10_000.0, decimals = 2)
                     from?.spec?.let { spec -> value?.let { v -> GrindConverter.microns(v, spec) } }?.let {
-                        Text("≈ ${it.toInt()} µm on the shared scale", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("≈ {microns} µm on the shared scale", "microns" to it.toInt()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
-            item { GrinderPicker("To", grinders, toName) { toName = it } }
+            item { GrinderPicker(tr("To"), grinders, toName) { toName = it } }
             item {
                 BrewCard {
                     if (result != null && to != null) {
                         Text(to.spec.format(result), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text("on your ${to.name}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("on your {grinder}", "grinder" to to.name), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
-                        Text("Pick two grinders and a setting.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("Pick two grinders and a setting."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text("Burrs and zero points differ between grinders, so this is a starting point to taste from.",
+                    Text(tr("Burrs and zero points differ between grinders, so this is a starting point to taste from."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                 }
             }

@@ -113,6 +113,8 @@ import com.brewlog.app.ui.components.FilterIcon
 import com.brewlog.app.analysis.DailyBean
 import com.brewlog.app.analysis.analyze
 import com.brewlog.app.domain.Brew
+import com.brewlog.app.domain.num1
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.components.BeanPickerRow
 import com.brewlog.app.ui.components.DailyBeanCard
 import com.brewlog.app.ui.components.MenuPickerRow
@@ -227,8 +229,8 @@ fun BrewSetupScreen(nav: NavHostController) {
         titleContent = {
             CapsuleSwitch(
                 options = listOf(
-                    CapsuleOption("filter", "Filter", Icons.Filled.WaterDrop),
-                    CapsuleOption("espresso", "Espresso", Icons.Filled.Coffee),
+                    CapsuleOption("filter", tr("Filter"), Icons.Filled.WaterDrop),
+                    CapsuleOption("espresso", tr("Espresso"), Icons.Filled.Coffee),
                 ),
                 selection = mode,
                 onSelectionChanged = { container.brewMode = it },
@@ -237,11 +239,11 @@ fun BrewSetupScreen(nav: NavHostController) {
         },
         actions = {
             Box(Modifier.tourAnchor("brew.scale")) { ScaleTopBarButton { nav.navigate(Routes.WEIGH) } }
-            IconButton(onClick = { nav.navigate(Routes.SETTINGS) }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
+            IconButton(onClick = { nav.navigate(Routes.SETTINGS) }) { Icon(Icons.Filled.Settings, contentDescription = tr("Settings")) }
         },
         bottomBar = {
             Box(Modifier.background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 8.dp).tourAnchor("brew.start")) {
-                PrimaryButton(if (ready) "Start brew" else "Start brew (timer only)", if (ready) Icons.Filled.Scale else Icons.Filled.Timer) {
+                PrimaryButton(if (ready) tr("Start brew") else tr("Start brew (timer only)"), if (ready) Icons.Filled.Scale else Icons.Filled.Timer) {
                     startBrew()
                 }
                 SnowOnTop()
@@ -257,11 +259,11 @@ fun BrewSetupScreen(nav: NavHostController) {
                         BeanPickerRow(beans, setup.beanId, suggestEspresso = isEspresso) { setup.beanId = it }
                     }
                     IconButton(onClick = { nav.navigate(Routes.bean(Routes.NEW)) }) {
-                        Icon(Icons.Filled.AddCircle, contentDescription = "Add beans", tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Filled.AddCircle, contentDescription = tr("Add beans"), tint = MaterialTheme.colorScheme.primary)
                     }
                 }
                 if (selectedBean == null) {
-                    Text("Optional. You can also add the beans after brewing.", style = MaterialTheme.typography.bodySmall,
+                    Text(tr("Optional. You can also add the beans after brewing."), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Row(
@@ -274,7 +276,7 @@ fun BrewSetupScreen(nav: NavHostController) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 listOfNotNull(selectedBean.roastLevel.displayName, selectedBean.ageText,
-                                    selectedBean.remaining.grams() + " left").joinToString(" · "),
+                                    tr("{amount} left", "amount" to selectedBean.remaining.grams())).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             com.brewlog.app.ui.components.RemainingBar(selectedBean.remaining, selectedBean.bagWeight)
@@ -287,16 +289,18 @@ fun BrewSetupScreen(nav: NavHostController) {
         val gearSection: @Composable () -> Unit = {
             Column {
                 if (!isEspresso) {
-                    GearRow("Brewer", Icons.Filled.Coffee, brewers, setup.brewerId, { setup.brewerId = it }) { nav.navigate(Routes.PRESETS) }
+                    GearRow(tr("Brewer"), tr("Add brewer"), Icons.Filled.Coffee,
+                        brewers, setup.brewerId, { setup.brewerId = it }) { nav.navigate(Routes.PRESETS) }
                     HorizontalDivider(Modifier.padding(vertical = 10.dp))
-                    GearRow("Filter", FilterIcon, filters, setup.filterId, { setup.filterId = it }) { nav.navigate(Routes.PRESETS) }
+                    GearRow(tr("Filter"), tr("Add filter"), FilterIcon,
+                        filters, setup.filterId, { setup.filterId = it }) { nav.navigate(Routes.PRESETS) }
                     filters.firstOrNull { it.id == setup.filterId }?.subtitle?.takeIf { it.isNotEmpty() }?.let {
                         Text(it, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
                     }
                     HorizontalDivider(Modifier.padding(vertical = 10.dp))
                 }
-                GearRow("Grinder", Icons.Filled.Build, grinders, setup.grinderId, onSelect = { id ->
+                GearRow(tr("Grinder"), tr("Add grinder"), Icons.Filled.Build, grinders, setup.grinderId, onSelect = { id ->
                     val g = grinders.firstOrNull { it.id == id }
                     setup.selectGrinder(id, g, data.brews)
                 }, onAdd = { nav.navigate(Routes.PRESETS) })
@@ -304,13 +308,15 @@ fun BrewSetupScreen(nav: NavHostController) {
                 GrindInput(selectedGrinder?.grinder, setup.grindValue, { setup.setGrind(it) }, setup.grindText, { setup.grindText = it }, recommendation)
                 val grindHint = selectedGrinder?.let { g -> GrindConverter.hint(setup.recipe.grind, GrindConverter.calibrated(g.grinder, g.name)) }
                 Text(
-                    if (grindHint != null) "Recipe: $grindHint on your ${selectedGrinder.name}" else "Recipe: ${setup.recipe.grind}",
+                    if (grindHint != null) tr("Recipe: {grind} on your {grinder}", "grind" to grindHint, "grinder" to selectedGrinder.name)
+                    else tr("Recipe: {grind}", "grind" to setup.recipe.shownGrind),
                     Modifier.fillMaxWidth().padding(top = 6.dp),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End,
                 )
                 if (waters.isNotEmpty()) {
                     HorizontalDivider(Modifier.padding(vertical = 10.dp))
-                    GearRow("Water", Icons.Filled.WaterDrop, waters, setup.waterId, { setup.waterId = it }) { nav.navigate(Routes.TOOLS_WATER) }
+                    GearRow(tr("Water"), tr("Add water"), Icons.Filled.WaterDrop,
+                        waters, setup.waterId, { setup.waterId = it }) { nav.navigate(Routes.TOOLS_WATER) }
                 }
             }
         }
@@ -351,14 +357,14 @@ fun BrewSetupScreen(nav: NavHostController) {
                         gearSection,
                         {
                             Column {
-                                DeviceRow("Scale", ScaleIcon, live = ready,
-                                    value = if (ready) scaleWeight.grams1() else "Connect",
+                                DeviceRow(tr("Scale"), ScaleIcon, live = ready,
+                                    value = if (ready) scaleWeight.grams1() else tr("Connect"),
                                     onClick = { showScale = true },
                                     onTare = if (ready) ({ container.scale.tare(); container.haptics.tap() }) else null)
                                 if (!container.machine.readsPressure && settings.espressoPressureEnabled) {
                                     HorizontalDivider(Modifier.padding(vertical = 10.dp))
-                                    DeviceRow("Pressure", Icons.Filled.Speed, live = pressureReady,
-                                        value = if (pressureReady) String.format(java.util.Locale.US, "%.1f bar", pressureBar) else pressureState.label,
+                                    DeviceRow(tr("Pressure"), Icons.Filled.Speed, live = pressureReady,
+                                        value = if (pressureReady) "${num1(pressureBar)} bar" else pressureState.label,
                                         onClick = { showPressure = true })
                                 }
                             }
@@ -414,7 +420,7 @@ private fun LastTip(bean: com.brewlog.app.domain.Bean, brews: List<Brew>, recipe
         Spacer(Modifier.width(10.dp))
         Column {
             Text(shown.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            Text("From your last cup of this bean", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("From your last cup of this bean"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -422,10 +428,10 @@ private fun LastTip(bean: com.brewlog.app.domain.Bean, brews: List<Brew>, recipe
 @Composable
 private fun GreetingRow(cupsToday: Int) {
     val (title, icon, tint) = when (java.time.LocalTime.now().hour) {
-        in 5..10 -> Triple("Good morning", Icons.Filled.WbTwilight, Palette.honey)
-        in 11..16 -> Triple("Good afternoon", Icons.Filled.WbSunny, Palette.honey)
-        in 17..21 -> Triple("Good evening", Icons.Filled.NightsStay, Palette.plum)
-        else -> Triple("Still up?", Icons.Filled.Bedtime, Palette.sky)
+        in 5..10 -> Triple(tr("Good morning"), Icons.Filled.WbTwilight, Palette.honey)
+        in 11..16 -> Triple(tr("Good afternoon"), Icons.Filled.WbSunny, Palette.honey)
+        in 17..21 -> Triple(tr("Good evening"), Icons.Filled.NightsStay, Palette.plum)
+        else -> Triple(tr("Still up?"), Icons.Filled.Bedtime, Palette.sky)
     }
     val (season, wish) = rememberSeason()
     // Room for the hat.
@@ -434,9 +440,9 @@ private fun GreetingRow(cupsToday: Int) {
             SeasonTitle(wish ?: title, MaterialTheme.typography.headlineMedium, hat = 34.dp)
             Text(
                 when (cupsToday) {
-                    0 -> "Ready for the first cup of the day?"
-                    1 -> "One cup down today. Another?"
-                    else -> "$cupsToday cups today. Going strong."
+                    0 -> tr("Ready for the first cup of the day?")
+                    1 -> tr("One cup down today. Another?")
+                    else -> tr("{n} cups today. Going strong.", "n" to cupsToday)
                 },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -511,7 +517,7 @@ private fun RecipeSection(setup: BrewSetupState, espresso: Boolean, machine: Mac
                 Spacer(Modifier.width(6.dp))
                 Text(profile, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                Text("Change", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text(tr("Change"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
         }
     }
@@ -522,15 +528,15 @@ private fun RecipeSection(setup: BrewSetupState, espresso: Boolean, machine: Mac
 fun EspressoSetupCard(setup: BrewSetupState, machine: MachineManager) {
     val recipe = setup.scaledRecipe
     Column {
-        ValueStepperRow("Dose", Icons.Filled.Scale, setup.dose.grams1(),
+        ValueStepperRow(tr("Dose"), Icons.Filled.Scale, setup.dose.grams1(),
             onMinus = { setup.dose = maxOf(5.0, setup.dose - 0.5) },
             onPlus = { setup.dose = minOf(30.0, setup.dose + 0.5) },
         )
         Spacer(Modifier.height(6.dp))
-        ValueRow("Yield", Icons.Filled.WaterDrop, "${recipe.water.grams()} · ${recipe.ratioText}")
+        ValueRow(tr("Yield"), Icons.Filled.WaterDrop, "${recipe.water.grams()} · ${recipe.ratioText}")
         if (!machine.isConnected) {
             Spacer(Modifier.height(6.dp))
-            ValueStepperRow("Brew temperature", Icons.Filled.Thermostat, "${setup.waterTemp.toInt()} °C",
+            ValueStepperRow(tr("Brew temperature"), Icons.Filled.Thermostat, "${setup.waterTemp.toInt()} °C",
                 onMinus = { setup.waterTemp = maxOf(70.0, setup.waterTemp - 1.0) },
                 onPlus = { setup.waterTemp = minOf(100.0, setup.waterTemp + 1.0) },
             )
@@ -545,13 +551,13 @@ private fun SetupBanner(onStart: () -> Unit, onDismiss: () -> Unit) {
             Icon(Icons.Filled.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Set up your gear", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("Add your brewer, filter and grinder in about a minute so tips can be precise.",
+                Text(tr("Set up your gear"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(tr("Add your brewer, filter and grinder in about a minute so tips can be precise."),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = onStart) { Text("Start setup") }
+                Button(onClick = onStart) { Text(tr("Start setup")) }
             }
-            IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "Dismiss", modifier = Modifier.size(18.dp)) }
+            IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = tr("Dismiss"), modifier = Modifier.size(18.dp)) }
         }
     }
 }
@@ -560,12 +566,12 @@ private fun SetupBanner(onStart: () -> Unit, onDismiss: () -> Unit) {
 private fun DoseCard(setup: BrewSetupState) {
     val recipe = setup.scaledRecipe
     Column {
-        ValueStepperRow("Coffee", Icons.Filled.Scale, setup.dose.grams1(),
+        ValueStepperRow(tr("Coffee"), Icons.Filled.Scale, setup.dose.grams1(),
             onMinus = { setup.dose = max(5.0, setup.dose - 0.5) }, onPlus = { setup.dose = minOf(60.0, setup.dose + 0.5) })
         Spacer(Modifier.height(6.dp))
-        ValueRow(if (recipe.isEspresso) "Yield" else "Water", Icons.Filled.WaterDrop, "${recipe.water.grams()} · ${recipe.ratioText}")
+        ValueRow(if (recipe.isEspresso) tr("Yield") else tr("Water"), Icons.Filled.WaterDrop, "${recipe.water.grams()} · ${recipe.ratioText}")
         Spacer(Modifier.height(6.dp))
-        ValueStepperRow(if (recipe.isEspresso) "Brew temperature" else "Temperature", Icons.Filled.Thermostat, "${setup.waterTemp.toInt()} °C",
+        ValueStepperRow(if (recipe.isEspresso) tr("Brew temperature") else tr("Temperature"), Icons.Filled.Thermostat, "${setup.waterTemp.toInt()} °C",
             onMinus = { setup.waterTemp = max(70.0, setup.waterTemp - 1) }, onPlus = { setup.waterTemp = minOf(100.0, setup.waterTemp + 1) })
     }
 }
@@ -580,11 +586,11 @@ private fun ValueStepperRow(label: String, icon: ImageVector, value: String, onM
         Text(value, style = MaterialTheme.typography.titleMedium.merge(tabular), fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.width(8.dp))
         androidx.compose.material3.OutlinedIconButton(onClick = onMinus, modifier = Modifier.size(40.dp)) {
-            Icon(Icons.Filled.Remove, contentDescription = "Less")
+            Icon(Icons.Filled.Remove, contentDescription = tr("Less"))
         }
         Spacer(Modifier.width(4.dp))
         androidx.compose.material3.OutlinedIconButton(onClick = onPlus, modifier = Modifier.size(40.dp)) {
-            Icon(Icons.Filled.Add, contentDescription = "More")
+            Icon(Icons.Filled.Add, contentDescription = tr("More"))
         }
     }
 }
@@ -601,14 +607,14 @@ private fun ValueRow(label: String, icon: ImageVector, value: String) {
 }
 
 @Composable
-private fun GearRow(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, items: List<Equipment>,
+private fun GearRow(title: String, addTitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, items: List<Equipment>,
                     selectedId: String?, onSelect: (String?) -> Unit, onAdd: () -> Unit) {
     if (items.isEmpty()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconTile(icon)
             Spacer(Modifier.width(8.dp))
             Text(title, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = onAdd) { Text("Add ${title.lowercase()}") }
+            TextButton(onClick = onAdd) { Text(addTitle) }
         }
     } else {
         MenuPickerRow(title, icon, items.map { PickerOption(it.id, it.name) }, selectedId, onSelect = onSelect)
@@ -626,21 +632,21 @@ fun GrindInput(
     recommendation: GrindRecommendation?,
 ) {
     if (spec == null) {
-        OutlinedTextField(text, onValueChange = { onText(it.take(80)) }, label = { Text("Grind setting (e.g. medium-fine)") },
+        OutlinedTextField(text, onValueChange = { onText(it.take(80)) }, label = { Text(tr("Grind setting (e.g. medium-fine)")) },
             singleLine = true, modifier = Modifier.fillMaxWidth())
-        Text("Add your grinder in Gear to track exact settings and get click-by-click suggestions.",
+        Text(tr("Add your grinder in Gear to track exact settings and get click-by-click suggestions."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            GrindStepButton("Finer", Icons.Filled.Remove) { onValue(step(value ?: recommendation?.value ?: 0.0, spec, coarser = false)) }
+            GrindStepButton(tr("Finer"), Icons.Filled.Remove) { onValue(step(value ?: recommendation?.value ?: 0.0, spec, coarser = false)) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 GrindValueField(value, onValue, decimals = if (spec.step < 1) 2 else 0)
-                Text(spec.unit.suffix.ifEmpty { spec.unit.displayName.lowercase() }, style = MaterialTheme.typography.labelMedium,
+                Text(spec.unit.suffix.ifEmpty { spec.unit.displayName.inSentence() }, style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            GrindStepButton("Coarser", Icons.Filled.Add) { onValue(step(value ?: recommendation?.value ?: 0.0, spec, coarser = true)) }
+            GrindStepButton(tr("Coarser"), Icons.Filled.Add) { onValue(step(value ?: recommendation?.value ?: 0.0, spec, coarser = true)) }
         }
         if (recommendation != null && recommendation.value != value) {
             Row(
@@ -651,7 +657,7 @@ fun GrindInput(
                 Icon(Icons.Filled.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
                 Column {
-                    Text("Use ${spec.format(recommendation.value)}", fontWeight = FontWeight.SemiBold)
+                    Text(tr("Use {grind}", "grind" to spec.format(recommendation.value)), fontWeight = FontWeight.SemiBold)
                     Text(recommendation.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -659,7 +665,7 @@ fun GrindInput(
             Text("✓ ${recommendation.reason}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (spec.rangeNote.isNotEmpty()) {
-            Text("Typical pour-over range: ${spec.rangeNote}", style = MaterialTheme.typography.labelSmall,
+            Text(tr("Typical pour-over range: {range}", "range" to spec.shownRange), style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
         }
     }
@@ -733,7 +739,7 @@ private fun ScaleTopBarButton(onClick: () -> Unit) {
     val weight by scale.weight.collectAsStateWithLifecycle()
     androidx.compose.material3.TextButton(onClick = onClick) {
         Box {
-            Icon(Icons.Filled.Scale, contentDescription = if (ready) "Scale" else "Quick weigh, scale not connected",
+            Icon(Icons.Filled.Scale, contentDescription = if (ready) tr("Scale") else tr("Quick weigh, scale not connected"),
                 tint = if (ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             Box(
                 Modifier.align(Alignment.TopEnd).size(7.dp)

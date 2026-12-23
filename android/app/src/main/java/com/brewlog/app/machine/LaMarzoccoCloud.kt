@@ -1,6 +1,7 @@
 package com.brewlog.app.machine
 
 import android.content.SharedPreferences
+import com.brewlog.app.domain.tr
 import com.brewlog.app.sync.SecretStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,12 +43,15 @@ class LaMarzoccoCloud(
     private val prefs: SharedPreferences,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
 ) {
-    sealed class CloudError(message: String, val isTemporary: Boolean) : Exception(message) {
-        object NotSignedIn : CloudError("Sign in to your La Marzocco account first.", false)
-        object WrongLogin : CloudError("Wrong La Marzocco login.", false)
-        object Policy : CloudError("Accept La Marzocco's privacy policy in their app, then try again.", false)
-        object Offline : CloudError("No internet connection.", true)
-        object Unexpected : CloudError("La Marzocco's service didn't answer as expected. They may have changed it.", true)
+    sealed class CloudError(private val shown: () -> String, val isTemporary: Boolean) : Exception() {
+        /** In the language of the app when it is shown. */
+        override val message: String get() = shown()
+
+        object NotSignedIn : CloudError({ tr("Sign in to your La Marzocco account first.") }, false)
+        object WrongLogin : CloudError({ tr("Wrong La Marzocco login.") }, false)
+        object Policy : CloudError({ tr("Accept La Marzocco's privacy policy in their app, then try again.") }, false)
+        object Offline : CloudError({ tr("No internet connection.") }, true)
+        object Unexpected : CloudError({ tr("La Marzocco's service didn't answer as expected. They may have changed it.") }, true)
     }
 
     private val _signedInAs = MutableStateFlow<String?>(null)
@@ -76,7 +80,7 @@ class LaMarzoccoCloud(
     private var online: Boolean = false
     private var haveDashboard: Boolean = false
     private var haveReportedOffline: Boolean = false
-    private val pendingCommands = mutableMapOf<String, String>()
+    private val pendingCommands = mutableMapOf<String, (outcome: String) -> String>()
     private var wanted: Boolean = false
     private var status = MachineStatus()
 
@@ -190,7 +194,10 @@ class LaMarzoccoCloud(
         return command(
             name = "CoffeeMachineChangeMode",
             body = mapOf("mode" to if (on) "BrewingMode" else "StandBy"),
-            what = if (on) "switch on" else "go to standby",
+            refusal = { outcome ->
+                if (on) tr("The machine didn't switch on ({outcome}).", "outcome" to outcome)
+                else tr("The machine didn't go to standby ({outcome}).", "outcome" to outcome)
+            },
         )
     }
 
@@ -199,22 +206,22 @@ class LaMarzoccoCloud(
         return command(
             name = "CoffeeMachineSettingCoffeeBoilerTargetTemperature",
             body = mapOf("boilerIndex" to 1, "targetTemperature" to rounded),
-            what = "change the temperature",
+            refusal = { outcome -> tr("The machine didn't change the temperature ({outcome}).", "outcome" to outcome) },
         )
     }
 
-    private suspend fun command(name: String, body: Map<String, Any>, what: String): Boolean {
+    private suspend fun command(name: String, body: Map<String, Any>, refusal: (outcome: String) -> String): Boolean {
         val curMachine = machine.value ?: return false
         if (!wanted) return false
         return try {
             val answer = request("/things/${pathSafe(curMachine.id)}/command/$name", method = "POST", body = body)
             val id = LaMarzoccoProtocol.commandID(answer)
             if (id != null) {
-                pendingCommands[id] = what
+                pendingCommands[id] = refusal
             }
             true
         } catch (e: Exception) {
-            val message = e.message ?: "Command failed"
+            val message = e.message ?: tr("Command failed")
             onNotice?.invoke(message)
             false
         }
@@ -248,7 +255,7 @@ class LaMarzoccoCloud(
             val cloudError = (e as? CloudError) ?: CloudError.Unexpected
             if (gen == generation) {
                 opening = false
-                onNotice?.invoke(cloudError.message ?: "")
+                onNotice?.invoke(cloudError.message)
                 connectionLost(retry = cloudError.isTemporary)
             }
         }
@@ -325,7 +332,7 @@ class LaMarzoccoCloud(
             }
             "ERROR" -> {
                 accessToken = null
-                onNotice?.invoke(CloudError.Unexpected.message ?: "")
+                onNotice?.invoke(CloudError.Unexpected.message)
                 connectionLost(retry = true)
             }
         }
@@ -347,15 +354,15 @@ class LaMarzoccoCloud(
         status = result.status
         haveDashboard = true
         for ((id, outcome) in result.commandResults) {
-            val what = pendingCommands.remove(id) ?: continue
+            val refusal = pendingCommands.remove(id) ?: continue
             if (outcome != "Success") {
-                onNotice?.invoke("The machine didn't $what (${outcome.lowercase()}).")
+                onNotice?.invoke(refusal(outcome.lowercase()))
             }
         }
         when (result.connected) {
             false -> {
                 if (online || !haveReportedOffline) {
-                    onNotice?.invoke("The machine is offline in La Marzocco's app.")
+                    onNotice?.invoke(tr("The machine is offline in La Marzocco's app."))
                 }
                 haveReportedOffline = true
                 online = false
@@ -387,7 +394,7 @@ class LaMarzoccoCloud(
         if (!wanted || !retry) return
         failures++
         if (failures >= MAX_ATTEMPTS) {
-            onNotice?.invoke("Couldn't reach your machine through La Marzocco. Open the machine settings to try again.")
+            onNotice?.invoke(tr("Couldn't reach your machine through La Marzocco. Open the machine settings to try again."))
             return
         }
         val delayMs = minOf(5000L * (1L shl minOf(failures - 1, 6)), 300_000L)

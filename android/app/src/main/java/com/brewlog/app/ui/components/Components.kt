@@ -93,6 +93,7 @@ import com.brewlog.app.domain.BrewMethod
 import com.brewlog.app.domain.StepKind
 import com.brewlog.app.domain.TasteFeedback
 import com.brewlog.app.domain.TasteProfile
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.theme.GoodGreen
 import com.brewlog.app.ui.theme.InfoBlue
 import com.brewlog.app.ui.theme.StarOrange
@@ -143,10 +144,10 @@ fun RowScope.StatView(value: String, label: String, icon: ImageVector? = null) {
 @Composable
 fun TasteProfileBars(profile: TasteProfile) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TasteRow("Acidity", profile.acidity, Palette.honey)
-        TasteRow("Sweetness", profile.sweetness, Palette.rose)
-        TasteRow("Body", profile.body, Palette.mocha)
-        TasteRow("Clarity", profile.clarity, Palette.sky)
+        TasteRow(tr("Acidity"), profile.acidity, Palette.honey)
+        TasteRow(tr("Sweetness"), profile.sweetness, Palette.rose)
+        TasteRow(tr("Body"), profile.body, Palette.mocha)
+        TasteRow(tr("Clarity"), profile.clarity, Palette.sky)
     }
 }
 
@@ -201,7 +202,7 @@ fun MenuPickerRow(
     icon: ImageVector,
     options: List<PickerOption>,
     selectedId: String?,
-    noneLabel: String = "None",
+    noneLabel: String = tr("None"),
     onSelect: (String?) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }

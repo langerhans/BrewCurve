@@ -1,5 +1,6 @@
 package com.brewlog.app.sync
 
+import com.brewlog.app.domain.tr
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -30,11 +31,13 @@ data class GitRemote(
         GITEA("Gitea / Forgejo", null),
     }
 
-    enum class Problem(val message: String) {
-        HOST("Enter the server, e.g. git.example.com."),
-        REPOSITORY("Enter the repository as owner/name."),
-        BRANCH("Enter a branch name, e.g. main."),
-        PATH("Enter a file path ending in .json, e.g. brewlog/backup.json."),
+    enum class Problem(private val shown: () -> String) {
+        HOST({ tr("Enter the server, e.g. git.example.com.") }),
+        REPOSITORY({ tr("Enter the repository as owner/name.") }),
+        BRANCH({ tr("Enter a branch name, e.g. main.") }),
+        PATH({ tr("Enter a file path ending in .json, e.g. brewlog/backup.json.") });
+
+        val message: String get() = shown()
     }
 
     /** An HTTP request as data. */

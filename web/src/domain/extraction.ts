@@ -1,3 +1,5 @@
+import { tr } from './lang'
+
 export type ExtractionVerdict = 'under' | 'ideal' | 'over'
 export type ExtractionStrength = 'weak' | 'ideal' | 'strong'
 
@@ -10,15 +12,15 @@ export interface ExtractionReading {
 }
 
 export const VERDICT_TITLES: Record<ExtractionVerdict, string> = {
-  under: 'Under-extracted',
-  ideal: 'In the ideal range',
-  over: 'Over-extracted',
+  get under() { return tr('Under-extracted') },
+  get ideal() { return tr('In the ideal range') },
+  get over() { return tr('Over-extracted') },
 }
 
 export const STRENGTH_TITLES: Record<ExtractionStrength, string> = {
-  weak: 'weak',
-  ideal: 'ideal strength',
-  strong: 'strong',
+  get weak() { return tr('weak|strength') },
+  get ideal() { return tr('ideal strength') },
+  get strong() { return tr('strong|strength') },
 }
 
 /**
@@ -60,18 +62,18 @@ export const Extraction = {
 
     const parts: string[] = []
     if (verdict === 'under') {
-      parts.push('Extract more: grind finer, use hotter water or brew longer.')
+      parts.push(tr('Extract more: grind finer, use hotter water or brew longer.'))
     } else if (verdict === 'over') {
-      parts.push('Extract less: grind coarser, use cooler water or brew shorter.')
+      parts.push(tr('Extract less: grind coarser, use cooler water or brew shorter.'))
     }
 
     if (strength === 'weak') {
-      parts.push('For a stronger cup use more coffee for the same water (lower ratio).')
+      parts.push(tr('For a stronger cup use more coffee for the same water (lower ratio).'))
     } else if (strength === 'strong') {
-      parts.push('For a lighter cup use more water for the same coffee (higher ratio).')
+      parts.push(tr('For a lighter cup use more water for the same coffee (higher ratio).'))
     }
 
-    const advice = parts.length > 0 ? parts.join(' ') : 'Balanced on both strength and extraction.'
+    const advice = parts.length > 0 ? parts.join(' ') : tr('Balanced on both strength and extraction.')
     return { tds, yield: ey, verdict, strength, advice }
   },
 }

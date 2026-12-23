@@ -52,11 +52,13 @@ import com.brewlog.app.analysis.QuickRatio
 import com.brewlog.app.brewing.BrewSession
 import com.brewlog.app.domain.AppSettings
 import com.brewlog.app.domain.WeightSample
-import com.brewlog.app.domain.fmt1
 import com.brewlog.app.domain.grams
 import com.brewlog.app.domain.grams1
 import com.brewlog.app.domain.mmss
+import com.brewlog.app.domain.num
+import com.brewlog.app.domain.num1
 import com.brewlog.app.domain.scaleReadout
+import com.brewlog.app.domain.tr
 import com.brewlog.app.scale.ScaleManager
 import com.brewlog.app.scale.monotonicMillis
 import com.brewlog.app.ui.components.BrewCard
@@ -180,14 +182,14 @@ fun QuickWeighScreen(onClose: () -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose, modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                Icon(Icons.Filled.Close, contentDescription = "Close")
+                Icon(Icons.Filled.Close, contentDescription = tr("Close"))
             }
-            Text("Quick weigh", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            Text(tr("Quick weigh"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Row(Modifier.clickable { showScale = true }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(if (ready) GoodGreen else MaterialTheme.colorScheme.onSurfaceVariant))
                 Spacer(Modifier.width(4.dp))
-                Icon(Icons.Filled.Scale, contentDescription = "Scale connection", modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.Scale, contentDescription = tr("Scale connection"), modifier = Modifier.size(16.dp))
             }
         }
         if (!ready) {
@@ -196,26 +198,26 @@ fun QuickWeighScreen(onClose: () -> Unit) {
                     Icon(Icons.Filled.Scale, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("No scale connected", fontWeight = FontWeight.SemiBold)
-                        Text("Connect your scale (BOOKOO, Timemore Dot, Decent) or turn on the demo scale.", style = MaterialTheme.typography.bodySmall,
+                        Text(tr("No scale connected"), fontWeight = FontWeight.SemiBold)
+                        Text(tr("Connect your scale (BOOKOO, Timemore Dot, Decent) or turn on the demo scale."), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Button(onClick = { showScale = true }) { Text("Connect") }
+                    Button(onClick = { showScale = true }) { Text(tr("Connect")) }
                 }
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(model.weight.scaleReadout(), fontSize = 88.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(fontFamily = RoundedFont, fontFeatureSettings = "tnum"), maxLines = 1)
-            Text("grams · ${fmt1(maxOf(model.flow, 0.0))} g/s", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("grams · {flow} g/s", "flow" to num1(maxOf(model.flow, 0.0))), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(model.elapsed.mmss(), fontSize = 44.sp, fontWeight = FontWeight.Medium, style = TextStyle(fontFamily = RoundedFont, fontFeatureSettings = "tnum"))
             Text(
                 when {
-                    model.isRunning -> "Timer running"
-                    model.isArmed -> "Start pouring, the timer starts automatically"
-                    model.autoStart -> "Tare, then pour. The timer starts by itself"
-                    else -> "Press Start when you pour"
+                    model.isRunning -> tr("Timer running")
+                    model.isArmed -> tr("Start pouring, the timer starts automatically")
+                    model.autoStart -> tr("Tare, then pour. The timer starts by itself")
+                    else -> tr("Press Start when you pour")
                 },
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
@@ -224,7 +226,7 @@ fun QuickWeighScreen(onClose: () -> Unit) {
         }
         RatioRow(model, ready) { container.haptics.tap() }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Start the timer when I start pouring", Modifier.weight(1f))
+            Text(tr("Start the timer when I start pouring"), Modifier.weight(1f))
             Switch(checked = settings.quickWeighAutoStart, onCheckedChange = { value -> container.settings.update { it.copy(quickWeighAutoStart = value) } })
         }
         if (model.samples.size > 2) {
@@ -233,10 +235,10 @@ fun QuickWeighScreen(onClose: () -> Unit) {
         Spacer(Modifier.weight(1f))
         // At the bottom, in reach of the thumb.
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ActionTile("Reset", Icons.Filled.Refresh, Modifier.weight(1f)) { model.reset() }
-            ActionTile("Tare", Icons.Filled.VerticalAlignBottom, Modifier.weight(1f), tinted = true) { model.tare(); container.haptics.tap() }
+            ActionTile(tr("Reset"), Icons.Filled.Refresh, Modifier.weight(1f)) { model.reset() }
+            ActionTile(tr("Tare"), Icons.Filled.VerticalAlignBottom, Modifier.weight(1f), tinted = true) { model.tare(); container.haptics.tap() }
         }
-        PrimaryButton(if (model.isRunning) "Pause timer" else "Start timer", if (model.isRunning) Icons.Filled.Pause else Icons.Filled.PlayArrow) {
+        PrimaryButton(if (model.isRunning) tr("Pause timer") else tr("Start timer"), if (model.isRunning) Icons.Filled.Pause else Icons.Filled.PlayArrow) {
             model.toggleTimer(); container.haptics.tap()
         }
     }
@@ -254,14 +256,14 @@ private fun RatioRow(model: QuickWeighModel, ready: Boolean, onTap: () -> Unit) 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Coffee ${coffee.grams1()}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text("1:${QuickRatio.USUAL} is ${(coffee * QuickRatio.USUAL).grams()}", style = MaterialTheme.typography.bodySmall,
+                Text(tr("Coffee {amount}", "amount" to coffee.grams1()), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(tr("1:{ratio} is {amount}", "ratio" to QuickRatio.USUAL, "amount" to (coffee * QuickRatio.USUAL).grams()), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(QuickRatio.text(model.weight, coffee) ?: "1:–", fontSize = 30.sp, fontWeight = FontWeight.SemiBold,
+            Text(QuickRatio.text(model.weight, coffee)?.let { num(it) } ?: "1:–", fontSize = 30.sp, fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary, style = TextStyle(fontFamily = RoundedFont, fontFeatureSettings = "tnum"))
             IconButton(onClick = { model.coffee = null; onTap() }) {
-                Icon(Icons.Filled.Close, contentDescription = "Remove the coffee dose", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Filled.Close, contentDescription = tr("Remove the coffee dose"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     } else if (ready) {
@@ -271,7 +273,7 @@ private fun RatioRow(model: QuickWeighModel, ready: Boolean, onTap: () -> Unit) 
             enabled = dose != null && !model.isRunning,
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
-            Text(if (dose != null) "Use ${dose.grams1()} as coffee dose" else "Weigh coffee to see the ratio", fontWeight = FontWeight.SemiBold)
+            Text(if (dose != null) tr("Use {amount} as coffee dose", "amount" to dose.grams1()) else tr("Weigh coffee to see the ratio"), fontWeight = FontWeight.SemiBold)
         }
     }
 }

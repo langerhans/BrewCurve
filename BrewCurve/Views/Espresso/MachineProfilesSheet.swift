@@ -15,13 +15,13 @@ struct MachineProfilesSheet: View {
             List {
                 Section {
                     if !machine.isConnected {
-                        Label("The machine isn't connected.", systemImage: "wifi.exclamationmark")
+                        Label(tr("The machine isn't connected."), systemImage: "wifi.exclamationmark")
                             .foregroundStyle(.orange)
                     } else if machine.profiles.isEmpty {
                         if machine.profilesLoading {
                             HStack { Spacer(); ProgressView(); Spacer() }
                         } else {
-                            Text("No profiles on the machine.").foregroundStyle(.secondary)
+                            Text(tr("No profiles on the machine.")).foregroundStyle(.secondary)
                         }
                     }
                     ForEach(machine.profiles) { profile in
@@ -30,7 +30,7 @@ struct MachineProfilesSheet: View {
                             .disabled(!machine.isConnected)
                             .confirmsProfileDeletion(of: profile, asking: $deleting)
                             .swipeActions {
-                                Button("Delete", systemImage: "trash") { deleting = profile }.tint(.red)
+                                Button(tr("Delete"), systemImage: "trash") { deleting = profile }.tint(.red)
                             }
                     }
                 } footer: {
@@ -38,14 +38,14 @@ struct MachineProfilesSheet: View {
                         if let notice = machine.notice {
                             Text(notice).foregroundStyle(.orange)
                         }
-                        Text("Tap a profile to brew with it: it is selected on the machine and here, with its yield, time and pressure. Swipe left to delete it from the machine.")
+                        Text(tr("Tap a profile to brew with it: it is selected on the machine and here, with its yield, time and pressure. Swipe left to delete it from the machine."))
                     }
                 }
             }
-            .navigationTitle("Machine profiles")
+            .navigationTitle(tr("Machine profiles"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } }
             }
             .refreshable { machine.refreshProfiles() }
             .task { machine.refreshProfiles() }
@@ -73,7 +73,7 @@ struct MachineProfileRow: View {
             Text(profile.label).foregroundStyle(.primary)
             if profile.isFavorite {
                 Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow)
-                    .accessibilityLabel("Favorite")
+                    .accessibilityLabel(tr("Favorite"))
             }
             if profile.isBrewCurves {
                 Text("BrewCurve").font(.caption2).foregroundStyle(.secondary)
@@ -83,7 +83,7 @@ struct MachineProfileRow: View {
             Spacer(minLength: 8)
             if profile.isSelected {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor)
-                    .accessibilityLabel("Selected")
+                    .accessibilityLabel(tr("Selected"))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -129,13 +129,13 @@ private struct ProfileDeletion: ViewModifier {
     @Environment(MachineManager.self) private var machine
 
     func body(content: Content) -> some View {
-        content.confirmationDialog("Delete \(profile.label) from \(machine.displayName)?",
+        content.confirmationDialog(tr("Delete {profile} from {machine}?", ["profile": profile.label, "machine": machine.displayName]),
                                    isPresented: Binding(get: { asking?.id == profile.id }, set: { if !$0 { asking = nil } }),
                                    titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { machine.deleteProfile(profile.id) }
-            Button("Cancel", role: .cancel) {}
+            Button(tr("Delete"), role: .destructive) { machine.deleteProfile(profile.id) }
+            Button(tr("Cancel"), role: .cancel) {}
         } message: {
-            Text("The profile is removed from the machine. Recipes in BrewCurve stay.")
+            Text(tr("The profile is removed from the machine. Recipes in BrewCurve stay."))
         }
     }
 }

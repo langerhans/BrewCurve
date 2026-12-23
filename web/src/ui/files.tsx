@@ -1,6 +1,7 @@
 import { Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { presetRecipes, repository, setup } from '../app'
+import { tr } from '../domain/lang'
 import { parseImport, summaryMessage } from '../import/importer'
 
 /** Saves a text file: the share sheet where available (phones), otherwise a download. */
@@ -24,7 +25,7 @@ export async function shareOrDownload(fileName: string, text: string, mime = 'ap
 }
 
 /** Import button: recipe files, Beanconqueror backups (.zip/.json) and BrewCurve backups. */
-export function ImportButton({ label = 'Import from file…', className = 'link', icon = true }: { label?: string; className?: string; icon?: boolean }) {
+export function ImportButton({ label = tr('Import from file…'), className = 'link', icon = true }: { label?: string; className?: string; icon?: boolean }) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const run = async (file: File) => {
@@ -35,7 +36,7 @@ export function ImportButton({ label = 'Import from file…', className = 'link'
       setup.adopt(repository.data.get())
       window.alert(summaryMessage(summary))
     } catch (error) {
-      window.alert(`Import failed: ${error instanceof Error ? error.message : String(error)}`)
+      window.alert(tr('Import failed: {message}', { message: error instanceof Error ? error.message : String(error) }))
     } finally {
       setBusy(false)
     }
@@ -43,7 +44,7 @@ export function ImportButton({ label = 'Import from file…', className = 'link'
   return (
     <>
       <button className={className} disabled={busy} onClick={() => input.current?.click()} aria-label={label}>
-        {icon && <Upload size={20} />}{className !== 'icon-btn' && <span>{busy ? 'Importing…' : label}</span>}
+        {icon && <Upload size={20} />}{className !== 'icon-btn' && <span>{busy ? tr('Importing…') : label}</span>}
       </button>
       <input ref={input} type="file" accept=".json,.zip,.txt,application/json,application/zip,text/plain" hidden
         onChange={(e) => { const file = e.target.files?.[0]; if (file) void run(file); e.target.value = '' }} />

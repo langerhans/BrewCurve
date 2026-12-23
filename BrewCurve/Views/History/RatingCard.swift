@@ -10,7 +10,7 @@ struct RatingCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 8) {
-                SectionHeader(title: "This cup", symbol: "cup.and.saucer.fill")
+                SectionHeader(title: tr("This cup"), symbol: "cup.and.saucer.fill")
                 Card { cup }
                     .overlay(alignment: .top) {
                         ParticleBurst(kind: .beans, trigger: celebrations).frame(width: 340, height: 380).offset(y: -150)
@@ -18,7 +18,7 @@ struct RatingCard: View {
             }
             if let bean = brew.bean {
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: "The coffee", symbol: "leaf.fill")
+                    SectionHeader(title: tr("The coffee"), symbol: "leaf.fill")
                     Card { BeanVerdictEditor(bean: bean) }
                 }
             }
@@ -52,7 +52,7 @@ struct RatingCard: View {
                 withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) { showDetails.toggle() }
             } label: {
                 HStack {
-                    Text("Rate in detail").font(.subheadline.weight(.semibold))
+                    Text(tr("Rate in detail")).font(.subheadline.weight(.semibold))
                     Spacer()
                     Image(systemName: "chevron.down").rotationEffect(.degrees(showDetails ? 180 : 0))
                 }
@@ -69,7 +69,7 @@ struct RatingCard: View {
                             get: { brew.tasteScores[aspect] ?? 0 },
                             set: { brew.tasteScores[aspect] = $0 == 0 ? nil : $0 }))
                     }
-                    Text("1 = barely there, 5 = very strong. Slide for the values in between. Tap the same value again to clear it.")
+                    Text(tr("1 = barely there, 5 = very strong. Slide for the values in between. Tap the same value again to clear it."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -137,7 +137,7 @@ private struct AspectRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(aspect.title).font(.subheadline).frame(width: 86, alignment: .leading)
+            Text(aspect.title).font(.subheadline).lineLimit(1).minimumScaleFactor(0.75).frame(width: 86, alignment: .leading)
             HStack(spacing: 4) {
                 ForEach(1...5, id: \.self) { index in
                     let part = min(max(shown - Double(index - 1), 0), 1)
@@ -175,7 +175,7 @@ private struct AspectRow: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(aspect.title)
-        .accessibilityValue(shown > 0 ? "\(StarScore.text(shown)) of 5" : "Not rated")
+        .accessibilityValue(shown > 0 ? tr("{n} of 5", ["n": StarScore.text(shown)]) : tr("Not rated"))
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: value = min(value + 1, 5)
@@ -205,7 +205,7 @@ struct BeanVerdictChips: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Overall").font(.subheadline).foregroundStyle(.secondary)
+                Text(tr("Overall")).font(.subheadline).foregroundStyle(.secondary)
                 FlowLayout(spacing: 8) {
                     ForEach(BeanVerdict.allCases) { item in
                         chip(item.title, item.symbol, verdict == item, item.tint) {
@@ -215,7 +215,7 @@ struct BeanVerdictChips: View {
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("Would you buy it again?").font(.subheadline).foregroundStyle(.secondary)
+                Text(tr("Would you buy it again?")).font(.subheadline).foregroundStyle(.secondary)
                 FlowLayout(spacing: 8) {
                     ForEach(BuyAgain.allCases) { item in
                         chip(item.title, item.symbol, buyAgain == item, item.tint) {

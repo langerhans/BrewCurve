@@ -6,9 +6,11 @@ import kotlinx.serialization.Serializable
 
 /** How the water goes on the bed: in circles, or straight down in the middle. */
 @Serializable
-enum class PourStyle(val label: String) {
-    @SerialName("circular") CIRCULAR("In circles"),
-    @SerialName("straight") STRAIGHT("Straight, in the middle"),
+enum class PourStyle(private val shown: () -> String) {
+    @SerialName("circular") CIRCULAR({ tr("In circles") }),
+    @SerialName("straight") STRAIGHT({ tr("Straight, in the middle") });
+
+    val label: String get() = shown()
 }
 
 /** The step's own setting, otherwise what its note says; in circles when the recipe says nothing. */

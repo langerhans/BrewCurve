@@ -13,35 +13,35 @@ struct GitBackupView: View {
         @Bindable var git = git
         Form {
             Section {
-                Picker("Service", selection: $git.remote.provider) {
+                Picker(tr("Service"), selection: $git.remote.provider) {
                     ForEach(GitRemote.Provider.allCases) { Text($0.displayName).tag($0) }
                 }
-                field("Server", text: $git.remote.host, prompt: git.remote.provider.defaultHost ?? "git.example.com")
-                field("Repository", text: $git.remote.repository, prompt: "you/coffee-journal")
-                field("Branch", text: $git.remote.branch, prompt: "main")
-                field("File", text: $git.remote.path, prompt: "brewlog/backup.json")
+                field(tr("Server"), text: $git.remote.host, prompt: git.remote.provider.defaultHost ?? "git.example.com")
+                field(tr("Repository"), text: $git.remote.repository, prompt: "you/coffee-journal")
+                field(tr("Branch"), text: $git.remote.branch, prompt: "main")
+                field(tr("File"), text: $git.remote.path, prompt: "brewlog/backup.json")
                 if let problem = git.remote.problem, !git.remote.repository.isEmpty {
                     Text(problem.message).font(.caption).foregroundStyle(.red)
                 }
             } header: {
-                Text("Repository")
+                Text(tr("Repository"))
             } footer: {
-                Text("Use a private repository. Every backup is a commit, so Git keeps the history of your journal, gear and recipes.")
+                Text(tr("Use a private repository. Every backup is a commit, so Git keeps the history of your journal, gear and recipes."))
             }
 
             Section {
                 if hasToken {
-                    LabeledContent("Token", value: "Saved in the Keychain")
-                    Button("Remove token", role: .destructive) {
+                    LabeledContent(tr("Token"), value: tr("Saved in the Keychain"))
+                    Button(tr("Remove token"), role: .destructive) {
                         git.setToken(nil)
                         hasToken = false
                     }
                 } else {
-                    SecureField("Access token", text: $token)
+                    SecureField(tr("Access token"), text: $token)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .focused($focused)
-                    Button("Save token") {
+                    Button(tr("Save token")) {
                         git.setToken(token)
                         token = ""
                         hasToken = git.hasToken
@@ -50,19 +50,19 @@ struct GitBackupView: View {
                     .disabled(token.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             } header: {
-                Text("Access")
+                Text(tr("Access"))
             } footer: {
                 Text(tokenHelp(git.remote.provider))
             }
 
             Section {
-                Toggle("Back up automatically", isOn: $git.autoSync)
-                Toggle("Include bean photos", isOn: $git.includePhotos)
+                Toggle(tr("Back up automatically"), isOn: $git.autoSync)
+                Toggle(tr("Include bean photos"), isOn: $git.includePhotos)
                 Button {
                     Task { await git.sync(context: context) }
                 } label: {
                     HStack {
-                        Label("Sync now", systemImage: "arrow.triangle.2.circlepath")
+                        Label(tr("Sync now"), systemImage: "arrow.triangle.2.circlepath")
                         if git.isSyncing { Spacer(); ProgressView() }
                     }
                 }
@@ -71,15 +71,15 @@ struct GitBackupView: View {
                     Text(message).font(.caption).foregroundStyle(.secondary)
                 }
                 if let last = git.lastSync {
-                    LabeledContent("Last sync", value: last.formatted(.relative(presentation: .named)))
+                    LabeledContent(tr("Last sync"), value: last.formatted(.relative(presentation: .named).locale(Lang.locale)))
                 }
             } header: {
-                Text("Sync")
+                Text(tr("Sync"))
             } footer: {
-                Text("Sync first adds what other devices saved to the file (nothing is replaced or deleted), then commits this iPhone's backup if something changed. Automatically: after each brew and when you leave the app, at most every 2 minutes. Photos make the file much larger.")
+                Text(tr("Sync first adds what other devices saved to the file (nothing is replaced or deleted), then commits this iPhone's backup if something changed. Automatically: after each brew and when you leave the app, at most every 2 minutes. Photos make the file much larger."))
             }
         }
-        .navigationTitle("Git backup")
+        .navigationTitle(tr("Git backup"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -99,11 +99,11 @@ struct GitBackupView: View {
     private func tokenHelp(_ provider: GitRemote.Provider) -> String {
         switch provider {
         case .github:
-            return "GitHub → Settings → Developer settings → Fine-grained tokens: only this repository, permission Contents: Read and write."
+            return tr("GitHub → Settings → Developer settings → Fine-grained tokens: only this repository, permission Contents: Read and write.")
         case .gitlab:
-            return "GitLab → the project → Settings → Access tokens: role Developer, scope api."
+            return tr("GitLab → the project → Settings → Access tokens: role Developer, scope api.")
         case .gitea:
-            return "Gitea / Forgejo → Settings → Applications → Generate token, permission repository: Read and write. HTTPS only."
+            return tr("Gitea / Forgejo → Settings → Applications → Generate token, permission repository: Read and write. HTTPS only.")
         }
     }
 }

@@ -1,5 +1,6 @@
 import { brewScore, grindDisplay, type Brew, type MachineSample, type WeightSample } from '../domain/models'
 import { Extraction } from '../domain/extraction'
+import { tr } from '../domain/lang'
 import { firstDrops, pressureSummary } from './espresso'
 
 export interface StatsEntry {
@@ -71,7 +72,7 @@ export const BrewStats = {
   TREND_THRESHOLD: 0.05,
   CHANNELING_DROP: 2.0,
   CHANNELING_FIRST_DROPS: 3.0,
-  NO_BEAN_NAME: 'No bean',
+  get NO_BEAN_NAME(): string { return tr('No bean') },
 
   summary(
     entries: StatsEntry[],
@@ -277,7 +278,7 @@ export const BrewStats = {
 
   signedSeconds(delta: number): string {
     const seconds = Math.round(delta)
-    if (seconds === 0) return 'on time'
+    if (seconds === 0) return tr('on time')
     return seconds > 0 ? `+${seconds} s` : `−${-seconds} s`
   },
 

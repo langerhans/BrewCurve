@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react'
 import { repository, showsRefractometer } from '../app'
 import { BrewStats, type StatsGroup, type StatsPoint, type StatsSummary, type StatsTrend, type StatsWeek } from '../analysis/brewStats'
 import { useStore } from '../data/store'
-import { fmt1, formatDate, mmss } from '../domain/format'
+import { formatDate, mmss } from '../domain/format'
+import { locale, num, num1, tr } from '../domain/lang'
 import { CapsuleSwitch, Card, SectionHeader, Stat } from '../ui/components'
 
 export function StatsScreen() {
@@ -27,8 +28,8 @@ export function StatsScreen() {
         <CapsuleSwitch
           fullWidth
           options={[
-            { id: 'pourOver', title: 'Pour-over', icon: Droplet },
-            { id: 'espresso', title: 'Espresso', icon: Coffee },
+            { id: 'pourOver', title: tr('Pour-over'), icon: Droplet },
+            { id: 'espresso', title: tr('Espresso'), icon: Coffee },
           ]}
           selected={method}
           onChange={(m) => setMethod(m as 'pourOver' | 'espresso')}
@@ -36,9 +37,9 @@ export function StatsScreen() {
         <CapsuleSwitch
           fullWidth
           options={[
-            { id: '30', title: '30 days' },
-            { id: '90', title: '90 days' },
-            { id: '0', title: 'All' },
+            { id: '30', title: tr('30 days') },
+            { id: '90', title: tr('90 days') },
+            { id: '0', title: tr('All') },
           ]}
           selected={String(rangeDays)}
           onChange={(r) => setRangeDays(Number(r))}
@@ -47,23 +48,23 @@ export function StatsScreen() {
 
       <Card>
         <div className="stats">
-          <Stat value={String(summary.brews)} label={espresso ? 'Shots' : 'Brews'} />
-          <Stat value={summary.averageRating != null ? `${fmt1(summary.averageRating)}★` : '–'} label="Avg rating" />
+          <Stat value={String(summary.brews)} label={espresso ? tr('Shots') : tr('Brews')} />
+          <Stat value={summary.averageRating != null ? `${num1(summary.averageRating)}★` : '–'} label={tr('Avg rating')} />
           <TrendStat trend={summary.trend} />
         </div>
       </Card>
 
-      <SectionHeader title="Activity" icon={ChartColumn} tint="var(--sky)" />
+      <SectionHeader title={tr('Activity')} icon={ChartColumn} tint="var(--sky)" />
       <Card>
         {summary.brews === 0 ? <EmptyStats /> : <WeeklyBrewsChart weeks={summary.weeks} />}
       </Card>
 
-      <SectionHeader title="Rating" icon={Star} tint="var(--honey)" />
+      <SectionHeader title={tr('Rating')} icon={Star} tint="var(--honey)" />
       <Card>
         {summary.brews === 0 ? <EmptyStats /> : <RatingTrendChart weeks={summary.weeks} trend={summary.trend} />}
       </Card>
 
-      <SectionHeader title={espresso ? 'Shots' : 'Brewing'} icon={espresso ? Coffee : Droplet} tint={espresso ? 'var(--mocha)' : 'var(--sky)'} />
+      <SectionHeader title={espresso ? tr('Shots') : tr('Brewing|stats')} icon={espresso ? Coffee : Droplet} tint={espresso ? 'var(--mocha)' : 'var(--sky)'} />
       <Card>
         {summary.brews === 0 ? (
           <EmptyStats />
@@ -74,12 +75,12 @@ export function StatsScreen() {
         )}
       </Card>
 
-      <SectionHeader title="Beans" icon={Leaf} tint="var(--leaf)" />
+      <SectionHeader title={tr('Beans')} icon={Leaf} tint="var(--leaf)" />
       <Card>
         <GroupList groups={summary.beans} showsBest={true} />
       </Card>
 
-      <SectionHeader title="Recipes" icon={BookOpen} tint="var(--lagoon)" />
+      <SectionHeader title={tr('Recipes')} icon={BookOpen} tint="var(--lagoon)" />
       <Card>
         <GroupList groups={summary.recipes} showsBest={false} />
       </Card>
@@ -88,25 +89,25 @@ export function StatsScreen() {
 }
 
 function TrendStat({ trend }: { trend: StatsTrend | null }) {
-  if (!trend) return <Stat value="–" label="Trend" />
+  if (!trend) return <Stat value="–" label={tr('Trend')} />
   const icon = trend === 'improving' ? ArrowUpRight : trend === 'steady' ? ArrowRight : ArrowDownRight
-  const title = trend === 'improving' ? 'Improving' : trend === 'steady' ? 'Steady' : 'Declining'
-  return <Stat value={title} label="Trend" icon={icon} />
+  const title = trend === 'improving' ? tr('Improving') : trend === 'steady' ? tr('Steady') : tr('Declining')
+  return <Stat value={title} label={tr('Trend')} icon={icon} />
 }
 
 function PourOverStatsSection({ summary }: { summary: StatsSummary }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <StatRow title="Average time" value={summary.averageTime != null ? mmss(summary.averageTime) : '–'} />
+      <StatRow title={tr('Average time')} value={summary.averageTime != null ? mmss(summary.averageTime) : '–'} />
       <StatRow
-        title="Against the recipe"
+        title={tr('Against the recipe')}
         value={summary.averageTimeDelta != null ? BrewStats.signedSeconds(summary.averageTimeDelta) : '–'}
       />
-      <StatRow title="Average ratio" value={summary.averageRatio != null ? `1:${fmt1(summary.averageRatio)}` : '–'} />
+      <StatRow title={tr('Average ratio')} value={summary.averageRatio != null ? `1:${num1(summary.averageRatio)}` : '–'} />
       {(showsRefractometer() || summary.extractionCount > 0) && (<StatRow
-          title="Extraction"
-          value={summary.averageExtraction != null ? `${fmt1(summary.averageExtraction)} %` : '–'}
-          detail={summary.extractionCount > 0 ? `${summary.extractionCount} with TDS` : 'Log TDS to see it'}
+          title={tr('Extraction')}
+          value={summary.averageExtraction != null ? `${num1(summary.averageExtraction)} %` : '–'}
+          detail={summary.extractionCount > 0 ? tr('{n} with TDS', { n: summary.extractionCount }) : tr('Log TDS to see it')}
         />)}
     </div>
   )
@@ -115,22 +116,22 @@ function PourOverStatsSection({ summary }: { summary: StatsSummary }) {
 function EspressoStatsSection({ summary }: { summary: StatsSummary }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <StatRow title="Shot time" value={summary.averageTime != null ? `${Math.round(summary.averageTime)} s` : '–'} />
-      <StatRow title="Ratio" value={summary.averageRatio != null ? `1:${fmt1(summary.averageRatio)}` : '–'} />
+      <StatRow title={tr('Shot time')} value={summary.averageTime != null ? `${Math.round(summary.averageTime)} s` : '–'} />
+      <StatRow title={tr('Ratio')} value={summary.averageRatio != null ? `1:${num1(summary.averageRatio)}` : '–'} />
       <StatRow
-        title="First drops"
+        title={tr('First drops')}
         value={summary.averageFirstDrops != null ? `${Math.round(summary.averageFirstDrops)} s` : '–'}
-        detail={`${summary.firstDropsCount} of ${summary.brews} shots`}
+        detail={tr('{n} of {total} shots', { n: summary.firstDropsCount, total: summary.brews })}
       />
       <StatRow
-        title="Peak pressure"
-        value={summary.averagePeakPressure != null ? `${fmt1(summary.averagePeakPressure)} bar` : '–'}
-        detail={`${summary.pressureCount} of ${summary.brews} shots`}
+        title={tr('Peak pressure')}
+        value={summary.averagePeakPressure != null ? `${num1(summary.averagePeakPressure)} bar` : '–'}
+        detail={tr('{n} of {total} shots', { n: summary.pressureCount, total: summary.brews })}
       />
       <StatRow
-        title="Signs of channeling"
-        value={`${summary.channelingShots} shot${summary.channelingShots === 1 ? '' : 's'}`}
-        detail="Sudden pressure drop or first drops under 3 s"
+        title={tr('Signs of channeling')}
+        value={tr(summary.channelingShots === 1 ? '{n} shot' : '{n} shots', { n: summary.channelingShots })}
+        detail={tr('Sudden pressure drop or first drops under 3 s')}
       />
       {summary.points.length > 0 && (
         <>
@@ -162,12 +163,12 @@ function GroupList({ groups, showsBest }: { groups: StatsGroup[]; showsBest: boo
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {groups.slice(0, 10).map((g, i) => {
-        const parts = [`${g.brews} brew${g.brews === 1 ? '' : 's'}`]
+        const parts = [tr(g.brews === 1 ? '{n} brew' : '{n} brews', { n: g.brews })]
         if (showsBest) {
-          if (g.bestRecipe) parts.push(`best: ${g.bestRecipe}`)
-          if (g.bestGrind) parts.push(`grind ${g.bestGrind}`)
+          if (g.bestRecipe) parts.push(tr('best: {recipe}', { recipe: g.bestRecipe }))
+          if (g.bestGrind) parts.push(tr('grind {grind}', { grind: g.bestGrind }))
         }
-        parts.push(`last ${formatDate(g.lastBrewed)}`)
+        parts.push(tr('last {date}', { date: formatDate(g.lastBrewed) }))
         return (
           <div key={g.id || i} style={{ ['--tint' as string]: RANK_TINTS[i % RANK_TINTS.length] }}>
             <div className="row">
@@ -176,7 +177,7 @@ function GroupList({ groups, showsBest }: { groups: StatsGroup[]; showsBest: boo
                 {g.name}
               </span>
               <span style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
-                {g.averageRating != null ? `${fmt1(g.averageRating)}★` : '–'}
+                {g.averageRating != null ? `${num1(g.averageRating)}★` : '–'}
               </span>
             </div>
             <div className="share"><i style={{ width: `${(g.brews / most) * 100}%` }} /></div>
@@ -189,7 +190,7 @@ function GroupList({ groups, showsBest }: { groups: StatsGroup[]; showsBest: boo
 }
 
 function EmptyStats() {
-  return <div className="small muted">No brews in this range yet.</div>
+  return <div className="small muted">{tr('No brews in this range yet.')}</div>
 }
 
 /** 12-week activity bar chart */
@@ -213,7 +214,7 @@ export function WeeklyBrewsChart({ weeks }: { weeks: StatsWeek[] }) {
     <div>
       {selectedWeek && (
         <div className="tiny muted" style={{ textAlign: 'center', marginBottom: 4, fontWeight: 600 }}>
-          {formatDate(selectedWeek.start)}: {selectedWeek.brews} brew{selectedWeek.brews === 1 ? '' : 's'}
+          {formatDate(selectedWeek.start)}: {tr(selectedWeek.brews === 1 ? '{n} brew' : '{n} brews', { n: selectedWeek.brews })}
         </div>
       )}
       <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', height, display: 'block' }}>
@@ -231,7 +232,7 @@ export function WeeklyBrewsChart({ weeks }: { weeks: StatsWeek[] }) {
               <rect x={x} y={y} width={barWidth} height={Math.max(barH, 2)} rx={4} fill="var(--sky)" opacity={faded ? 0.35 : 1} className="bar" style={{ ['--i' as string]: i }} />
               {i % 3 === 0 && (
                 <text x={x + barWidth / 2} y={height - 4} fontSize={9} fill="var(--muted)" textAnchor="middle">
-                  {new Date(week.start).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                  {new Date(week.start).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}
                 </text>
               )}
             </g>
@@ -248,7 +249,7 @@ export function RatingTrendChart({ weeks, trend }: { weeks: StatsWeek[]; trend: 
   const ratedWeeks = useMemo(() => weeks.map((w, idx) => ({ ...w, origIdx: idx })).filter((w) => w.averageRating != null), [weeks])
 
   if (ratedWeeks.length < 3) {
-    return <div className="small muted">Rate brews in 3 different weeks to see a trend.</div>
+    return <div className="small muted">{tr('Rate brews in 3 different weeks to see a trend.')}</div>
   }
 
   const height = 130
@@ -280,12 +281,12 @@ export function RatingTrendChart({ weeks, trend }: { weeks: StatsWeek[]; trend: 
       <div className="row" style={{ marginBottom: 6 }}>
         <Sparkles size={16} className="accent" />
         <span className="small muted" style={{ fontWeight: 600 }}>
-          {trend === 'improving' ? 'Rating is improving' : trend === 'steady' ? 'Rating is steady' : 'Rating is declining'}
+          {trend === 'improving' ? tr('Rating is improving') : trend === 'steady' ? tr('Rating is steady') : tr('Rating is declining')}
         </span>
       </div>
       {selectedPoint && (
         <div className="tiny muted" style={{ textAlign: 'center', marginBottom: 4, fontWeight: 600 }}>
-          {formatDate(selectedPoint.start)}: {fmt1(selectedPoint.rating)}★
+          {formatDate(selectedPoint.start)}: {num1(selectedPoint.rating)}★
         </div>
       )}
       <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', height, display: 'block' }}>
@@ -323,7 +324,7 @@ export function RatingTrendChart({ weeks, trend }: { weeks: StatsWeek[]; trend: 
           const x = getX(i)
           return (
             <text key={week.start} x={x} y={height - 4} fontSize={9} fill="var(--muted)" textAnchor="middle">
-              {new Date(week.start).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+              {new Date(week.start).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}
             </text>
           )
         })}
@@ -369,11 +370,11 @@ export function ShotScatterChart({ points }: { points: StatsPoint[] }) {
   return (
     <div>
       <div className="small muted" style={{ fontWeight: 600, marginBottom: 4 }}>
-        Shot time vs ratio (darker = higher rating)
+        {tr('Shot time vs ratio (darker = higher rating)')}
       </div>
       {selected && (
         <div className="tiny muted" style={{ textAlign: 'center', marginBottom: 4 }}>
-          {Math.round(selected.time)}s · 1:{fmt1(selected.ratio)} {selected.rating > 0 ? `· ${selected.rating}★` : ''}
+          {Math.round(selected.time)}s · 1:{num1(selected.ratio)} {selected.rating > 0 ? `· ${num(String(selected.rating))}★` : ''}
         </div>
       )}
       <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', height, display: 'block' }}>
@@ -385,7 +386,7 @@ export function ShotScatterChart({ points }: { points: StatsPoint[] }) {
           const y = getY(r)
           return (
             <text key={r} x={paddingLeft - 4} y={y + 3} fontSize={9} fill="var(--muted)" textAnchor="end">
-              1:{fmt1(r)}
+              1:{num1(r)}
             </text>
           )
         })}

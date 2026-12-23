@@ -1,7 +1,8 @@
 import { BookOpen, Droplet, Leaf, List, Wrench } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { espressoSetup, historyDepth, machine, navigate, recipeFeed, repository, restoredScrollY, settings, setup, useRoute } from './app'
 import { requestPersistentStorage } from './data/db'
+import { tr } from './domain/lang'
 import { BeanEditor, BeanList } from './screens/Beans'
 import { BrewDetail } from './screens/BrewDetail'
 import { BrewEditor } from './screens/BrewEditor'
@@ -16,17 +17,18 @@ import { ExtractionCalculatorScreen, GrindConverterScreen, WaterCalculatorScreen
 import { RecentlyDeleted, UndoBar } from './ui/trash'
 
 const TABS = [
-  { path: '/brew', label: 'Brew', icon: Droplet },
-  { path: '/recipes', label: 'Recipes', icon: BookOpen },
-  { path: '/journal', label: 'Journal', icon: List },
-  { path: '/beans', label: 'Beans', icon: Leaf },
-  { path: '/gear', label: 'Gear', icon: Wrench },
+  { path: '/brew', get label() { return tr('Brew') }, icon: Droplet },
+  { path: '/recipes', get label() { return tr('Recipes') }, icon: BookOpen },
+  { path: '/journal', get label() { return tr('Journal') }, icon: List },
+  { path: '/beans', get label() { return tr('Beans') }, icon: Leaf },
+  { path: '/gear', get label() { return tr('Gear') }, icon: Wrench },
 ]
 
 /** Route switch + tab bar. (Not called App.tsx: it would clash with app.ts on case-insensitive file systems.) */
 export function Shell() {
   const [loaded, setLoaded] = useState(false)
   const route = useRoute()
+  const language = useSyncExternalStore(settings.subscribe, () => settings.get().language)
 
   useEffect(() => {
     void repository.load().then(() => {
@@ -88,12 +90,13 @@ export function Shell() {
     default: screen = <BrewSetupScreen />
   }
 
+  // Another language builds every screen again. A running brew isn't touched: it lives in app.ts.
   return (
-    <div className="app">
+    <div className="app" key={language}>
       <div key={route.path} className={`page ${last.current.direction}`}>{screen}</div>
       <UndoBar />
       {isTab && (
-        <nav className="tabbar" aria-label="Main">
+        <nav className="tabbar" aria-label={tr('Main|navigation')}>
           {TABS.map((tab) => {
             const Icon = tab.icon
             return (

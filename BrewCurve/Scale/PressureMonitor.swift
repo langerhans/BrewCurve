@@ -32,7 +32,7 @@ final class PressureMonitor: NSObject {
     /// Live pressure is available.
     var isReady: Bool { isEnabled && (isDemo || state == .connected) }
 
-    var displayName: String { isDemo ? "Demo sensor" : (connectedName ?? "Pressure sensor") }
+    var displayName: String { isDemo ? tr("Demo sensor") : (connectedName ?? tr("Pressure sensor")) }
 
     /// Every reading (bar). Used by the brew engine.
     @ObservationIgnored var onPressure: ((Double, Date) -> Void)?

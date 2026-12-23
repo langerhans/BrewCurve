@@ -3,6 +3,7 @@ package com.brewlog.app.machine
 import com.brewlog.app.domain.Recipe
 import com.brewlog.app.domain.StepKind
 import com.brewlog.app.domain.roundHalfAway
+import com.brewlog.app.domain.tr
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -116,13 +117,14 @@ data class MachineStatus(
 
 typealias GaggiMateStatus = MachineStatus
 
-enum class MachineMode(val value: Int, val title: String) {
-    STANDBY(0, "Standby"),
-    BREW(1, "Brew"),
-    STEAM(2, "Steam"),
-    WATER(3, "Water"),
-    GRIND(4, "Grind");
+enum class MachineMode(val value: Int, private val shown: () -> String) {
+    STANDBY(0, { tr("Standby") }),
+    BREW(1, { tr("Brew|machine") }),
+    STEAM(2, { tr("Steam") }),
+    WATER(3, { tr("Water") }),
+    GRIND(4, { tr("Grind|machine") });
 
+    val title: String get() = shown()
     val rawValue: Int get() = value
 }
 

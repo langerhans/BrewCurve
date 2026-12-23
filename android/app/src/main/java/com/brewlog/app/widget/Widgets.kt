@@ -34,8 +34,9 @@ import androidx.glance.text.TextStyle
 import com.brewlog.app.MainActivity
 import com.brewlog.app.domain.AppData
 import com.brewlog.app.domain.WidgetSnapshot
+import com.brewlog.app.domain.num1
+import com.brewlog.app.domain.tr
 import kotlinx.serialization.json.Json
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Keeps the widgets up to date: the app writes a small snapshot, the widgets only read it. Port of WidgetSync.swift. */
@@ -95,19 +96,20 @@ private fun StatusContent(context: Context, snapshot: WidgetSnapshot?) {
         GlanceModifier.fillMaxSize().background(colors.widgetBackground).cornerRadius(20.dp).padding(14.dp)
             .clickable(actionStartActivity(WidgetSync.link(context, "start"))),
     ) {
-        Text("Next brew", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 12.sp, color = colors.primary))
+        Text(tr("Next brew"), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 12.sp, color = colors.primary))
         Spacer(GlanceModifier.height(4.dp))
         val bean = snapshot?.bean
         if (bean == null) {
             Text("BrewCurve", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp, color = colors.onSurface))
             Text(
-                if (snapshot == null) "Open BrewCurve once to see your beans here." else "No beans selected.",
+                if (snapshot == null) tr("Open BrewCurve once to see your beans here.") else tr("No beans selected."),
                 style = TextStyle(fontSize = 12.sp, color = colors.onSurfaceVariant),
             )
         } else {
             Text(bean.name, maxLines = 1, style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp, color = colors.onSurface))
-            val days = if (bean.isFrozen) "Frozen" else bean.daysOffRoast()?.let(BeanAge::text)
-            val amount = bean.cupsLeft?.let { if (it == 1) "≈ 1 cup left" else "≈ $it cups left" } ?: "${bean.remaining.toInt()} g left"
+            val days = if (bean.isFrozen) tr("Frozen") else bean.daysOffRoast()?.let(BeanAge::text)
+            val amount = bean.cupsLeft?.let { tr(if (it == 1) "≈ {n} cup left" else "≈ {n} cups left", "n" to it) }
+                ?: tr("{amount} left", "amount" to "${bean.remaining.toInt()} g")
             val details = listOfNotNull(days, amount)
             Text(details.joinToString(" · "), style = TextStyle(fontSize = 12.sp, color = colors.onSurfaceVariant))
             Spacer(GlanceModifier.height(4.dp))
@@ -123,7 +125,7 @@ private fun StatusContent(context: Context, snapshot: WidgetSnapshot?) {
         val lastBrew = snapshot?.lastBrew
         if (next != null) {
             val parts = listOf(next.grind, next.recipeName).filter { it.isNotEmpty() }
-            val label = if (parts.isNotEmpty()) "Next: " + parts.joinToString(" · ") else next.recipeName
+            val label = if (parts.isNotEmpty()) tr("Next: {brew}", "brew" to parts.joinToString(" · ")) else next.recipeName
             Text(label, maxLines = 1, style = TextStyle(fontWeight = FontWeight.Medium, fontSize = 12.sp, color = colors.onSurface))
         } else if (lastBrew != null) {
             Text(lastBrew.recipeName, maxLines = 1, style = TextStyle(fontWeight = FontWeight.Medium, fontSize = 12.sp, color = colors.onSurface))
@@ -134,7 +136,7 @@ private fun StatusContent(context: Context, snapshot: WidgetSnapshot?) {
                 style = TextStyle(fontSize = 11.sp, color = colors.onSurfaceVariant),
             )
         } else if (snapshot != null) {
-            Text("No brews yet.", style = TextStyle(fontSize = 12.sp, color = colors.onSurfaceVariant))
+            Text(tr("No brews yet."), style = TextStyle(fontSize = 12.sp, color = colors.onSurfaceVariant))
         }
     }
 }
@@ -164,9 +166,9 @@ private fun QuickContent(context: Context, snapshot: WidgetSnapshot?) {
             GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            QuickButton(context, "Brew", "start", GlanceModifier.defaultWeight())
+            QuickButton(context, tr("Brew"), "start", GlanceModifier.defaultWeight())
             Spacer(GlanceModifier.width(8.dp))
-            QuickButton(context, "Weigh", "weigh", GlanceModifier.defaultWeight())
+            QuickButton(context, tr("Weigh"), "weigh", GlanceModifier.defaultWeight())
         }
         val setup = snapshot?.setup
         if (setup != null) {
@@ -214,7 +216,7 @@ private fun StatsContent(context: Context, snapshot: WidgetSnapshot?) {
         GlanceModifier.fillMaxSize().background(colors.widgetBackground).cornerRadius(20.dp).padding(14.dp)
             .clickable(actionStartActivity(WidgetSync.link(context, "journal"))),
     ) {
-        Text("This week", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 12.sp, color = colors.primary))
+        Text(tr("This week"), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 12.sp, color = colors.primary))
         Spacer(GlanceModifier.height(2.dp))
         if (stats != null) {
             Row(verticalAlignment = Alignment.Bottom) {
@@ -224,7 +226,7 @@ private fun StatsContent(context: Context, snapshot: WidgetSnapshot?) {
                 )
                 Spacer(GlanceModifier.width(4.dp))
                 Text(
-                    if (stats.weekTotal == 1) "brew" else "brews",
+                    tr(if (stats.weekTotal == 1) "brew" else "brews"),
                     style = TextStyle(fontSize = 12.sp, color = colors.onSurfaceVariant),
                 )
             }
@@ -232,14 +234,14 @@ private fun StatsContent(context: Context, snapshot: WidgetSnapshot?) {
             DayBarsRow(stats.perDay, colors)
             Spacer(GlanceModifier.height(4.dp))
             val parts = listOfNotNull(
-                if (stats.streak > 1) "🔥 ${stats.streak} days" else null,
-                stats.averageRating?.let { "★ " + String.format(Locale.US, "%.1f", it) + " avg" },
-                if (stats.brewsToday > 0) "${stats.brewsToday} today" else "None yet today",
+                if (stats.streak > 1) "🔥 " + tr("{n} days", "n" to stats.streak) else null,
+                stats.averageRating?.let { tr("★ {rating} avg", "rating" to num1(it)) },
+                if (stats.brewsToday > 0) tr("{n} today", "n" to stats.brewsToday) else tr("None yet today"),
             )
             Text(parts.joinToString(" · "), maxLines = 1, style = TextStyle(fontSize = 11.sp, color = colors.onSurfaceVariant))
         } else {
             Text(
-                if (snapshot == null) "Open BrewCurve once to see your stats here." else "No brews logged yet.",
+                if (snapshot == null) tr("Open BrewCurve once to see your stats here.") else tr("No brews logged yet."),
                 style = TextStyle(fontSize = 12.sp, color = colors.onSurfaceVariant),
             )
         }
@@ -294,13 +296,13 @@ private fun BeansLeftContent(context: Context, snapshot: WidgetSnapshot?) {
         GlanceModifier.fillMaxSize().background(colors.widgetBackground).cornerRadius(20.dp).padding(14.dp)
             .clickable(actionStartActivity(WidgetSync.link(context, "beans"))),
     ) {
-        Text("Beans left", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 12.sp, color = colors.primary))
+        Text(tr("Beans left"), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 12.sp, color = colors.primary))
         Spacer(GlanceModifier.height(2.dp))
         if (bean != null) {
             Text(bean.name, maxLines = 1, style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = colors.onSurface))
             val isLow = (bean.cupsLeft ?: Int.MAX_VALUE) < 3
             val countText = bean.cupsLeft?.toString() ?: bean.remaining.toInt().toString()
-            val unitText = if (bean.cupsLeft != null) (if (bean.cupsLeft == 1) " cup" else " cups") else " g"
+            val unitText = if (bean.cupsLeft != null) " " + tr(if (bean.cupsLeft == 1) "cup" else "cups") else " g"
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     countText,
@@ -324,17 +326,17 @@ private fun BeansLeftContent(context: Context, snapshot: WidgetSnapshot?) {
             val days = bean.daysOffRoast()
             val fresh = bean.freshness()
             val freshText = when {
-                bean.isFrozen -> "Frozen"
+                bean.isFrozen -> tr("Frozen")
                 days == null || fresh == null -> null
-                fresh == WidgetSnapshot.BeanInfo.Freshness.RESTING -> "Resting · ${BeanAge.short(days).lowercase()}"
-                else -> "${fresh.title} · day $days"
+                fresh == WidgetSnapshot.BeanInfo.Freshness.RESTING -> tr("Resting · ready in {n} d", "n" to BeanAge.REST_DAYS - days)
+                else -> tr("{freshness} · day {n}", "freshness" to fresh.title, "n" to days)
             }
             if (freshText != null) {
                 Text(freshText, maxLines = 1, style = TextStyle(fontSize = 11.sp, color = colors.onSurfaceVariant))
             }
         } else {
             Text(
-                if (snapshot == null) "Open BrewCurve once to see your beans here." else "Pick beans on the Brew tab.",
+                if (snapshot == null) tr("Open BrewCurve once to see your beans here.") else tr("Pick beans on the Brew tab."),
                 style = TextStyle(fontSize = 12.sp, color = colors.onSurfaceVariant),
             )
         }

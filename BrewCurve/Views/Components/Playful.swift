@@ -56,7 +56,7 @@ struct CarafeView: View {
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Next: \(label)")
+        .accessibilityLabel(tr("Next: {step}", ["step": label]))
         .accessibilityValue(time ?? "")
     }
 

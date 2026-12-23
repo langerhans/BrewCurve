@@ -4,9 +4,10 @@ import { RESCALE_THRESHOLD, doseProgress, type DoseStatus } from '../brewing/dos
 import { goBack, live, machine, navigate, pressure, repository, scale, settings, wakeLock, type BrewConfig } from '../app'
 import type { BrewSession, BrewSnapshot } from '../brewing/brewSession'
 import { useStore } from '../data/store'
-import { fmt1, grams, grams1, mmss, newId, scaleReadout } from '../domain/format'
+import { grams, grams1, mmss, newId, scaleReadout } from '../domain/format'
+import { num1, tr } from '../domain/lang'
 import { formatGrind, machineReadsPressure, type Brew } from '../domain/models'
-import { METHOD_NAMES, STEP_TITLES, isPour, isPourTime, pourStyle, startLights, stepHeadline, type RecipeStep } from '../domain/recipe'
+import { METHOD_NAMES, STEP_TITLES, isPour, isPourTime, pourStyle, startLights, shownNote, stepHeadline, type RecipeStep } from '../domain/recipe'
 import { BrewerArt, METHOD_TINT } from '../ui/art'
 import { POUR_LABELS, PourPattern, StartLights } from '../ui/pour'
 import { BrewChart, MachineChart } from '../ui/chart'
@@ -73,7 +74,7 @@ function LiveBrewInner({ config, session }: { config: BrewConfig; session: BrewS
   // GaggiMate refused to start because of a warning (e.g. low water): ask whether to start anyway.
   useEffect(() => {
     if (!machineState.startBlockedBy.length) return
-    if (window.confirm(`GaggiMate didn't start the shot (${machineState.startBlockedBy.join(', ')}). Start anyway?`)) machine.startShot(true)
+    if (window.confirm(tr("GaggiMate didn't start the shot ({reasons}). Start anyway?", { reasons: machineState.startBlockedBy.join(', ') }))) machine.startShot(true)
     else machine.dismissStartWarning()
   }, [machineState.startBlockedBy])
 
@@ -83,7 +84,7 @@ function LiveBrewInner({ config, session }: { config: BrewConfig; session: BrewS
   }, [keepAwake])
 
   const confirmClose = () => {
-    if (snapshot.phase !== 'brewing' || window.confirm('Discard this brew?')) close()
+    if (snapshot.phase !== 'brewing' || window.confirm(tr('Discard this brew?'))) close()
   }
 
   const scaleLive = snapshot.usesScale && (scaleState.isDemo || scaleState.connection === 'connected')
@@ -94,7 +95,7 @@ function LiveBrewInner({ config, session }: { config: BrewConfig; session: BrewS
   return (
     <div className="live">
       <div className="row">
-        <button className="icon-btn filled" aria-label="Close" onClick={confirmClose}><X size={22} /></button>
+        <button className="icon-btn filled" aria-label={tr('Close')} onClick={confirmClose}><X size={22} /></button>
         <div className="grow" style={{ textAlign: 'center' }}>
           <div className="title">{session.recipe.name}</div>
           <div className="small muted">{grams1(snapshot.weighedDose ?? config.dose)} : {grams(session.recipe.water)} · {Math.round(config.waterTemp)} °C</div>
@@ -114,21 +115,21 @@ function LiveBrewInner({ config, session }: { config: BrewConfig; session: BrewS
       ) : (
         <div className="readouts">
           <div>
-            <div className="readout-label">TIME</div>
+            <div className="readout-label">{tr('TIME')}</div>
             <div className="readout">{mmss(snapshot.elapsed)}</div>
-            <div className="small" style={{ color: late ? 'var(--warn)' : 'var(--muted)' }}>target {mmss(session.recipe.targetTime)}</div>
+            <div className="small" style={{ color: late ? 'var(--warn)' : 'var(--muted)' }}>{tr('target {time}', { time: mmss(session.recipe.targetTime) })}</div>
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div className="readout-label">WEIGHT</div>
+            <div className="readout-label">{tr('WEIGHT')}</div>
             {snapshot.usesScale ? (
               <>
                 <div className="readout">{scaleReadout(Math.max(snapshot.weight, 0))}</div>
-                <div className="small muted tnum">{fmt1(Math.max(snapshot.flowRate, 0))} g/s</div>
+                <div className="small muted tnum">{num1(Math.max(snapshot.flowRate, 0))} g/s</div>
               </>
             ) : (
               <>
                 <div className="readout">{snapshot.activeTarget != null ? `→${Math.trunc(snapshot.activeTarget)}` : '–'}</div>
-                <div className="small muted">no scale</div>
+                <div className="small muted">{tr('no scale')}</div>
               </>
             )}
           </div>
@@ -137,17 +138,17 @@ function LiveBrewInner({ config, session }: { config: BrewConfig; session: BrewS
 
       {snapshot.stopRequested && (
         <div style={{ background: 'var(--warn)', color: '#fff', padding: '12px 16px', borderRadius: 14, fontWeight: 700, textAlign: 'center', margin: '8px 0' }}>
-          Stop now — target yield reached
+          {tr('Stop now — target yield reached')}
         </div>
       )}
 
       {showMachine && !espresso && (
         <div className="row small tnum" style={{ fontWeight: 600, gap: 12 }}>
           <Gauge size={18} className="accent" />
-          <span>{pressure.isReady ? `${fmt1(pressureState.pressure)} bar` : machineState.status.pressure != null ? `${fmt1(machineState.status.pressure)} bar` : '–'}</span>
+          <span>{pressure.isReady ? `${num1(pressureState.pressure)} bar` : machineState.status.pressure != null ? `${num1(machineState.status.pressure)} bar` : '–'}</span>
           {machineState.connection === 'connected' && <>
-            <span>{machineState.status.temperature != null ? `${fmt1(machineState.status.temperature)} °C` : '–'}</span>
-            <span>{machineState.status.flow != null ? `${fmt1(machineState.status.flow)} ml/s` : '–'}</span>
+            <span>{machineState.status.temperature != null ? `${num1(machineState.status.temperature)} °C` : '–'}</span>
+            <span>{machineState.status.flow != null ? `${num1(machineState.status.flow)} ml/s` : '–'}</span>
           </>}
           <span className="grow" />
           <span className="tiny muted">{machineState.connection === 'connected' ? machine.displayName : pressure.displayName}</span>
@@ -164,9 +165,9 @@ function LiveBrewInner({ config, session }: { config: BrewConfig; session: BrewS
               </span>
             )}
             <div>
-              <div className="headline">{espresso ? (session.followsMachine ? 'Start the shot' : 'Ready for the shot') : snapshot.usesScale ? 'Start pouring' : 'Ready when you are'}</div>
-              {first && <div className="small muted">{stepHeadline(first)}{!espresso && isPour(first.kind) ? ` · ${POUR_LABELS[pourStyle(first)].toLowerCase()}` : ''}</div>}
-              {snapshot.usesScale && <div className="small accent" style={{ fontWeight: 600 }}>{snapshot.zeroConfirmed ? (session.followsMachine ? 'Timer starts with the pump' : 'Timer starts automatically') : 'Taring…'}</div>}
+              <div className="headline">{espresso ? (session.followsMachine ? tr('Start the shot') : tr('Ready for the shot')) : snapshot.usesScale ? tr('Start pouring') : tr('Ready when you are')}</div>
+              {first && <div className="small muted">{stepHeadline(first)}{!espresso && isPour(first.kind) ? ` · ${pourStyle(first) === 'circular' ? tr('in circles') : tr('straight, in the middle')}` : ''}</div>}
+              {snapshot.usesScale && <div className="small accent" style={{ fontWeight: 600 }}>{snapshot.zeroConfirmed ? (session.followsMachine ? tr('Timer starts with the pump') : tr('Timer starts automatically')) : tr('Taring…')}</div>}
             </div>
           </div>
         </Card>
@@ -201,27 +202,27 @@ function LiveBrewInner({ config, session }: { config: BrewConfig; session: BrewS
 
       {(snapshot.phase === 'brewing' || snapshot.phase === 'finished') && <div className="grow" />}
       {snapshot.phase === 'rinsing' && <>
-        <div className="action-row"><ActionTile title="Skip rinsing" icon={SkipForward} onClick={() => session.rinseDone()} /></div>
-        <button className="btn-primary" onClick={() => session.rinseDone()}><CircleCheck size={20} />Rinsed</button>
+        <div className="action-row"><ActionTile title={tr('Skip rinsing')} icon={SkipForward} onClick={() => session.rinseDone()} /></div>
+        <button className="btn-primary" onClick={() => session.rinseDone()}><CircleCheck size={20} />{tr('Rinsed')}</button>
       </>}
       {snapshot.phase === 'dosing' && <>
         <div className="action-row">
-          <ActionTile title="Tare" icon={ArrowDownToLine} tinted onClick={() => session.tareDose()} />
-          <ActionTile title="Skip weighing" icon={SkipForward} onClick={() => session.skipDosing()} />
+          <ActionTile title={tr('Tare')} icon={ArrowDownToLine} tinted onClick={() => session.tareDose()} />
+          <ActionTile title={tr('Skip weighing')} icon={SkipForward} onClick={() => session.skipDosing()} />
         </div>
-        <button className="btn-primary" onClick={() => session.ready()}><CircleCheck size={20} />Ready</button>
+        <button className="btn-primary" onClick={() => session.ready()}><CircleCheck size={20} />{tr('Ready')}</button>
       </>}
       {snapshot.phase === 'preparing' && session.canWeighBeans && snapshot.weighedDose == null && (
-        <div className="action-row"><ActionTile title="Weigh the beans" icon={Scale} onClick={() => session.weighBeans()} /></div>
+        <div className="action-row"><ActionTile title={tr('Weigh the beans')} icon={Scale} onClick={() => session.weighBeans()} /></div>
       )}
-      {snapshot.phase === 'preparing' && <button className="btn-primary" onClick={() => session.ready()}><CircleCheck size={20} />Ready</button>}
+      {snapshot.phase === 'preparing' && <button className="btn-primary" onClick={() => session.ready()}><CircleCheck size={20} />{tr('Ready')}</button>}
       {snapshot.phase === 'armed' && (espresso
-        ? <button className="btn-primary" onClick={() => session.startShot()}><Play size={20} />{session.followsMachine ? `Start shot on ${machine.displayName}` : 'Start shot'}</button>
+        ? <button className="btn-primary" onClick={() => session.startShot()}><Play size={20} />{session.followsMachine ? tr('Start shot on {machine}', { machine: machine.displayName }) : tr('Start shot')}</button>
         : snapshot.usesScale
-          ? <div className="action-row"><ActionTile title="Start timer manually" icon={Play} onClick={() => session.startManually()} /></div>
-          : <button className="btn-primary" onClick={() => session.startManually()}><Play size={20} />Start timer</button>)}
+          ? <div className="action-row"><ActionTile title={tr('Start timer manually')} icon={Play} onClick={() => session.startManually()} /></div>
+          : <button className="btn-primary" onClick={() => session.startManually()}><Play size={20} />{tr('Start timer')}</button>)}
       {snapshot.phase === 'brewing' && (
-        <button className="btn-primary green" onClick={() => finishRef.current()}><Square size={18} fill="#fff" />{espresso ? 'Stop · shot done' : 'Finish · drawdown done'}</button>
+        <button className="btn-primary green" onClick={() => finishRef.current()}><Square size={18} fill="#fff" />{espresso ? tr('Stop · shot done') : tr('Finish · drawdown done')}</button>
       )}
     </div>
   )
@@ -252,34 +253,34 @@ function EspressoShotReadouts({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div className="readouts">
         <div>
-          <div className="readout-label">TIME</div>
+          <div className="readout-label">{tr('TIME')}</div>
           <div className="readout">{mmss(snapshot.elapsed)}</div>
           <div className="small" style={{ color: late ? 'var(--warn)' : 'var(--muted)' }}>
-            target {mmss(session.recipe.targetTime)}
+            {tr('target {time}', { time: mmss(session.recipe.targetTime) })}
           </div>
         </div>
         <div style={{ textAlign: 'right' }}>
-          <div className="readout-label">WEIGHT</div>
+          <div className="readout-label">{tr('WEIGHT')}</div>
           <div className="readout">{scaleReadout(Math.max(snapshot.weight, 0))}</div>
-          <div className="small muted">of {grams(session.recipe.water)}</div>
+          <div className="small muted">{tr('of {weight}', { weight: grams(session.recipe.water) })}</div>
         </div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(80px, 1fr))', gap: 8 }}>
-        <ShotTile label="Ratio" value={snapshot.liveRatio != null ? `1:${fmt1(snapshot.liveRatio)}` : '–'} />
+        <ShotTile label={tr('Ratio')} value={snapshot.liveRatio != null ? `1:${num1(snapshot.liveRatio)}` : '–'} />
         {snapshot.usesScale && (
-          <ShotTile label="Flow" value={`${fmt1(Math.max(snapshot.flowRate, 0))} g/s`} />
+          <ShotTile label={tr('Flow')} value={`${num1(Math.max(snapshot.flowRate, 0))} g/s`} />
         )}
         <ShotTile
-          label="Pressure"
-          value={livePressure != null ? `${fmt1(livePressure)} bar` : '–'}
-          detail={peakPressure > 0 ? `peak ${fmt1(peakPressure)}` : undefined}
+          label={tr('Pressure')}
+          value={livePressure != null ? `${num1(livePressure)} bar` : '–'}
+          detail={peakPressure > 0 ? tr('peak {n}', { n: num1(peakPressure) }) : undefined}
         />
         {machineState.connection === 'connected' && liveTemp != null && (
-          <ShotTile label="Temp" value={`${Math.round(liveTemp)} °C`} />
+          <ShotTile label={tr('Temp')} value={`${Math.round(liveTemp)} °C`} />
         )}
         <ShotTile
-          label="First drops"
+          label={tr('First drops')}
           value={snapshot.firstDropsTime != null ? `${Math.round(snapshot.firstDropsTime)} s` : '–'}
         />
       </div>
@@ -331,21 +332,21 @@ function ActiveStep({ snapshot, session, recipeDose }: { snapshot: BrewSnapshot;
       <StartLights {...lights} />
       <div className="row">
         <div className="grow" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {upcoming != null && snapshot.timeToNextStep != null && <span className="tiny accent tnum" style={{ fontWeight: 700 }}>UP NEXT · IN {Math.max(Math.ceil(snapshot.timeToNextStep), 0)} S</span>}
+          {upcoming != null && snapshot.timeToNextStep != null && <span className="tiny accent tnum" style={{ fontWeight: 700 }}>{tr('UP NEXT · IN {n} S', { n: Math.max(Math.ceil(snapshot.timeToNextStep), 0) })}</span>}
           {current && (
             <>
               <div className="row" style={{ gap: 6 }}><CurrentIcon size={22} /><span className="headline" style={{ fontSize: 20 }}>{stepHeadline(current)}</span></div>
               {current.valve && (
                 <span className="badge" style={{ alignSelf: 'flex-start', color: current.valve === 'open' ? 'var(--good)' : 'var(--warn)',
                   background: current.valve === 'open' ? 'rgba(52,199,89,.16)' : 'rgba(255,149,0,.16)' }}>
-                  {current.valve === 'open' ? 'Valve open' : 'Valve closed'}
+                  {current.valve === 'open' ? tr('Valve open') : tr('Valve closed')}
                 </span>
               )}
-              {isAdjusted(recipe.dose, recipeDose) && isPour(current.kind) && <span className="badge" style={{ alignSelf: 'flex-start' }}>Adjusted to your {grams1(recipe.dose)}</span>}
+              {isAdjusted(recipe.dose, recipeDose) && isPour(current.kind) && <span className="badge" style={{ alignSelf: 'flex-start' }}>{tr('Adjusted to your {dose}', { dose: grams1(recipe.dose) })}</span>}
               {current.note && (
                 <div className="recipe-note">
-                  <div className="tiny muted">{isAdjusted(recipe.dose, recipeDose) ? `Recipe text, for ${grams1(recipeDose)}` : 'Recipe text'}</div>
-                  <div className="small muted"><i>{current.note}</i></div>
+                  <div className="tiny muted">{isAdjusted(recipe.dose, recipeDose) ? tr('Recipe text, for {dose}', { dose: grams1(recipeDose) }) : tr('Recipe text')}</div>
+                  <div className="small muted"><i>{shownNote(current)}</i></div>
                 </div>
               )}
             </>
@@ -355,19 +356,19 @@ function ActiveStep({ snapshot, session, recipeDose }: { snapshot: BrewSnapshot;
               <PourPattern style={pourStyle(current)} />
               <div>
                 <div className="small" style={{ fontWeight: 600 }}>{POUR_LABELS[pourStyle(current)]}</div>
-                {snapshot.usesScale && target != null && <div className="small muted tnum">{Math.trunc(target - snapshot.weight)} g to go</div>}
+                {snapshot.usesScale && target != null && <div className="small muted tnum">{tr('{n} g to go', { n: Math.trunc(target - snapshot.weight) })}</div>}
               </div>
             </div>
           )}
           {snapshot.usesScale && target != null && !pouring && (snapshot.overpour != null
-            ? <span className="row small" style={{ color: 'var(--warn)', fontWeight: 600, gap: 4 }}><TriangleAlert size={16} />Over by {Math.trunc(snapshot.overpour)} g</span>
+            ? <span className="row small" style={{ color: 'var(--warn)', fontWeight: 600, gap: 4 }}><TriangleAlert size={16} />{tr('Over by {n} g', { n: Math.trunc(snapshot.overpour) })}</span>
             : reached
-              ? <span className="row small" style={{ color: 'var(--good)', fontWeight: 600, gap: 4 }}><CircleCheck size={16} />Target reached, stop pouring</span>
-              : <span className="small muted tnum">{Math.trunc(target - snapshot.weight)} g to go</span>)}
+              ? <span className="row small" style={{ color: 'var(--good)', fontWeight: 600, gap: 4 }}><CircleCheck size={16} />{tr('Target reached, stop pouring')}</span>
+              : <span className="small muted tnum">{tr('{n} g to go', { n: Math.trunc(target - snapshot.weight) })}</span>)}
         </div>
         <Carafe level={level} flow={snapshot.usesScale ? snapshot.flowRate : 0} color={color} splash={snapshot.flash === 'target'}
           countdown={lights.go ? 0 : lights.on} remaining={snapshot.timeToNextStep} overtime={next ? null : snapshot.elapsed - recipe.targetTime}
-          label={next ? (isPour(next.kind) && next.target != null ? `→ ${Math.trunc(next.target)} g` : STEP_TITLES[next.kind]) : 'Drawdown'} />
+          label={next ? (isPour(next.kind) && next.target != null ? `→ ${Math.trunc(next.target)} g` : STEP_TITLES[next.kind]) : tr('Drawdown')} />
       </div>
     </Card>
   )
@@ -382,7 +383,7 @@ function Carafe({ level, flow, color, countdown, remaining, overtime, label, spl
   const time = remaining != null ? mmss(Math.ceil(remaining)) : overtime == null ? null : overtime >= 0 ? `+${mmss(overtime)}` : mmss(Math.ceil(-overtime))
   const height = 0.35 + Math.min(Math.max(flow, 0), 12) * 0.08
   return (
-    <div className="carafe" role="img" aria-label={`Next: ${label}${time ? `, ${time}` : ''}`}>
+    <div className="carafe" role="img" aria-label={time ? tr('Next: {step}, {time}', { step: label, time }) : tr('Next: {step}', { step: label })}>
       <svg width={104} height={118} viewBox="0 0 112 126">
         <defs><clipPath id="carafe"><path d={CARAFE} /></clipPath></defs>
         <path d={CARAFE} fill="var(--fill)" />
@@ -425,19 +426,20 @@ function PrepareCard({ config, session, snapshot }: { config: BrewConfig; sessio
   const dose = snapshot.weighedDose ?? config.dose
   const grind = config.grindValue != null && config.grinder ? formatGrind(config.grinder.grinder, config.grindValue) : config.grindText
   const beansNext = phase === 'dosing' || (phase === 'rinsing' && settings.get().weighBeansFirst && scale.isReady)
-  const stages = [...(settings.get().rinsePaper && !espresso ? ['Rinse'] : []), beansNext ? 'Beans' : 'Set up', espresso ? 'Shot' : 'Pour']
+  const stages = [...(settings.get().rinsePaper && !espresso ? [tr('Rinse')] : []), beansNext ? tr('Beans') : tr('Set up'), espresso ? tr('Shot') : tr('Pour')]
   const stage = phase === 'rinsing' ? 0 : stages.length - 2
   const facts: [string, string][] = [
-    ['Coffee', grams1(dose)], ...(grind ? [['Grind', grind] as [string, string]] : []),
-    ['Water', `${Math.round(config.waterTemp)} °C`], ...(espresso ? [['Yield', grams(session.recipe.water)] as [string, string]] : []),
+    [tr('Coffee'), grams1(dose)], ...(grind ? [[tr('Grind'), grind] as [string, string]] : []),
+    [tr('Water'), `${Math.round(config.waterTemp)} °C`], ...(espresso ? [[tr('Yield'), grams(session.recipe.water)] as [string, string]] : []),
   ]
-  const title = phase === 'rinsing' ? 'Rinse the paper'
-    : phase === 'dosing' ? (espresso ? 'Weigh the beans' : 'Pour in the beans')
-      : espresso ? 'Lock in the portafilter, cup on the scale' : snapshot.usesScale ? 'Put it on the scale' : 'Add the coffee'
-  const hint = phase === 'rinsing' ? `Pour hot water through ${config.filter ? `the ${config.filter.name}` : 'the paper'}, then discard it.` : preparingHint(session, snapshot.usesScale)
+  const title = phase === 'rinsing' ? tr('Rinse the paper')
+    : phase === 'dosing' ? (espresso ? tr('Weigh the beans') : tr('Pour in the beans'))
+      : espresso ? tr('Lock in the portafilter, cup on the scale') : snapshot.usesScale ? tr('Put it on the scale') : tr('Add the coffee')
+  const hint = phase !== 'rinsing' ? preparingHint(session, snapshot.usesScale)
+    : config.filter ? tr('Pour hot water through the {filter}, then discard it.', { filter: config.filter.name }) : tr('Pour hot water through the paper, then discard it.')
   return (
     <div className="prepare" style={{ ['--tint' as string]: METHOD_TINT[method] }}>
-      <div className="stages" role="img" aria-label={`Step ${stage + 1} of ${stages.length}: ${stages[stage]}`}>
+      <div className="stages" role="img" aria-label={tr('Step {n} of {total}: {step}', { n: stage + 1, total: stages.length, step: stages[stage] })}>
         {stages.map((name, index) => <span key={name} className={index < stage ? 'done' : index === stage ? 'now' : ''}>{name}</span>)}
       </div>
       <div className="row" style={{ gap: 16 }}>
@@ -458,26 +460,26 @@ function PrepareCard({ config, session, snapshot }: { config: BrewConfig; sessio
 
 function preparingHint(session: BrewSession, usesScale: boolean): string {
   if (session.isEspresso) {
-    if (session.followsMachine) return 'Ready tares. The timer starts and stops with the pump.'
-    return usesScale ? 'Ready tares, then start the shot. The timer starts with the first drops or when you tap Start.'
-      : 'No scale connected: tap Ready, then Start when you start the shot.'
+    if (session.followsMachine) return tr('Ready tares. The timer starts and stops with the pump.')
+    return usesScale ? tr('Ready tares, then start the shot. The timer starts with the first drops or when you tap Start.')
+      : tr('No scale connected: tap Ready, then Start when you start the shot.')
   }
-  return usesScale ? 'With the coffee in, shaken level. Ready tares, and the timer starts with your pour.'
-    : 'Shake it level. No scale connected: tap Ready, then start the timer when you pour.'
+  return usesScale ? tr('With the coffee in, shaken level. Ready tares, and the timer starts with your pour.')
+    : tr('Shake it level. No scale connected: tap Ready, then start the timer when you pour.')
 }
 
 function DoseReadout({ weight, dose, status, intoBrewer }: { weight: number; dose: number; status: DoseStatus; intoBrewer: boolean }) {
   const color = status === 'onTarget' ? 'var(--good)' : status === 'over' ? 'var(--warn)' : 'var(--accent)'
   // Not while the first beans fall in.
-  const rescale = weight >= dose * 0.8 && Math.abs(weight - dose) >= RESCALE_THRESHOLD ? ` Ready scales the recipe to ${grams1(weight)}.` : ''
-  const hint = status === 'empty' ? (intoBrewer ? 'The scale is at zero with the brewer on it.' : 'Cup on the scale, tare, then add the beans.')
-    : status === 'under' ? `${fmt1(dose - weight)} g to go.${rescale}`
-      : status === 'onTarget' ? 'On target. Tap Ready.'
-        : `${fmt1(weight - dose)} g more than planned.${rescale}`
+  const rescale = weight >= dose * 0.8 && Math.abs(weight - dose) >= RESCALE_THRESHOLD ? ` ${tr('Ready scales the recipe to {dose}.', { dose: grams1(weight) })}` : ''
+  const hint = status === 'empty' ? (intoBrewer ? tr('The scale is at zero with the brewer on it.') : tr('Cup on the scale, tare, then add the beans.'))
+    : status === 'under' ? tr('{n} g to go.', { n: num1(dose - weight) }) + rescale
+      : status === 'onTarget' ? tr('On target. Tap Ready.')
+        : tr('{n} g more than planned.', { n: num1(weight - dose) }) + rescale
   return (
     <>
-      <div className="dose-readout tnum"><b style={{ color: status === 'onTarget' || status === 'over' ? color : undefined }}>{fmt1(weight)}</b><span className="muted">/ {grams1(dose)}</span></div>
-      <div className="progress" aria-label="Bean dose">
+      <div className="dose-readout tnum"><b style={{ color: status === 'onTarget' || status === 'over' ? color : undefined }}>{num1(weight)}</b><span className="muted">/ {grams1(dose)}</span></div>
+      <div className="progress" aria-label={tr('Bean dose')}>
         <div className="fill" style={{ width: `${doseProgress(weight, dose) * 100}%`, background: color }} />
       </div>
       <div className="small muted tnum" style={{ marginTop: 6 }}>{hint}</div>
@@ -490,7 +492,7 @@ function RecipePlan({ steps, dose, recipeDose }: { steps: RecipeStep[]; dose: nu
   return (
     <>
     {isAdjusted(dose, recipeDose) && (
-      <div className="small muted">Amounts adjusted to your {grams1(dose)}. The small text under a step was written for {grams1(recipeDose)}.</div>
+      <div className="small muted">{tr('Amounts adjusted to your {dose}. The small text under a step was written for {recipeDose}.', { dose: grams1(dose), recipeDose: grams1(recipeDose) })}</div>
     )}
     <div className="plan">
       {steps.map((step, index) => {
@@ -500,7 +502,7 @@ function RecipePlan({ steps, dose, recipeDose }: { steps: RecipeStep[]; dose: nu
             <span className="plan-icon"><Icon size={18} /></span>
             <div className="grow">
               <div style={{ fontWeight: 600 }}>{stepHeadline(step)}</div>
-              {step.note && <div className="small muted"><i>{step.note}</i></div>}
+              {step.note && <div className="small muted"><i>{shownNote(step)}</i></div>}
             </div>
             <span className="tnum muted" style={{ fontWeight: 600 }}>{mmss(step.time)}</span>
           </div>
@@ -525,7 +527,7 @@ function ActionTile({ title, icon: Icon, tinted, onClick }: { title: string; ico
 function ShotPreparation() {
   return (
     <Card>
-      {['Distribute (WDT) and tamp level', 'Flush the group head, lock in the portafilter'].map((text, i) => (
+      {[tr('Distribute (WDT) and tamp level'), tr('Flush the group head, lock in the portafilter')].map((text, i) => (
         <div className="row" key={i}>
           <span style={{ width: 22, height: 22, borderRadius: 11, background: 'var(--fill)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700 }}>{i + 1}</span>
           <span>{text}</span>

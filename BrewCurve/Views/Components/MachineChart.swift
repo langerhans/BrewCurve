@@ -73,11 +73,11 @@ struct MachineChart: View {
             .frame(height: height)
 
             HStack(spacing: 14) {
-                legend("Pressure (bar)", Color.accentColor)
-                legend("Pump flow (ml/s)", AccentChoice.flowColor)
+                legend(tr("Pressure (bar)"), Color.accentColor)
+                legend(tr("Pump flow (ml/s)"), AccentChoice.flowColor)
                 Spacer()
                 if let temperature = averageTemperature {
-                    Text(String(format: "Ø %.1f °C", temperature))
+                    Text("Ø " + num1(temperature) + " °C")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
@@ -94,7 +94,7 @@ struct MachineChart: View {
 
     private var accessibilitySummary: String {
         let peak = samples.map(\.p).max() ?? 0
-        return String(format: "Pressure curve, peak %.1f bar", peak)
+        return tr("Pressure curve, peak {pressure} bar", ["pressure": num1(peak)])
     }
 
     private func legend(_ title: String, _ color: Color) -> some View {
@@ -129,6 +129,6 @@ struct MachineReadout: View {
     }
 
     private func reading(_ value: Double?, _ format: String) -> some View {
-        Text(value.map { String(format: format, $0) } ?? "–")
+        Text(value.map { num(String(format: format, $0)) } ?? "–")
     }
 }

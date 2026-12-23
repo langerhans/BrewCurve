@@ -11,7 +11,7 @@ enum RecipeFile {
         case noRecipes
 
         var errorDescription: String? {
-            "No recipes found. A recipe file needs at least a \"name\" and \"steps\"."
+            tr("No recipes found. A recipe file needs at least a \"name\" and \"steps\".")
         }
     }
 

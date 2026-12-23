@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import com.brewlog.app.domain.tr
 
 /** One stop of the app tour: a highlighted element (or none) with a short explanation. */
 data class TourStep(
@@ -111,27 +112,27 @@ object AppTour {
     }
 
     fun steps(espresso: Boolean): List<TourStep> = buildList {
-        add(TourStep("brew.mode", "Filter or espresso",
-            "Switch what you brew here. Each side remembers its own brewer, recipe and dose."))
-        add(TourStep("brew.scale", "Your scale",
-            "Shows the live weight once a scale is connected. Tap it to weigh something quickly."))
+        add(TourStep("brew.mode", tr("Filter or espresso"),
+            tr("Switch what you brew here. Each side remembers its own brewer, recipe and dose.")))
+        add(TourStep("brew.scale", tr("Your scale"),
+            tr("Shows the live weight once a scale is connected. Tap it to weigh something quickly.")))
         if (espresso) {
-            add(TourStep("brew.machine", "Your machine",
-                "Temperature, pressure and mode, live from the machine. Connect it in the settings."))
+            add(TourStep("brew.machine", tr("Your machine"),
+                tr("Temperature, pressure and mode, live from the machine. Connect it in the settings.")))
         } else {
-            add(TourStep("brew.scaleCard", "Connect the scale",
-                "Tap here to connect your Bluetooth scale. Without one, BrewCurve runs as a timer."))
+            add(TourStep("brew.scaleCard", tr("Connect the scale"),
+                tr("Tap here to connect your Bluetooth scale. Without one, BrewCurve runs as a timer.")))
         }
-        add(TourStep("brew.recipe", "Pick a recipe",
-            "Tap the recipe to see all recipes for your gear, choose one and come back.", tapToContinue = true))
-        add(TourStep("brew.dose", if (espresso) "Dose and yield" else "Coffee and water",
-            if (espresso) "Set the dose; the yield follows the recipe's ratio."
-            else "Set the coffee; the water and every pour scale with it."))
-        add(TourStep("brew.start", if (espresso) "Start the shot" else "Start brewing",
-            if (espresso) "Tap Start and pull the shot. BrewCurve weighs it and stops it at the yield."
-            else "Put the brewer on the scale and tap Start. BrewCurve shows every pour, pings at the target and counts down to the next one."))
-        add(TourStep(null, "After every brew",
-            "Rate how it tasted and get a tip for next time, like “grind 2 clicks finer”. Every brew lands in the Journal, your bags in Beans, your gear and backups in Gear."))
+        add(TourStep("brew.recipe", tr("Pick a recipe"),
+            tr("Tap the recipe to see all recipes for your gear, choose one and come back."), tapToContinue = true))
+        add(TourStep("brew.dose", if (espresso) tr("Dose and yield") else tr("Coffee and water"),
+            if (espresso) tr("Set the dose; the yield follows the recipe's ratio.")
+            else tr("Set the coffee; the water and every pour scale with it.")))
+        add(TourStep("brew.start", if (espresso) tr("Start the shot") else tr("Start brewing"),
+            if (espresso) tr("Tap Start and pull the shot. BrewCurve weighs it and stops it at the yield.")
+            else tr("Put the brewer on the scale and tap Start. BrewCurve shows every pour, pings at the target and counts down to the next one.")))
+        add(TourStep(null, tr("After every brew"),
+            tr("Rate how it tasted and get a tip for next time, like “grind 2 clicks finer”. Every brew lands in the Journal, your bags in Beans, your gear and backups in Gear.")))
     }
 }
 
@@ -247,9 +248,9 @@ private fun TourCard(step: TourStep) {
         shadowElevation = 12.dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${AppTour.index + 1} of ${AppTour.steps.size}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+                Text(tr("{n} of {total}", "n" to AppTour.index + 1, "total" to AppTour.steps.size), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = AppTour::stop) { Text("Skip tour") }
+                TextButton(onClick = AppTour::stop) { Text(tr("Skip tour")) }
             }
             Text(step.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(step.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -257,12 +258,12 @@ private fun TourCard(step: TourStep) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.TouchApp, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Tap the highlighted card", Modifier.weight(1f), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                    TextButton(onClick = AppTour::next) { Text("Next") }
+                    Text(tr("Tap the highlighted card"), Modifier.weight(1f), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                    TextButton(onClick = AppTour::next) { Text(tr("Next")) }
                 }
             } else {
                 Button(onClick = AppTour::next, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (AppTour.index + 1 == AppTour.steps.size) "Let's brew" else "Next", fontWeight = FontWeight.SemiBold)
+                    Text(if (AppTour.index + 1 == AppTour.steps.size) tr("Let's brew") else tr("Next"), fontWeight = FontWeight.SemiBold)
                 }
             }
         }

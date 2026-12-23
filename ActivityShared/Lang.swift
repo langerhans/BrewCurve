@@ -12,7 +12,11 @@ enum Lang {
     static var current = stored
 
     /// For dates and the voice: the language of the app, the region of the device.
-    static var locale: Locale { Locale(identifier: "\(current)_\(Locale.current.region?.identifier ?? "")") }
+    static var locale: Locale {
+        var parts = Locale.Components(locale: .current)
+        parts.languageComponents.languageCode = Locale.LanguageCode(current)
+        return Locale(components: parts)
+    }
 
     private static let key = "language"
     private static var stored: String {

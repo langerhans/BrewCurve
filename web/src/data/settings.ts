@@ -1,4 +1,5 @@
 import { SOUND_THEMES, type AppSettings, DEFAULT_SETTINGS } from '../domain/models'
+import { isLanguage } from '../domain/lang'
 import { SEASONS } from '../domain/season'
 import { clamped } from '../domain/validation'
 import { Store } from './store'
@@ -32,6 +33,7 @@ export function loadSettings(): AppSettings {
   const validKinds: AppSettings['machineKind'][] = ['none', 'gaggimate', 'decent', 'demo']
   const parsedKind = typeof raw.machineKind === 'string' ? (raw.machineKind as AppSettings['machineKind']) : 'none'
   return {
+    language: isLanguage(raw.language) ? raw.language : d.language,
     autoStartThreshold: num('autoStartThreshold', 0.5, 5),
     pingLeadMode: raw.pingLeadMode === 'fixed' ? 'fixed' : 'auto',
     pingLeadGrams: num('pingLeadGrams', 0, 15),

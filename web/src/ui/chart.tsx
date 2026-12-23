@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { centeredFlows } from '../analysis/analyzer'
 import { useStore } from '../data/store'
-import { fmt1, mmss } from '../domain/format'
+import { mmss } from '../domain/format'
+import { num1, tr } from '../domain/lang'
 import type { MachineSample, WeightSample } from '../domain/models'
 import { targetCurve, type Recipe } from '../domain/recipe'
 import { settings } from '../app'
@@ -44,7 +45,7 @@ function niceStep(raw: number): number {
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * base
 }
 
-export const flowLabel = (v: number): string => (Number.isInteger(v) ? String(v) : fmt1(v))
+export const flowLabel = (v: number): string => (Number.isInteger(v) ? String(v) : num1(v))
 
 /**
  * Weight (left axis) and flow in g/s (right axis) on one chart, with the recipe's ideal curve and step markers.
@@ -84,7 +85,7 @@ export function BrewChart({ samples, recipe, currentTime = null, height = 200, s
 
   return (
     <div ref={ref}>
-      <svg width={width} height={height} role="img" aria-label="Pour curve: weight and flow over time" style={{ display: 'block' }}>
+      <svg width={width} height={height} role="img" aria-label={tr('Pour curve: weight and flow over time')} style={{ display: 'block' }}>
         <defs>
           <linearGradient id="weightFill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="var(--accent)" stopOpacity={flowVisible ? 0.16 : 0.26} />
@@ -128,16 +129,16 @@ export function BrewChart({ samples, recipe, currentTime = null, height = 200, s
         )}
       </svg>
       <div className="legend" style={{ marginTop: 6 }}>
-        <span className="item"><span style={{ width: 14, height: 3, borderRadius: 2, background: 'var(--accent)' }} />Weight g</span>
-        {recipe && <span className="item"><span style={{ width: 14, borderTop: '2px dashed var(--muted)' }} />Recipe</span>}
+        <span className="item"><span style={{ width: 14, height: 3, borderRadius: 2, background: 'var(--accent)' }} />{tr('Weight g')}</span>
+        {recipe && <span className="item"><span style={{ width: 14, borderTop: '2px dashed var(--muted)' }} />{tr('Recipe')}</span>}
         <button className="item" style={{ opacity: flowVisible ? 1 : 0.45, fontSize: 11, color: 'var(--muted)' }} aria-pressed={flowVisible}
           onClick={() => settings.change((s) => ({ ...s, chartShowsFlow: !s.chartShowsFlow }))}>
           <span style={{ width: 14, height: 8, borderRadius: 2, border: '1px solid var(--flow)', background: `color-mix(in srgb, var(--flow) ${flowVisible ? 50 : 15}%, transparent)` }} />
-          Flow g/s
+          {tr('Flow g/s')}
         </button>
       </div>
       {flowVisible && showFlowRange && recipe && (
-        <div className="tiny muted" style={{ marginTop: 2 }}>Shaded band: the recipe's target pour rate ({flowLabel(recipe.flowMin)}–{flowLabel(recipe.flowMax)} g/s)</div>
+        <div className="tiny muted" style={{ marginTop: 2 }}>{tr("Shaded band: the recipe's target pour rate ({from}–{to} g/s)", { from: flowLabel(recipe.flowMin), to: flowLabel(recipe.flowMax) })}</div>
       )}
     </div>
   )
@@ -173,7 +174,7 @@ export function MachineChart({ samples, targetPressure = null, currentTime = nul
   for (let t = 0; t <= maxT; t += 10) timeTicks.push(t)
   return (
     <div ref={ref}>
-      <svg width={width} height={height} role="img" aria-label={`Pressure curve, peak ${fmt1(peak)} bar`} style={{ display: 'block' }}>
+      <svg width={width} height={height} role="img" aria-label={tr('Pressure curve, peak {n} bar', { n: num1(peak) })} style={{ display: 'block' }}>
         {[0, 3, 6, 9, 12].map((v) => (
           <g key={`p${v}`}>
             <line x1={left} x2={x1} y1={y(v)} y2={y(v)} stroke="var(--muted)" strokeOpacity={0.15} />
@@ -189,9 +190,9 @@ export function MachineChart({ samples, targetPressure = null, currentTime = nul
         {currentTime != null && <line x1={x(currentTime)} x2={x(currentTime)} y1={top} y2={y1} stroke="var(--accent)" strokeOpacity={0.5} strokeDasharray="2 3" />}
       </svg>
       <div className="legend" style={{ marginTop: 6 }}>
-        <span className="item"><span style={{ width: 14, height: 3, borderRadius: 2, background: 'var(--accent)' }} />Pressure bar</span>
-        {flowLine && <span className="item"><span style={{ width: 14, height: 3, borderRadius: 2, background: 'var(--flow)' }} />Pump flow ml/s</span>}
-        {avgTemp != null && <span className="item tnum">Ø {fmt1(avgTemp)} °C</span>}
+        <span className="item"><span style={{ width: 14, height: 3, borderRadius: 2, background: 'var(--accent)' }} />{tr('Pressure bar')}</span>
+        {flowLine && <span className="item"><span style={{ width: 14, height: 3, borderRadius: 2, background: 'var(--flow)' }} />{tr('Pump flow ml/s')}</span>}
+        {avgTemp != null && <span className="item tnum">Ø {num1(avgTemp)} °C</span>}
       </div>
     </div>
   )

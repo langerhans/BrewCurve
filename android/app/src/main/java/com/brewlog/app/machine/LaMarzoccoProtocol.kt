@@ -1,5 +1,6 @@
 package com.brewlog.app.machine
 
+import com.brewlog.app.domain.tr
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -172,7 +173,7 @@ object LaMarzoccoProtocol {
         }
         val boilerStatus = output["status"]?.jsonPrimitive?.content ?: ""
         next = when (boilerStatus) {
-            "NoWater" -> next.copy(systemState = "error", systemMessage = "No water in the tank")
+            "NoWater" -> next.copy(systemState = "error", systemMessage = tr("No water in the tank"))
             "HeatingUp" -> next.copy(systemState = "heating", systemMessage = null)
             "Ready" -> next.copy(systemState = "ready", systemMessage = null)
             else -> next

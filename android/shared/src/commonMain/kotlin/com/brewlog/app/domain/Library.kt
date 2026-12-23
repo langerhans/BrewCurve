@@ -15,8 +15,8 @@ object RecipeLibrary {
     /** Starting point for the custom recipe editor. */
     fun blankRecipe(): Recipe = Recipe(
         id = "custom-" + newId(),
-        name = "My Recipe",
-        author = "Me",
+        name = tr("My Recipe"),
+        author = tr("Me"),
         method = BrewMethod.V60,
         summary = "",
         tasteNotes = "",
@@ -50,6 +50,9 @@ data class EquipmentPreset(
     /** Paper shape a brewer takes / a filter has (used to show compatible papers first). */
     val shape: PaperShape? = null,
 ) {
+    /** The notes in the language of the app. The gear made from the preset keeps the English ones and shows them the same way. */
+    val shownNotes: String get() = builtIn(notes)
+
     fun makeEquipment(): Equipment = Equipment(
         name = name,
         type = type,

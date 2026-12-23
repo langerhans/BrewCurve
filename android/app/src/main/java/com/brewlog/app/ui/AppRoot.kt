@@ -57,6 +57,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.brewlog.app.LocalContainer
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.screens.AiSettingsScreen
 import com.brewlog.app.ui.screens.BeanAdviceScreen
 import com.brewlog.app.ui.screens.BeanEditorScreen
@@ -111,14 +112,14 @@ object Routes {
     fun beanAdvice(id: String) = "beanAdvice/$id"
 }
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private data class Tab(val route: String, val icon: ImageVector, val label: () -> String)
 
 private val tabs = listOf(
-    Tab(Routes.BREW, "Brew", Icons.Filled.WaterDrop),
-    Tab(Routes.RECIPES, "Recipes", Icons.AutoMirrored.Filled.MenuBook),
-    Tab(Routes.JOURNAL, "Journal", Icons.AutoMirrored.Filled.ListAlt),
-    Tab(Routes.BEANS, "Beans", Icons.Filled.Eco),
-    Tab(Routes.GEAR, "Gear", Icons.Filled.Build),
+    Tab(Routes.BREW, Icons.Filled.WaterDrop) { tr("Brew") },
+    Tab(Routes.RECIPES, Icons.AutoMirrored.Filled.MenuBook) { tr("Recipes") },
+    Tab(Routes.JOURNAL, Icons.AutoMirrored.Filled.ListAlt) { tr("Journal") },
+    Tab(Routes.BEANS, Icons.Filled.Eco) { tr("Beans") },
+    Tab(Routes.GEAR, Icons.Filled.Build) { tr("Gear") },
 )
 
 @Composable
@@ -146,9 +147,9 @@ fun AppRoot() {
     whatsNew?.let { notes ->
         AlertDialog(
             onDismissRequest = { whatsNew = null },
-            title = { Text("What's new in ${notes.version}") },
+            title = { Text(tr("What's new in {version}", "version" to notes.version)) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { notes.android.forEach { Text("• $it") } } },
-            confirmButton = { TextButton(onClick = { whatsNew = null }) { Text("Continue") } },
+            confirmButton = { TextButton(onClick = { whatsNew = null }) { Text(tr("Continue")) } },
         )
     }
     // After a shot (Settings → After the shot: Ask): offer to switch the machine to steam for the milk.
@@ -156,10 +157,10 @@ fun AppRoot() {
         val dismiss = { container.steamPrompt.value = false }
         AlertDialog(
             onDismissRequest = dismiss,
-            title = { Text("Switch to steam?") },
-            text = { Text("${container.machine.displayName} heats up for steaming the milk while you rate the shot.") },
+            title = { Text(tr("Switch to steam?")) },
+            text = { Text(tr("{machine} heats up for steaming the milk while you rate the shot.", "machine" to container.machine.displayName)) },
             confirmButton = {
-                TextButton(onClick = { container.machine.setMode(com.brewlog.app.machine.MachineMode.STEAM); dismiss() }) { Text("Steam") }
+                TextButton(onClick = { container.machine.setMode(com.brewlog.app.machine.MachineMode.STEAM); dismiss() }) { Text(tr("Steam")) }
             },
             dismissButton = {
                 Row {
@@ -167,8 +168,8 @@ fun AppRoot() {
                         container.settings.update { it.copy(steamAfterShot = com.brewlog.app.domain.SteamAfterShot.STEAM) }
                         container.machine.setMode(com.brewlog.app.machine.MachineMode.STEAM)
                         dismiss()
-                    }) { Text("Always") }
-                    TextButton(onClick = dismiss) { Text("Not now") }
+                    }) { Text(tr("Always")) }
+                    TextButton(onClick = dismiss) { Text(tr("Not now")) }
                 }
             },
         )
@@ -206,7 +207,7 @@ fun AppRoot() {
                             selected = currentRoute == tab.route,
                             onClick = { nav.switchTab(tab.route) },
                             icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label) },
+                            label = { Text(tab.label()) },
                         )
                     }
                 }

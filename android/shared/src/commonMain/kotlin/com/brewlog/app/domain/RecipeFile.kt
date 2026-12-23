@@ -26,7 +26,7 @@ object RecipeFile {
     @Throws(Exception::class)
     fun decode(text: String): List<Recipe> {
         val trimmed = text.trim()
-        if (trimmed.isEmpty()) throw IllegalArgumentException("Recipe file is empty.")
+        if (trimmed.isEmpty()) throw IllegalArgumentException(tr("Recipe file is empty."))
 
         val parsed: List<Recipe> = try {
             val element = json.parseToJsonElement(trimmed)
@@ -43,11 +43,11 @@ object RecipeFile {
                 else -> emptyList()
             }
         } catch (e: Exception) {
-            throw IllegalArgumentException("No recipes found. A recipe file needs valid JSON with at least \"name\" and \"steps\".", e)
+            throw IllegalArgumentException(tr("No recipes found. A recipe file needs valid JSON with at least \"name\" and \"steps\"."), e)
         }
 
         if (parsed.isEmpty()) {
-            throw IllegalArgumentException("No recipes found in file.")
+            throw IllegalArgumentException(tr("No recipes found in file."))
         }
         return parsed.take(200).map { it.validated() }
     }

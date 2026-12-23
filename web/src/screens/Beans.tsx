@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { goBack, navigate, repository, settings, setup } from '../app'
 import { useStore } from '../data/store'
 import { REST_DAYS, ageShort, beanPhase, restText } from '../domain/beanAge'
-import { fmt1, formatDate, grams, mmss } from '../domain/format'
+import { formatDate, grams, mmss } from '../domain/format'
+import { locale, num1, tr } from '../domain/lang'
 import {
   PROCESS_METHODS, PROCESS_NAMES, ROAST_LEVELS, ROAST_NAMES, type Bean, brewScore, daysOffRoast, grindDisplay, newBean,
 } from '../domain/models'
@@ -29,15 +30,15 @@ export function BeanList() {
         <div className="picture">
           <BeanBagArt bean={bean} height={118} />
           {(bean.verdict === 'standout' || bean.buyAgain === 'yes' || bean.buyAgain === 'no') && <span className="pill verdict"><BeanVerdictIcons bean={bean} /></span>}
-          {!bean.isArchived && bean.frozenAt != null && <span className="pill age"><Snowflake size={13} color="var(--sky)" />Frozen</span>}
+          {!bean.isArchived && bean.frozenAt != null && <span className="pill age"><Snowflake size={13} color="var(--sky)" />{tr('Frozen')}</span>}
           {!bean.isArchived && days != null && <span className="pill age" style={{ color: beanPhase(days) === 'old' ? 'var(--warn)' : undefined }}>{beanPhase(days) === 'resting' && <Hourglass size={13} color="var(--honey)" />}{ageShort(days)}</span>}
         </div>
         <div className="text">
           <div className="clamp2 name">{bean.name}</div>
           <div className="small muted ellipsis">{bean.roaster || bean.origin || ROAST_NAMES[bean.roastLevel]}</div>
           {bean.isArchived
-            ? <div className="small muted row" style={{ gap: 5 }}><Star size={13} fill="var(--star)" color="var(--star)" />{average != null ? fmt1(average) : 'Not rated'}</div>
-            : <><div className="row small" style={{ fontWeight: 600 }}><span className="grow">{grams(bean.remaining)} left</span><span className="muted">{ROAST_NAMES[bean.roastLevel]}</span></div><RemainingBar bean={bean} /></>}
+            ? <div className="small muted row" style={{ gap: 5 }}><Star size={13} fill="var(--star)" color="var(--star)" />{average != null ? num1(average) : tr('Not rated')}</div>
+            : <><div className="row small" style={{ fontWeight: 600 }}><span className="grow">{tr('{weight} left', { weight: grams(bean.remaining) })}</span><span className="muted">{ROAST_NAMES[bean.roastLevel]}</span></div><RemainingBar bean={bean} /></>}
         </div>
         {!bean.isArchived && bean.frozenAt != null && <IceFrame />}
       </div>
@@ -45,17 +46,17 @@ export function BeanList() {
   }
   return (
     <div className="screen with-tabs">
-      <TopBar title={<h1><SeasonTitle>Beans</SeasonTitle></h1>} actions={<button className="icon-btn" aria-label="Add beans" onClick={() => navigate('/bean/new')}><Plus size={24} /></button>} />
+      <TopBar title={<h1><SeasonTitle>{tr('Beans')}</SeasonTitle></h1>} actions={<button className="icon-btn" aria-label={tr('Add beans')} onClick={() => navigate('/bean/new')}><Plus size={24} /></button>} />
       {beans.length === 0 ? (
-        <EmptyState icon={Leaf} title="The shelf is empty" message="Add the coffees you're brewing to track freshness, remaining weight and the best grind for each."
-          action={<button className="btn tinted" onClick={() => navigate('/bean/new')}>Add beans</button>} />
+        <EmptyState icon={Leaf} title={tr('The shelf is empty')} message={tr("Add the coffees you're brewing to track freshness, remaining weight and the best grind for each.")}
+          action={<button className="btn tinted" onClick={() => navigate('/bean/new')}>{tr('Add beans')}</button>} />
       ) : (
         <div className="content">
-          {active.length > 0 && <SectionHeader title="On the shelf" icon={Leaf} tint="var(--leaf)" trailing={String(active.length)} />}
+          {active.length > 0 && <SectionHeader title={tr('On the shelf')} icon={Leaf} tint="var(--leaf)" trailing={String(active.length)} />}
           <div className="bean-grid">{active.map(tile)}</div>
           {archived.length > 0 && (
             <button className="fold" aria-expanded={!folded} onClick={() => settings.change((s) => ({ ...s, finishedFolded: !folded }))}>
-              <CircleCheck size={17} color="var(--slate)" /><span>Finished</span><span className="muted">{archived.length}</span>
+              <CircleCheck size={17} color="var(--slate)" /><span>{tr('Finished')}</span><span className="muted">{archived.length}</span>
               <span className="grow" /><ChevronDown size={20} className={folded ? 'closed' : ''} />
             </button>
           )}
@@ -74,10 +75,10 @@ function RestLine({ bean }: { bean: Bean }) {
   return (
     <div className="small" style={{ display: 'grid', gap: 6 }}>
       {resting && <>
-        <div className="row" style={{ fontWeight: 600, gap: 6 }}><Hourglass size={14} color="var(--honey)" /><span className="grow">Resting</span><span className="tnum">{days} of {REST_DAYS} days</span></div>
+        <div className="row" style={{ fontWeight: 600, gap: 6 }}><Hourglass size={14} color="var(--honey)" /><span className="grow">{tr('Resting')}</span><span className="tnum">{tr('{n} of {total} days', { n: days, total: REST_DAYS })}</span></div>
         <div className="progress" style={{ height: 7 }}><div className="fill" style={{ width: `${(days / REST_DAYS) * 100}%`, background: 'var(--honey)' }} /></div>
       </>}
-      <div className="muted">{restText(days, new Date(bean.roastDate + REST_DAYS * 86_400_000).toLocaleDateString('en', { month: 'short', day: 'numeric' }))}</div>
+      <div className="muted">{restText(days, new Date(bean.roastDate + REST_DAYS * 86_400_000).toLocaleDateString(locale(), { month: 'short', day: 'numeric' }))}</div>
     </div>
   )
 }
@@ -113,56 +114,56 @@ export function BeanEditor({ beanId }: { beanId: string }) {
 
   return (
     <div className="screen">
-      <TopBar title={existing ? 'Edit beans' : 'New beans'} onBack={() => goBack('/beans')} actions={<>
-        {existing && <button className="icon-btn" aria-label="Delete" onClick={() => {
-          if (window.confirm('Delete these beans? Brews keep their data but lose the link.')) { repository.deleteBean(existing.id); goBack('/beans') }
+      <TopBar title={existing ? tr('Edit beans') : tr('New beans')} onBack={() => goBack('/beans')} actions={<>
+        {existing && <button className="icon-btn" aria-label={tr('Delete')} onClick={() => {
+          if (window.confirm(tr('Delete these beans? Brews keep their data but lose the link.'))) { repository.deleteBean(existing.id); goBack('/beans') }
         }}><Trash2 size={20} /></button>}
-        <button className="link" style={{ padding: 8, opacity: name ? 1 : 0.4 }} disabled={!name} onClick={save}>Save</button>
+        <button className="link" style={{ padding: 8, opacity: name ? 1 : 0.4 }} disabled={!name} onClick={save}>{tr('Save')}</button>
       </>} />
       <div className="content">
-        <SectionHeader title="Coffee" />
+        <SectionHeader title={tr('Coffee')} />
         <Card>
-          <TextInput label="Name (e.g. Ethiopia Guji)" value={draft.name} onChange={(v) => set({ name: v })} />
-          <TextInput label="Roaster" value={draft.roaster} onChange={(v) => set({ roaster: v })} />
-          <TextInput label="Origin" value={draft.origin} onChange={(v) => set({ origin: v })} />
-          <TextInput label="Varietal" value={draft.varietal} onChange={(v) => set({ varietal: v })} />
-          <div className="small muted">Process</div>
+          <TextInput label={tr('Name (e.g. Ethiopia Guji)')} value={draft.name} onChange={(v) => set({ name: v })} />
+          <TextInput label={tr('Roaster')} value={draft.roaster} onChange={(v) => set({ roaster: v })} />
+          <TextInput label={tr('Origin')} value={draft.origin} onChange={(v) => set({ origin: v })} />
+          <TextInput label={tr('Varietal')} value={draft.varietal} onChange={(v) => set({ varietal: v })} />
+          <div className="small muted">{tr('Process')}</div>
           <div className="chips">{PROCESS_METHODS.map((p) => <Chip key={p} title={PROCESS_NAMES[p]} selected={draft.process === p} onClick={() => set({ process: p })} />)}</div>
         </Card>
-        <SectionHeader title="Roast" />
+        <SectionHeader title={tr('Roast')} />
         <Card>
           <div className="chips">{ROAST_LEVELS.map((r) => <Chip key={r} title={ROAST_NAMES[r]} selected={draft.roastLevel === r} onClick={() => set({ roastLevel: r })} />)}</div>
-          <Field label="Roasted on">
+          <Field label={tr('Roasted on')}>
             <input className="input" type="date" value={dateValue} max={new Date().toISOString().slice(0, 10)}
               onChange={(e) => set({ roastDate: e.target.value ? Math.min(Date.parse(e.target.value), Date.now()) : null })} />
           </Field>
           {!draft.isArchived && <RestLine bean={draft} />}
-          <Toggle label="Frozen" checked={draft.frozenAt != null} onChange={(v) => set({ frozenAt: v ? Date.now() : null })} />
-          {draft.frozenAt != null && <div className="small muted">Frozen beans hardly age, so the roast date doesn't count.</div>}
-          <div className="small muted">Roast level and age are used in the analysis. Light roasts need hotter water, beans that haven't rested extract unevenly, and old beans taste flat.</div>
+          <Toggle label={tr('Frozen')} checked={draft.frozenAt != null} onChange={(v) => set({ frozenAt: v ? Date.now() : null })} />
+          {draft.frozenAt != null && <div className="small muted">{tr("Frozen beans hardly age, so the roast date doesn't count.")}</div>}
+          <div className="small muted">{tr("Roast level and age are used in the analysis. Light roasts need hotter water, beans that haven't rested extract unevenly, and old beans taste flat.")}</div>
         </Card>
-        <SectionHeader title="Bag" />
+        <SectionHeader title={tr('Bag')} />
         <Card>
           <div className="row">
-            <Field label="Bag weight g"><NumberInput label="Bag weight g" value={draft.bagWeight} onChange={(v) => set({ bagWeight: v ?? 0 })} max={10_000} decimals={0} /></Field>
-            <Field label="Remaining g"><NumberInput label="Remaining g" value={draft.remaining} onChange={(v) => set({ remaining: v ?? 0 })} max={10_000} decimals={0} /></Field>
+            <Field label={tr('Bag weight g')}><NumberInput label={tr('Bag weight g')} value={draft.bagWeight} onChange={(v) => set({ bagWeight: v ?? 0 })} max={10_000} decimals={0} /></Field>
+            <Field label={tr('Remaining g')}><NumberInput label={tr('Remaining g')} value={draft.remaining} onChange={(v) => set({ remaining: v ?? 0 })} max={10_000} decimals={0} /></Field>
           </div>
-          <Toggle label="Finished / archived" checked={draft.isArchived} onChange={(v) => set({ isArchived: v })} />
+          <Toggle label={tr('Finished / archived')} checked={draft.isArchived} onChange={(v) => set({ isArchived: v })} />
         </Card>
         {existing && (
           <>
-            <SectionHeader title="Your verdict" />
+            <SectionHeader title={tr('Your verdict')} />
             <Card><BeanVerdictChips bean={draft} onChange={set} /></Card>
           </>
         )}
-        <SectionHeader title="Notes" />
+        <SectionHeader title={tr('Notes')} />
         <Card>
-          <TextInput label="Tasting notes from the roaster" value={draft.tastingNotes} onChange={(v) => set({ tastingNotes: v })} max={2000} multiline />
-          <TextInput label="Your notes" value={draft.notes} onChange={(v) => set({ notes: v })} max={2000} multiline />
+          <TextInput label={tr('Tasting notes from the roaster')} value={draft.tastingNotes} onChange={(v) => set({ tastingNotes: v })} max={2000} multiline />
+          <TextInput label={tr('Your notes')} value={draft.notes} onChange={(v) => set({ notes: v })} max={2000} multiline />
         </Card>
         {existing && brews.length > 0 && (
           <>
-            <SectionHeader title="Grind log" />
+            <SectionHeader title={tr('Grind log')} />
             <Card>
               {brews.map((brew) => (
                 <div key={brew.id} className="row">
@@ -170,7 +171,7 @@ export function BeanEditor({ beanId }: { beanId: string }) {
                   <div style={{ textAlign: 'right' }}><div className="tnum">{grindDisplay(brew) || '–'}</div>{brew.rating > 0 && <Stars rating={brewScore(brew)} />}</div>
                 </div>
               ))}
-              <div className="small muted">Your brews of this bean, so you can see which grind worked best.</div>
+              <div className="small muted">{tr('Your brews of this bean, so you can see which grind worked best.')}</div>
             </Card>
           </>
         )}

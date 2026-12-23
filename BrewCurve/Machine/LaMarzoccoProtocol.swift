@@ -113,7 +113,7 @@ enum LaMarzoccoProtocol {
         switch output["status"] as? String ?? "" {
         case "NoWater":
             status.systemState = "error"
-            status.systemMessage = "No water in the tank"
+            status.systemMessage = tr("No water in the tank")
         case "HeatingUp":
             status.systemState = "heating"
             status.systemMessage = nil

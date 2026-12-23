@@ -17,18 +17,19 @@ enum DataImporter {
 
         var message: String {
             var parts: [String] = []
-            func add(_ count: Int, _ singular: String, _ plural: String) {
-                if count > 0 { parts.append("\(count) \(count == 1 ? singular : plural)") }
+            func add(_ count: Int, _ text: String) {
+                if count > 0 { parts.append(text) }
             }
-            add(recipesAdded, "new recipe", "new recipes")
-            add(recipesUpdated, "updated recipe", "updated recipes")
-            add(brews, "brew", "brews")
-            add(beans, "bean", "beans")
-            add(grinders, "grinder", "grinders")
-            add(brewers, "brewer", "brewers")
-            var text = parts.isEmpty ? "Nothing new to import." : "Imported " + parts.joined(separator: ", ") + "."
+            add(recipesAdded, tr(recipesAdded == 1 ? "{n} new recipe" : "{n} new recipes", ["n": recipesAdded]))
+            add(recipesUpdated, tr(recipesUpdated == 1 ? "{n} updated recipe" : "{n} updated recipes", ["n": recipesUpdated]))
+            add(brews, tr(brews == 1 ? "{n} brew" : "{n} brews", ["n": brews]))
+            add(beans, tr(beans == 1 ? "{n} bean" : "{n} beans", ["n": beans]))
+            add(grinders, tr(grinders == 1 ? "{n} grinder" : "{n} grinders", ["n": grinders]))
+            add(brewers, tr(brewers == 1 ? "{n} brewer" : "{n} brewers", ["n": brewers]))
+            var text = parts.isEmpty ? tr("Nothing new to import.") : tr("Imported {items}.", ["items": parts.joined(separator: ", ")])
             if skippedBrews > 0 {
-                text += " \(skippedBrews) \(skippedBrews == 1 ? "brew was" : "brews were") already in your journal."
+                text += " " + tr(skippedBrews == 1 ? "{n} brew was already in your journal." : "{n} brews were already in your journal.",
+                                 ["n": skippedBrews])
             }
             return text
         }
@@ -40,8 +41,8 @@ enum DataImporter {
 
         var errorDescription: String? {
             switch self {
-            case .tooLarge: return "This file is too large to import."
-            case .noProfiles: return "No brew profiles found. Utility profiles like flush or descale aren't imported."
+            case .tooLarge: return tr("This file is too large to import.")
+            case .noProfiles: return tr("No brew profiles found. Utility profiles like flush or descale aren't imported.")
             }
         }
     }
@@ -325,7 +326,7 @@ enum DataImporter {
             let key = prefix + item.uuid
             guard beans[key] == nil else { continue }
             let name = item.name.sanitized(maxLength: InputLimits.maxNameLength)
-            let bean = Bean(name: name.isEmpty ? "Imported beans" : name,
+            let bean = Bean(name: name.isEmpty ? tr("Imported beans") : name,
                             roaster: item.roaster.sanitized(maxLength: InputLimits.maxNameLength))
             bean.origin = [item.country, item.region]
                 .map { $0.sanitized(maxLength: InputLimits.maxNameLength) }

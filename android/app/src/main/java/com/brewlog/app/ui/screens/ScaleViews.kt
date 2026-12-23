@@ -46,6 +46,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brewlog.app.LocalContainer
 import com.brewlog.app.domain.grams1
+import com.brewlog.app.domain.num
+import com.brewlog.app.domain.num1
+import com.brewlog.app.domain.tr
 import com.brewlog.app.scale.ScaleConnectionState
 import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.IconCircle
@@ -97,9 +100,9 @@ fun ScaleStatusCard(onClick: () -> Unit) {
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val subtitle = when {
-        isDemo -> "Simulated pours. Turn off in Settings."
-        state == ScaleConnectionState.CONNECTED -> "Connected" + (battery?.let { " · $it% battery" } ?: "")
-        state == ScaleConnectionState.IDLE -> "Not connected · brews with the timer only"
+        isDemo -> tr("Simulated pours. Turn off in Settings.")
+        state == ScaleConnectionState.CONNECTED -> battery?.let { tr("Connected · {percent}% battery", "percent" to it) } ?: tr("Connected")
+        state == ScaleConnectionState.IDLE -> tr("Not connected · brews with the timer only")
         else -> state.label
     }
     BrewCard(onClick = onClick) {
@@ -107,7 +110,7 @@ fun ScaleStatusCard(onClick: () -> Unit) {
             IconCircle(Icons.Filled.Scale, color, size = 34)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(if (ready) (if (isDemo) "Demo scale" else name ?: "Scale") else "No scale connected",
+                Text(if (ready) (if (isDemo) tr("Demo scale") else name ?: tr("Scale")) else tr("No scale connected"),
                     style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -117,7 +120,7 @@ fun ScaleStatusCard(onClick: () -> Unit) {
                 // A tap on the card opens the connection sheet; the button zeroes the scale.
                 TareChip { scale.tare(); container.haptics.tap() }
             } else {
-                Text("Connect", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                Text(tr("Connect"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -141,9 +144,9 @@ fun ScaleLiveCard(onClick: () -> Unit) {
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val subtitle = when {
-        isDemo -> "Simulated pours"
-        state == ScaleConnectionState.CONNECTED -> "Connected" + (battery?.let { " · $it% battery" } ?: "")
-        state == ScaleConnectionState.IDLE -> "Not connected · timer only"
+        isDemo -> tr("Simulated pours")
+        state == ScaleConnectionState.CONNECTED -> battery?.let { tr("Connected · {percent}% battery", "percent" to it) } ?: tr("Connected")
+        state == ScaleConnectionState.IDLE -> tr("Not connected · timer only")
         else -> state.label
     }
     BrewCard(onClick = onClick) {
@@ -151,7 +154,7 @@ fun ScaleLiveCard(onClick: () -> Unit) {
             Icon(Icons.Filled.Scale, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(if (ready) (if (isDemo) "Demo scale" else name ?: "Scale") else "Scale",
+                Text(if (ready) (if (isDemo) tr("Demo scale") else name ?: tr("Scale")) else tr("Scale"),
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.foundation.layout.Box(Modifier.size(7.dp).background(color, androidx.compose.foundation.shape.CircleShape))
@@ -159,20 +162,20 @@ fun ScaleLiveCard(onClick: () -> Unit) {
                     Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }
-            if (!ready) Text("Connect", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+            if (!ready) Text(tr("Connect"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
         }
         if (ready) {
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(String.format(java.util.Locale.US, "%.1f", weight),
+                        Text(num1(weight),
                             style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
                         Spacer(Modifier.width(3.dp))
                         Text("g", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 4.dp))
                     }
-                    Text("Weight", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Weight"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // A tap on the card opens the connection sheet; the button zeroes the scale.
                 TareChip { scale.tare(); container.haptics.tap() }
@@ -197,9 +200,9 @@ fun PressureStatusCard(onClick: () -> Unit) {
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val subtitle = when {
-        isDemo -> "Simulated espresso profile. Turn off in Settings."
-        state == com.brewlog.app.scale.PressureConnectionState.CONNECTED -> "Connected" + (battery?.let { " · $it% battery" } ?: "")
-        state == com.brewlog.app.scale.PressureConnectionState.IDLE -> "Tap to connect BOOKOO pressure monitor"
+        isDemo -> tr("Simulated espresso profile. Turn off in Settings.")
+        state == com.brewlog.app.scale.PressureConnectionState.CONNECTED -> battery?.let { tr("Connected · {percent}% battery", "percent" to it) } ?: tr("Connected")
+        state == com.brewlog.app.scale.PressureConnectionState.IDLE -> tr("Tap to connect BOOKOO pressure monitor")
         else -> state.label
     }
     BrewCard(onClick = onClick) {
@@ -207,14 +210,14 @@ fun PressureStatusCard(onClick: () -> Unit) {
             IconCircle(Icons.Filled.Speed, color, size = 42)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(if (ready) (if (isDemo) "Demo pressure" else name ?: "BOOKOO Monitor") else "No pressure monitor",
+                Text(if (ready) (if (isDemo) tr("Demo pressure") else name ?: "BOOKOO Monitor") else tr("No pressure monitor"),
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (ready) {
-                Text(String.format(java.util.Locale.US, "%.1f bar", bar), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color(0xFFFF9800))
+                Text("${num1(bar)} bar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color(0xFFFF9800))
             } else {
-                Text("Connect", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                Text(tr("Connect"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -239,39 +242,39 @@ fun ScaleSheet(onDismiss: () -> Unit) {
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Scale", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(tr("Scale"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Bluetooth, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
-                Text(if (isDemo) "Demo scale active" else state.label, Modifier.weight(1f))
+                Text(if (isDemo) tr("Demo scale active") else state.label, Modifier.weight(1f))
                 if (state == ScaleConnectionState.SCANNING || state == ScaleConnectionState.CONNECTING) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 }
             }
             if (state == ScaleConnectionState.CONNECTED && !isDemo) {
-                InfoRow("Scale", name ?: "Scale")
-                battery?.let { InfoRow("Battery", "$it%") }
-                InfoRow("Weight", weight.grams1())
-                if (rejected > 0) InfoRow("Ignored invalid packets", rejected.toString())
+                InfoRow(tr("Scale"), name ?: tr("Scale"))
+                battery?.let { InfoRow(tr("Battery"), tr("{percent}%", "percent" to it)) }
+                InfoRow(tr("Weight"), weight.grams1())
+                if (rejected > 0) InfoRow(tr("Ignored invalid packets"), rejected.toString())
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TareChip { scale.tare() }
-                    TextButton(onClick = { scale.disconnect(forget = true) }) { Text("Disconnect & forget", color = Color(0xFFFF3B30)) }
+                    TextButton(onClick = { scale.disconnect(forget = true) }) { Text(tr("Disconnect & forget"), color = Color(0xFFFF3B30)) }
                 }
             }
             if (isDemo) {
-                InfoRow("Weight", weight.grams1())
+                InfoRow(tr("Weight"), weight.grams1())
                 TareChip { scale.tare() }
             }
             if (!isDemo && state != ScaleConnectionState.CONNECTED) {
                 HorizontalDivider()
-                Text("Nearby scales", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Nearby scales"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (discovered.isEmpty()) {
                     Text(
                         when (state) {
-                            ScaleConnectionState.SCANNING -> "Searching…"
-                            ScaleConnectionState.NO_PERMISSION -> "Allow Bluetooth access to find your scale."
-                            ScaleConnectionState.BLUETOOTH_OFF -> "Switch Bluetooth on to find your scale."
-                            else -> "Tap Search to find your scale."
+                            ScaleConnectionState.SCANNING -> tr("Searching…")
+                            ScaleConnectionState.NO_PERMISSION -> tr("Allow Bluetooth access to find your scale.")
+                            ScaleConnectionState.BLUETOOTH_OFF -> tr("Switch Bluetooth on to find your scale.")
+                            else -> tr("Tap Search to find your scale.")
                         },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -288,24 +291,24 @@ fun ScaleSheet(onDismiss: () -> Unit) {
                     }
                 }
                 OutlinedButton(onClick = { if (state == ScaleConnectionState.SCANNING) scale.stopScan() else search() }) {
-                    Text(if (state == ScaleConnectionState.SCANNING) "Stop searching" else "Search")
+                    Text(if (state == ScaleConnectionState.SCANNING) tr("Stop searching") else tr("Search"))
                 }
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                    Text("On Android 11 and lower, Location must be switched on for Bluetooth scanning.",
+                    Text(tr("On Android 11 and lower, Location must be switched on for Bluetooth scanning."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             HorizontalDivider()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Demo scale", fontWeight = FontWeight.Medium)
-                    Text("Simulates pours that follow the recipe. Use it to try BrewCurve without a scale or in the emulator.",
+                    Text(tr("Demo scale"), fontWeight = FontWeight.Medium)
+                    Text(tr("Simulates pours that follow the recipe. Use it to try BrewCurve without a scale or in the emulator."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = isDemo, onCheckedChange = { scale.setDemo(it) })
             }
             Spacer(Modifier.height(4.dp))
-            Text("Turn on your scale (BOOKOO Themis Mini, Timemore Dot; Dot: long-press the button until the white light flashes). BrewCurve reconnects to it automatically next time.",
+            Text(tr("Turn on your scale (BOOKOO Themis Mini, Timemore Dot; Dot: long-press the button until the white light flashes). BrewCurve reconnects to it automatically next time."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -335,9 +338,9 @@ fun PressureMonitorSheet(onDismiss: () -> Unit) {
                 Icon(Icons.Filled.Speed, null, tint = Color(0xFFFF9800), modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(if (isDemo) "Demo Pressure Monitor" else (name ?: "BOOKOO Espresso Monitor"),
+                    Text(if (isDemo) tr("Demo Pressure Monitor") else (name ?: "BOOKOO Espresso Monitor"),
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(if (isDemo) "Simulated espresso profile" else state.label,
+                    Text(if (isDemo) tr("Simulated espresso profile") else state.label,
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (state == com.brewlog.app.scale.PressureConnectionState.CONNECTING || state == com.brewlog.app.scale.PressureConnectionState.SCANNING) {
@@ -346,26 +349,26 @@ fun PressureMonitorSheet(onDismiss: () -> Unit) {
             }
             if (isDemo || state == com.brewlog.app.scale.PressureConnectionState.CONNECTED) {
                 HorizontalDivider()
-                battery?.let { InfoRow("Battery", "$it%") }
-                InfoRow("Pressure", String.format(java.util.Locale.US, "%.2f bar", bar))
+                battery?.let { InfoRow(tr("Battery"), tr("{percent}%", "percent" to it)) }
+                InfoRow(tr("Pressure"), num(String.format(java.util.Locale.US, "%.2f bar", bar)))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TareChip { pressure.tare() }
                     if (isDemo) {
-                        OutlinedButton(onClick = { pressure.startMonitoring() }) { Text("Simulate") }
+                        OutlinedButton(onClick = { pressure.startMonitoring() }) { Text(tr("Simulate")) }
                     }
-                    TextButton(onClick = { pressure.disconnect() }) { Text("Disconnect", color = Color(0xFFFF3B30)) }
+                    TextButton(onClick = { pressure.disconnect() }) { Text(tr("Disconnect"), color = Color(0xFFFF3B30)) }
                 }
             }
             if (!isDemo && state != com.brewlog.app.scale.PressureConnectionState.CONNECTED) {
                 HorizontalDivider()
-                Text("Nearby monitors", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Nearby monitors"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (discovered.isEmpty()) {
                     Text(
                         when (state) {
-                            com.brewlog.app.scale.PressureConnectionState.SCANNING -> "Searching…"
-                            com.brewlog.app.scale.PressureConnectionState.NO_PERMISSION -> "Allow Bluetooth access to find your monitor."
-                            com.brewlog.app.scale.PressureConnectionState.BLUETOOTH_OFF -> "Switch Bluetooth on to find your monitor."
-                            else -> "Tap Search to find your monitor."
+                            com.brewlog.app.scale.PressureConnectionState.SCANNING -> tr("Searching…")
+                            com.brewlog.app.scale.PressureConnectionState.NO_PERMISSION -> tr("Allow Bluetooth access to find your monitor.")
+                            com.brewlog.app.scale.PressureConnectionState.BLUETOOTH_OFF -> tr("Switch Bluetooth on to find your monitor.")
+                            else -> tr("Tap Search to find your monitor.")
                         },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -382,14 +385,14 @@ fun PressureMonitorSheet(onDismiss: () -> Unit) {
                     }
                 }
                 OutlinedButton(onClick = { if (state == com.brewlog.app.scale.PressureConnectionState.SCANNING) pressure.stopScan() else search() }) {
-                    Text(if (state == com.brewlog.app.scale.PressureConnectionState.SCANNING) "Stop searching" else "Search")
+                    Text(if (state == com.brewlog.app.scale.PressureConnectionState.SCANNING) tr("Stop searching") else tr("Search"))
                 }
             }
             HorizontalDivider()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Demo pressure monitor", fontWeight = FontWeight.Medium)
-                    Text("Simulates a 9-bar espresso shot with pre-infusion and pressure decline without physical hardware.",
+                    Text(tr("Demo pressure monitor"), fontWeight = FontWeight.Medium)
+                    Text(tr("Simulates a 9-bar espresso shot with pre-infusion and pressure decline without physical hardware."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = isDemo, onCheckedChange = { pressure.setDemo(it) })

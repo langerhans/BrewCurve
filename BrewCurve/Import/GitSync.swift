@@ -101,11 +101,12 @@ final class GitSync {
         case notConfigured, unauthorized, notFound, tooLarge, server(Int, String?)
         var errorDescription: String? {
             switch self {
-            case .notConfigured: return "Set up the repository and token first."
-            case .unauthorized: return "The token was refused. Check that it may read and write this repository."
-            case .notFound: return "Repository or branch not found (or the token can't see it)."
-            case .tooLarge: return "The backup is too large for the file API. Turn off photos."
-            case .server(let code, let text): return "Server error \(code)" + (text.map { ": \($0)" } ?? ".")
+            case .notConfigured: return tr("Set up the repository and token first.")
+            case .unauthorized: return tr("The token was refused. Check that it may read and write this repository.")
+            case .notFound: return tr("Repository or branch not found (or the token can't see it).")
+            case .tooLarge: return tr("The backup is too large for the file API. Turn off photos.")
+            case .server(let code, let text):
+                return text.map { tr("Server error {code}: {message}", ["code": code, "message": $0]) } ?? tr("Server error {code}.", ["code": code])
             }
         }
     }
@@ -119,7 +120,7 @@ final class GitSync {
         do {
             var result = try await syncOnce(context: context)
             if result == nil { result = try await syncOnce(context: context) } // the file changed in between: once more
-            message = result ?? "Someone else is writing to the file right now. Try again in a moment."
+            message = result ?? tr("Someone else is writing to the file right now. Try again in a moment.")
             lastSync = Date()
             defaults.set(lastSync, forKey: Key.lastSync)
             return result != nil
@@ -154,7 +155,7 @@ final class GitSync {
                                                    includePhotos: includePhotos, pretty: true)
         let hash = ContentHash.fnv1a(stable)
         if sha != nil, sha == defaults.string(forKey: Key.lastSHA), hash == defaults.string(forKey: Key.lastHash) {
-            return imported > 0 ? "Added \(imported) items from the repository." : "Up to date."
+            return imported > 0 ? tr("Added {n} items from the repository.", ["n": imported]) : tr("Up to date.")
         }
         let content = try DataImporter.exportBackup(from: context, includePhotos: includePhotos, pretty: true)
         // GitHub's and GitLab's file APIs take files up to about 100 MB, base64 makes them a third larger.
@@ -173,7 +174,8 @@ final class GitSync {
             defaults.set(newSHA, forKey: Key.lastSHA)
             defaults.set(hash, forKey: Key.lastHash)
         }
-        return imported > 0 ? "Added \(imported) items and saved the backup." : "Backup saved to \(remote.repository)."
+        return imported > 0 ? tr("Added {n} items and saved the backup.", ["n": imported])
+            : tr("Backup saved to {repository}.", ["repository": remote.repository])
     }
 
     private func load(_ request: URLRequest, allow404: Bool, conflictIsNil: Bool = false) async throws -> (Data, HTTPURLResponse) {

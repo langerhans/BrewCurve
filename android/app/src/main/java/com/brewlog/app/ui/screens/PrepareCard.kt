@@ -32,10 +32,11 @@ import com.brewlog.app.brewing.BrewSession
 import com.brewlog.app.brewing.BrewSnapshot
 import com.brewlog.app.brewing.prepareTitle
 import com.brewlog.app.domain.BrewMethod
-import com.brewlog.app.domain.fmt1
 import com.brewlog.app.domain.grams
 import com.brewlog.app.domain.grams1
+import com.brewlog.app.domain.num1
 import com.brewlog.app.domain.scaleReadout
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.components.BrewerArt
 import com.brewlog.app.ui.components.tint
 import com.brewlog.app.ui.theme.GoodGreen
@@ -57,7 +58,7 @@ fun PrepareCard(config: BrewConfig, session: BrewSession, snapshot: BrewSnapshot
     val tint = config.brewerMethod.tint
     val espresso = session.isEspresso
     val beans = snapshot.phase == BrewPhase.DOSING || (snapshot.phase == BrewPhase.RINSING && weighsBeans && scaleReady)
-    val stages = listOfNotNull("Rinse".takeIf { rinses && !espresso }, if (beans) "Beans" else "Set up", if (espresso) "Shot" else "Pour")
+    val stages = listOfNotNull(tr("Rinse").takeIf { rinses && !espresso }, if (beans) tr("Beans") else tr("Set up"), if (espresso) tr("Shot") else tr("Pour"))
     val card = MaterialTheme.colorScheme.surface
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(card)
@@ -82,23 +83,24 @@ fun PrepareCard(config: BrewConfig, session: BrewSession, snapshot: BrewSnapshot
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Fact("Coffee", (snapshot.weighedDose ?: config.dose).grams1(), Modifier.weight(1f))
+            Fact(tr("Coffee"), (snapshot.weighedDose ?: config.dose).grams1(), Modifier.weight(1f))
             val grind = config.grindValue?.let { value -> config.grinder?.grinder?.format(value) } ?: config.grindText
-            if (grind.isNotEmpty()) Fact("Grind", grind, Modifier.weight(1f))
-            Fact("Water", "${config.waterTemp.toInt()} °C", Modifier.weight(1f))
-            if (espresso) Fact("Yield", session.recipe.water.grams(), Modifier.weight(1f))
+            if (grind.isNotEmpty()) Fact(tr("Grind"), grind, Modifier.weight(1f))
+            Fact(tr("Water"), "${config.waterTemp.toInt()} °C", Modifier.weight(1f))
+            if (espresso) Fact(tr("Yield|short"), session.recipe.water.grams(), Modifier.weight(1f))
         }
     }
 }
 
 private fun hint(config: BrewConfig, session: BrewSession, snapshot: BrewSnapshot, scaleReady: Boolean): String = when {
-    snapshot.phase == BrewPhase.RINSING -> "Pour hot water through ${config.filter?.let { "the ${it.name}" } ?: "the paper"}, then discard it."
-    !session.isEspresso -> if (scaleReady) "With the coffee in, shaken level. Ready tares, and the timer starts with your pour."
-        else "Shake it level. No scale connected: tap Ready, then start the timer when you pour."
-    session.followsMachine -> "Ready tares. The timer starts and stops with the pump."
-    session.hasPressure -> "Ready tares. The timer starts when the pressure sensor sees the pump."
-    snapshot.usesScale -> "Ready tares, then start the shot. The timer starts with the first drops or when you tap Start."
-    else -> "No scale connected: tap Ready, then Start when you start the shot."
+    snapshot.phase == BrewPhase.RINSING -> config.filter?.let { tr("Pour hot water through the {filter}, then discard it.", "filter" to it.name) }
+        ?: tr("Pour hot water through the paper, then discard it.")
+    !session.isEspresso -> if (scaleReady) tr("With the coffee in, shaken level. Ready tares, and the timer starts with your pour.")
+        else tr("Shake it level. No scale connected: tap Ready, then start the timer when you pour.")
+    session.followsMachine -> tr("Ready tares. The timer starts and stops with the pump.")
+    session.hasPressure -> tr("Ready tares. The timer starts when the pressure sensor sees the pump.")
+    snapshot.usesScale -> tr("Ready tares, then start the shot. The timer starts with the first drops or when you tap Start.")
+    else -> tr("No scale connected: tap Ready, then Start when you start the shot.")
 }
 
 @Composable
@@ -113,7 +115,9 @@ private fun Fact(label: String, value: String, modifier: Modifier) {
 @Composable
 private fun StageBar(stages: List<String>, current: Int, tint: Color) {
     Row(
-        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Step ${current + 1} of ${stages.size}: ${stages[current]}" },
+        Modifier.fillMaxWidth().clearAndSetSemantics {
+            contentDescription = tr("Step {number} of {count}: {name}", "number" to current + 1, "count" to stages.size, "name" to stages[current])
+        },
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         stages.forEachIndexed { index, name ->
@@ -139,10 +143,10 @@ private fun DoseReadout(weight: Double, dose: Double, status: BeanDosing.Status,
     // From 0.5 g off the plan the recipe follows what was weighed. Not said while the first beans fall in.
     val rescale = if (weight >= dose * 0.8) rescaleNote(weight, dose) else ""
     val hint = when (status) {
-        BeanDosing.Status.EMPTY -> if (intoBrewer) "The scale is at zero with the brewer on it." else "Cup on the scale, tare, then add the beans."
-        BeanDosing.Status.UNDER -> "${fmt1(dose - weight)} g to go.$rescale"
-        BeanDosing.Status.ON_TARGET -> "On target. Tap Ready."
-        BeanDosing.Status.OVER -> "${fmt1(weight - dose)} g more than planned.$rescale"
+        BeanDosing.Status.EMPTY -> if (intoBrewer) tr("The scale is at zero with the brewer on it.") else tr("Cup on the scale, tare, then add the beans.")
+        BeanDosing.Status.UNDER -> tr("{grams} g to go.", "grams" to num1(dose - weight)) + rescale
+        BeanDosing.Status.ON_TARGET -> tr("On target. Tap Ready.")
+        BeanDosing.Status.OVER -> tr("{grams} g more than planned.", "grams" to num1(weight - dose)) + rescale
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

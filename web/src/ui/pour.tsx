@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { tr } from '../domain/lang'
 import type { PourStyle } from '../domain/recipe'
 
 const TRAIL = 16
@@ -28,7 +29,9 @@ export function PourPattern({ style, size = 46 }: { style: PourStyle; size?: num
   )
 }
 
-export const POUR_LABELS: Record<PourStyle, string> = { circular: 'In circles', straight: 'Straight, in the middle' }
+export const POUR_LABELS: Record<PourStyle, string> = {
+  get circular() { return tr('In circles') }, get straight() { return tr('Straight, in the middle') },
+}
 
 /** Two and a half turns outwards, as a guide under the stream. */
 const SPIRAL = Array.from({ length: 61 }, (_, i) => {

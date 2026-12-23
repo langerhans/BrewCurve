@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brewlog.app.LocalContainer
 import com.brewlog.app.domain.RoastLevel
+import com.brewlog.app.domain.tr
 
 /** Background tint from light honey to roasted umber. Same colours as BeanPlaceholder on iOS. */
 fun roastTint(roast: RoastLevel): Color = when (roast) {
@@ -60,7 +61,7 @@ fun BeanThumbnail(beanId: String?, roast: RoastLevel, size: Dp = 44.dp, photo: B
     val shape = RoundedCornerShape(size * 0.22f)
     var showFull by remember { mutableStateOf(false) }
     if (image != null) {
-        val click = if (zoomable) Modifier.clickable(onClickLabel = "Show photo") { showFull = true } else Modifier
+        val click = if (zoomable) Modifier.clickable(onClickLabel = tr("Show photo")) { showFull = true } else Modifier
         Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size).clip(shape).then(click))
         if (showFull) BeanPhotoViewer(image) { showFull = false }
     } else {
@@ -76,7 +77,7 @@ fun BeanPhotoViewer(image: ImageBitmap, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             Image(
-                image, contentDescription = "Bean photo", contentScale = ContentScale.Fit,
+                image, contentDescription = tr("Bean photo"), contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
                     .pointerInput(Unit) {
@@ -94,7 +95,7 @@ fun BeanPhotoViewer(image: ImageBitmap, onClose: () -> Unit) {
                     .graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y),
             )
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
+                Icon(Icons.Filled.Close, contentDescription = tr("Close"), tint = Color.White)
             }
         }
     }

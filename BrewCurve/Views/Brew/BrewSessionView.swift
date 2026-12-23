@@ -67,11 +67,11 @@ struct BrewSessionView: View {
             UIDevice.current.endGeneratingDeviceOrientationNotifications()
         }
         // On the outer view: the live screen is replaced by the rating screen when the shot is saved.
-        .alert("Switch the machine off?", isPresented: $showSteamPrompt) {
-            Button("Switch off") { MachinePower.shared.switchOff() }
-            Button("Not now", role: .cancel) {}
+        .alert(tr("Switch the machine off?"), isPresented: $showSteamPrompt) {
+            Button(tr("Switch off")) { MachinePower.shared.switchOff() }
+            Button(tr("Not now"), role: .cancel) {}
         } message: {
-            Text("Standby, and the smart plug if you set one up. Settings → Shot → After an espresso changes this.")
+            Text(tr("Standby, and the smart plug if you set one up. Settings → Shot → After an espresso changes this."))
         }
         .overlay {
             if showLandscapeChart, savedBrew == nil {
@@ -174,7 +174,7 @@ struct BrewSessionView: View {
                         .background(.thinMaterial, in: Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Chart full screen")
+                .accessibilityLabel(tr("Chart full screen"))
                 // Left of the flow axis, so its top number stays readable.
                 .padding(.trailing, 32)
             }
@@ -198,12 +198,12 @@ struct BrewSessionView: View {
                     .background(Color(.tertiarySystemFill), in: Circle())
             }
             .buttonStyle(PressableButtonStyle())
-            .accessibilityLabel("Close")
+            .accessibilityLabel(tr("Close"))
             .accessibilityIdentifier("brew.close")
             // On the button: from iOS 26 on the question points at the view it belongs to.
-            .confirmationDialog("Discard this brew?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button("Discard", role: .destructive) { dismiss() }
-                Button("Keep brewing", role: .cancel) {}
+            .confirmationDialog(tr("Discard this brew?"), isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button(tr("Discard"), role: .destructive) { dismiss() }
+                Button(tr("Keep brewing"), role: .cancel) {}
             }
             Spacer()
             VStack(spacing: 2) {
@@ -234,24 +234,24 @@ struct BrewSessionView: View {
     private var readouts: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("TIME").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                Text(tr("TIME")).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                 Text(session.elapsed.mmss)
                     .font(.system(size: 54, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                Text("target \(session.recipe.targetTime.mmss)")
+                Text(tr("target {time}", ["time": session.recipe.targetTime.mmss]))
                     .font(.caption)
                     .foregroundStyle(session.isPastTargetTime && session.phase == .brewing ? Color.orange : Color.secondary)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 0) {
-                Text("WEIGHT").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                Text(tr("WEIGHT")).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                 if session.usesScale {
                     Text(max(session.weight, 0).scaleReadout)
                         .font(.system(size: 54, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                     // The flow in the chart's flow colour, big enough to read while pouring.
-                    Text(String(format: "%.1f g/s", max(session.flowRate, 0)))
+                    Text(num1(max(session.flowRate, 0)) + " g/s")
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(AccentChoice.flowColor)
                         .monospacedDigit()
@@ -260,7 +260,7 @@ struct BrewSessionView: View {
                     Text(session.activeTarget.map { "→\(Int($0))" } ?? "–")
                         .font(.system(size: 54, weight: .semibold, design: .rounded))
                         .monospacedDigit()
-                    Text("no scale").font(.caption).foregroundStyle(.secondary)
+                    Text(tr("no scale")).font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
@@ -284,12 +284,13 @@ struct BrewSessionView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(session.prepareTitle).font(.title3.bold())
                         if let first = session.recipe.steps.first {
-                            Text(first.kind.isPour && !session.isEspresso ? "\(first.headline) · \(first.pourStyle.label.lowercased())" : first.headline)
+                            Text(armedText(first))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                         if session.usesScale {
-                            Text(session.zeroConfirmed ? (session.followsMachine ? "Timer starts with the pump" : "Timer starts automatically") : "Taring…")
+                            Text(!session.zeroConfirmed ? tr("Taring…")
+                                 : tr(session.followsMachine ? "Timer starts with the pump" : "Timer starts automatically"))
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(Color.accentColor)
                         }
@@ -301,12 +302,18 @@ struct BrewSessionView: View {
         }
     }
 
+    /// The first step, for a pour with how to pour it.
+    private func armedText(_ step: RecipeStep) -> String {
+        guard step.kind.isPour, !session.isEspresso else { return step.headline }
+        return step.headline + " · " + tr(step.pourStyle == .circular ? "in circles" : "straight, in the middle")
+    }
+
     /// What an espresso needs besides the numbers on the card above.
     private var shotPreparationCard: some View {
         Card {
             VStack(alignment: .leading, spacing: 10) {
-                Label("Distribute (WDT) and tamp level", systemImage: "1.circle.fill")
-                Label("Flush the group head, lock in the portafilter", systemImage: "2.circle.fill")
+                Label(tr("Distribute (WDT) and tamp level"), systemImage: "1.circle.fill")
+                Label(tr("Flush the group head, lock in the portafilter"), systemImage: "2.circle.fill")
                 FlushButton()
             }
             .font(.subheadline)
@@ -353,47 +360,47 @@ struct BrewSessionView: View {
         case .rinsing:
             HStack(spacing: 10) {
                 if session.canTare { tareTile }
-                ActionTile(title: "Skip rinsing", symbol: "forward.end.fill") { session.rinseDone() }
+                ActionTile(title: tr("Skip rinsing"), symbol: "forward.end.fill") { session.rinseDone() }
             }
-            primaryButton("Rinsed", symbol: "checkmark.circle.fill") { session.rinseDone() }
+            primaryButton(tr("Rinsed"), symbol: "checkmark.circle.fill") { session.rinseDone() }
         case .dosing:
             HStack(spacing: 10) {
                 tareTile
-                ActionTile(title: "Skip weighing", symbol: "forward.end.fill") { session.skipDosing() }
+                ActionTile(title: tr("Skip weighing"), symbol: "forward.end.fill") { session.skipDosing() }
             }
-            primaryButton("Ready", symbol: "checkmark.circle.fill") { session.ready() }
+            primaryButton(tr("Ready"), symbol: "checkmark.circle.fill") { session.ready() }
         case .preparing:
             if session.canTare || (session.canWeighBeans && session.weighedDose == nil) {
                 HStack(spacing: 10) {
                     if session.canTare { tareTile }
                     if session.canWeighBeans && session.weighedDose == nil {
-                        ActionTile(title: "Weigh the beans", symbol: "scalemass") { session.weighBeans() }
+                        ActionTile(title: tr("Weigh the beans"), symbol: "scalemass") { session.weighBeans() }
                     }
                 }
             }
-            primaryButton("Ready", symbol: "checkmark.circle.fill") { session.ready() }
+            primaryButton(tr("Ready"), symbol: "checkmark.circle.fill") { session.ready() }
         case .armed:
             HStack(spacing: 10) {
                 backTile
                 if session.canTare { tareTile }
                 if !session.isEspresso && session.usesScale {
-                    ActionTile(title: "Start timer", symbol: "play.fill") { session.startManually() }
+                    ActionTile(title: tr("Start timer"), symbol: "play.fill") { session.startManually() }
                 }
             }
             if session.isEspresso {
                 if session.followsMachine && machine.canControl {
-                    primaryButton("Start shot on \(machine.displayName)", symbol: "play.fill") { machine.startShot() }
+                    primaryButton(tr("Start shot on {machine}", ["machine": machine.displayName]), symbol: "play.fill") { machine.startShot() }
                 } else {
-                    primaryButton("Start shot", symbol: "play.fill") { session.startManually() }
+                    primaryButton(tr("Start shot"), symbol: "play.fill") { session.startManually() }
                 }
             } else if !session.usesScale {
-                primaryButton("Start timer", symbol: "play.fill") { session.startManually() }
+                primaryButton(tr("Start timer"), symbol: "play.fill") { session.startManually() }
             }
         case .brewing:
             if session.isEspresso {
-                StopButton(title: "Hold to stop · shot done") { finish() }
+                StopButton(title: tr("Hold to stop · shot done")) { finish() }
             } else {
-                StopButton(title: "Hold to finish · drawdown done") { finish() }
+                StopButton(title: tr("Hold to finish · drawdown done")) { finish() }
             }
         case .finished:
             ProgressView()
@@ -402,13 +409,13 @@ struct BrewSessionView: View {
 
     /// Back to Ready, to weigh the beans again or put the brewer on again.
     private var backTile: some View {
-        ActionTile(title: "Back", symbol: "chevron.backward") { session.stepBack() }
+        ActionTile(title: tr("Back"), symbol: "chevron.backward") { session.stepBack() }
             .accessibilityIdentifier("brew.back")
     }
 
     /// Zeroes the scale before the pour (the cup, the brewer, the portafilter); see `BrewSession.tare()`.
     private var tareTile: some View {
-        ActionTile(title: "Tare", symbol: "arrow.down.to.line", tinted: true) { session.tare() }
+        ActionTile(title: tr("Tare"), symbol: "arrow.down.to.line", tinted: true) { session.tare() }
             .accessibilityIdentifier("brew.tare")
     }
 
@@ -521,7 +528,7 @@ private struct AdjustedBadge: View {
     let dose: Double
 
     var body: some View {
-        Label("Adjusted to your \(dose.grams1)", systemImage: "slider.horizontal.3")
+        Label(tr("Adjusted to your {dose}", ["dose": dose.grams1]), systemImage: "slider.horizontal.3")
             .font(.caption2.weight(.bold))
             .lineLimit(1)
             .minimumScaleFactor(0.8)
@@ -551,7 +558,8 @@ private struct RecipeNote: View {
     }
 
     private var title: String {
-        RecipeAdjustment.isAdjusted(dose: dose, recipeDose: recipeDose) ? "Recipe text, for \(recipeDose.grams1)" : "Recipe text"
+        RecipeAdjustment.isAdjusted(dose: dose, recipeDose: recipeDose)
+            ? tr("Recipe text, for {dose}", ["dose": recipeDose.grams1]) : tr("Recipe text")
     }
 }
 
@@ -577,7 +585,7 @@ private struct ActiveStepCard: View {
             HStack(alignment: .center, spacing: 14) {
                 VStack(alignment: .leading, spacing: 8) {
                     if upcomingIndex != nil, let remaining = session.timeToNextStep {
-                        Text("UP NEXT · IN \(max(Int(remaining.rounded(.up)), 0)) S")
+                        Text(tr("UP NEXT · IN {seconds} S", ["seconds": max(Int(remaining.rounded(.up)), 0)]))
                             .font(.caption.weight(.bold))
                             .foregroundStyle(Color.accentColor)
                             .monospacedDigit()
@@ -590,12 +598,12 @@ private struct ActiveStepCard: View {
                             AdjustedBadge(dose: recipe.dose)
                         }
                         if let valve = current.valve {
-                            Text(valve == .open ? "Valve open" : "Valve closed")
+                            Text(tr(valve == .open ? "Valve open" : "Valve closed"))
                                 .font(.caption.weight(.bold))
                                 .padding(.horizontal, 8).padding(.vertical, 3)
                                 .background((valve == .open ? Color.green : Color.orange).opacity(0.18), in: Capsule())
                         }
-                        if let note = current.note {
+                        if let note = current.shownNote {
                             RecipeNote(text: note, dose: recipe.dose, recipeDose: recipeDose)
                         }
                     }
@@ -647,7 +655,7 @@ private struct ActiveStepCard: View {
                           hurry: (session.timeToNextStep ?? 99) <= 5,
                           count: lights.count,
                           time: time, timeIsOver: (overtime ?? -1) >= 0,
-                          label: next.map { shortLabel($0) } ?? (session.isEspresso ? "Yield" : "Drawdown"),
+                          label: next.map { shortLabel($0) } ?? tr(session.isEspresso ? "Yield" : "Drawdown"),
                           splash: splashes)
     }
 
@@ -680,15 +688,15 @@ private struct ActiveStepCard: View {
     @ViewBuilder
     private func pourStatus(target: Double) -> some View {
         if let over = session.overpour {
-            Label("Over by \(Int(over.rounded())) g", systemImage: "exclamationmark.triangle.fill")
+            Label(tr("Over by {grams} g", ["grams": Int(over.rounded())]), systemImage: "exclamationmark.triangle.fill")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.orange)
         } else if session.weight >= target - session.pingLead {
-            Label("Target reached, stop pouring", systemImage: "checkmark.circle.fill")
+            Label(tr("Target reached, stop pouring"), systemImage: "checkmark.circle.fill")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.green)
         } else {
-            Text("\(Int((target - session.weight).rounded())) g to go")
+            Text(tr("{grams} g to go", ["grams": Int((target - session.weight).rounded())]))
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
@@ -714,7 +722,8 @@ private struct RecipePlan: View {
             VStack(alignment: .leading, spacing: 8) {
                 // Only with room for steps below it.
                 if RecipeAdjustment.isAdjusted(dose: dose, recipeDose: recipeDose), proxy.size.height >= 110 {
-                    Label("Amounts adjusted to your \(dose.grams1). The small text under a step was written for \(recipeDose.grams1).",
+                    Label(tr("Amounts adjusted to your {dose}. The small text under a step was written for {recipeDose}.",
+                             ["dose": dose.grams1, "recipeDose": recipeDose.grams1]),
                           systemImage: "slider.horizontal.3")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -768,7 +777,7 @@ private struct RecipePlan: View {
             .frame(width: 34)
             VStack(alignment: .leading, spacing: 2) {
                 Text(step.headline).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                if tall, let note = step.note {
+                if tall, let note = step.shownNote {
                     Text(note).font(.caption).italic().foregroundStyle(.secondary).lineLimit(2)
                 }
             }
@@ -837,11 +846,12 @@ private struct MachineWarningAlert: ViewModifier {
     @Environment(MachineManager.self) private var machine
 
     func body(content: Content) -> some View {
-        content.alert("The machine reports a warning", isPresented: isPresented) {
-            Button("Start anyway", role: .destructive) { machine.startShot(ignoreWarnings: true) }
-            Button("Cancel", role: .cancel) { machine.dismissStartWarning() }
+        content.alert(tr("The machine reports a warning"), isPresented: isPresented) {
+            Button(tr("Start anyway"), role: .destructive) { machine.startShot(ignoreWarnings: true) }
+            Button(tr("Cancel"), role: .cancel) { machine.dismissStartWarning() }
         } message: {
-            Text("GaggiMate didn't start the shot (\(machine.startBlockedBy.joined(separator: ", "))). Check the machine first.")
+            Text(tr("GaggiMate didn't start the shot ({warnings}). Check the machine first.",
+                    ["warnings": machine.startBlockedBy.joined(separator: ", ")]))
         }
     }
 
@@ -863,7 +873,7 @@ struct StopButton: View {
     @State private var ending = false
 
     var body: some View {
-        Label(ending ? "Ending…" : (holding ? "Keep holding…" : title), systemImage: "stop.fill")
+        Label(ending ? tr("Ending…") : (holding ? tr("Keep holding…") : title), systemImage: "stop.fill")
             .font(.headline)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)

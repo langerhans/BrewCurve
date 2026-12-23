@@ -30,13 +30,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.brewlog.app.LocalContainer
+import com.brewlog.app.domain.formatDate
+import com.brewlog.app.domain.tr
 import com.brewlog.app.sync.GitRemote
 import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.PillChip
 import com.brewlog.app.ui.components.SectionHeader
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
 
 /** Settings → Git backup: journal, gear, beans and recipes as one JSON file in your own repository. Port of GitBackupView.swift. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -71,17 +71,16 @@ fun GitBackupScreen(nav: NavHostController) {
     LaunchedEffect(draft) { if (draft.isValid && draft != saved) sync.setRemote(draft) }
     BackHandler { apply(); nav.popBackStack() }
 
-    BrewScreen(title = "Git backup", onBack = { apply(); nav.popBackStack() }) { padding ->
+    BrewScreen(title = tr("Git backup"), onBack = { apply(); nav.popBackStack() }) { padding ->
         CardList(padding) {
             item {
                 BrewCard {
-                    Text("Keeps your journal, gear, beans and recipes as one JSON file in your own GitHub, GitLab or Gitea repository, " +
-                        "one commit per change. Other devices merge it in: nothing is ever deleted.",
+                    Text(tr("Keeps your journal, gear, beans and recipes as one JSON file in your own GitHub, GitLab or Gitea repository, one commit per change. Other devices merge it in: nothing is ever deleted."),
                         style = MaterialTheme.typography.bodyMedium)
                 }
             }
             item {
-                SectionHeader("Repository")
+                SectionHeader(tr("Repository"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -89,11 +88,11 @@ fun GitBackupScreen(nav: NavHostController) {
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(host, { host = it.take(253) }, Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text(if (provider.defaultHost == null) "Server (e.g. git.example.com)" else "Server (empty = ${provider.defaultHost})") })
-                    OutlinedTextField(repository, { repository = it.take(200) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Repository (owner/name)") })
+                        label = { Text(if (provider.defaultHost == null) tr("Server (e.g. git.example.com)") else tr("Server (empty = {host})", "host" to provider.defaultHost.orEmpty())) })
+                    OutlinedTextField(repository, { repository = it.take(200) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Repository (owner/name)")) })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(branch, { branch = it.take(100) }, Modifier.weight(1f), singleLine = true, label = { Text("Branch") })
-                        OutlinedTextField(path, { path = it.take(200) }, Modifier.weight(1.6f), singleLine = true, label = { Text("File") })
+                        OutlinedTextField(branch, { branch = it.take(100) }, Modifier.weight(1f), singleLine = true, label = { Text(tr("Branch")) })
+                        OutlinedTextField(path, { path = it.take(200) }, Modifier.weight(1.6f), singleLine = true, label = { Text(tr("File")) })
                     }
                     draft.problem?.let {
                         if (repository.isNotBlank()) Text(it.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -101,34 +100,34 @@ fun GitBackupScreen(nav: NavHostController) {
                 }
             }
             item {
-                SectionHeader("Access token")
+                SectionHeader(tr("Access token"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     OutlinedTextField(token, { token = it.take(500) }, Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text(if (hasToken) "Token saved (enter a new one to replace it)" else "Token") },
+                        label = { Text(tr(if (hasToken) "Token saved (enter a new one to replace it)" else "Token")) },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                    Text("Needs read and write access to the repository's contents. Stored encrypted with a key that never leaves this phone.",
+                    Text(tr("Needs read and write access to the repository's contents. Stored encrypted with a key that never leaves this phone."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (hasToken) {
-                        TextButton(onClick = { sync.setToken(null); hasToken = false }) { Text("Remove token", color = MaterialTheme.colorScheme.error) }
+                        TextButton(onClick = { sync.setToken(null); hasToken = false }) { Text(tr("Remove token"), color = MaterialTheme.colorScheme.error) }
                     }
                 }
             }
             item {
                 BrewCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Sync automatically after brews", Modifier.weight(1f))
+                        Text(tr("Sync automatically after brews"), Modifier.weight(1f))
                         Switch(autoSync, { autoSync = it; sync.autoSync = it })
                     }
                     Spacer(Modifier.height(8.dp))
-                    PrimaryButton(if (status.syncing) "Syncing…" else "Sync now", enabled = !status.syncing && draft.isValid && (hasToken || token.isNotBlank())) {
+                    PrimaryButton(tr(if (status.syncing) "Syncing…" else "Sync now"), enabled = !status.syncing && draft.isValid && (hasToken || token.isNotBlank())) {
                         apply()
                         scope.launch { sync.sync() }
                     }
                     status.message?.let { Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium) }
                     status.lastSync?.let {
-                        Text("Last sync: " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)),
+                        Text(tr("Last sync: {date}", "date" to formatDate(it, withTime = true)),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

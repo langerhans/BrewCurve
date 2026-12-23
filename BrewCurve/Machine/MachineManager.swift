@@ -7,11 +7,11 @@ enum MachineKind: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .none: return "None"
+        case .none: return tr("None")
         case .gaggimate: return "GaggiMate"
         case .decent: return "Decent DE1"
         case .laMarzocco: return "La Marzocco"
-        case .demo: return "Demo machine"
+        case .demo: return tr("Demo machine")
         }
     }
 }
@@ -42,11 +42,11 @@ extension MachineKind {
     /// How BrewCurve connects, for the setup assistant.
     var connectionNote: String {
         switch self {
-        case .none: return "Shots are timed with your scale"
-        case .gaggimate: return "Over your Wi-Fi"
-        case .decent: return "Over Bluetooth"
-        case .laMarzocco: return "Through your La Marzocco account"
-        case .demo: return "Simulated, to try it out"
+        case .none: return tr("Shots are timed with your scale")
+        case .gaggimate: return tr("Over your Wi-Fi")
+        case .decent: return tr("Over Bluetooth")
+        case .laMarzocco: return tr("Through your La Marzocco account")
+        case .demo: return tr("Simulated, to try it out")
         }
     }
 }
@@ -129,11 +129,11 @@ final class MachineManager {
 
     var displayName: String {
         switch kind {
-        case .none: return "No machine"
+        case .none: return tr("No machine")
         case .gaggimate: return "GaggiMate"
         case .decent: return decent.connectedName ?? "Decent DE1"
         case .laMarzocco: return laMarzocco.machine?.name ?? "La Marzocco"
-        case .demo: return "Demo machine"
+        case .demo: return tr("Demo machine")
         }
     }
 
@@ -218,7 +218,7 @@ final class MachineManager {
         if kind == .decent { writeToDecent(DecentProtocol.command(for: mode)); return }
         if kind == .laMarzocco {
             guard mode == .standby || mode == .brew else {
-                notice = "Steam and hot water are set on the machine."
+                notice = tr("Steam and hot water are set on the machine.")
                 return
             }
             setPower(mode == .brew)
@@ -232,7 +232,7 @@ final class MachineManager {
         startBlockedBy = []
         if kind == .demo { demo.startShotNow(); return }
         if kind == .laMarzocco {
-            notice = "Start the shot on the machine."
+            notice = tr("Start the shot on the machine.")
             return
         }
         if kind == .decent {
@@ -241,7 +241,7 @@ final class MachineManager {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
                 // Accepted: the DE1 is in its espresso state (it may still be heating before the pump runs).
                 guard let self, self.kind == .decent, self.isConnected, !self.decent.isInEspressoState else { return }
-                self.notice = "Start the shot on the machine."
+                self.notice = tr("Start the shot on the machine.")
             }
             return
         }
@@ -268,7 +268,7 @@ final class MachineManager {
         }
         send(["tp": "req:flush:start"]) { [weak self] response in
             guard let self, (response?["success"] as? Bool) == false else { return }
-            self.notice = "The machine didn't start the flush (another process may be running)."
+            self.notice = tr("The machine didn't start the flush (another process may be running).")
         }
     }
 
@@ -297,7 +297,7 @@ final class MachineManager {
             // Quick taps add up: start from the last value sent, not from the (not yet updated) machine value.
             let recent = pendingTarget.flatMap { Date().timeIntervalSince($0.at) < 10 ? $0.value : nil }
             guard let current = recent ?? status.targetTemperature else {
-                notice = "Waiting for the machine's temperature."
+                notice = tr("Waiting for the machine's temperature.")
                 return
             }
             let next = min(max(current + (up ? 1 : -1), 80), 100)
@@ -317,14 +317,14 @@ final class MachineManager {
     func sendProfile(recipe: Recipe, dose: Double, temperature: Double) {
         if kind == .demo {
             demo.setTargetTemperature(temperature)
-            notice = "Demo machine: \(recipe.name) selected"
+            notice = tr("Demo machine: {recipe} selected", ["recipe": recipe.name])
             return
         }
         var profile = GaggiMateProfile.make(recipe: recipe, dose: dose, temperature: temperature,
                                             hasPressure: status.hasPressure ?? true, hasScale: status.scaleConnected)
         let key = "machine.profile." + recipe.id
         if let id = UserDefaults.standard.string(forKey: key) { profile["id"] = id }
-        notice = "Sending \(recipe.name)…"
+        notice = tr("Sending {recipe}…", ["recipe": recipe.name])
         send(["tp": "req:profiles:save", "profile": profile]) { [weak self] response in
             guard let self else { return }
             guard let response, response["error"] == nil,
@@ -334,13 +334,14 @@ final class MachineManager {
                     UserDefaults.standard.removeObject(forKey: key)
                     self.sendProfile(recipe: recipe, dose: dose, temperature: temperature)
                 } else {
-                    self.notice = "The machine didn't accept the profile" + ((response?["error"] as? String).map { ": \($0)" } ?? ".")
+                    self.notice = (response?["error"] as? String).map { tr("The machine didn't accept the profile: {error}", ["error": $0]) }
+                        ?? tr("The machine didn't accept the profile.")
                 }
                 return
             }
             UserDefaults.standard.set(id, forKey: key)
             self.send(["tp": "req:profiles:select", "id": id]) { [weak self] _ in
-                self?.notice = "\(recipe.name) is selected on the machine"
+                self?.notice = tr("{recipe} is selected on the machine", ["recipe": recipe.name])
             }
         }
     }
@@ -379,7 +380,7 @@ final class MachineManager {
             if let summaries {
                 self.profiles = summaries
             } else {
-                self.notice = "Couldn't read the profiles from the machine."
+                self.notice = tr("Couldn't read the profiles from the machine.")
             }
         }
     }
@@ -395,7 +396,7 @@ final class MachineManager {
             return
         }
         guard isConnected else {
-            notice = "The machine isn't connected."
+            notice = tr("The machine isn't connected.")
             completion(false)
             return
         }
@@ -408,7 +409,7 @@ final class MachineManager {
             guard let self else { return }
             let error = response?["error"] as? String
             if let error {
-                self.notice = "The machine didn't select the profile: \(error)"
+                self.notice = tr("The machine didn't select the profile: {error}", ["error": error])
             } else {
                 self.notice = nil
             }
@@ -432,7 +433,7 @@ final class MachineManager {
         send(["tp": "req:profiles:delete", "id": id]) { [weak self] response in
             guard let self else { return }
             if let error = response?["error"] as? String {
-                self.notice = "The machine didn't delete the profile: \(error)"
+                self.notice = tr("The machine didn't delete the profile: {error}", ["error": error])
             }
             self.refreshProfiles()
         }
@@ -459,7 +460,7 @@ final class MachineManager {
     /// Sends a request; `completion` gets the matching `res:` message, or nil after a timeout.
     private func send(_ payload: [String: Any], completion: (([String: Any]?) -> Void)? = nil) {
         guard let socket, state == .connected else {
-            notice = "The machine isn't connected."
+            notice = tr("The machine isn't connected.")
             completion?(nil)
             return
         }
@@ -477,7 +478,7 @@ final class MachineManager {
               let text = String(data: data, encoding: .utf8) else { return }
         socket.send(.string(text)) { [weak self] error in
             guard error != nil else { return }
-            DispatchQueue.main.async { self?.notice = "Sending to the machine failed." }
+            DispatchQueue.main.async { self?.notice = tr("Sending to the machine failed.") }
         }
     }
 
@@ -559,7 +560,7 @@ final class MachineManager {
     @discardableResult
     private func writeToDecent(_ command: Data) -> Bool {
         guard decent.write(command) else {
-            notice = "The machine isn't connected."
+            notice = tr("The machine isn't connected.")
             return false
         }
         notice = nil

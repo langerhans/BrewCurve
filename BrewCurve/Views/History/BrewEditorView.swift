@@ -60,25 +60,26 @@ struct BrewEditorView: View {
     var body: some View {
         Form {
             Section {
-                DatePicker("Date", selection: $date, in: ...Date())
-                Picker("Recipe", selection: $recipeID) {
+                DatePicker(tr("Date"), selection: $date, in: ...Date())
+                    .environment(\.locale, Lang.locale)
+                Picker(tr("Recipe"), selection: $recipeID) {
                     if brew.recipe == nil {
-                        Text(brew.recipeName.isEmpty ? "None" : "\(brew.recipeName) (no recipe)").tag("")
+                        Text(brew.recipeName.isEmpty ? tr("None") : tr("{name} (no recipe)", ["name": brew.recipeName])).tag("")
                     } else if !recipes.contains(where: { $0.id == brew.recipeID }) {
                         Text(brew.recipeName).tag(brew.recipeID)
                     }
                     ForEach(recipes) { Text($0.name).tag($0.id) }
                 }
             } footer: {
-                Text("Choosing a recipe for a brew without one, for example an imported brew, enables the analysis.")
+                Text(tr("Choosing a recipe for a brew without one, for example an imported brew, enables the analysis."))
             }
 
-            Section("Amounts") {
-                numberRow("Coffee", unit: "g", value: $dose)
-                numberRow("Water in the cup", unit: "g", value: $finalWeight)
-                numberRow("Temperature", unit: "°C", value: $waterTemp)
+            Section(tr("Amounts")) {
+                numberRow(tr("Coffee"), unit: "g", value: $dose)
+                numberRow(tr("Water in the cup"), unit: "g", value: $finalWeight)
+                numberRow(tr("Temperature"), unit: "°C", value: $waterTemp)
                 HStack {
-                    Text("Total time")
+                    Text(tr("Total time"))
                     Spacer()
                     TextField("m", value: $minutes, format: .number)
                         .keyboardType(.numberPad)
@@ -93,40 +94,40 @@ struct BrewEditorView: View {
                 }
             }
 
-            Section("Grind") {
-                gearPicker("Grinder", symbol: "gearshape.2.fill", type: .grinder, current: brew.grinderName, selection: $grinderID)
+            Section(tr("Grind")) {
+                gearPicker(tr("Grinder"), symbol: "gearshape.2.fill", type: .grinder, current: brew.grinderName, selection: $grinderID)
                 grindRow
             }
 
-            Section("Gear") {
-                gearPicker(brew.isEspresso ? "Machine" : "Brewer", symbol: "cup.and.saucer.fill", type: .brewer,
+            Section(tr("Gear")) {
+                gearPicker(tr(brew.isEspresso ? "Machine" : "Brewer"), symbol: "cup.and.saucer.fill", type: .brewer,
                            current: brew.brewerName, selection: $brewerID)
                 if !brew.isEspresso {
-                    gearPicker("Filter", symbol: "doc.fill", type: .filter, current: brew.filterName, selection: $filterID)
+                    gearPicker(tr("Filter"), symbol: "doc.fill", type: .filter, current: brew.filterName, selection: $filterID)
                 }
-                gearPicker("Water", symbol: "drop.triangle.fill", type: .water, current: brew.waterName, selection: $waterID)
+                gearPicker(tr("Water"), symbol: "drop.triangle.fill", type: .water, current: brew.waterName, selection: $waterID)
             }
         }
-        .navigationTitle("Edit brew")
+        .navigationTitle(tr("Edit brew"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
             ToolbarItem(placement: .topBarTrailing) {
                 Button(role: .destructive) { confirmDelete = true } label: { Image(systemName: "trash") }
                     .tint(.red)
-                    .accessibilityLabel("Delete brew")
+                    .accessibilityLabel(tr("Delete brew"))
                     .accessibilityIdentifier("brew.delete")
-                    .confirmationDialog("Delete this brew?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                        Button("Delete", role: .destructive, action: onDelete)
-                        Button("Keep it", role: .cancel) {}
+                    .confirmationDialog(tr("Delete this brew?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+                        Button(tr("Delete"), role: .destructive, action: onDelete)
+                        Button(tr("Keep it"), role: .cancel) {}
                     } message: {
-                        Text("You can restore it from the journal for \(BrewTrash.days) days.")
+                        Text(tr("You can restore it from the journal for {n} days.", ["n": BrewTrash.days]))
                     }
             }
-            ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.fontWeight(.semibold) }
+            ToolbarItem(placement: .confirmationAction) { Button(tr("Save")) { save() }.fontWeight(.semibold) }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") { focused = false }
+                Button(tr("Done")) { focused = false }
             }
         }
     }
@@ -149,7 +150,7 @@ struct BrewEditorView: View {
     private var grindRow: some View {
         if let spec = grinderSpec {
             HStack {
-                Label("Grind size", systemImage: "dial.medium")
+                Label(tr("Grind size"), systemImage: "dial.medium")
                 Spacer()
                 TextField("–", value: $grindValue, format: .number.precision(.fractionLength(0...2)))
                     .keyboardType(.decimalPad)
@@ -159,15 +160,15 @@ struct BrewEditorView: View {
                     .accessibilityIdentifier("brew.grind")
                 Text(spec.unit.suffix.isEmpty ? spec.unit.displayName.lowercased() : spec.unit.suffix)
                     .foregroundStyle(.secondary)
-                Stepper("Grind size", onIncrement: { nudgeGrind(spec, by: spec.step) },
+                Stepper(tr("Grind size"), onIncrement: { nudgeGrind(spec, by: spec.step) },
                         onDecrement: { nudgeGrind(spec, by: -spec.step) })
                     .labelsHidden()
             }
         } else {
             HStack {
-                Label("Grind size", systemImage: "dial.medium")
+                Label(tr("Grind size"), systemImage: "dial.medium")
                 Spacer()
-                TextField("e.g. medium-fine", text: $grindText)
+                TextField(tr("e.g. medium-fine"), text: $grindText)
                     .multilineTextAlignment(.trailing)
                     .focused($focused)
             }
@@ -186,13 +187,13 @@ struct BrewEditorView: View {
             options.insert(PickerOption(id: id, name: current), at: 0)
         }
         return Picker(selection: selection) {
-            Text("None").tag(UUID?.none)
+            Text(tr("None")).tag(UUID?.none)
             ForEach(options) { Text($0.name).tag(Optional($0.id)) }
         } label: {
             Label(title, systemImage: symbol)
         }
         .pickerStyle(.menu)
-        .accessibilityIdentifier("picker.\(title)")
+        .accessibilityIdentifier("picker.\(type == .brewer && brew.isEspresso ? "Machine" : type.rawValue.capitalized)")
     }
 
     private func save() {

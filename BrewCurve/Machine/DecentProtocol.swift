@@ -122,11 +122,11 @@ enum DecentProtocol {
 
     private static func errorMessage(substate: UInt8, state: UInt8) -> String {
         switch substate {
-        case 204: return "Temperature sensor error"
-        case 205: return "Pressure sensor error"
-        case 206: return "Water level error"
+        case 204: return tr("Temperature sensor error")
+        case 205: return tr("Pressure sensor error")
+        case 206: return tr("Water level error")
         default:
-            return substate >= 200 ? "Machine error \(substate)" : "Machine error (state \(state))"
+            return substate >= 200 ? tr("Machine error {code}", ["code": substate]) : tr("Machine error (state {code})", ["code": state])
         }
     }
 }

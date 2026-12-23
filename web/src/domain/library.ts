@@ -1,4 +1,5 @@
 import { newId } from './format'
+import { tr } from './lang'
 import { type Equipment, type EquipmentType, type FilterFlow, type GrindUnit, type GrinderSpec, type PaperShape, type RoastLevel, defaultGrinderSpec } from './models'
 import type { BrewMethod, Recipe } from './recipe'
 import { parseRecipe } from './validation'
@@ -11,9 +12,9 @@ export const PRESET_RECIPES: Recipe[] = (recipesJson as unknown[]).map(parseReci
 
 export function blankRecipe(): Recipe {
   return {
-    id: 'custom-' + newId(), name: 'My Recipe', author: 'Me', method: 'v60', summary: '', tasteNotes: '',
+    id: 'custom-' + newId(), name: tr('My Recipe'), author: tr('Me'), method: 'v60', summary: '', tasteNotes: '',
     taste: { acidity: 3, sweetness: 3, body: 3, clarity: 3 },
-    dose: 15, water: 250, temperature: 94, grind: 'Medium-fine', targetTime: 180, flowMin: 3, flowMax: 8,
+    dose: 15, water: 250, temperature: 94, grind: tr('Medium-fine'), targetTime: 180, flowMin: 3, flowMax: 8,
     steps: [
       { kind: 'bloom', time: 0, target: 45 },
       { kind: 'pour', time: 45, target: 150 },

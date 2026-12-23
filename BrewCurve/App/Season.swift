@@ -24,34 +24,34 @@ enum Season: String, CaseIterable, Identifiable {
         let confetti = ["bit_confetti1", "bit_confetti2", "bit_confetti3"]
         switch self {
         case .christmas:
-            return Look(title: "Christmas", when: "1–26 December", hat: "hat_santa",
+            return Look(title: tr("Christmas"), when: tr("1–26 December"), hat: "hat_santa",
                         falling: ["bit_snow", "bit_snow", "bit_flake"], burst: ["bit_flake", "bit_star", "bit_snow"], snow: true)
         case .newYear:
-            return Look(title: "New Year", when: "31 December and 1 January", hat: "hat_party",
+            return Look(title: tr("New Year"), when: tr("31 December and 1 January"), hat: "hat_party",
                         falling: confetti, burst: ["bit_star"] + confetti)
         case .winter:
-            return Look(title: "Winter", when: "December to February", hat: "hat_beanie",
+            return Look(title: tr("Winter"), when: tr("December to February"), hat: "hat_beanie",
                         falling: ["bit_snow", "bit_snow", "bit_flake"], burst: ["bit_flake", "bit_snow"], snow: true)
         case .carnival:
-            return Look(title: "Carnival", when: "Thursday to Tuesday before Ash Wednesday", hat: "hat_jester",
+            return Look(title: tr("Carnival"), when: tr("Thursday to Tuesday before Ash Wednesday"), hat: "hat_jester",
                         falling: confetti, burst: confetti)
         case .valentine:
-            return Look(title: "Valentine's Day", when: "14 February", hat: "hat_hearts", falling: ["bit_heart"], burst: ["bit_heart"])
+            return Look(title: tr("Valentine's Day"), when: tr("14 February"), hat: "hat_hearts", falling: ["bit_heart"], burst: ["bit_heart"])
         case .spring:
-            return Look(title: "Spring", when: "March to May", hat: "hat_blossom", falling: ["bit_petal"], burst: ["bit_petal"])
+            return Look(title: tr("Spring"), when: tr("March to May"), hat: "hat_blossom", falling: ["bit_petal"], burst: ["bit_petal"])
         case .easter:
-            return Look(title: "Easter", when: "Palm Sunday to Easter Monday", hat: "hat_bunny",
+            return Look(title: tr("Easter"), when: tr("Palm Sunday to Easter Monday"), hat: "hat_bunny",
                         falling: ["bit_petal"], burst: ["bit_egg", "bit_petal"])
         case .summer:
-            return Look(title: "Summer", when: "June to August", hat: "hat_straw", falling: [], burst: ["bit_ice"])
+            return Look(title: tr("Summer"), when: tr("June to August"), hat: "hat_straw", falling: [], burst: ["bit_ice"])
         case .coffeeDay:
-            return Look(title: "International Coffee Day", when: "1 October", hat: "hat_crown",
+            return Look(title: tr("International Coffee Day"), when: tr("1 October"), hat: "hat_crown",
                         falling: ["bit_bean"], burst: ["bit_bean", "bit_star"])
         case .autumn:
-            return Look(title: "Autumn", when: "September to November", hat: "hat_leaf",
+            return Look(title: tr("Autumn"), when: tr("September to November"), hat: "hat_leaf",
                         falling: ["bit_leaf_red", "bit_leaf_gold"], burst: ["bit_leaf_red", "bit_leaf_gold"])
         case .halloween:
-            return Look(title: "Halloween", when: "24–31 October", hat: "hat_witch",
+            return Look(title: tr("Halloween"), when: tr("24–31 October"), hat: "hat_witch",
                         falling: ["bit_bat", "bit_leaf_gold"], burst: ["bit_bat"])
         }
     }
@@ -100,13 +100,13 @@ enum Season: String, CaseIterable, Identifiable {
     func wish(on date: Date?) -> String? {
         let day = date.map { Self.calendar.component(.day, from: $0) }
         switch self {
-        case .christmas: return day.map { $0 >= 24 } ?? true ? "Merry Christmas" : nil
-        case .newYear: return day == 31 ? "New Year's Eve" : "Happy New Year"
-        case .carnival: return "Happy Carnival"
-        case .valentine: return "Happy Valentine's"
-        case .easter: return date.map { Self.fromEaster($0) >= 0 } ?? true ? "Happy Easter" : nil
-        case .coffeeDay: return "Happy Coffee Day"
-        case .halloween: return day.map { $0 == 31 } ?? true ? "Happy Halloween" : nil
+        case .christmas: return day.map { $0 >= 24 } ?? true ? tr("Merry Christmas") : nil
+        case .newYear: return tr(day == 31 ? "New Year's Eve" : "Happy New Year")
+        case .carnival: return tr("Happy Carnival")
+        case .valentine: return tr("Happy Valentine's")
+        case .easter: return date.map { Self.fromEaster($0) >= 0 } ?? true ? tr("Happy Easter") : nil
+        case .coffeeDay: return tr("Happy Coffee Day")
+        case .halloween: return day.map { $0 == 31 } ?? true ? tr("Happy Halloween") : nil
         case .winter, .spring, .summer, .autumn: return nil
         }
     }

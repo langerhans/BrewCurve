@@ -23,10 +23,10 @@ struct ZipArchive {
 
         var errorDescription: String? {
             switch self {
-            case .notAZip: return "This file isn't a ZIP archive."
-            case .corrupt: return "The ZIP file is damaged or incomplete."
-            case .unsupportedMethod: return "The ZIP file uses a compression method BrewCurve can't read."
-            case .tooLarge: return "The ZIP file is too large."
+            case .notAZip: return tr("This file isn't a ZIP archive.")
+            case .corrupt: return tr("The ZIP file is damaged or incomplete.")
+            case .unsupportedMethod: return tr("The ZIP file uses a compression method BrewCurve can't read.")
+            case .tooLarge: return tr("The ZIP file is too large.")
             }
         }
     }

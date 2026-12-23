@@ -100,27 +100,29 @@ struct BrewChart: View {
     }
 
     private func chart(_ m: BrewChartModel) -> some View {
-        Chart {
-            ForEach(Array(m.stepTimes.enumerated()), id: \.offset) { _, time in
-                RuleMark(x: .value("Step", time))
+        // What VoiceOver calls the values.
+        let time = tr("Time"), weight = tr("Weight"), flow = tr("Flow")
+        return Chart {
+            ForEach(Array(m.stepTimes.enumerated()), id: \.offset) { _, start in
+                RuleMark(x: .value(tr("Step"), start))
                     .foregroundStyle(Color.secondary.opacity(0.15))
                     .lineStyle(StrokeStyle(lineWidth: 1))
             }
 
             if flowVisible && showFlowRange, let recipe {
-                RectangleMark(xStart: .value("Start", 0.0), xEnd: .value("End", m.maxT),
-                              yStart: .value("Flow min", min(recipe.flowMin, m.maxFlow) * m.factor),
-                              yEnd: .value("Flow max", min(recipe.flowMax, m.maxFlow) * m.factor))
+                RectangleMark(xStart: .value(tr("Start"), 0.0), xEnd: .value(tr("End"), m.maxT),
+                              yStart: .value(tr("Flow min"), min(recipe.flowMin, m.maxFlow) * m.factor),
+                              yEnd: .value(tr("Flow max"), min(recipe.flowMax, m.maxFlow) * m.factor))
                     .foregroundStyle(Self.flowColor.opacity(0.08))
             }
 
             if flowVisible {
                 ForEach(m.flow) { point in
-                    AreaMark(x: .value("Time", point.t), y: .value("Flow", point.value),
+                    AreaMark(x: .value(time, point.t), y: .value(flow, point.value),
                              series: .value("Series", "Flow area"), stacking: .unstacked)
                         .foregroundStyle(Self.flowColor.opacity(0.16))
                         .interpolationMethod(.monotone)
-                    LineMark(x: .value("Time", point.t), y: .value("Flow", point.value),
+                    LineMark(x: .value(time, point.t), y: .value(flow, point.value),
                              series: .value("Series", "Flow"))
                         .foregroundStyle(Self.flowColor)
                         .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round))
@@ -129,33 +131,33 @@ struct BrewChart: View {
             }
 
             ForEach(m.target) { point in
-                LineMark(x: .value("Time", point.t), y: .value("Weight", point.value),
+                LineMark(x: .value(time, point.t), y: .value(weight, point.value),
                          series: .value("Series", "Recipe"))
                     .foregroundStyle(Color.secondary.opacity(0.55))
                     .lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 4]))
             }
 
             ForEach(m.reference) { point in
-                LineMark(x: .value("Time", point.t), y: .value("Weight", point.value),
+                LineMark(x: .value(time, point.t), y: .value(weight, point.value),
                          series: .value("Series", "Best cup"))
                     .foregroundStyle(Color.green.opacity(0.8))
                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
             }
 
             ForEach(m.weight) { point in
-                AreaMark(x: .value("Time", point.t), y: .value("Weight", point.value),
+                AreaMark(x: .value(time, point.t), y: .value(weight, point.value),
                          series: .value("Series", "Weight area"), stacking: .unstacked)
                     .foregroundStyle(LinearGradient(colors: [Color.accentColor.opacity(flowVisible ? 0.14 : 0.25),
                                                              Color.accentColor.opacity(0.02)],
                                                     startPoint: .top, endPoint: .bottom))
-                LineMark(x: .value("Time", point.t), y: .value("Weight", point.value),
+                LineMark(x: .value(time, point.t), y: .value(weight, point.value),
                          series: .value("Series", "Weight"))
                     .foregroundStyle(Color.accentColor)
                     .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
             }
 
             if let currentTime {
-                RuleMark(x: .value("Now", currentTime))
+                RuleMark(x: .value(tr("Now"), currentTime))
                     .foregroundStyle(Color.accentColor.opacity(0.5))
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [2, 3]))
             }
@@ -186,14 +188,15 @@ struct BrewChart: View {
             }
         }
         .frame(height: height)
-        .accessibilityLabel("Pour curve: weight and flow over time")
+        .accessibilityLabel(tr("Pour curve: weight and flow over time"))
     }
 
     private var legend: some View {
         VStack(alignment: .leading, spacing: 4) {
             legendRow
             if flowVisible && showFlowRange, let recipe {
-                Text("Shaded band: the recipe's target pour rate (\(Self.flowLabel(recipe.flowMin))–\(Self.flowLabel(recipe.flowMax)) g/s)")
+                Text(tr("Shaded band: the recipe's target pour rate ({from}–{to} g/s)",
+                        ["from": Self.flowLabel(recipe.flowMin), "to": Self.flowLabel(recipe.flowMax)]))
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
@@ -202,11 +205,11 @@ struct BrewChart: View {
 
     private var legendRow: some View {
         HStack(spacing: 14) {
-            legendItem("Weight g") {
+            legendItem(tr("Weight g")) {
                 Capsule().fill(Color.accentColor).frame(width: 14, height: 3)
             }
             if recipe != nil {
-                legendItem("Recipe") {
+                legendItem(tr("Recipe")) {
                     Path { path in
                         path.move(to: CGPoint(x: 0, y: 1.5))
                         path.addLine(to: CGPoint(x: 14, y: 1.5))
@@ -216,7 +219,7 @@ struct BrewChart: View {
                 }
             }
             if !reference.isEmpty {
-                legendItem("Best cup") {
+                legendItem(tr("Best cup")) {
                     Capsule().fill(Color.green.opacity(0.8)).frame(width: 14, height: 3)
                 }
             }
@@ -224,7 +227,7 @@ struct BrewChart: View {
                 withAnimation(.easeInOut(duration: 0.2)) { flowVisible.toggle() }
                 Haptics.tap()
             } label: {
-                legendItem("Flow g/s") {
+                legendItem(tr("Flow g/s")) {
                     RoundedRectangle(cornerRadius: 2)
                         .fill(Self.flowColor.opacity(flowVisible ? 0.5 : 0.15))
                         .overlay(RoundedRectangle(cornerRadius: 2).stroke(Self.flowColor, lineWidth: 1))
@@ -233,8 +236,8 @@ struct BrewChart: View {
                 .opacity(flowVisible ? 1 : 0.45)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Flow overlay")
-            .accessibilityValue(flowVisible ? "On" : "Off")
+            .accessibilityLabel(tr("Flow overlay"))
+            .accessibilityValue(tr(flowVisible ? "On" : "Off"))
             .accessibilityIdentifier("chart.flowToggle")
             Spacer(minLength: 0)
         }
@@ -250,6 +253,6 @@ struct BrewChart: View {
     }
 
     static func flowLabel(_ value: Double) -> String {
-        value.rounded() == value ? "\(Int(value))" : String(format: "%.1f", value)
+        value.rounded() == value ? "\(Int(value))" : num1(value)
     }
 }

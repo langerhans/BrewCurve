@@ -13,6 +13,7 @@ import com.brewlog.app.domain.Recipe
 import com.brewlog.app.domain.RecipeFile
 import com.brewlog.app.domain.newId
 import com.brewlog.app.domain.sanitized
+import com.brewlog.app.domain.tr
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -34,18 +35,15 @@ object DataImporter {
         val message: String
             get() {
                 val parts = mutableListOf<String>()
-                fun add(count: Int, singular: String, plural: String) {
-                    if (count > 0) parts.add("$count ${if (count == 1) singular else plural}")
-                }
-                add(recipesAdded, "new recipe", "new recipes")
-                add(recipesUpdated, "updated recipe", "updated recipes")
-                add(brews, "brew", "brews")
-                add(beans, "bean", "beans")
-                add(grinders, "grinder", "grinders")
-                add(brewers, "brewer", "brewers")
-                var text = if (parts.isEmpty()) "Nothing new to import." else "Imported " + parts.joinToString(", ") + "."
+                if (recipesAdded > 0) parts += tr(if (recipesAdded == 1) "{n} new recipe" else "{n} new recipes", "n" to recipesAdded)
+                if (recipesUpdated > 0) parts += tr(if (recipesUpdated == 1) "{n} updated recipe" else "{n} updated recipes", "n" to recipesUpdated)
+                if (brews > 0) parts += tr(if (brews == 1) "{n} brew" else "{n} brews", "n" to brews)
+                if (beans > 0) parts += tr(if (beans == 1) "{n} bean" else "{n} beans", "n" to beans)
+                if (grinders > 0) parts += tr(if (grinders == 1) "{n} grinder" else "{n} grinders", "n" to grinders)
+                if (brewers > 0) parts += tr(if (brewers == 1) "{n} brewer" else "{n} brewers", "n" to brewers)
+                var text = if (parts.isEmpty()) tr("Nothing new to import.") else tr("Imported {items}.", "items" to parts.joinToString(", "))
                 if (skippedBrews > 0) {
-                    text += " $skippedBrews ${if (skippedBrews == 1) "brew was" else "brews were"} already in your journal."
+                    text += " " + tr(if (skippedBrews == 1) "{n} brew was already in your journal." else "{n} brews were already in your journal.", "n" to skippedBrews)
                 }
                 return text
             }
@@ -58,7 +56,7 @@ object DataImporter {
 
     @Throws(Exception::class)
     fun importData(data: ByteArray, repo: BrewRepository, presets: List<Recipe>): Summary {
-        if (data.size > MAX_FILE_SIZE) throw IllegalArgumentException("This file is too large to import.")
+        if (data.size > MAX_FILE_SIZE) throw IllegalArgumentException(tr("This file is too large to import."))
 
         if (BeanconquerorBackup.isZip(data)) {
             val backup = BeanconquerorBackup.parse(data)
@@ -210,7 +208,7 @@ object DataImporter {
                 val remaining = if (item.finished) 0.0 else maxOf(0.0, bagWeight - used.coerceIn(0.0, InputLimits.MAX_BAG_WEIGHT))
 
                 val bean = Bean(
-                    name = if (name.isEmpty()) "Imported beans" else name,
+                    name = if (name.isEmpty()) tr("Imported beans") else name,
                     roaster = item.roaster.sanitized(InputLimits.MAX_NAME_LENGTH),
                     origin = origin,
                     varietal = item.variety.sanitized(InputLimits.MAX_NAME_LENGTH),
