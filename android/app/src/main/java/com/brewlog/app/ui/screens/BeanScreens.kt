@@ -2,6 +2,9 @@
 
 package com.brewlog.app.ui.screens
 
+import com.brewlog.app.ui.components.ListDetail
+import com.brewlog.app.ui.components.openedFrame
+import com.brewlog.app.ui.components.rememberOpened
 import com.brewlog.app.ui.components.iceFrame
 import androidx.compose.material.icons.filled.AcUnit
 import com.brewlog.app.ui.components.RestLine
@@ -74,6 +77,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import com.brewlog.app.Features
 import com.brewlog.app.LocalContainer
@@ -99,7 +103,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 
 @Composable
-fun BeanListScreen(nav: NavHostController) {
+fun BeanListScreen(nav: NavHostController, tab: NavBackStackEntry) {
     val data by LocalContainer.current.repository.data.collectAsStateWithLifecycle()
     val beans = data.beans.sortedByDescending { it.createdAt }
     // Tiles (two columns, more beans at once) or the list with swipe actions; remembered on this device.
@@ -111,6 +115,13 @@ fun BeanListScreen(nav: NavHostController) {
         folded = !folded
         prefs.edit().putBoolean("finishedFolded", folded).apply()
     }
+    val opened = rememberOpened(nav, tab) { Routes.beanPage(it) }
+    // Nothing opened yet: the beans chosen for the next brew.
+    val setup = LocalContainer.current.activeSetup
+    val shownId = (beans.firstOrNull { it.id == opened.id } ?: beans.firstOrNull { it.id == setup.beanId }
+        ?: beans.firstOrNull { !it.isArchived } ?: beans.firstOrNull())?.id
+    fun frame(bean: Bean) = opened.wide && bean.id == shownId
+    ListDetail(opened, shownId, detail = { BeanDetailScreen(nav, it, inPane = true) }) {
     BrewScreen(
         title = "Beans",
         seasonal = true,
@@ -163,8 +174,8 @@ fun BeanListScreen(nav: NavHostController) {
                         items(list.chunked(2), key = { row -> "t-" + row.first().id }) { row ->
                             Row(Modifier.animateItem(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 row.forEach { bean ->
-                                    BeanTile(bean, data.brews.filter { it.beanId == bean.id }.map { it.score }, Modifier.weight(1f),
-                                        onClick = { nav.navigate(Routes.beanPage(bean.id)) },
+                                    BeanTile(bean, data.brews.filter { it.beanId == bean.id }.map { it.score }, Modifier.weight(1f).openedFrame(frame(bean)),
+                                        onClick = { opened.open(bean.id) },
                                         onToggleFinished = { if (bean.isArchived) restore(bean) else finish(bean) })
                                 }
                                 if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -177,7 +188,7 @@ fun BeanListScreen(nav: NavHostController) {
                     item { ShelfHeader("On the shelf", active.size, null, fold) }
                     items(active, key = { it.id }) { bean ->
                         SwipeRight("Finished", Icons.Filled.CheckCircleOutline, com.brewlog.app.ui.theme.GoodGreen, onSwipe = { finish(bean) }) {
-                            BeanRow(bean, data.brews.filter { it.beanId == bean.id }.map { it.score }) { nav.navigate(Routes.beanPage(bean.id)) }
+                            BeanRow(bean, data.brews.filter { it.beanId == bean.id }.map { it.score }, Modifier.openedFrame(frame(bean))) { opened.open(bean.id) }
                         }
                     }
                 }
@@ -185,7 +196,7 @@ fun BeanListScreen(nav: NavHostController) {
                     item { ShelfHeader("Finished", archived.size, folded, fold) }
                     if (!folded) items(archived, key = { it.id }) { bean ->
                         SwipeRight("Restore", Icons.AutoMirrored.Filled.Undo, MaterialTheme.colorScheme.primary, onSwipe = { restore(bean) }) {
-                            BeanRow(bean, data.brews.filter { it.beanId == bean.id }.map { it.score }) { nav.navigate(Routes.beanPage(bean.id)) }
+                            BeanRow(bean, data.brews.filter { it.beanId == bean.id }.map { it.score }, Modifier.openedFrame(frame(bean))) { opened.open(bean.id) }
                         }
                     }
                 }
@@ -200,6 +211,7 @@ fun BeanListScreen(nav: NavHostController) {
                 }
             }
         }
+    }
     }
 }
 
@@ -325,9 +337,9 @@ private fun BeanTile(bean: Bean, ratings: List<Double>, modifier: Modifier, onCl
 }
 
 @Composable
-private fun BeanRow(bean: Bean, ratings: List<Double>, onClick: () -> Unit) {
+private fun BeanRow(bean: Bean, ratings: List<Double>, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val brewCount = ratings.size
-    BrewCard(if (bean.isFrozen && !bean.isArchived) Modifier.clip(RoundedCornerShape(20.dp)).iceFrame() else Modifier, onClick = onClick) {
+    BrewCard(modifier.then(if (bean.isFrozen && !bean.isArchived) Modifier.clip(RoundedCornerShape(20.dp)).iceFrame() else Modifier), onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             com.brewlog.app.ui.components.BeanThumbnail(bean.id, bean.roastLevel, size = 64.dp, zoomable = true)
             Spacer(Modifier.width(12.dp))

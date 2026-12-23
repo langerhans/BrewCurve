@@ -93,9 +93,9 @@ import com.brewlog.app.ui.theme.WarnOrange
 import kotlin.math.abs
 import kotlin.math.max
 
-/** Post-brew review (rating, taste, analysis, suggestions). Also the journal detail screen. */
+/** Post-brew review (rating, taste, analysis, suggestions). Also the journal detail screen. [inPane]: next to the journal, nothing to go back to. */
 @Composable
-fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean) {
+fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean, inPane: Boolean = false) {
     val container = LocalContainer.current
     val repo = container.repository
     val data by repo.data.collectAsStateWithLifecycle()
@@ -169,7 +169,7 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean) {
 
     BrewScreen(
         title = if (isNew) "How was it?" else brew.recipeName,
-        onBack = if (isNew) null else ({ nav.popBackStack() }),
+        onBack = if (isNew || inPane) null else ({ nav.popBackStack() }),
         actions = {
             if (isNew) {
                 TextButton(onClick = { nav.popBackStack() }) { Text("Save", fontWeight = FontWeight.SemiBold) }
