@@ -20,6 +20,7 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 
 private const val OPENED = "opened"
+private const val ARRIVED = "arrived"
 
 /**
  * What is opened from a tab's list. With room for two columns it shows next to the list, otherwise as a page of its own.
@@ -51,9 +52,22 @@ fun movesNextToList(nav: NavHostController, tab: String, id: String): Boolean {
     if (!wide || list == null) return false
     LaunchedEffect(Unit) {
         list.savedStateHandle[OPENED] = id
+        list.savedStateHandle[ARRIVED] = true
         nav.popBackStack()
     }
     return true
+}
+
+/** Runs [action] once when a page has moved next to the list of [tab] (see [movesNextToList]), so the tab can make room for it. */
+@Composable
+fun OnPageArrived(tab: NavBackStackEntry, action: () -> Unit) {
+    val arrived by tab.savedStateHandle.getStateFlow(ARRIVED, false).collectAsStateWithLifecycle()
+    LaunchedEffect(arrived) {
+        if (arrived) {
+            tab.savedStateHandle[ARRIVED] = false
+            action()
+        }
+    }
 }
 
 /** The list on the left half, the item with [shownId] on the right one. Just the list when there is nothing to show or no room. */
