@@ -18,18 +18,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -92,6 +97,9 @@ import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.BrewChart
 import com.brewlog.app.ui.components.Carafe
 import com.brewlog.app.ui.components.PressureChart
+import com.brewlog.app.ui.components.WindowShape
+import com.brewlog.app.ui.components.rememberTabletopHinge
+import com.brewlog.app.ui.components.rememberWindowShape
 import com.brewlog.app.ui.components.color
 import com.brewlog.app.ui.components.StartLights
 import com.brewlog.app.ui.components.PourPattern
@@ -246,18 +254,22 @@ fun LiveBrewScreen(nav: NavHostController) {
     }
 
     // Turning the phone during a brew opens the charts full screen (Settings → Landscape chart).
+    // An unfolded phone has the room for the charts anyway.
+    val hinge = rememberTabletopHinge()
+    val shape = rememberWindowShape(hinge)
+    val landscapeChart = settings.landscapeChart && shape == WindowShape.PHONE
     val brewingOrDone = snapshot.phase == BrewPhase.BREWING || snapshot.phase == BrewPhase.FINISHED
-    DisposableEffect(settings.landscapeChart, brewingOrDone, showLandscape) {
+    DisposableEffect(landscapeChart, brewingOrDone, showLandscape) {
         val listener = object : android.view.OrientationEventListener(context) {
             override fun onOrientationChanged(angle: Int) {
                 if (angle == ORIENTATION_UNKNOWN) return
-                if (!showLandscape && settings.landscapeChart && brewingOrDone && (angle in 60..120 || angle in 240..300)) showLandscape = true
+                if (!showLandscape && landscapeChart && brewingOrDone && (angle in 60..120 || angle in 240..300)) showLandscape = true
             }
         }
-        if (settings.landscapeChart && brewingOrDone && !showLandscape) listener.enable()
+        if (landscapeChart && brewingOrDone && !showLandscape) listener.enable()
         onDispose { listener.disable() }
     }
-    if (showLandscape) {
+    if (showLandscape && shape == WindowShape.PHONE) {
         LandscapeChart(snapshot, session, container.machine, container.pressure, bestCurve) { showLandscape = false }
     }
 
@@ -265,12 +277,13 @@ fun LiveBrewScreen(nav: NavHostController) {
         if (snapshot.phase == BrewPhase.BREWING) confirmDiscard = true else close()
     }
 
-    Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    // The parts of the screen, arranged below to suit the window.
+    val header: @Composable () -> Unit = {
         Header(config, session.recipe, snapshot.weighedDose ?: config.dose, snapshot.usesScale && scaleReady, pressureLive = pressureReady,
             weight = snapshot.weight.takeIf { snapshot.phase.isPreparing && snapshot.phase != BrewPhase.DOSING && scaleReady }) { if (snapshot.phase == BrewPhase.BREWING) confirmDiscard = true else close() }
+    }
+    // [large]: with room to spare, to read from across the counter.
+    val readouts: @Composable (large: Boolean) -> Unit = { large ->
         if (snapshot.phase.isPreparing) {
             // Nothing to time yet: the brewer and what to do with it take the place of the readouts.
             PrepareCard(config, session, snapshot, scaleReady, rinses = settings.rinsePaper, weighsBeans = settings.weighBeansFirst)
@@ -282,27 +295,17 @@ fun LiveBrewScreen(nav: NavHostController) {
                 StopNowBanner()
             }
         } else {
-            Readouts(snapshot, config, session.recipe, pressureReady = pressureReady, pressureBar = currentPressure)
+            Readouts(snapshot, config, session.recipe, pressureReady = pressureReady, pressureBar = currentPressure, large = large)
         }
+    }
+    val step: @Composable () -> Unit = {
         when (snapshot.phase) {
             BrewPhase.RINSING, BrewPhase.DOSING, BrewPhase.PREPARING -> if (session.isEspresso) ShotPreparation()
             BrewPhase.ARMED -> ArmedCard(snapshot, session.recipe.steps.firstOrNull(), session)
             else -> ActiveStepCard(snapshot, session, config.recipeDose)
         }
-        if (snapshot.phase == BrewPhase.BREWING || snapshot.phase == BrewPhase.FINISHED) {
-            // The charts take the room that is left, so the screen never runs past its edges.
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                LiveCharts(snapshot, session, height = maxHeight, bestCup = bestCurve)
-                if (settings.landscapeChart) {
-                    IconButton(onClick = { showLandscape = true }, modifier = Modifier.align(Alignment.TopEnd).size(32.dp)) {
-                        Icon(Icons.Filled.Fullscreen, contentDescription = tr("Chart full screen"))
-                    }
-                }
-            }
-            StepsStrip(config, session.recipe, snapshot)
-        } else {
-            RecipePlan(session.recipe.steps, session.recipe.dose, config.recipeDose, Modifier.weight(1f))
-        }
+    }
+    val controls: @Composable () -> Unit = {
         Controls(
             snapshot,
             onRinseDone = {
@@ -328,7 +331,81 @@ fun LiveBrewScreen(nav: NavHostController) {
             onStart = { if (session.isEspresso) session.startShot() else session.startManually() },
             onFinish = { finish() },
         )
-        Spacer(Modifier.height(4.dp))
+    }
+    val plan: @Composable (Modifier) -> Unit = { modifier ->
+        // In the tall column of an unfolded phone two steps shouldn't drift to its ends.
+        val maxRow = if (shape == WindowShape.PHONE) androidx.compose.ui.unit.Dp.Infinity else 120.dp
+        if (brewingOrDone) PlanRows(session.recipe.steps, modifier, maxRow, current = snapshot.currentStepIndex ?: -1)
+        else RecipePlan(session.recipe.steps, session.recipe.dose, config.recipeDose, modifier, maxRow)
+    }
+    val screen = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+    val gap = Arrangement.spacedBy(12.dp)
+    when (shape) {
+        WindowShape.PHONE -> Column(screen.systemBarsPadding().padding(horizontal = 16.dp), verticalArrangement = gap) {
+            header()
+            readouts(false)
+            step()
+            if (brewingOrDone) {
+                // The charts take the room that is left, so the screen never runs past its edges.
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    LiveCharts(snapshot, session, height = maxHeight, bestCup = bestCurve)
+                    if (landscapeChart) {
+                        IconButton(onClick = { showLandscape = true }, modifier = Modifier.align(Alignment.TopEnd).size(32.dp)) {
+                            Icon(Icons.Filled.Fullscreen, contentDescription = tr("Chart full screen"))
+                        }
+                    }
+                }
+                StepsStrip(config, session.recipe, snapshot)
+            } else {
+                plan(Modifier.weight(1f))
+            }
+            controls()
+            Spacer(Modifier.height(4.dp))
+        }
+        // What to do now on the left, the curve and the whole recipe on the right.
+        WindowShape.WIDE -> Column(screen.systemBarsPadding().padding(horizontal = 16.dp), verticalArrangement = gap) {
+            header()
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = gap) {
+                    BoxWithConstraints(Modifier.weight(1f)) {
+                        val large = maxHeight >= 540.dp
+                        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = gap) {
+                            readouts(large)
+                            step()
+                        }
+                    }
+                    controls()
+                }
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = gap) {
+                    if (brewingOrDone) {
+                        BoxWithConstraints(Modifier.weight(if (session.pressureFocus) 2f else 1f).fillMaxWidth()) {
+                            LiveCharts(snapshot, session, height = maxHeight, bestCup = bestCurve)
+                        }
+                    }
+                    plan(Modifier.weight(1f))
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+        // Standing on the table: the numbers and the curve on the upright half, the step and the buttons on the lying one.
+        WindowShape.TABLETOP -> Column(screen.padding(horizontal = 16.dp)) {
+            Column(Modifier.height(hinge?.top ?: 0.dp).statusBarsPadding(), verticalArrangement = gap) {
+                header()
+                if (brewingOrDone) NumbersAndCharts(snapshot, session, container.machine, container.pressure, bestCurve, Modifier.weight(1f), large = true)
+                else Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { readouts(false) }
+            }
+            Spacer(Modifier.height(hinge?.let { it.bottom - it.top } ?: 0.dp))
+            Row(Modifier.weight(1f).navigationBarsPadding().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = gap) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = gap) {
+                        if (snapshot.stopRequested) StopNowBanner()
+                        step()
+                    }
+                    controls()
+                }
+                plan(Modifier.weight(1f).fillMaxHeight())
+            }
+        }
     }
 
     if (confirmDiscard) {
@@ -378,7 +455,16 @@ private fun Readouts(
     recipe: com.brewlog.app.domain.Recipe,
     pressureReady: Boolean = false,
     pressureBar: Double = 0.0,
+    large: Boolean = false,
 ) {
+    if (large && !pressureReady) {
+        val late = snapshot.phase == BrewPhase.BREWING && snapshot.elapsed >= recipe.targetTime
+        val target = snapshot.activeTarget
+        HugeNumber(tr("TIME"), snapshot.elapsed.mmss(), tr("target {time}", "time" to recipe.targetTime.mmss()), if (late) WarnOrange else MaterialTheme.colorScheme.onSurfaceVariant)
+        if (snapshot.usesScale) HugeNumber(tr("WEIGHT"), maxOf(snapshot.weight, 0.0).scaleReadout(), "${num1(maxOf(snapshot.flowRate, 0.0))} g/s")
+        else HugeNumber(tr("WEIGHT"), target?.let { "→${it.toInt()}" } ?: "–", tr("no scale"))
+        return
+    }
     val fontSize = if (pressureReady) 38.sp else 54.sp
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
@@ -405,6 +491,19 @@ private fun Readouts(
                 Text(tr("no scale"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+/** One number across the whole column. */
+@Composable
+private fun HugeNumber(title: String, value: String, detail: String, detailColor: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth()) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(detail, style = MaterialTheme.typography.titleMedium.merge(tabular), color = detailColor)
+        }
+        Text(value, fontSize = 92.sp, lineHeight = 100.sp, fontWeight = FontWeight.SemiBold, style = tabular, maxLines = 1)
     }
 }
 
@@ -649,42 +748,8 @@ private fun LandscapeChart(
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        val monitorReady by monitor.ready.collectAsStateWithLifecycle()
-        val monitorPressure by monitor.pressure.collectAsStateWithLifecycle()
-        val machineState by machine.state.collectAsStateWithLifecycle()
-        val pressure: Double? = snapshot.currentPressure
-            ?: if (machine.readsPressure) machineState.status.pressure else if (monitorReady) monitorPressure else null
-        val zone = PressureFocus.zone(pressure, session.recipe.pressure)
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(12.dp)) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                // Read the constraints here: inside Row/Column they're not in scope.
-                val totalWidth = maxWidth
-                val h = maxHeight
-                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Column(Modifier.width(minOf(totalWidth * 0.28f, 220.dp)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BigNumber(tr("TIME"), snapshot.elapsed.mmss(), MaterialTheme.colorScheme.onSurface)
-                        if (snapshot.usesScale) {
-                            BigNumber(tr("WEIGHT"), "${maxOf(snapshot.weight, 0.0).scaleReadout()} g", MaterialTheme.colorScheme.onSurface)
-                            BigNumber(tr("FLOW"), "${num1(maxOf(snapshot.flowRate, 0.0))} g/s", MaterialTheme.colorScheme.secondary)
-                        }
-                        if (session.hasPressure) BigNumber(tr("PRESSURE"), pressure?.let { "${num1(maxOf(it, 0.0))} bar" } ?: "–", zone.color())
-                    }
-                    Box(Modifier.weight(1f).fillMaxSize()) {
-                        val samples = snapshot.machineSamples.map { PressureSample(it.t, it.p) }
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (session.hasPressure) {
-                                val plots = maxOf(h - 100.dp, 120.dp)
-                                PressureChart(samples, session.recipe.pressure, currentTime = snapshot.elapsed,
-                                    height = plots * (if (session.pressureFocus) 0.6f else 0.4f), emphasis = session.pressureFocus)
-                                BrewChart(snapshot.samples, session.recipe, currentTime = snapshot.elapsed,
-                                    height = plots * (if (session.pressureFocus) 0.4f else 0.6f), reference = bestCup)
-                            } else {
-                                BrewChart(snapshot.samples, session.recipe, currentTime = snapshot.elapsed, height = maxOf(h - 50.dp, 100.dp), reference = bestCup)
-                            }
-                        }
-                    }
-                }
-            }
+            NumbersAndCharts(snapshot, session, machine, monitor, bestCup)
             if (!session.isEspresso && snapshot.phase == BrewPhase.BREWING) {
                 StartLights(session.recipe.startLights(snapshot.elapsed), Modifier.align(Alignment.TopCenter).fillMaxWidth(0.5f))
             }
@@ -695,11 +760,60 @@ private fun LandscapeChart(
     }
 }
 
+/** The numbers large on the left, the charts next to them: full screen in landscape and half folded on the table. */
 @Composable
-private fun BigNumber(title: String, value: String, color: Color) {
+private fun NumbersAndCharts(
+    snapshot: BrewSnapshot,
+    session: BrewSession,
+    machine: com.brewlog.app.machine.MachineManager,
+    monitor: com.brewlog.app.scale.PressureManager,
+    bestCup: List<com.brewlog.app.domain.WeightSample>,
+    modifier: Modifier = Modifier,
+    large: Boolean = false,
+) {
+    val fontSize = if (large && !session.hasPressure) 50.sp else 36.sp
+    val monitorReady by monitor.ready.collectAsStateWithLifecycle()
+    val monitorPressure by monitor.pressure.collectAsStateWithLifecycle()
+    val machineState by machine.state.collectAsStateWithLifecycle()
+    val pressure: Double? = snapshot.currentPressure
+        ?: if (machine.readsPressure) machineState.status.pressure else if (monitorReady) monitorPressure else null
+    val zone = PressureFocus.zone(pressure, session.recipe.pressure)
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // Read the constraints here: inside Row/Column they're not in scope.
+        val totalWidth = maxWidth
+        val h = maxHeight
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.width(minOf(totalWidth * 0.28f, 220.dp)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BigNumber(tr("TIME"), snapshot.elapsed.mmss(), MaterialTheme.colorScheme.onSurface, fontSize)
+                if (snapshot.usesScale) {
+                    BigNumber(tr("WEIGHT"), "${maxOf(snapshot.weight, 0.0).scaleReadout()} g", MaterialTheme.colorScheme.onSurface, fontSize)
+                    BigNumber(tr("FLOW"), "${num1(maxOf(snapshot.flowRate, 0.0))} g/s", MaterialTheme.colorScheme.secondary, fontSize)
+                }
+                if (session.hasPressure) BigNumber(tr("PRESSURE"), pressure?.let { "${num1(maxOf(it, 0.0))} bar" } ?: "–", zone.color(), fontSize)
+            }
+            Box(Modifier.weight(1f).fillMaxSize()) {
+                val samples = snapshot.machineSamples.map { PressureSample(it.t, it.p) }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (session.hasPressure) {
+                        val plots = maxOf(h - 100.dp, 120.dp)
+                        PressureChart(samples, session.recipe.pressure, currentTime = snapshot.elapsed,
+                            height = plots * (if (session.pressureFocus) 0.6f else 0.4f), emphasis = session.pressureFocus)
+                        BrewChart(snapshot.samples, session.recipe, currentTime = snapshot.elapsed,
+                            height = plots * (if (session.pressureFocus) 0.4f else 0.6f), reference = bestCup)
+                    } else {
+                        BrewChart(snapshot.samples, session.recipe, currentTime = snapshot.elapsed, height = maxOf(h - 50.dp, 100.dp), reference = bestCup)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BigNumber(title: String, value: String, color: Color, fontSize: androidx.compose.ui.unit.TextUnit = 36.sp) {
     Column {
         Text(title, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, fontSize = 36.sp, fontWeight = FontWeight.SemiBold, style = tabular, color = color, maxLines = 1)
+        Text(value, fontSize = fontSize, fontWeight = FontWeight.SemiBold, style = tabular, color = color, maxLines = 1)
     }
 }
 
@@ -924,7 +1038,8 @@ private fun ShotPreparation() {
  * is left on the screen; a long recipe scrolls inside the card.
  */
 @Composable
-private fun RecipePlan(steps: List<RecipeStep>, dose: Double, recipeDose: Double, modifier: Modifier = Modifier) {
+private fun RecipePlan(steps: List<RecipeStep>, dose: Double, recipeDose: Double, modifier: Modifier = Modifier,
+                       maxRow: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Infinity) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // Only with room for steps below it.
         val explain = isAdjusted(dose, recipeDose) && maxHeight >= 110.dp
@@ -935,7 +1050,7 @@ private fun RecipePlan(steps: List<RecipeStep>, dose: Double, recipeDose: Double
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp))
             }
-            PlanRows(steps, Modifier.weight(1f))
+            PlanRows(steps, Modifier.weight(1f), maxRow)
         }
     }
 }
@@ -969,20 +1084,30 @@ private fun RecipeNote(text: String, dose: Double, recipeDose: Double) {
     }
 }
 
+/** [current]: the step that is on while brewing (-1 before the first), null before the brew. */
 @Composable
-private fun PlanRows(steps: List<RecipeStep>, modifier: Modifier = Modifier) {
+private fun PlanRows(steps: List<RecipeStep>, modifier: Modifier = Modifier,
+                     maxRow: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Infinity, current: Int? = null) {
+    val list = rememberLazyListState()
+    LaunchedEffect(current) { if (current != null) list.animateScrollToItem(maxOf(current - 1, 0)) }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // Hardly any room (small phone, espresso with its checklist): better nothing than half a row.
         if (maxHeight < 60.dp || steps.isEmpty()) return@BoxWithConstraints
-        val row = maxOf((maxHeight - 16.dp) / steps.size, 46.dp)
+        // While brewing the notes matter more than seeing every step at once.
+        val row = maxOf(minOf((maxHeight - 16.dp) / steps.size, maxRow), if (current == null) 46.dp else 64.dp)
         val line = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
         val surface = MaterialTheme.colorScheme.surface
         LazyColumn(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(surface),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(surface),
+            state = list,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp),
         ) {
             itemsIndexed(steps) { index, step ->
-                Row(Modifier.fillMaxWidth().height(row).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                val done = current != null && index < current
+                val isCurrent = index == current
+                val tint = if (done) GoodGreen else MaterialTheme.colorScheme.primary
+                Row(Modifier.fillMaxWidth().height(row).padding(horizontal = 8.dp).clip(RoundedCornerShape(14.dp))
+                    .background(if (isCurrent) tint.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     // The icons sit on one line from the first step to the last.
                     Box(Modifier.width(34.dp).height(row), contentAlignment = Alignment.Center) {
                         Column(Modifier.width(2.dp).height(row)) {
@@ -991,9 +1116,9 @@ private fun PlanRows(steps: List<RecipeStep>, modifier: Modifier = Modifier) {
                         }
                         Box(
                             Modifier.size(34.dp).clip(CircleShape).background(surface)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+                                .background(tint.copy(alpha = if (isCurrent) 0.35f else 0.18f)),
                             contentAlignment = Alignment.Center,
-                        ) { Icon(step.kind.icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary) }
+                        ) { Icon(if (done) Icons.Filled.CheckCircle else step.kind.icon, null, Modifier.size(18.dp), tint = tint) }
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {

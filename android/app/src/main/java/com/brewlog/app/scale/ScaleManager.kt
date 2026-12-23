@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import java.util.concurrent.atomic.AtomicBoolean
 
 enum class ScaleConnectionState(private val shown: () -> String) {
     BLUETOOTH_OFF({ tr("Bluetooth is off") }),
@@ -233,6 +234,7 @@ class ScaleManager(
         private set
     private val models = mutableMapOf<String, ScaleModel>()
     private val dotParser = TimemoreDotProtocol.Parser()
+    private val servicesPending = AtomicBoolean(false)
 
     private fun setModel(newModel: ScaleModel) {
         model = newModel
@@ -345,7 +347,7 @@ class ScaleManager(
             when (newState) {
                 BluetoothProfile.STATE_CONNECTED -> {
                     _connectedName.value = (runCatching { g.device.name }.getOrNull() ?: model.defaultName).sanitized(40)
-                    g.discoverServices()
+                    requestPacketSize(g)
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     commandCharacteristic = null
@@ -362,6 +364,8 @@ class ScaleManager(
                 }
             }
         }
+
+        override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) = discoverServicesOnce(g)
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
             val service = g.getService(model.serviceUuid)
@@ -393,6 +397,23 @@ class ScaleManager(
         override fun onCharacteristicChanged(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) onData(characteristic, characteristic.value ?: return)
         }
+    }
+
+    /**
+     * The Dot queues what it sends and empties the queue every 100 ms, as far as it fits into one packet. Android's
+     * default packet holds a single message, so each confirmation or battery level delayed all later weights by another
+     * 100 ms. iOS asks for a larger packet by itself, Android only when told to.
+     */
+    private fun requestPacketSize(g: BluetoothGatt) {
+        servicesPending.set(true)
+        val mtu = model.mtu
+        if (mtu == null || !g.requestMtu(mtu)) return discoverServicesOnce(g)
+        // No answer from the scale: carry on with the default size.
+        main.postDelayed({ if (g === gatt) discoverServicesOnce(g) }, MTU_TIMEOUT_MS)
+    }
+
+    private fun discoverServicesOnce(g: BluetoothGatt) {
+        if (servicesPending.getAndSet(false)) g.discoverServices()
     }
 
     private fun onData(characteristic: BluetoothGattCharacteristic, value: ByteArray) {
@@ -448,5 +469,6 @@ class ScaleManager(
         private const val SCAN_TIMEOUT_MS = 15_000L
         /** Upper bound on remembered nearby devices (scan results are attacker-controllable). */
         private const val MAX_DISCOVERED = 20
+        private const val MTU_TIMEOUT_MS = 2_000L
     }
 }

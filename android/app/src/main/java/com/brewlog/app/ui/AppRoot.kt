@@ -1,5 +1,6 @@
 package com.brewlog.app.ui
 
+import com.brewlog.app.ui.components.movesNextToList
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -255,9 +256,9 @@ fun AppRoot() {
                 )
             }
             composable(Routes.BREW) { BrewSetupScreen(nav) }
-            composable(Routes.RECIPES) { RecipeListScreen(nav) }
-            composable(Routes.JOURNAL) { JournalScreen(nav) }
-            composable(Routes.BEANS) { BeanListScreen(nav) }
+            composable(Routes.RECIPES) { entry -> RecipeListScreen(nav, entry) }
+            composable(Routes.JOURNAL) { entry -> JournalScreen(nav, entry) }
+            composable(Routes.BEANS) { entry -> BeanListScreen(nav, entry) }
             composable(Routes.GEAR) { GearScreen(nav) }
             composable(Routes.WEIGH) { QuickWeighScreen(onClose = { nav.popBackStack() }) }
             composable(Routes.LIVE) { LiveBrewScreen(nav) }
@@ -275,12 +276,17 @@ fun AppRoot() {
                 "brewDetail/{id}?isNew={isNew}",
                 arguments = listOf(navArgument("isNew") { type = NavType.BoolType; defaultValue = false }),
             ) { entry ->
-                BrewDetailScreen(nav, entry.arguments?.getString("id").orEmpty(), entry.arguments?.getBoolean("isNew") ?: false)
+                val id = entry.arguments?.getString("id").orEmpty()
+                val isNew = entry.arguments?.getBoolean("isNew") ?: false
+                if (isNew || !movesNextToList(nav, Routes.JOURNAL, id)) BrewDetailScreen(nav, id, isNew)
             }
             composable("brewEditor/{id}") { entry ->
                 BrewEditorScreen(nav, entry.arguments?.getString("id").orEmpty())
             }
-            composable("recipe/{id}") { entry -> RecipeDetailScreen(nav, entry.arguments?.getString("id").orEmpty()) }
+            composable("recipe/{id}") { entry ->
+                val id = entry.arguments?.getString("id").orEmpty()
+                if (!movesNextToList(nav, Routes.RECIPES, id)) RecipeDetailScreen(nav, id)
+            }
             composable(
                 "recipeEditor/{id}?duplicate={duplicate}",
                 arguments = listOf(navArgument("duplicate") { type = NavType.BoolType; defaultValue = false }),
@@ -288,7 +294,10 @@ fun AppRoot() {
                 RecipeEditorScreen(nav, entry.arguments?.getString("id").orEmpty(), entry.arguments?.getBoolean("duplicate") ?: false)
             }
             composable("bean/{id}") { entry -> BeanEditorScreen(nav, entry.arguments?.getString("id").orEmpty()) }
-            composable("beanPage/{id}") { entry -> BeanDetailScreen(nav, entry.arguments?.getString("id").orEmpty()) }
+            composable("beanPage/{id}") { entry ->
+                val id = entry.arguments?.getString("id").orEmpty()
+                if (!movesNextToList(nav, Routes.BEANS, id)) BeanDetailScreen(nav, id)
+            }
             composable("equipment/{id}") { entry -> EquipmentEditorScreen(nav, entry.arguments?.getString("id").orEmpty()) }
         }
     }

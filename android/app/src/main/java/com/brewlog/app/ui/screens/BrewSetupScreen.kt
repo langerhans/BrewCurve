@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -81,12 +82,15 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.brewlog.app.BrewConfig
 import com.brewlog.app.LocalContainer
+import com.brewlog.app.ui.components.WindowShape
+import com.brewlog.app.ui.components.rememberWindowShape
 import com.brewlog.app.ui.components.tourAnchor
 import com.brewlog.app.analysis.GrindRecommendation
 import com.brewlog.app.analysis.GrindRecommender
@@ -225,7 +229,10 @@ fun BrewSetupScreen(nav: NavHostController) {
         }
     }
 
+    // Unfolded: device, recipe and dose on the left, beans and gear on the right.
+    val wide = rememberWindowShape(null) == WindowShape.WIDE
     BrewScreen(
+        maxWidth = if (wide) Dp.Infinity else 640.dp,
         titleContent = {
             CapsuleSwitch(
                 options = listOf(
@@ -328,66 +335,72 @@ fun BrewSetupScreen(nav: NavHostController) {
         }
         val moment = DailyBean.moment(data.brews)
         val finishPick = { container.settings.update { it.copy(dailyBeanDone = moment) } }
-        CardList(padding) {
+        val greeting: LazyListScope.() -> Unit = {
             item { GreetingRow(data.brews.count { JournalSections.day(it.date) == java.time.LocalDate.now() }) }
             if (data.equipment.isEmpty() && !settings.setupBannerDismissed) {
                 item { SetupBanner(onStart = { nav.navigate(Routes.ONBOARDING) }, onDismiss = { container.settings.update { it.copy(setupBannerDismissed = true) } }) }
             }
+        }
+        val beanOfTheDay: LazyListScope.() -> Unit = {
             if (picks.isNotEmpty() && settings.dailyBeanDone != moment && picks.first().bean.id != setup.beanId) {
                 item(key = "dailyBean") {
                     Box(Modifier.animateItem()) { DailyBeanCard(picks, onPick = { setup.beanId = it.id; finishPick() }, onDismiss = finishPick) }
                 }
             }
+        }
+        val device: LazyListScope.() -> Unit = {
             if (isEspresso) {
                 item {
                     Box(Modifier.tourAnchor("brew.machine")) {
                         MachineCard(setup.scaledRecipe, setup.dose, setup.waterTemp) { nav.navigate(Routes.SETTINGS) }
                     }
                 }
-                item {
-                    SectionedCard(
-                        {
-                            Box(Modifier.tourAnchor("brew.recipe")) {
-                                RecipeSection(setup, espresso = true, machine = container.machine,
-                                    onClick = { nav.navigate(Routes.RECIPE_PICKER) }, onOpenProfiles = { showProfiles = true })
-                            }
-                        },
-                        { Box(Modifier.tourAnchor("brew.dose")) { EspressoSetupCard(setup = setup, machine = container.machine) } },
-                        beanSection,
-                        gearSection,
-                        {
-                            Column {
-                                DeviceRow(tr("Scale"), ScaleIcon, live = ready,
-                                    value = if (ready) scaleWeight.grams1() else tr("Connect"),
-                                    onClick = { showScale = true },
-                                    onTare = if (ready) ({ container.scale.tare(); container.haptics.tap() }) else null)
-                                if (!container.machine.readsPressure && settings.espressoPressureEnabled) {
-                                    HorizontalDivider(Modifier.padding(vertical = 10.dp))
-                                    DeviceRow(tr("Pressure"), Icons.Filled.Speed, live = pressureReady,
-                                        value = if (pressureReady) "${num1(pressureBar)} bar" else pressureState.label,
-                                        onClick = { showPressure = true })
-                                }
-                            }
-                        },
-                    )
-                }
             } else {
                 item { Box(Modifier.tourAnchor("brew.scaleCard")) { ScaleLiveCard { showScale = true } } }
                 if (settings.espressoPressureEnabled) {
                     item { PressureStatusCard { showPressure = true } }
                 }
-                item {
-                    SectionedCard(
-                        {
-                            Box(Modifier.tourAnchor("brew.recipe")) {
-                                RecipeSection(setup, espresso = false, machine = container.machine, onClick = { nav.navigate(Routes.RECIPE_PICKER) })
-                            }
-                        },
-                        { Box(Modifier.tourAnchor("brew.dose")) { DoseCard(setup = setup) } },
-                        beanSection,
-                        gearSection,
-                    )
+            }
+        }
+        val recipeSection: @Composable () -> Unit = {
+            Box(Modifier.tourAnchor("brew.recipe")) {
+                RecipeSection(setup, espresso = isEspresso, machine = container.machine,
+                    onClick = { nav.navigate(Routes.RECIPE_PICKER) }, onOpenProfiles = { showProfiles = true })
+            }
+        }
+        val doseSection: @Composable () -> Unit = {
+            Box(Modifier.tourAnchor("brew.dose")) {
+                if (isEspresso) EspressoSetupCard(setup = setup, machine = container.machine) else DoseCard(setup = setup)
+            }
+        }
+        // Espresso: the machine has the card on top, scale and pressure are rows.
+        val sensorSection: @Composable () -> Unit = {
+            Column {
+                DeviceRow(tr("Scale"), ScaleIcon, live = ready,
+                    value = if (ready) scaleWeight.grams1() else tr("Connect"),
+                    onClick = { showScale = true },
+                    onTare = if (ready) ({ container.scale.tare(); container.haptics.tap() }) else null)
+                if (!container.machine.readsPressure && settings.espressoPressureEnabled) {
+                    HorizontalDivider(Modifier.padding(vertical = 10.dp))
+                    DeviceRow(tr("Pressure"), Icons.Filled.Speed, live = pressureReady,
+                        value = if (pressureReady) "${num1(pressureBar)} bar" else pressureState.label,
+                        onClick = { showPressure = true })
                 }
+            }
+        }
+        val beansAndGear = listOfNotNull(beanSection, gearSection, sensorSection.takeIf { isEspresso })
+        if (wide) {
+            CardColumns(
+                padding,
+                left = { greeting(); device(); item { SectionedCard(listOf(recipeSection, doseSection)) } },
+                right = { beanOfTheDay(); item { SectionedCard(beansAndGear, tintedFirst = false) } },
+            )
+        } else {
+            CardList(padding) {
+                greeting()
+                beanOfTheDay()
+                device()
+                item { SectionedCard(listOf(recipeSection, doseSection) + beansAndGear) }
             }
         }
     }
@@ -451,15 +464,15 @@ private fun GreetingRow(cupsToday: Int) {
     }
 }
 
-/** One card split into sections by thin lines: the shot / brew card of the Brew tab. */
+/** One card split into sections by thin lines: the shot / brew card of the Brew tab. [tintedFirst]: it starts with the recipe. */
 @Composable
-private fun SectionedCard(vararg sections: @Composable () -> Unit) {
+private fun SectionedCard(sections: List<@Composable () -> Unit>, tintedFirst: Boolean = true) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
         Column {
             sections.forEachIndexed { index, section ->
                 if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp))
-                // The first section (the recipe) has its own tinted background and padding.
-                if (index == 0) section() else Box(Modifier.padding(16.dp)) { section() }
+                // The recipe has its own tinted background and padding.
+                if (index == 0 && tintedFirst) section() else Box(Modifier.padding(16.dp)) { section() }
             }
         }
     }

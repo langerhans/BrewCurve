@@ -1,5 +1,8 @@
 package com.brewlog.app.ui.screens
 
+import com.brewlog.app.ui.components.ListDetail
+import com.brewlog.app.ui.components.openedFrame
+import com.brewlog.app.ui.components.rememberOpened
 import com.brewlog.app.ui.components.BrewerArt
 import com.brewlog.app.ui.components.BrewerTile
 import com.brewlog.app.ui.components.IconTile
@@ -78,6 +81,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import com.brewlog.app.LocalContainer
 import com.brewlog.app.domain.BrewMethod
@@ -106,7 +110,7 @@ import com.brewlog.app.ui.components.icon
 import com.brewlog.app.ui.switchTab
 
 @Composable
-fun RecipeListScreen(nav: NavHostController) {
+fun RecipeListScreen(nav: NavHostController, tab: NavBackStackEntry) {
     val container = LocalContainer.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val data by container.repository.data.collectAsStateWithLifecycle()
@@ -131,6 +135,12 @@ fun RecipeListScreen(nav: NavHostController) {
         }
     }
 
+    val opened = rememberOpened(nav, tab) { Routes.recipe(it) }
+    // Nothing opened yet: the recipe chosen for the next brew.
+    val recipes = data.customRecipes + container.presets
+    val chosen = container.activeSetup.recipe.id
+    val shownId = (recipes.firstOrNull { it.id == opened.id } ?: recipes.firstOrNull { it.id == chosen } ?: recipes.firstOrNull())?.id
+    ListDetail(opened, shownId, detail = { RecipeDetailScreen(nav, it, inPane = true) }) {
     BrewScreen(
         title = tr("Recipes"),
         seasonal = true,
@@ -181,8 +191,11 @@ fun RecipeListScreen(nav: NavHostController) {
                     container.settings.update { it.copy(recipeFilter = method?.name ?: "") }
                 }
             }
-            recipeSections(data.customRecipes, container.presets, filter) { recipe -> RecipeRow(recipe) { nav.navigate(Routes.recipe(recipe.id)) } }
+            recipeSections(data.customRecipes, container.presets, filter) { recipe ->
+                RecipeRow(recipe, modifier = Modifier.openedFrame(opened.wide && recipe.id == shownId)) { opened.open(recipe.id) }
+            }
         }
+    }
     }
 
     if (showImportDialog) {
@@ -269,8 +282,8 @@ private val BrewMethod.filterIcon: ImageVector
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RecipeRow(recipe: Recipe, selected: Boolean = false, onClick: () -> Unit) {
-    BrewCard(onClick = onClick) {
+private fun RecipeRow(recipe: Recipe, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
+    BrewCard(modifier, onClick = onClick) {
         Row(verticalAlignment = Alignment.Top) {
             BrewerTile(recipe.method, size = 64.dp)
             Spacer(Modifier.width(14.dp))
@@ -308,22 +321,23 @@ private fun RecipeFact(text: String, icon: ImageVector) {
     }
 }
 
+/** [inPane]: next to the recipe list, nothing to go back to. */
 @Composable
-fun RecipeDetailScreen(nav: NavHostController, recipeId: String) {
+fun RecipeDetailScreen(nav: NavHostController, recipeId: String, inPane: Boolean = false) {
     val container = LocalContainer.current
     val data by container.repository.data.collectAsStateWithLifecycle()
     val recipe = data.customRecipes.firstOrNull { it.id == recipeId } ?: container.presets.firstOrNull { it.id == recipeId }
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     if (recipe == null) {
-        androidx.compose.runtime.LaunchedEffect(Unit) { nav.popBackStack() }
+        androidx.compose.runtime.LaunchedEffect(Unit) { if (!inPane) nav.popBackStack() }
         return
     }
     val isCustom = recipe.isCustom == true
 
     BrewScreen(
         title = recipe.name,
-        onBack = { nav.popBackStack() },
+        onBack = if (inPane) null else ({ nav.popBackStack() }),
         actions = {
             IconButton(onClick = { menu = true }) { Icon(Icons.Filled.Edit, contentDescription = tr("Edit")) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -457,7 +471,7 @@ fun RecipeDetailScreen(nav: NavHostController, recipeId: String) {
             onDismissRequest = { confirmDelete = false },
             title = { Text(tr("Delete this recipe?")) },
             confirmButton = {
-                TextButton(onClick = { container.repository.deleteRecipe(recipe.id); confirmDelete = false; nav.popBackStack() }) {
+                TextButton(onClick = { container.repository.deleteRecipe(recipe.id); confirmDelete = false; if (!inPane) nav.popBackStack() }) {
                     Text(tr("Delete"), color = Color(0xFFFF3B30))
                 }
             },

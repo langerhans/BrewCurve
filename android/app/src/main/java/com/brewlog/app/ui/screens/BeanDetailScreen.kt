@@ -70,13 +70,13 @@ import com.brewlog.app.ui.switchTab
 
 /** A bean's page: the photo big, what's left, your verdict and every brew with its grind. Edit opens the form. */
 @Composable
-fun BeanDetailScreen(nav: NavHostController, beanId: String) {
+fun BeanDetailScreen(nav: NavHostController, beanId: String, inPane: Boolean = false) {
     val container = LocalContainer.current
     val repo = container.repository
     val data by repo.data.collectAsStateWithLifecycle()
     val bean = data.beans.firstOrNull { it.id == beanId }
     if (bean == null) {
-        LaunchedEffect(Unit) { nav.popBackStack() }
+        LaunchedEffect(Unit) { if (!inPane) nav.popBackStack() }
         return
     }
     val brews = data.brews.filter { it.beanId == beanId }.sortedByDescending { it.date }
@@ -89,7 +89,7 @@ fun BeanDetailScreen(nav: NavHostController, beanId: String) {
 
     BrewScreen(
         title = bean.name,
-        onBack = { nav.popBackStack() },
+        onBack = if (inPane) null else ({ nav.popBackStack() }),
         actions = { TextButton(onClick = { nav.navigate(Routes.bean(beanId)) }) { Text(tr("Edit"), fontWeight = FontWeight.SemiBold) } },
         bottomBar = {
             if (!bean.isArchived) Box(Modifier.padding(16.dp)) {
