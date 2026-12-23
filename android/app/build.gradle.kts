@@ -93,6 +93,8 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
+    // How a foldable is standing (half folded on the table).
+    implementation(libs.androidx.window)
     implementation(libs.kotlinx.serialization.json)
     // WebSocket to the espresso machine (GaggiMate) in the local network.
     implementation(libs.okhttp)
