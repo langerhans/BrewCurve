@@ -1,6 +1,6 @@
 :root {
-  --accent: #b86d3c;
-  --accent-soft: rgba(184, 109, 60, 0.14);
+  --accent: #bc6a30;
+  --accent-soft: rgba(188, 106, 48, 0.14);
   --flow: #30b0c7;
   --good: #34c759;
   --warn: #ff9500;
@@ -26,8 +26,8 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --accent: #e29961;
-    --accent-soft: rgba(226, 153, 97, 0.18);
+    --accent: #e79756;
+    --accent-soft: rgba(231, 151, 86, 0.18);
     --honey: #f5b14c; --coral: #ff8a6b; --rose: #f581ae; --plum: #be97f8; --sky: #6cb4fa;
     --lagoon: #4fd0c8; --leaf: #76cf88; --mocha: #d09b70; --slate: #9fb0c8;
     --bg: #000000;

@@ -445,12 +445,12 @@ enum class DarkMode(val raw: String, private val shown: () -> String) {
 /** The app's accent color (Settings → Appearance), as sRGB hex for light and dark mode, plus the matching color for flow rates (the second data color next to
  * the accent). Same colors as on iOS. */
 enum class AccentChoice(val raw: String, private val shown: () -> String, val light: Long, val dark: Long, val flow: Long = 0xFF30B0C7) {
-    COPPER("copper", { tr("Copper") }, 0xFFB86D3C, 0xFFE29961),
-    BLUE("blue", { tr("Blue") }, 0xFF0A6CFF, 0xFF5AA2FF, 0xFF25B7A5),
-    GREEN("green", { tr("Green") }, 0xFF2E9E5B, 0xFF4CC17D, 0xFF3A86FF),
-    PURPLE("purple", { tr("Purple") }, 0xFF7B5CE0, 0xFFA58BFF),
-    RED("red", { tr("Red") }, 0xFFD6403A, 0xFFFF6B63),
-    GRAPHITE("graphite", { tr("Graphite") }, 0xFF5F6368, 0xFFA8ADB3);
+    COPPER("copper", { tr("Copper") }, 0xFFBC6A30, 0xFFE79756),
+    BLUE("blue", { tr("Blue") }, 0xFF246DF7, 0xFF65A2F7, 0xFF25B7A5),
+    GREEN("green", { tr("Green") }, 0xFF429D50, 0xFF5DBF72, 0xFF3A86FF),
+    PURPLE("purple", { tr("Purple") }, 0xFF805CD8, 0xFFAB8AF7),
+    RED("red", { tr("Red") }, 0xFFDB392B, 0xFFFF6657),
+    GRAPHITE("graphite", { tr("Graphite") }, 0xFF636263, 0xFFADACAE);
 
     val title: String get() = shown()
 

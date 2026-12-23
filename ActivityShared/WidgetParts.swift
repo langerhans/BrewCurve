@@ -58,7 +58,7 @@ enum WidgetLook: String, CaseIterable, Sendable {
     func tint(_ content: Color, _ snapshot: WidgetSnapshot?) -> Color {
         switch self {
         case .colorful: return content
-        case .accent: return snapshot?.accentColor ?? Palette.dynamic(0xB86D3C, 0xE29961)
+        case .accent: return snapshot?.accentColor ?? Palette.dynamic(0xBC6A30, 0xE79756)
         case .plain: return .primary
         }
     }
