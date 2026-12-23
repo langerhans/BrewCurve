@@ -1,5 +1,6 @@
 package com.brewlog.app.ui.components
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -57,6 +58,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -137,13 +140,17 @@ object AppTour {
 
 /**
  * Marks an element the app tour can highlight: reports where it is, counts a tap on it (without taking the tap away),
- * and counts leaving the screen as that tap (it opened another screen).
+ * and counts leaving the screen as that tap (it opened another screen). Moving to another place
+ * on the same page isn't one: folding the phone rearranges it.
  */
 fun Modifier.tourAnchor(id: String): Modifier = composed {
     var frame by remember { mutableStateOf<Rect?>(null) }
+    val activity = LocalActivity.current
+    val page = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(id) {
         onDispose {
-            AppTour.tapped(id)
+            val leftPage = !page.currentState.isAtLeast(Lifecycle.State.STARTED) && activity?.isChangingConfigurations != true
+            if (leftPage) AppTour.tapped(id)
             frame?.let { if (AppTour.frames[id] == it) AppTour.frames.remove(id) }
         }
     }
