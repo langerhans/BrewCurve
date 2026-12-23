@@ -4,10 +4,12 @@ import com.brewlog.app.domain.BeanAge
 import com.brewlog.app.domain.BrewMethod
 import com.brewlog.app.domain.StarScore
 import com.brewlog.app.domain.TasteFeedback
-import com.brewlog.app.domain.fmt1
 import com.brewlog.app.domain.formatDate
 import com.brewlog.app.domain.mmss
+import com.brewlog.app.domain.num
+import com.brewlog.app.domain.num1
 import com.brewlog.app.domain.roundHalfAway
+import com.brewlog.app.domain.tr
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.math.abs
@@ -165,6 +167,10 @@ fun AnalysisInput.grindForTime(coarser: Boolean): Pair<Double, Double>? {
 /** The words of one tip. */
 data class TipWords(val title: String, val detail: String, val evidence: List<String> = emptyList(), val grindTarget: Double? = null, val waterTemp: Double? = null)
 
+/** Title and detail of one entry in Shared/lang. [detail]: which of its details, where it has several. */
+internal fun tipWords(path: String, vararg args: Pair<String, Any>, detail: String = "detail"): TipWords =
+    TipWords(tr("$path.title", *args), tr("$path.$detail", *args))
+
 /** Turns the ranking into suggestions: the words come from the analyzers, the reasons from the signals behind each tip. */
 fun suggestions(ranked: List<AdviceNet.Ranked>, signals: Map<String, Double>, reasons: Map<String, String?>, better: PastBrew?,
                 words: (String) -> TipWords?): List<Suggestion> {
@@ -182,16 +188,13 @@ fun nextGrind(suggestions: List<Suggestion>): Double? = suggestions.firstOrNull 
 
 /** Reasons that read the same for filter and espresso. */
 internal fun AnalysisInput.commonReasons(): Map<String, String?> {
-    val days = daysOffRoast?.let { "$it days off roast" }
-    val yield = extraction?.let { "Extraction ${fmt1(it)} %" }
-    val strength = tds?.let { "Strength ${hundredths(it)} %" }
+    val days = daysOffRoast?.let { tr("why.days", "days" to it) }
+    val yield = extraction?.let { tr("why.extraction", "value" to num1(it)) }
+    val strength = tds?.let { tr("why.strength", "value" to num(hundredths(it))) }
+    val learned = listOf("helpedFiner", "helpedCoarser", "helpedHotter", "helpedCooler", "helpedLonger", "helpedShorter", "sameElsewhere")
     return mapOf(
         "fresh" to days, "stale" to days, "yieldLow" to yield, "yieldHigh" to yield, "strengthLow" to strength, "strengthHigh" to strength,
-        "helpedFiner" to "Finer got this bean more stars before", "helpedCoarser" to "Coarser got this bean more stars before",
-        "helpedHotter" to "Hotter water got this bean more stars before", "helpedCooler" to "Cooler water got this bean more stars before",
-        "helpedLonger" to "More water got this bean more stars before", "helpedShorter" to "Less water got this bean more stars before",
-        "sameElsewhere" to "Your other beans tasted like this lately",
-    )
+    ) + learned.associateWith { tr("why.$it") }
 }
 
 private fun hundredths(x: Double): String {
@@ -204,36 +207,36 @@ private fun hundredths(x: Double): String {
  * as this bean's own times say, else a step (half a step when the cup was good already).
  */
 internal fun AnalysisInput.grindWords(coarser: Boolean, steps: Double, why: String): TipWords {
-    val direction = if (coarser) "coarser" else "finer"
-    val grinder = grinder ?: return TipWords("Grind $direction", "Make a small step $direction. $why Add your grinder in Gear to get exact numbers.")
+    val path = if (coarser) "tips.grind-coarser" else "tips.grind-finer"
+    val grinder = grinder ?: return TipWords(tr("$path.title-no-number"), tr("$path.detail-no-grinder", "why" to why))
     val spec = grinder.spec
-    val value = grinder.currentValue ?: return TipWords("Grind $direction",
-        "Move your ${grinder.name} about ${spec.formatDelta(spec.adjustStep * steps)} $direction. Log the setting next time for exact numbers. $why")
+    val value = grinder.currentValue ?: return TipWords(tr("$path.title-no-number"),
+        tr("$path.detail-not-logged", "grinder" to grinder.name, "step" to spec.formatDelta(spec.adjustStep * steps), "why" to why))
     val known = betterBefore()?.first?.grindValue?.takeIf { it != value && (if (spec.finerIsLower) it > value else it < value) == coarser }
     val between = BrewAnalyzer.bracketed(coarser, value, grinder, history.filter { it.recipeId == recipe.id })
     val timed = if (known == null && between == null) grindForTime(coarser) else null
     var target = known ?: between ?: timed?.first ?: spec.adjusted(value, coarser, if (score >= 4.3 && steps == 1.0) 0.5 else steps)
     if (target == value) target = spec.adjusted(value, coarser, 1.0)
-    return TipWords(
-        "Grind $direction: ${spec.format(target)}",
-        "Go from ${spec.format(value)} to ${spec.format(target)} on your ${grinder.name}. $why",
-        when {
-            known != null -> listOf("Your best cup of this bean was there")
-            between != null -> listOf("Between two of your brews that were off in opposite ways")
-            timed != null -> listOf("${spec.formatDelta(spec.adjustStep)} make about ${roundHalfAway(timed.second).toInt()} s with this bean")
+    return tipWords(path, "from" to spec.format(value), "to" to spec.format(target), "grinder" to grinder.name, "why" to why).copy(
+        evidence = when {
+            known != null -> listOf(tr("why.best-cup"))
+            between != null -> listOf(tr("why.between"))
+            timed != null -> listOf(tr("why.timed", "step" to spec.formatDelta(spec.adjustStep), "seconds" to roundHalfAway(timed.second).toInt()))
             else -> emptyList()
         },
         grindTarget = target,
     )
 }
 
-internal fun AnalysisInput.historyWords(best: PastBrew, cup: String): TipWords? {
+/** [section]: "tips" for a brew, "espresso-tips" for a shot. */
+internal fun AnalysisInput.historyWords(best: PastBrew, section: String): TipWords? {
     val grind = grinder?.spec?.format(best.grindValue ?: return null) ?: return null
-    return TipWords("Your best $cup of this bean: $grind", "On ${formatDate(best.date)} it got ${StarScore.text(best.rating)}★ at $grind (${best.totalTime.mmss()}).")
+    return tipWords("$section.history",
+        "grind" to grind, "date" to formatDate(best.date), "stars" to num(StarScore.text(best.rating)), "time" to best.totalTime.mmss())
 }
 
-internal fun AnalysisInput.repeatTip(cup: String): Suggestion {
-    val at = grinder?.currentValue?.let { " at ${grinder.spec.format(it)}" } ?: ""
-    return Suggestion("repeat", "Repeat it", "This $cup is saved as your reference$at. BrewCurve will suggest the same settings next time you use this bean.",
-        100, emptyList(), null)
+internal fun AnalysisInput.repeatTip(section: String): Suggestion {
+    val words = grinder?.currentValue?.let { tipWords("$section.repeat", "grind" to grinder.spec.format(it), detail = "detail-grind") }
+        ?: tipWords("$section.repeat")
+    return Suggestion("repeat", words.title, words.detail, 100, emptyList(), null)
 }

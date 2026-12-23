@@ -162,7 +162,7 @@ struct Recipe: Codable, Hashable, Identifiable {
 
     var ratio: Double { dose > 0 ? water / dose : 0 }
 
-    var ratioText: String { String(format: "1:%.1f", ratio) }
+    var ratioText: String { "1:\(num1(ratio))" }
 
     var pourSteps: [RecipeStep] { steps.filter { $0.kind.isPour && $0.target != nil } }
 

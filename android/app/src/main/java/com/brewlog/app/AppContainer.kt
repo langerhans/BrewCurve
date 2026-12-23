@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -24,6 +25,7 @@ import com.brewlog.app.data.BrewSetupState
 import com.brewlog.app.data.SetupScope
 import com.brewlog.app.data.SettingsRepository
 import com.brewlog.app.domain.Equipment
+import com.brewlog.app.domain.Lang
 import com.brewlog.app.domain.Recipe
 import com.brewlog.app.domain.RecipeLibrary
 import com.brewlog.app.scale.ScaleManager
@@ -31,6 +33,8 @@ import com.brewlog.app.ui.AppRoot
 import com.brewlog.app.ui.theme.BrewCurveTheme
 import com.brewlog.app.ui.theme.BrewCurveTypography
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /** Everything the brew needs, frozen when "Start brew" is pressed. */
@@ -52,6 +56,7 @@ data class BrewConfig(
 /** Simple manual dependency container, created once per process. */
 class AppContainer(context: Context) {
     val scope = MainScope()
+    private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("brewlog", Context.MODE_PRIVATE)
     /** Small app preferences outside AppSettings (e.g. the AI web search switch). */
     val preferences get() = prefs
@@ -67,9 +72,26 @@ class AppContainer(context: Context) {
     }
     val bundledRecipes: List<Recipe> = context.assets.open("recipes.json").bufferedReader().use { RecipeLibrary.parse(it.readText()) }
     init {
+        loadLanguage(prefs.getString("language", null) ?: "en")
         // The weights of the brew tips.
         com.brewlog.app.analysis.AdviceNet.load(context.assets.open("advice.json").bufferedReader().use { it.readText() })
     }
+
+    /** English until another language is picked in Settings. The screens are built anew when it changes. */
+    private val _language = MutableStateFlow(Lang.language)
+    val language = _language.asStateFlow()
+
+    fun setLanguage(language: String) {
+        prefs.edit().putString("language", language).apply()
+        loadLanguage(language)
+        _language.value = Lang.language
+        updateWidgets()
+    }
+
+    private fun loadLanguage(language: String) = Lang.load(language) { name ->
+        appContext.assets.open("lang/$name.json").bufferedReader().use { it.readText() }
+    }
+
     val recipeFeed = com.brewlog.app.data.RecipeFeed(
         bundledRecipes = bundledRecipes,
         cacheDirectory = context.filesDir,
@@ -121,8 +143,6 @@ class AppContainer(context: Context) {
         scope.launch { gitSync.syncIfEnabled() }
         updateWidgets()
     }
-
-    private val appContext = context.applicationContext
 
     fun updateWidgets() {
         val s = activeSetup
@@ -221,7 +241,8 @@ class MainActivity : ComponentActivity() {
             }
             CompositionLocalProvider(LocalContainer provides container) {
                 BrewCurveTheme(darkTheme = isDark, accent = settings.accent, typography = BrewCurveTypography) {
-                    AppRoot()
+                    val language by container.language.collectAsStateWithLifecycle()
+                    key(language) { AppRoot() }
                 }
             }
         }

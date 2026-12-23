@@ -147,7 +147,8 @@ enum GrindUnit: String, Codable, CaseIterable, Identifiable {
         }
     }
     /// Suffix shown after the value, e.g. "24 clicks"
-    var suffix: String {
+    var suffix: String { tr(englishSuffix) }
+    fileprivate var englishSuffix: String {
         switch self {
         case .clicks: return "clicks"
         case .numbers, .dial: return ""
@@ -174,15 +175,22 @@ struct GrinderSpec: Hashable, Codable {
 
     func format(_ value: Double) -> String {
         let decimals = step < 1 ? (step < 0.1 ? 2 : 1) : 0
-        let number = String(format: "%.\(decimals)f", value)
+        let number = num(String(format: "%.\(decimals)f", value))
         return unit.suffix.isEmpty ? number : "\(number) \(unit.suffix)"
+    }
+
+    /// `format` in English whatever the language of the app, for the question to Claude.
+    func plain(_ value: Double) -> String {
+        let decimals = step < 1 ? (step < 0.1 ? 2 : 1) : 0
+        let number = String(format: "%.\(decimals)f", value)
+        return unit.englishSuffix.isEmpty ? number : "\(number) \(unit.englishSuffix)"
     }
 
     func formatDelta(_ delta: Double) -> String {
         let decimals = step < 1 ? (step < 0.1 ? 2 : 1) : 0
-        let number = String(format: "%.\(decimals)f", abs(delta))
+        let number = num(String(format: "%.\(decimals)f", abs(delta)))
         switch unit {
-        case .clicks: return "\(number) click\(abs(delta) == 1 ? "" : "s")"
+        case .clicks: return tr(abs(delta) == 1 ? "{n} click" : "{n} clicks", ["n": number])
         case .microns: return "\(number) µm"
         case .numbers, .dial: return number
         }

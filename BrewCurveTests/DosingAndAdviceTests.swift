@@ -2,6 +2,7 @@ import XCTest
 @testable import BrewLog
 
 final class DosingAndAdviceTests: XCTestCase {
+    override func setUp() { Lang.current = "en" }
 
     // MARK: Weighing the beans
 

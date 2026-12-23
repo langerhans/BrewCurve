@@ -53,11 +53,13 @@ enum class PaperShape { CONE, FLAT, CHEMEX }
 
 /** How a grinder's setting is expressed. */
 @Serializable
-enum class GrindUnit(val displayName: String, val suffix: String) {
+enum class GrindUnit(val displayName: String, internal val word: String) {
     @SerialName("clicks") CLICKS("Clicks", "clicks"),
     @SerialName("numbers") NUMBERS("Numbers", ""),
     @SerialName("dial") DIAL("Dial", ""),
-    @SerialName("microns") MICRONS("Microns", "µm"),
+    @SerialName("microns") MICRONS("Microns", "µm");
+
+    val suffix: String get() = tr(word)
 }
 
 /** A grinder's adjustment scale, so suggestions can be concrete ("try 22 clicks"). */
@@ -80,14 +82,17 @@ data class GrinderSpec(
     private val decimals: Int get() = if (step < 1) (if (step < 0.1) 2 else 1) else 0
 
     fun format(value: Double): String {
-        val number = fmtDecimals(value, decimals)
+        val number = num(fmtDecimals(value, decimals))
         return if (unit.suffix.isEmpty()) number else "$number ${unit.suffix}"
     }
 
+    /** "7.5" or "24 clicks" in every language: for the question to Claude, which is in English. */
+    fun plain(value: Double): String = "${fmtDecimals(value, decimals)} ${unit.word}".trim()
+
     fun formatDelta(delta: Double): String {
-        val number = fmtDecimals(abs(delta), decimals)
+        val number = num(fmtDecimals(abs(delta), decimals))
         return when (unit) {
-            GrindUnit.CLICKS -> "$number click" + if (abs(delta) == 1.0) "" else "s"
+            GrindUnit.CLICKS -> tr(if (abs(delta) == 1.0) "{n} click" else "{n} clicks", "n" to number)
             GrindUnit.MICRONS -> "$number µm"
             GrindUnit.NUMBERS, GrindUnit.DIAL -> number
         }

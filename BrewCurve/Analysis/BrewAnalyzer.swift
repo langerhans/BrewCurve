@@ -75,6 +75,13 @@ struct Finding: Identifiable {
     var level: FindingLevel
     var title: String
     var detail: String
+
+    /// The words at `path` in Shared/lang.
+    init(_ level: FindingLevel, _ path: String, _ args: [String: CustomStringConvertible] = [:]) {
+        self.level = level
+        title = tr("\(path).title", args)
+        detail = tr("\(path).detail", args)
+    }
 }
 
 struct Suggestion: Identifiable {
@@ -118,18 +125,10 @@ struct BrewMetrics {
     var ratio: Double
 }
 
-enum ExtractionLean {
+enum ExtractionLean: String {
     case under, balanced, over, uneven, unknown
 
-    var title: String {
-        switch self {
-        case .under: return "Leaning under-extracted"
-        case .balanced: return "Balanced extraction"
-        case .over: return "Leaning over-extracted"
-        case .uneven: return "Uneven extraction"
-        case .unknown: return "Mixed signals"
-        }
-    }
+    var title: String { tr("lean.\(rawValue)") }
 }
 
 struct BrewAnalysis {
@@ -392,133 +391,102 @@ enum BrewAnalyzer {
 
         // MARK: Findings
         var findings: [Finding] = []
+        func find(_ level: FindingLevel, _ key: String, _ args: [String: CustomStringConvertible] = [:]) {
+            findings.append(Finding(level, "findings.\(key)", args))
+        }
 
+        let times: [String: CustomStringConvertible] = ["time": input.totalTime.mmss, "planned": recipe.targetTime.mmss,
+                                                        "seconds": Int(abs(timeDelta))]
         if drawdownMissing {
-            findings.append(Finding(level: .info, title: "Drawdown not recorded",
-                                    detail: "Finish was tapped right after the last pour. Tap Finish when the bed is dry so total time and drawdown can be analysed."))
+            find(.info, "drawdown-missing")
         } else if abs(timeDelta) <= tolerance {
-            findings.append(Finding(level: .good, title: "Brew time on target",
-                                    detail: "\(input.totalTime.mmss) vs \(recipe.targetTime.mmss) planned."))
+            find(.good, "time-good", times)
         } else {
-            findings.append(Finding(level: .warning,
-                                    title: timeLong ? "Brew ran long (+\(Int(timeDelta)) s)" : "Brew finished fast (−\(Int(-timeDelta)) s)",
-                                    detail: "\(input.totalTime.mmss) vs \(recipe.targetTime.mmss) planned. Contact time is one of the biggest extraction levers."))
+            find(.warning, timeLong ? "time-long" : "time-short", times)
         }
 
         if let drawdown, let expectedDrawdown {
+            let drained = ["time": drawdown.mmss, "expected": expectedDrawdown.mmss]
             if drawdownSlow {
-                findings.append(Finding(level: .warning, title: "Slow drawdown",
-                                        detail: "\(drawdown.mmss) after the last pour (expected about \(expectedDrawdown.mmss)). Usually caused by a fine grind, lots of fines, a slow paper or too much agitation at the end."))
+                find(.warning, "drawdown-slow", drained)
             } else if drawdownFast {
-                findings.append(Finding(level: .info, title: "Fast drawdown",
-                                        detail: "\(drawdown.mmss) after the last pour (expected about \(expectedDrawdown.mmss)). The water passed through quickly, so there was less contact time."))
+                find(.info, "drawdown-fast", drained)
             }
         }
 
         if let bloomRatio {
-            if bloomSmall {
-                findings.append(Finding(level: .warning, title: "Small bloom (\(String(format: "%.1f", bloomRatio))× dose)",
-                                        detail: "Aim for 2–3× the coffee weight so that all grounds are wet and degas evenly."))
-            } else {
-                findings.append(Finding(level: .good, title: "Bloom \(String(format: "%.1f", bloomRatio))× dose", detail: "Enough water to saturate the bed."))
-            }
+            find(bloomSmall ? .warning : .good, bloomSmall ? "bloom-small" : "bloom-good", ["ratio": num1(bloomRatio)])
         }
-        if let bloomDuration, bloomShort {
-            findings.append(Finding(level: .info, title: "Short bloom (\(Int(bloomDuration)) s)",
-                                    detail: "30–45 s gives CO₂ time to escape so water can extract evenly."))
-        }
+        if let bloomDuration, bloomShort { find(.info, "bloom-short", ["seconds": Int(bloomDuration)]) }
 
         for pour in pours {
-            let label = pour.step.kind == .bloom ? "Bloom" : "Pour \(pour.number)"
-            guard pour.detected else {
-                findings.append(Finding(level: .info, title: "\(label) not detected",
-                                        detail: "No clear pour around \(pour.step.time.mmss)."))
+            let name = pour.step.kind == .bloom ? tr("findings.bloom-name") : tr("findings.pour-name", ["number": pour.number])
+            guard let start = pour.actualStart else {
+                find(.info, "pour-missing", ["pour": name, "time": pour.step.time.mmss])
                 continue
             }
             if let delta = pour.startDelta, abs(delta) > 5, pour.step.time > 0 {
-                findings.append(Finding(level: .info,
-                                        title: "\(label) started \(Int(abs(delta).rounded())) s \(delta > 0 ? "late" : "early")",
-                                        detail: "Planned at \(pour.step.time.mmss), started at \((pour.actualStart ?? 0).mmss)."))
+                find(.info, delta > 0 ? "pour-late" : "pour-early",
+                     ["pour": name, "seconds": Int(abs(delta).rounded()), "planned": pour.step.time.mmss, "time": start.mmss])
             }
             if let delta = pour.weightDelta {
                 let tolerance = max(3, pour.target * 0.04)
+                let amounts: [String: CustomStringConvertible] = ["pour": name, "grams": Int(abs(delta).rounded()),
+                                                                  "reached": Int((pour.reached ?? 0).rounded()), "target": Int(pour.target)]
                 if delta > tolerance {
-                    findings.append(Finding(level: .warning, title: "\(label) overpoured by \(Int(delta.rounded())) g",
-                                            detail: "Reached \(Int((pour.reached ?? 0).rounded())) g, target \(Int(pour.target)) g. Try a bigger ping buffer in Settings."))
+                    find(.warning, "pour-over", amounts)
                 } else if delta < -tolerance {
-                    findings.append(Finding(level: .info, title: "\(label) underpoured by \(Int(abs(delta).rounded())) g",
-                                            detail: "Reached \(Int((pour.reached ?? 0).rounded())) g, target \(Int(pour.target)) g."))
+                    find(.info, "pour-under", amounts)
                 }
             }
         }
 
         if let averageFlow {
-            let range = "\(Int(recipe.flowMin))–\(Int(recipe.flowMax)) g/s"
-            if flowFast {
-                findings.append(Finding(level: .warning, title: "Fast pours (\(String(format: "%.1f", averageFlow)) g/s)",
-                                        detail: "The recipe suggests \(range). Fast, high pours add agitation and can dig channels."))
-            } else if flowSlow {
-                findings.append(Finding(level: .info, title: "Slow pours (\(String(format: "%.1f", averageFlow)) g/s)",
-                                        detail: "The recipe suggests \(range). Very gentle pours add little agitation and the slurry cools down."))
-            } else {
-                findings.append(Finding(level: .good, title: "Pour rate on point (\(String(format: "%.1f", averageFlow)) g/s)",
-                                        detail: "Within the recipe's \(range)."))
-            }
+            find(flowFast ? .warning : flowSlow ? .info : .good, flowFast ? "flow-fast" : flowSlow ? "flow-slow" : "flow-good",
+                 ["flow": num1(averageFlow), "range": "\(Int(recipe.flowMin))–\(Int(recipe.flowMax)) g/s"])
         }
 
         if input.usedScale {
             let delta = input.finalWeight - recipe.water
+            let amounts: [String: CustomStringConvertible] = ["grams": Int(abs(delta).rounded()), "ratio": num1(ratio), "planned": recipe.ratioText]
             if abs(delta) > max(4, recipe.water * 0.02) {
-                findings.append(Finding(level: .warning,
-                                        title: "Total water \(delta > 0 ? "over" : "under") by \(Int(abs(delta).rounded())) g",
-                                        detail: "Brewed at 1:\(String(format: "%.1f", ratio)) instead of \(recipe.ratioText). More water = weaker but more extracted. Less water = stronger."))
+                find(.warning, delta > 0 ? "water-over" : "water-under", amounts)
             } else {
-                findings.append(Finding(level: .good, title: "Ratio 1:\(String(format: "%.1f", ratio))", detail: "Right on the recipe's \(recipe.ratioText)."))
+                find(.good, "ratio-good", amounts)
             }
         }
 
         if input.waterTemp > 0 {
+            let temps = ["temp": Int(input.waterTemp), "planned": Int(recipe.temperature)]
             if let roastIndex, roastIndex <= 1, input.waterTemp < 92 {
-                findings.append(Finding(level: .warning, title: "Cool water for a light roast",
-                                        detail: "Light roasts are dense and extract best at 93–100 °C. You used \(Int(input.waterTemp)) °C."))
+                find(.warning, "temp-cool-light", temps)
             } else if let roastIndex, roastIndex >= 3, input.waterTemp > 93 {
-                findings.append(Finding(level: .warning, title: "Hot water for a dark roast",
-                                        detail: "Dark roasts extract easily. 83–90 °C keeps bitterness down. You used \(Int(input.waterTemp)) °C."))
+                find(.warning, "temp-hot-dark", temps)
             } else if abs(input.waterTemp - recipe.temperature) > 2.5 {
-                findings.append(Finding(level: .info, title: "Water \(Int(input.waterTemp)) °C (recipe \(Int(recipe.temperature)) °C)",
-                                        detail: "Hotter water extracts more. Cooler water extracts less."))
+                find(.info, "temp-off", temps)
             }
         }
 
         if let days = input.daysOffRoast {
             switch BeanAge.phase(days) {
-            case .resting:
-                findings.append(Finding(level: .info, title: "Beans still resting (\(days) days off roast)",
-                                        detail: "Trapped CO₂ pushes water away and causes uneven extraction. Beans taste best from two weeks after roasting."))
-            case .prime:
-                break
-            case .old:
-                findings.append(Finding(level: .info, title: "Beans are \(days) days off roast",
-                                        detail: "Aromatics fade over time, so cups get flatter and more papery."))
+            case .resting: find(.info, "beans-resting", ["days": days])
+            case .prime: break
+            case .old: find(.info, "beans-old", ["days": days])
             }
         }
 
         if let ideal = input.filterIdealRoast, let roastIndex {
             if ideal == .dark && roastIndex <= 1 {
-                findings.append(Finding(level: .info, title: "Dark-roast paper with a light roast",
-                                        detail: "\(input.filterName) is tuned for dark roasts at about 83 °C. With light roasts, a T-92 or T-90 usually extracts better."))
+                find(.info, "paper-for-dark", ["paper": input.filterName])
             } else if ideal == .light && roastIndex >= 3 {
-                findings.append(Finding(level: .info, title: "Light-roast paper with a dark roast",
-                                        detail: "\(input.filterName) is tuned for light roasts. A T-83 or T-90 brings more body and less harshness to darker roasts."))
+                find(.info, "paper-for-light", ["paper": input.filterName])
             }
         }
 
         if input.grinder == nil {
-            findings.append(Finding(level: .info, title: "No grinder selected",
-                                    detail: "Add your grinder in Gear and log the setting so suggestions can say exactly how many clicks to change."))
+            find(.info, "no-grinder")
         } else if input.grinder?.currentValue == nil {
-            findings.append(Finding(level: .info, title: "Grind setting not logged",
-                                    detail: "Log the grind setting so suggestions can give you an exact number."))
+            find(.info, "grind-not-logged")
         }
 
         // MARK: Extraction lean (data only)
@@ -612,108 +580,52 @@ enum BrewAnalyzer {
         signals["immersion"] = recipe.steps.contains { $0.valve == .closed }.signal
         signals["betterBefore"] = better?.by ?? 0
 
-        let took = "Brew took \(input.totalTime.mmss), \(Int(abs(timeDelta))) s \(timeDelta > 0 ? "longer" : "faster") than planned"
+        let took = tr(timeDelta > 0 ? "why.brew-longer" : "why.brew-faster", times)
         var reasons = input.commonReasons()
         reasons["timeShort"] = took
         reasons["timeLong"] = took
         if let drawdown, let expectedDrawdown {
-            let text = "Drawdown \(drawdown.mmss), about \(expectedDrawdown.mmss) expected"
+            let text = tr("why.drawdown", ["time": drawdown.mmss, "expected": expectedDrawdown.mmss])
             reasons["drawdownFast"] = text
             reasons["drawdownSlow"] = text
         }
-        reasons["flowFast"] = "Average pour rate \(fmt1(flow)) g/s"
+        reasons["flowFast"] = tr("why.flow", ["flow": num1(flow)])
         reasons["flowSlow"] = reasons["flowFast"]
-        reasons["pourTiming"] = "Pours started \(Int(offPlan.rounded())) s off the plan on average"
-        reasons["bloomPoor"] = bloomSmall || !bloomShort ? "Bloom was \(fmt1(bloomRatio ?? 0))× dose" : "Bloom lasted \(Int(bloomDuration ?? 0)) s"
-        reasons["tempLow"] = "Water was \(Int(temp)) °C"
+        reasons["pourTiming"] = tr("why.pourTiming", ["seconds": Int(offPlan.rounded())])
+        reasons["bloomPoor"] = bloomSmall || !bloomShort ? tr("why.bloom-ratio", ["ratio": num1(bloomRatio ?? 0)])
+            : tr("why.bloom-time", ["seconds": Int(bloomDuration ?? 0)])
+        reasons["tempLow"] = tr("why.water-temp", ["temp": Int(temp)])
         reasons["tempHigh"] = reasons["tempLow"]
-        reasons["ratioLow"] = "Brewed at 1:\(fmt1(ratio))"
+        reasons["ratioLow"] = tr("why.ratio", ["ratio": num1(ratio)])
         reasons["ratioHigh"] = reasons["ratioLow"]
-        reasons["filterFast"] = "\(input.filterName) drains fast"
+        reasons["filterFast"] = tr("why.filterFast", ["paper": input.filterName])
 
+        // The words are in Shared/lang. Here is only what a tip needs beyond them: its numbers, and which detail fits.
         func words(_ tip: String) -> AdviceNet.Words? {
+            let path = "tips.\(tip)"
             switch tip {
-            case "grind-finer":
-                return input.grindWords(coarser: false, steps: timeVeryOff ? 2 : 1, why: "Finer coffee gives more away and slows the water: sweeter, less sour.")
-            case "grind-coarser":
-                return input.grindWords(coarser: true, steps: timeVeryOff ? 2 : 1, why: "Coarser coffee gives less away and drains faster: less bitter, less harsh.")
+            case "grind-finer", "grind-coarser":
+                return input.grindWords(coarser: tip == "grind-coarser", steps: timeVeryOff ? 2 : 1, why: tr("\(path).why"))
             case "temp-up":
                 let least: Double = light > 0 && temp < 92 ? 94 : 0
                 let target: Double = min(max(temp + 3, least), 100).rounded(.down)
-                return .init("Use hotter water: \(Int(target)) °C", "Heat dissolves more sweetness and aroma, without changing the flow.", waterTemp: target)
+                return .init(path, ["temp": Int(target)], waterTemp: target)
             case "temp-down":
                 let most: Double = dark > 0 && temp > 93 ? 90 : 100
                 let target: Double = max(min(temp - 3, most), 80).rounded(.down)
-                return .init("Use cooler water: \(Int(target)) °C",
-                             dark > 0 ? "Dark roasts dissolve easily and turn harsh when the water is too hot." : "Cooler water leaves more of the bitter part behind.",
-                             waterTemp: target)
-            case "evenness":
-                let detail: String
-                if unevenTaste {
-                    detail = "Sour and bitter together: water rushes past some of the coffee and stays too long in the rest. Pour gently in the centre, and swirl after the bloom and the last pour so the bed is flat."
-                } else if timeLong {
-                    detail = "Slow but still sour: the water found a channel or the paper clogged, so a finer grind won't help. Pour gently in the centre and swirl so the bed is flat."
-                } else {
-                    detail = "Quick but still bitter: usually a channel, or water too hot for this roast. Pour gently in the centre."
-                }
-                return .init("Even out the extraction", detail)
-            case "drawdown":
-                return .init("Speed up the drawdown", "Swirl gently instead of stirring at the end, and stay off the paper walls."
-                             + (filterSlowish ? " A faster paper (CAFEC Abaca+, T-92, Hario tabbed or Sibarist FAST) helps too." : ""))
-            case "fines": return .init("Reduce fines",
-                "Coffee dust clogs the paper and over-extracts. Go a little coarser, or sift the dust out.")
-            case "bloom": return .init("Bloom longer and bigger",
-                "Use 2–3× the dose in water for 40–45 s, and swirl so nothing stays dry.")
-            case "ratio-more": return .init("Use all of the water",
-                "You stopped short of \(Int(recipe.water)) g. Less water makes the cup stronger and extracts less.")
-            case "ratio-less": return .init("Stop at \(Int(recipe.water)) g",
-                "More water than planned dilutes the cup and keeps pulling out the late, bitter part.")
-            case "dose-up": return .init("Use a bit more coffee",
-                "Strength is mostly the ratio. Try 1 g more (about 1:\(fmt1(max(targetRatio - 1, 12.0)))) with the same water.")
-            case "ratio-longer": return .init("Use a longer ratio",
-                "Try about 1:\(fmt1(targetRatio + 1)): the same coffee with more water, or 1 g less coffee.")
-            case "steep-longer": return .init("Steep longer",
-                "Open the valve 20–30 s later: stronger, and more extracted.")
-            case "steep-shorter": return .init("Steep shorter",
-                "Open the valve 20–30 s earlier: lighter, and less bitter.")
-            case "46-sweet": return .init("Shift the 4:6 balance toward sweetness",
-                "The first 40 % set the balance. Make the first pour smaller and the second larger (e.g. 50 g, then 70 g).")
-            case "46-more": return .init("Split the last 60 % into more pours",
-                "In 4:6 the number of pours after the first two sets the strength. One more makes it stronger.")
-            case "46-fewer": return .init("Use fewer pours for the last 60 %",
-                "In 4:6 two larger pours instead of three give a lighter cup.")
-            case "agitation-up": return .init("Add a little agitation",
-                "Pour a bit faster, or swirl gently after the bloom and the last pour.")
-            case "gentle": return .init("Pour more gently",
-                "Lower the kettle and keep a thin, steady stream. Hard pours stir up the bed and pull out bitter, drying compounds.")
-            case "walls": return .init("Pour in the centre and flatten the bed",
-                "Water poured onto the paper runs past the coffee. Finish with a gentle swirl.")
-            case "rinse": return .init("Rinse the paper well",
-                "Plenty of hot water takes the paper taste away and heats the brewer.")
-            case "timing": return .init("Stay closer to the pour times",
-                "Early or late pours change the contact time, so cups differ even at the same grind. Let the sounds call out the next pour.")
-            case "filter-slower": return .init("Try a slower paper",
-                "CAFEC T-90 or the Hario standard paper keep the water in contact longer.")
-            case "paper-dark": return .init("Use a dark-roast paper",
-                "CAFEC T-83 (or T-90) gives dark roasts more body and less harshness.")
-            case "paper-light": return .init("Use a light-roast paper",
-                "\(input.filterName) is made for dark roasts. CAFEC T-92 or T-90 gets more out of light ones.")
-            case "fresh": return .init("Use fresher beans",
-                "Aroma and sweetness fade with time, so cups turn flat and bitterness stands out.")
-            case "rest": return .init("Let the beans rest",
-                "Fresh beans release gas that pushes the water away. They taste best from two weeks after roasting.")
-            case "water": return .init("Check your water",
-                "Very soft water tastes flat or sour, very hard water dulls the acidity. Aim for about 50–100 ppm hardness.")
-            case "clean": return .init("Clean grinder and brewer",
-                "Old coffee oils taste bitter and dry, whatever the bean.")
-            case "clarity": return clarityAdvice(recipe: recipe, input: input).map { .init($0.title, $0.detail) }
-            case "history": return better.flatMap { input.historyWords($0.brew, cup: "brew") }
-            default: return nil
+                return .init(path, ["temp": Int(target)], detail: dark > 0 ? "detail-dark" : "detail", waterTemp: target)
+            case "evenness": return .init(path, detail: unevenTaste ? "detail-uneven" : timeLong ? "detail-slow" : "detail")
+            case "drawdown": return .init(path, detail: filterSlowish ? "detail-slow-paper" : "detail")
+            case "dose-up": return .init(path, ["ratio": num1(max(targetRatio - 1, 12))])
+            case "ratio-longer": return .init(path, ["ratio": num1(targetRatio + 1)])
+            case "clarity": return clarityAdvice(recipe: recipe, input: input)
+            case "history": return better.flatMap { input.historyWords($0.brew, section: "tips") }
+            default: return .init(path, ["water": Int(recipe.water), "paper": input.filterName])
             }
         }
 
         let perfect = feedback.contains(.perfect)
-        let sorted = perfect ? [input.repeatTip(cup: "brew")]
+        let sorted = perfect ? [input.repeatTip(section: "tips")]
             : AdviceNet.suggestions(AdviceNet.rank(espresso: false, signals), signals: signals, reasons: reasons, better: better?.brew, words: words)
         let suggestedGrind = perfect ? input.grinder?.currentValue : AdviceNet.nextSetting(sorted)?.grindTarget
         let sour = taste["sour", default: 0] >= 0.5
@@ -722,31 +634,24 @@ enum BrewAnalyzer {
         // Headline
         let headline: String
         if taste["quiet", default: 0] > 0 {
-            headline = "Tap what you tasted, then the tips get more exact."
+            headline = "quiet"
         } else if taste["untasted", default: 0] > 0 {
-            switch lean {
-            case .balanced: headline = "Everything went to plan. Now taste it and tell BrewCurve how it was."
-            case .over: headline = "The data leans over-extracted: watch for bitterness."
-            case .under: headline = "The data leans under-extracted: watch for sourness."
-            default: headline = "Taste it and tell BrewCurve how it was to get tailored tips."
-            }
+            headline = lean == .balanced || lean == .over || lean == .under ? "untasted-\(lean.rawValue)" : "untasted"
         } else if perfect {
-            headline = "Nailed it. These settings are your reference for this coffee."
+            headline = "perfect"
         } else if lean == .uneven {
-            headline = "Sour and bitter at the same time points to uneven extraction."
+            headline = "uneven"
         } else if sour && lean == .under {
-            headline = "Under-extracted: the brew data agrees with the sourness."
+            headline = "sour-under"
         } else if bitter && lean == .over {
-            headline = "Over-extracted: the brew data agrees with the bitterness."
-        } else if sour || bitter {
-            headline = "Here's what to change next time, most impactful first."
+            headline = "bitter-over"
         } else {
-            headline = "A few tweaks for next time."
+            headline = sour || bitter ? "change" : "tweaks"
         }
 
         return BrewAnalysis(pours: pours, metrics: metrics,
                             findings: findings.sorted { $0.level.rawValue > $1.level.rawValue },
-                            suggestions: sorted, lean: lean, headline: headline, suggestedGrind: suggestedGrind)
+                            suggestions: sorted, lean: lean, headline: tr("headline.\(headline)"), suggestedGrind: suggestedGrind)
     }
 
     /// If an earlier brew at a setting in the requested direction went too far the other way,
@@ -771,14 +676,15 @@ enum BrewAnalyzer {
 
 extension BrewAnalyzer {
     /// "Flat" cup: point to a clearer recipe for the same brewer (never the one just brewed) and/or a fast paper.
-    static func clarityAdvice(recipe: Recipe, input: AnalysisInput) -> (title: String, detail: String)? {
+    static func clarityAdvice(recipe: Recipe, input: AnalysisInput) -> AdviceNet.Words? {
         let alternative = RecipeFilter.clearerAlternative(to: recipe, among: input.alternatives)
-        let paper = input.filterFlow == .fast ? nil : "A fast paper like CAFEC T-92 or Abaca+ brings out brighter, more defined flavours."
+        let paper = input.filterFlow == .fast ? nil : tr("tips.clarity.paper")
         guard let alternative else {
-            return paper.map { ("Try a faster paper", $0) }
+            return paper == nil ? nil : .init("tips.clarity", title: "title-paper", detail: "paper")
         }
-        let by = alternative.author.isEmpty ? "" : " by \(alternative.author)"
-        let detail = "\(alternative.name)\(by) is cleaner and brighter than \(recipe.name)." + (paper.map { " \($0)" } ?? "")
-        return ("Try \(alternative.name) for more clarity", detail)
+        var words = AdviceNet.Words("tips.clarity", ["recipe": alternative.name, "author": alternative.author, "brewed": recipe.name],
+                                    detail: alternative.author.isEmpty ? "detail" : "detail-author")
+        if let paper { words.detail += " \(paper)" }
+        return words
     }
 }

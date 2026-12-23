@@ -8,6 +8,7 @@ final class DataImporterTests: XCTestCase {
     private var context: ModelContext { container.mainContext }
 
     override func setUp() async throws {
+        Lang.current = "en"
         container = try ModelContainer(for: Bean.self, Equipment.self, Brew.self, SavedRecipe.self,
                                        configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     }

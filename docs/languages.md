@@ -1,6 +1,6 @@
 # Languages
 
-The app speaks English and German. It follows the language of the device or browser; for any other language it uses English.
+The app speaks English and German. It starts in English; the language is picked in Settings.
 
 All words are in [`Shared/lang`](../Shared/lang), one file per language, read by all three apps: `Lang.swift`, `Lang.kt` and
 `web/src/domain/lang.ts`. The three work the same way.
@@ -22,6 +22,9 @@ Which tip is shown, and with which numbers, is not in these files: see [brew-tip
 - `tr("Save")`, `tr("Go from {from} to {to}", …)`: never put sentences together from parts, other languages order them differently.
 - `num1(x)` for a number people read (15.7 or 15,7). Not for files, exports, machines or text fields that are read back.
 - One and many are two texts: `tr(n == 1 ? "{n} click" : "{n} clicks", …)`.
+- Dates in the language of the app, not of the device: `Lang.locale` (Swift), `appLocale()` (Kotlin), `locale()` (web).
+- Write the text inside `tr(…)`, not in a variable: `web/tests/lang.test.ts` reads the code of all three apps and lists what has no German.
+- A text in a constant or enum is translated when it is read (a computed property), because the language can change while the app runs.
 - Ids, stored values and what is sent to devices stay as they are. Only what is shown is translated, when it is shown.
 
 ## Adding a language

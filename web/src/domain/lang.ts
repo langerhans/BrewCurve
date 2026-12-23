@@ -18,19 +18,20 @@ function flat(section: Section, path = '', into = new Map<string, string>()): Ma
 
 const TEXTS: Record<Language, Map<string, string>> = { en: flat(en), de: flat(de) }
 
-/** The first language of the browser that the app speaks, else English. */
-export function pickLanguage(wanted: readonly string[]): Language {
-  for (const tag of wanted) {
-    const code = tag.toLowerCase().split('-')[0]
-    if (code in TEXTS) return code as Language
-  }
-  return 'en'
-}
+/** The name of each language in itself, for the picker in Settings. */
+export const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', de: 'Deutsch' }
 
-let current: Language = pickLanguage(typeof document !== 'undefined' ? navigator.languages : [])
+/** English until another language is picked in Settings (`language` in AppSettings; main.tsx sets it before the first render). */
+let current: Language = 'en'
 
 export const language = (): Language => current
 export const setLanguage = (next: Language): void => { current = next }
+/** For dates and the voice: the language of the app, the region of the browser. */
+export const locale = (): string => {
+  const region = typeof navigator !== 'undefined' ? navigator.language?.split('-')[1] : undefined
+  return region?.length === 2 ? `${current}-${region}` : current
+}
+export const isLanguage = (value: unknown): value is Language => typeof value === 'string' && Object.hasOwn(TEXTS, value)
 
 /** The text in the current language, else in English, else the key itself (up to a `|`). `{name}` is replaced by `args.name`. */
 export function tr(key: string, args: Record<string, string | number> = {}): string {

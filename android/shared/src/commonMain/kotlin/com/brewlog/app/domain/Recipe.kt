@@ -126,7 +126,7 @@ data class Recipe(
 
     val ratio: Double get() = if (dose > 0) water / dose else 0.0
 
-    val ratioText: String get() = "1:" + fmt1(ratio)
+    val ratioText: String get() = "1:" + num1(ratio)
 
     val pourSteps: List<RecipeStep> get() = steps.filter { it.kind.isPour && it.target != null }
 

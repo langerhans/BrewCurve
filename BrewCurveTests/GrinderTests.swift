@@ -3,6 +3,8 @@ import SwiftData
 @testable import BrewLog
 
 final class GrinderSpecTests: XCTestCase {
+    override func setUp() { Lang.current = "en" }
+
     let comandante = GrinderSpec(unit: .clicks, step: 1, adjustStep: 2, finerIsLower: true)
 
     func testAdjustFinerAndCoarser() {
@@ -37,6 +39,7 @@ final class GrindRecommenderTests: XCTestCase {
     private var context: ModelContext!
 
     override func setUpWithError() throws {
+        Lang.current = "en"
         container = try ModelContainer(for: Bean.self, Equipment.self, Brew.self, SavedRecipe.self,
                                        configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         context = ModelContext(container)

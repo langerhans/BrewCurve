@@ -4,6 +4,8 @@ import XCTest
 /// scripts/advice-cases.json: brews with the tips they get, word for word the same as on Android and web
 /// (web/tests/advice.test.ts writes them).
 final class AdviceTests: XCTestCase {
+    override func setUp() { Lang.current = "en" }
+
     private struct Past: Decodable {
         var recipe: String?
         var grind: Double?

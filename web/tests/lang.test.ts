@@ -1,10 +1,11 @@
+import { readdirSync, readFileSync } from 'fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import de from '../../Shared/lang/de.json'
 import en from '../../Shared/lang/en.json'
 import adviceJson from '../../Shared/advice.json'
 import { analyze } from '../src/analysis/analyzer'
 import { PRESET_RECIPES } from '../src/domain/library'
-import { hasText, num, pickLanguage, setLanguage, tr } from '../src/domain/lang'
+import { hasText, num, isLanguage, setLanguage, tr } from '../src/domain/lang'
 
 // Every language file in Shared/lang has to be here.
 const LANGUAGES = { de }
@@ -32,11 +33,8 @@ describe.each(Object.entries(LANGUAGES))('%s.json', (_, file) => {
 })
 
 describe('languages', () => {
-  it('takes the first language of the browser it speaks, else English', () => {
-    expect(pickLanguage(['de-AT', 'en'])).toBe('de')
-    expect(pickLanguage(['fr-FR', 'de'])).toBe('de')
-    expect(pickLanguage(['fr-FR'])).toBe('en')
-    expect(pickLanguage([])).toBe('en')
+  it('knows its languages', () => {
+    expect(['en', 'de', 'fr', 'toString', null].map(isLanguage)).toEqual([true, true, false, false, false])
   })
 
   it('fills in values and falls back to the English text', () => {
@@ -66,5 +64,42 @@ describe('languages', () => {
     expect(a.suggestions[0].detail).toBe('Stell deine C40 von 24 Klicks auf 28 Klicks. Gröberer Kaffee gibt weniger ab und läuft schneller durch: weniger bitter, weniger harsch.')
     expect(a.suggestions[0].evidence[0]).toBe('Die Brühung dauerte 3:25, 40 s länger als geplant')
     expect(a.headline).toBe('Überextrahiert: Die Brühdaten passen zum bitteren Geschmack.')
+  })
+})
+
+/** The texts written inside `tr(…)` in a source file: its first argument, also where that picks between texts. */
+function textsIn(code: string): string[] {
+  const found: string[] = []
+  for (const call of code.matchAll(/(?<![\w.])tr\(/g)) {
+    let depth = 0
+    for (let i = call.index + call[0].length; i < code.length; i++) {
+      const c = code[i]
+      if (c === '"' || c === "'" || c === '`') {
+        let end = i + 1
+        while (end < code.length && code[end] !== c) end += code[end] === '\\' ? 2 : 1
+        const literal = code.slice(i + 1, end)
+        const compared = /[=!]=+\s*$/.test(code.slice(0, i)) || /^\s*[=!]=/.test(code.slice(end + 1))
+        if (!compared) {
+          found.push(literal.replace(/\\u\{?([0-9a-fA-F]{4})\}?/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))).replace(/\\n/g, '\n').replace(/\\(.)/g, '$1'))
+        }
+        i = end
+      } else if (c === '(' || c === '[' || c === '{') depth++
+      else if (c === ')' || c === ']' || c === '}') { if (depth-- === 0) break }
+      else if (c === ',' && depth === 0) break
+    }
+  }
+  return found
+}
+
+/** These take their texts by path ("tips.fines.title"), which are checked above. */
+const BY_PATH = /(BrewAnalyzer|EspressoAnalyzer|AdviceNet|GrindRecommender|BrewAnalysis\+Brew|Lang)\.(kt|swift)$|(analyzer|espresso|recommender|lang)\.ts$/
+
+describe.each(Object.entries(LANGUAGES))('the code of the apps in %s', (_, file) => {
+  const root = new URL('../../', import.meta.url)
+  const sources = ['web/src', 'android/app/src/main/java', 'android/shared/src', 'BrewCurve', 'BrewCurveWidgets', 'ActivityShared']
+  it.each(sources)('has every text of %s', (folder) => {
+    const files = (readdirSync(new URL(folder, root), { recursive: true }) as string[]).filter((name) => /\.(tsx?|kt|swift)$/.test(name) && !BY_PATH.test(name))
+    const texts = files.flatMap((name) => textsIn(readFileSync(new URL(`${folder}/${name}`, root), 'utf8')))
+    expect([...new Set(texts)].filter((text) => !Object.hasOwn(file.app, text)).sort()).toEqual([])
   })
 })

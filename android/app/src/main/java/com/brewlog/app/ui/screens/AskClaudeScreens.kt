@@ -39,6 +39,7 @@ import com.brewlog.app.LocalContainer
 import com.brewlog.app.ai.BeanAdvisor
 import com.brewlog.app.domain.Bean
 import com.brewlog.app.domain.EquipmentType
+import com.brewlog.app.domain.GrinderSpec
 import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.SectionHeader
 import kotlinx.coroutines.Dispatchers
@@ -196,7 +197,8 @@ private fun adviceContext(container: AppContainer, bean: Bean): BeanAdvisor.Cont
             BeanAdvisor.BrewSummary(
                 date = Instant.ofEpochMilli(brew.date), recipe = brew.recipeName, method = brew.recipe?.method?.displayName ?: "",
                 dose = brew.dose, water = brew.finalWeight, temperature = brew.waterTemp, time = brew.totalTime,
-                grind = brew.grindDisplay, rating = brew.score, feedback = brew.feedback.sortedBy { it.name }.map { it.title },
+                grind = brew.grindValue?.let { (brew.grinderSpec ?: GrinderSpec()).plain(it) } ?: brew.grindSetting,
+                rating = brew.score, feedback = brew.feedback.sortedBy { it.name }.map { it.title },
                 notes = brew.notes,
             )
         },
