@@ -425,6 +425,20 @@ fun SettingsScreen(nav: NavHostController) {
     BrewScreen(title = tr("Settings"), onBack = { nav.popBackStack() }) { padding ->
         CardList(padding) {
             item {
+                SectionHeader(tr("Language"))
+                Spacer(Modifier.height(8.dp))
+                BrewCard {
+                    // Changing it builds the screens anew, which would leave a running brew: only when none is running.
+                    val language by container.language.collectAsStateWithLifecycle()
+                    val brewing = container.activeBrew != null
+                    Row(Modifier.alpha(if (brewing) 0.5f else 1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Lang.supported.forEach { choice ->
+                            PillChip(Lang.name(choice), language == choice) { if (!brewing && language != choice) container.setLanguage(choice) }
+                        }
+                    }
+                }
+            }
+            item {
                 SectionHeader(tr("Scale"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
@@ -517,17 +531,6 @@ fun SettingsScreen(nav: NavHostController) {
                             PillChip(mode.title, settings.darkMode == mode) {
                                 update { it.copy(darkMode = mode) }
                             }
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    // Changing it builds the screens anew, which would leave a running brew: only when none is running.
-                    val language by container.language.collectAsStateWithLifecycle()
-                    val brewing = container.activeBrew != null
-                    Text(tr("Language"), fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(8.dp))
-                    Row(Modifier.alpha(if (brewing) 0.5f else 1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Lang.supported.forEach { choice ->
-                            PillChip(Lang.name(choice), language == choice) { if (!brewing && language != choice) container.setLanguage(choice) }
                         }
                     }
                     Spacer(Modifier.height(12.dp))

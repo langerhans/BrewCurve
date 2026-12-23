@@ -40,6 +40,15 @@ struct SettingsView: View {
 
     var body: some View {
         List {
+            // On the first page, so it's found without knowing the app's current language.
+            Section(tr("Language")) {
+                // The app root follows the stored language and builds every screen again (see BrewCurveApp).
+                Picker(tr("Language"), selection: Binding(get: { Lang.current }, set: { Lang.pick($0) })) {
+                    ForEach(Lang.supported, id: \.self) { Text(Lang.name($0)).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("settings.language")
+            }
             Section {
                 SettingsLink(title: tr("Scale"), symbol: "scalemass",
                              summary: "\(scale.model.defaultName) · \(scale.isDemo ? tr("Demo") : scale.state.label)") {
@@ -542,14 +551,6 @@ struct SettingsAppearanceView: View {
                     ForEach(AppearanceMode.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
-            }
-            Section(tr("Language")) {
-                // The app root follows the stored language and builds every screen again (see BrewCurveApp).
-                Picker(tr("Language"), selection: Binding(get: { Lang.current }, set: { Lang.pick($0) })) {
-                    ForEach(Lang.supported, id: \.self) { Text(Lang.name($0)).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("settings.language")
             }
             seasonSection
         }

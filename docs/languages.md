@@ -1,6 +1,6 @@
 # Languages
 
-The app speaks English and German. It starts in English; the language is picked in Settings.
+The app speaks English and German. It starts in English; the language is picked at the top of Settings.
 
 All words are in [`Shared/lang`](../Shared/lang), one file per language, read by all three apps: `Lang.swift`, `Lang.kt` and
 `web/src/domain/lang.ts`. The three work the same way.
