@@ -116,9 +116,13 @@ object TimemoreDotProtocol {
 }
 
 /** The scales BrewCurve can connect to. */
-enum class ScaleModel(val defaultName: String, val serviceUuid: UUID, val notifyUuid: UUID, val commandUuid: UUID) {
+enum class ScaleModel(
+    val defaultName: String, val serviceUuid: UUID, val notifyUuid: UUID, val commandUuid: UUID,
+    /** Packet size (ATT MTU) to ask for on connecting, null to keep Android's default of 23 bytes. */
+    val mtu: Int? = null,
+) {
     BOOKOO("BOOKOO scale", BookooProtocol.SERVICE_UUID, BookooProtocol.WEIGHT_CHAR_UUID, BookooProtocol.COMMAND_CHAR_UUID),
-    TIMEMORE_DOT("Timemore Dot", TimemoreDotProtocol.SERVICE_UUID, TimemoreDotProtocol.NOTIFY_CHAR_UUID, TimemoreDotProtocol.COMMAND_CHAR_UUID);
+    TIMEMORE_DOT("Timemore Dot", TimemoreDotProtocol.SERVICE_UUID, TimemoreDotProtocol.NOTIFY_CHAR_UUID, TimemoreDotProtocol.COMMAND_CHAR_UUID, mtu = 185);
 
     companion object {
         /** Which scale an advertisement belongs to, null for anything else (the BOOKOO Espresso Monitor is not a scale). */
