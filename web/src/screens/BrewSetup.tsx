@@ -169,7 +169,7 @@ export function BrewSetupScreen() {
           <Card>
             <div className="stats">
               <Stat value={grams1(s.dose)} label={tr('Dose')} />
-              <Stat value={grams(recipe.water)} label={tr('Yield')} />
+              <Stat value={grams(recipe.water)} label={tr('Yield|short')} />
               <Stat value={ratioText(recipe)} label={tr('Ratio')} />
               <Stat value={`${Math.round(machineTemp ?? s.waterTemp)}°`} label={tr('Temp')} icon={Thermometer} />
             </div>

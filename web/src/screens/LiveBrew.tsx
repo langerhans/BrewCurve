@@ -83,6 +83,18 @@ function LiveBrewInner({ config, session }: { config: BrewConfig; session: BrewS
     return () => wakeLock.release()
   }, [keepAwake])
 
+  // With long step names or many steps the strip is wider than the screen: keep the current step in view.
+  const stripRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const strip = stripRef.current
+    const chip = strip?.children[snapshot.currentStepIndex ?? 0]
+    if (!strip || !chip) return
+    const box = strip.getBoundingClientRect()
+    const at = chip.getBoundingClientRect()
+    if (at.right > box.right) strip.scrollLeft += at.right - box.right
+    else if (at.left < box.left) strip.scrollLeft += at.left - box.left
+  }, [snapshot.currentStepIndex, snapshot.phase])
+
   const confirmClose = () => {
     if (snapshot.phase !== 'brewing' || window.confirm(tr('Discard this brew?'))) close()
   }
@@ -181,7 +193,7 @@ function LiveBrewInner({ config, session }: { config: BrewConfig; session: BrewS
         </>
         : espresso && <ShotPreparation />}
 
-      {!(snapshot.phase === 'brewing' || snapshot.phase === 'finished') ? <RecipePlan steps={session.recipe.steps} dose={session.recipe.dose} recipeDose={config.recipeDose ?? 0} /> : <div className="steps-strip">
+      {!(snapshot.phase === 'brewing' || snapshot.phase === 'finished') ? <RecipePlan steps={session.recipe.steps} dose={session.recipe.dose} recipeDose={config.recipeDose ?? 0} /> : <div className="steps-strip" ref={stripRef}>
         {session.recipe.steps.map((step, index) => {
           const brewing = snapshot.phase === 'brewing' || snapshot.phase === 'finished'
           const current = snapshot.currentStepIndex
@@ -430,7 +442,7 @@ function PrepareCard({ config, session, snapshot }: { config: BrewConfig; sessio
   const stage = phase === 'rinsing' ? 0 : stages.length - 2
   const facts: [string, string][] = [
     [tr('Coffee'), grams1(dose)], ...(grind ? [[tr('Grind'), grind] as [string, string]] : []),
-    [tr('Water'), `${Math.round(config.waterTemp)} °C`], ...(espresso ? [[tr('Yield'), grams(session.recipe.water)] as [string, string]] : []),
+    [tr('Water'), `${Math.round(config.waterTemp)} °C`], ...(espresso ? [[tr('Yield|short'), grams(session.recipe.water)] as [string, string]] : []),
   ]
   const title = phase === 'rinsing' ? tr('Rinse the paper')
     : phase === 'dosing' ? (espresso ? tr('Weigh the beans') : tr('Pour in the beans'))

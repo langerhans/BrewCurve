@@ -18,8 +18,8 @@ class SpokenLanguageTest {
 
     @Test fun speaksGerman() {
         loadLanguage("de")
-        assertEquals("Aufgießen bis 150 Gramm.", StepAnnouncement.text(pour))
-        assertEquals("Als Nächstes: aufgießen bis 150 Gramm.", StepAnnouncement.preview(pour))
+        assertEquals("Bis 150 Gramm aufgießen.", StepAnnouncement.text(pour))
+        assertEquals("Als Nächstes: bis 150 Gramm aufgießen.", StepAnnouncement.preview(pour))
     }
 
     @Test fun speaksEnglishWithoutAGermanVoice() {

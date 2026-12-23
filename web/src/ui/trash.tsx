@@ -15,7 +15,7 @@ export function UndoBar() {
   return (
     <div className="undo-bar" role="status">
       <Trash2 size={18} color="var(--warn)" />
-      <span className="grow ellipsis">{tr('{name} deleted', { name: entry.brew.recipeName })}</span>
+      <span className="grow clamp2">{tr('{name} deleted', { name: entry.brew.recipeName })}</span>
       <button className="link" onClick={() => repository.restoreBrew(entry.brew.id)}>{tr('Undo')}</button>
     </div>
   )

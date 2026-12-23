@@ -225,7 +225,7 @@ export function SelectRow({ label, icon, options, value, onChange, noneLabel = t
 
 export function Stepper({ label, value, onMinus, onPlus, icon: Icon }: { label: string; value: string; onMinus: () => void; onPlus: () => void; icon?: LucideIcon }) {
   return (
-    <div className="row">
+    <div className="row stepper-row">
       {Icon && <IconTile icon={Icon} tint={iconTint(Icon)} />}
       <span className="grow">{label}</span>
       <div className="stepper">

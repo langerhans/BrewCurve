@@ -15,6 +15,8 @@ final class RecipeFeed {
     private(set) var isSyncing = false
     /// What the last check found ("No new recipes", "1 new recipe found: DAK Coffee"); nil before the first check.
     private(set) var lastResult: String?
+    /// Whether that check added recipes.
+    private(set) var foundNew = false
 
     @ObservationIgnored private let bundled: [Recipe]
     @ObservationIgnored private let cacheURL: URL
@@ -93,6 +95,7 @@ final class RecipeFeed {
             try? RecipeFile.encode(remote).write(to: cacheURL, options: .atomic)
             let merged = Self.merge(bundled: bundled, remote: remote)
             lastResult = Self.checkSummary(before: presets, after: merged)
+            foundNew = !Set(merged.map(\.id)).isSubset(of: presets.map(\.id))
             presets = merged
             lastError = nil
             lastSync = Date()

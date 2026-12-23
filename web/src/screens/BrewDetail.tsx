@@ -67,7 +67,7 @@ export function BrewDetail({ brewId, isNew }: { brewId: string; isNew: boolean }
           </div>
           <div className="stats">
             <Stat value={mmss(brew.totalTime)} label={tr('Time')} icon={Timer} />
-            <Stat value={grams(brew.finalWeight)} label={espresso ? tr('Yield') : tr('Water')} icon={Droplet} />
+            <Stat value={grams(brew.finalWeight)} label={espresso ? tr('Yield|short') : tr('Water')} icon={Droplet} />
             <Stat value={`1:${num1(brewRatio(brew))}`} label={tr('Ratio')} />
             <Stat value={grindDisplay(brew) || '–'} label={tr('Grind')} icon={SlidersHorizontal} />
           </div>
@@ -139,11 +139,11 @@ function Rating({ brew, bean }: { brew: Brew; bean: Bean | null }) {
           <ChevronDown size={18} style={{ transform: details ? 'rotate(180deg)' : undefined }} />
         </button>
         {details && (
-          <div>
+          <div className="aspects">
             {TASTE_ASPECTS.map((aspect) => (
               <AspectRow key={aspect} name={ASPECT_NAMES[aspect]} value={scores[aspect] ?? 0} onChange={(value) => setAspect(aspect, value)} />
             ))}
-            <div className="small muted">{tr('1 = barely there, 5 = very strong. Slide for the values in between. Tap the same value again to clear it.')}</div>
+            <div className="small muted wide">{tr('1 = barely there, 5 = very strong. Slide for the values in between. Tap the same value again to clear it.')}</div>
           </div>
         )}
       </Card>

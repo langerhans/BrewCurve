@@ -669,9 +669,9 @@ struct SettingsDataView: View {
                         if let error = feed.lastError {
                             Text(error).font(.caption).foregroundStyle(.secondary)
                         } else if let result = feed.lastResult, !feed.isSyncing {
-                            Label(result, systemImage: result.hasPrefix(tr("No new recipes")) ? "checkmark.circle" : "sparkles")
+                            Label(result, systemImage: feed.foundNew ? "sparkles" : "checkmark.circle")
                                 .font(.subheadline)
-                                .foregroundStyle(result.hasPrefix(tr("No new recipes")) ? Color.secondary : Color.accentColor)
+                                .foregroundStyle(feed.foundNew ? Color.accentColor : Color.secondary)
                         }
                     }
                 } header: {
