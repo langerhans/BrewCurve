@@ -3,12 +3,10 @@
      subjects. Write a line under every platform it applies to: a line that is the same for several platforms is
      shown once ("iOS & Android", "All platforms"), so identical lines are never repeated. -->
 iOS
-• The setup no longer names the Decent Scale: BrewCurve can't read that scale
+• The accent colors are a touch warmer
 
 Android
-• The setup no longer names the Decent Scale: BrewCurve can't read that scale
-• Backup files are now called brewcurve-backup; older ones import as before
+• The accent colors are a touch warmer
 
 Web
-• The setup no longer names the Decent Scale: BrewCurve can't read that scale
-• La Marzocco is gone from the machine list: their server refuses web pages, so it never connected. A login saved there is deleted from the browser
+• The accent color is a touch warmer

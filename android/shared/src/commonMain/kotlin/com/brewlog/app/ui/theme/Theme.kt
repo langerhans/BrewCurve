@@ -11,8 +11,8 @@ import androidx.compose.ui.graphics.lerp
 import com.brewlog.app.domain.AccentChoice
 
 // Same palette as the iOS app (AccentColor asset + iOS grouped backgrounds).
-val Accent = Color(0xFFB86D3C)
-val AccentDark = Color(0xFFE29961)
+val Accent = Color(0xFFBC6A30)
+val AccentDark = Color(0xFFE79756)
 val FlowTeal = Color(0xFF30B0C7)
 val GoodGreen = Color(0xFF34C759)
 val WarnOrange = Color(0xFFFF9500)
