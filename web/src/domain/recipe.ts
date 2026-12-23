@@ -1,4 +1,5 @@
-import { fmt1, roundHalfAway } from './format'
+import { roundHalfAway } from './format'
+import { num1 } from './lang'
 
 // Port of Recipe.swift / Recipe.kt. JSON field names are identical, so recipes.json is shared by all platforms.
 
@@ -120,7 +121,7 @@ export interface Recipe {
 }
 
 export const ratio = (recipe: Recipe): number => (recipe.dose > 0 ? recipe.water / recipe.dose : 0)
-export const ratioText = (recipe: Recipe): string => `1:${fmt1(ratio(recipe))}`
+export const ratioText = (recipe: Recipe): string => `1:${num1(ratio(recipe))}`
 export const pourSteps = (recipe: Recipe): RecipeStep[] => recipe.steps.filter((s) => isPour(s.kind) && s.target != null)
 
 export function stepHeadline(step: RecipeStep): string {

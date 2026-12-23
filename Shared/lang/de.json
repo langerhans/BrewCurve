@@ -1,0 +1,483 @@
+{
+  "format": {
+    "decimal": ","
+  },
+  "tips": {
+    "grind-finer": {
+      "title": "Feiner mahlen: {to}",
+      "title-no-number": "Feiner mahlen",
+      "detail": "Stell deine {grinder} von {from} auf {to}. {why}",
+      "detail-no-grinder": "Geh einen kleinen Schritt feiner. {why} Trag deine Mühle unter Ausrüstung ein, dann bekommst du genaue Zahlen.",
+      "detail-not-logged": "Stell deine {grinder} etwa {step} feiner. Trag den Mahlgrad nächstes Mal ein, dann bekommst du genaue Zahlen. {why}",
+      "why": "Feinerer Kaffee gibt mehr ab und bremst das Wasser: süßer, weniger sauer."
+    },
+    "grind-coarser": {
+      "title": "Gröber mahlen: {to}",
+      "title-no-number": "Gröber mahlen",
+      "detail": "Stell deine {grinder} von {from} auf {to}. {why}",
+      "detail-no-grinder": "Geh einen kleinen Schritt gröber. {why} Trag deine Mühle unter Ausrüstung ein, dann bekommst du genaue Zahlen.",
+      "detail-not-logged": "Stell deine {grinder} etwa {step} gröber. Trag den Mahlgrad nächstes Mal ein, dann bekommst du genaue Zahlen. {why}",
+      "why": "Gröberer Kaffee gibt weniger ab und läuft schneller durch: weniger bitter, weniger harsch."
+    },
+    "temp-up": {
+      "title": "Heißeres Wasser nehmen: {temp} °C",
+      "detail": "Hitze löst mehr Süße und Aroma, ohne den Fluss zu verändern."
+    },
+    "temp-down": {
+      "title": "Kühleres Wasser nehmen: {temp} °C",
+      "detail": "Kühleres Wasser lässt mehr von den Bitterstoffen zurück.",
+      "detail-dark": "Dunkle Röstungen lösen sich leicht und werden harsch, wenn das Wasser zu heiß ist."
+    },
+    "evenness": {
+      "title": "Gleichmäßiger extrahieren",
+      "detail": "Schnell und trotzdem bitter: meist ein Kanal, oder das Wasser ist zu heiß für diese Röstung. Gieß sanft in die Mitte.",
+      "detail-slow": "Langsam und trotzdem sauer: Das Wasser hat sich einen Kanal gesucht oder das Papier ist verstopft, feiner mahlen hilft also nicht. Gieß sanft in die Mitte und schwenke, damit das Kaffeebett flach ist.",
+      "detail-uneven": "Sauer und bitter zugleich: Das Wasser rauscht an einem Teil des Kaffees vorbei und bleibt im Rest zu lange. Gieß sanft in die Mitte und schwenke nach dem Bloom und dem letzten Aufguss, damit das Kaffeebett flach ist."
+    },
+    "fines": {
+      "title": "Feinanteil verringern",
+      "detail": "Kaffeestaub verstopft das Papier und überextrahiert. Mahl etwas gröber oder sieb den Staub aus."
+    },
+    "bloom": {
+      "title": "Länger und mit mehr Wasser bloomen",
+      "detail": "Nimm die 2–3-fache Kaffeemenge an Wasser für 40–45 s und schwenke, damit nichts trocken bleibt."
+    },
+    "ratio-more": {
+      "title": "Das ganze Wasser verwenden",
+      "detail": "Du hast vor {water} g aufgehört. Weniger Wasser macht den Kaffee stärker und extrahiert weniger."
+    },
+    "ratio-less": {
+      "title": "Bei {water} g aufhören",
+      "detail": "Mehr Wasser als geplant verdünnt den Kaffee und löst immer mehr von den späten, bitteren Stoffen."
+    },
+    "dose-up": {
+      "title": "Etwas mehr Kaffee nehmen",
+      "detail": "Die Stärke hängt vor allem am Brühverhältnis. Probier 1 g mehr (etwa 1:{ratio}) bei gleicher Wassermenge."
+    },
+    "ratio-longer": {
+      "title": "Mehr Wasser pro Gramm Kaffee nehmen",
+      "detail": "Probier etwa 1:{ratio}: gleich viel Kaffee mit mehr Wasser, oder 1 g weniger Kaffee."
+    },
+    "steep-longer": {
+      "title": "Länger ziehen lassen",
+      "detail": "Öffne das Ventil 20–30 s später: stärker und mehr extrahiert."
+    },
+    "steep-shorter": {
+      "title": "Kürzer ziehen lassen",
+      "detail": "Öffne das Ventil 20–30 s früher: leichter und weniger bitter."
+    },
+    "46-sweet": {
+      "title": "Die 4:6-Balance Richtung Süße verschieben",
+      "detail": "Die ersten 40 % bestimmen die Balance. Mach den ersten Aufguss kleiner und den zweiten größer (z. B. 50 g, dann 70 g)."
+    },
+    "46-more": {
+      "title": "Die letzten 60 % auf mehr Aufgüsse verteilen",
+      "detail": "Bei 4:6 bestimmt die Zahl der Aufgüsse nach den ersten beiden die Stärke. Einer mehr macht den Kaffee stärker."
+    },
+    "46-fewer": {
+      "title": "Weniger Aufgüsse für die letzten 60 %",
+      "detail": "Bei 4:6 geben zwei größere Aufgüsse statt drei einen leichteren Kaffee."
+    },
+    "agitation-up": {
+      "title": "Etwas mehr Bewegung ins Kaffeebett bringen",
+      "detail": "Gieß etwas schneller oder schwenke sanft nach dem Bloom und dem letzten Aufguss."
+    },
+    "gentle": {
+      "title": "Sanfter gießen",
+      "detail": "Halte den Kessel tiefer und den Strahl dünn und gleichmäßig. Harte Aufgüsse wühlen das Kaffeebett auf und lösen bittere, trockene Stoffe."
+    },
+    "drawdown": {
+      "title": "Den Durchlauf beschleunigen",
+      "detail": "Schwenke am Ende sanft, statt zu rühren, und gieß nicht an die Papierwände.",
+      "detail-slow-paper": "Schwenke am Ende sanft, statt zu rühren, und gieß nicht an die Papierwände. Ein schnelleres Papier (CAFEC Abaca+, T-92, Hario mit Lasche oder Sibarist FAST) hilft auch."
+    },
+    "walls": {
+      "title": "In die Mitte gießen und das Kaffeebett ebnen",
+      "detail": "Wasser, das aufs Papier trifft, läuft am Kaffee vorbei. Schwenke zum Schluss sanft."
+    },
+    "rinse": {
+      "title": "Das Papier gut spülen",
+      "detail": "Viel heißes Wasser nimmt den Papiergeschmack weg und wärmt den Handfilter vor."
+    },
+    "timing": {
+      "title": "Näher an den Aufgusszeiten bleiben",
+      "detail": "Zu frühe oder späte Aufgüsse ändern die Kontaktzeit, deshalb schmeckt der Kaffee auch bei gleichem Mahlgrad anders. Lass dir den nächsten Aufguss durch die Töne ansagen."
+    },
+    "filter-slower": {
+      "title": "Ein langsameres Papier probieren",
+      "detail": "CAFEC T-90 oder das normale Hario-Papier halten das Wasser länger am Kaffee."
+    },
+    "paper-dark": {
+      "title": "Ein Papier für dunkle Röstungen nehmen",
+      "detail": "CAFEC T-83 (oder T-90) gibt dunklen Röstungen mehr Körper und macht sie weniger harsch."
+    },
+    "paper-light": {
+      "title": "Ein Papier für helle Röstungen nehmen",
+      "detail": "{paper} ist für dunkle Röstungen gemacht. CAFEC T-92 oder T-90 holt aus hellen mehr heraus."
+    },
+    "fresh": {
+      "title": "Frischere Bohnen nehmen",
+      "detail": "Aroma und Süße lassen mit der Zeit nach, der Kaffee wird flach und Bitteres fällt mehr auf."
+    },
+    "rest": {
+      "title": "Die Bohnen ruhen lassen",
+      "detail": "Frische Bohnen geben Gas ab, das das Wasser wegdrückt. Am besten schmecken sie ab zwei Wochen nach der Röstung."
+    },
+    "water": {
+      "title": "Dein Wasser prüfen",
+      "detail": "Sehr weiches Wasser schmeckt flach oder sauer, sehr hartes Wasser dämpft die Säure. Gut sind etwa 50–100 ppm Härte."
+    },
+    "clean": {
+      "title": "Mühle und Handfilter reinigen",
+      "detail": "Alte Kaffeeöle schmecken bitter und trocken, egal bei welcher Bohne."
+    },
+    "clarity": {
+      "title": "{recipe} für mehr Klarheit probieren",
+      "title-paper": "Ein schnelleres Papier probieren",
+      "detail": "{recipe} ist klarer und heller im Geschmack als {brewed}.",
+      "detail-author": "{recipe} von {author} ist klarer und heller im Geschmack als {brewed}.",
+      "paper": "Ein schnelles Papier wie CAFEC T-92 oder Abaca+ bringt hellere, deutlichere Aromen hervor."
+    },
+    "history": {
+      "title": "Deine beste Brühung dieser Bohne: {grind}",
+      "detail": "Am {date} gab es {stars}★ bei {grind} ({time})."
+    },
+    "repeat": {
+      "title": "Genau so wiederholen",
+      "detail": "Diese Brühung ist als deine Referenz gespeichert. BrewCurve schlägt dir für diese Bohne nächstes Mal dieselben Einstellungen vor.",
+      "detail-grind": "Diese Brühung ist mit {grind} als deine Referenz gespeichert. BrewCurve schlägt dir für diese Bohne nächstes Mal dieselben Einstellungen vor."
+    }
+  },
+  "espresso-tips": {
+    "puck": {
+      "title": "Den Puck besser vorbereiten",
+      "detail": "Löse Klumpen mit einem WDT-Werkzeug, verteile das Kaffeemehl eben und tampe gerade. Durch einen Kanal rauscht das Wasser vorbei: Ein Teil wird bitter und trocken, der Rest bleibt sauer."
+    },
+    "grind-finer": {
+      "why": "Feinerer Kaffee bremst den Shot: süßer, weniger sauer."
+    },
+    "grind-coarser": {
+      "why": "Gröberer Kaffee lässt das Wasser schneller durch: ein schnellerer, weniger bitterer Shot."
+    },
+    "ratio-longer": {
+      "title": "Längeres Verhältnis: {yield}",
+      "title-stopped": "Bis {target} laufen lassen",
+      "detail": "Ein paar Gramm mehr machen den Shot süßer und weniger intensiv, ohne den Mahlgrad zu ändern.",
+      "detail-stopped": "Du hast bei {actual} gestoppt. Ein längerer Shot ist weniger intensiv und süßer."
+    },
+    "ratio-shorter": {
+      "title": "Kürzeres Verhältnis: {yield}",
+      "title-overrun": "Bei {target} stoppen",
+      "detail": "Stopp ein paar Gramm früher: Die letzten sind am bittersten. Der Mahlgrad kann bleiben.",
+      "detail-overrun": "Du hast ihn bis {actual} laufen lassen. Die letzten Gramm sind am dünnsten und bittersten."
+    },
+    "dose-up": {
+      "title": "1 g mehr Kaffee nehmen ({dose} g)",
+      "detail": "Behalte das Verhältnis und nimm etwas mehr Kaffee für einen kräftigeren Shot. Läuft er dann zu langsam, mahl eine Spur gröber."
+    },
+    "temp-up": {
+      "title": "Heißer brühen: {temp} °C",
+      "detail": "Heißeres Wasser bringt mehr Süße und Aroma.",
+      "detail-light": "Helle Röstungen brauchen die Hitze, um süß zu werden."
+    },
+    "temp-down": {
+      "title": "Kühler brühen: {temp} °C",
+      "detail": "Kühleres Wasser lässt mehr von den harschen Stoffen zurück.",
+      "detail-dark": "Dunkle Röstungen geben alles leicht ab und werden bei Hitze bitter."
+    },
+    "preinfusion": {
+      "title": "Länger präinfundieren",
+      "detail": "Starte mit 5–8 s bei 2–4 bar, damit der ganze Puck nass ist, bevor der volle Druck kommt."
+    },
+    "heat": {
+      "title": "Die Maschine ganz aufheizen lassen",
+      "detail": "Warte ein paar Minuten länger und spül vor dem Shot durch den Siebträger."
+    },
+    "fresh": {
+      "title": "Frischere Bohnen nehmen",
+      "detail": "Beim Espresso merkt man zuerst, wenn das Aroma nachlässt. Am besten ist er zwei bis sechs Wochen nach der Röstung."
+    },
+    "rest": {
+      "title": "Die Bohnen ruhen lassen",
+      "detail": "Frische Bohnen sind voller Gas: Shots schießen durch und bilden Kanäle. Gib ihnen nach der Röstung zwei Wochen."
+    },
+    "water": {
+      "title": "Dein Wasser prüfen",
+      "detail": "Sehr weiches Wasser schmeckt flach oder sauer, sehr hartes Wasser dämpft alles und verkalkt die Maschine. Gut sind etwa 50–100 ppm Härte."
+    },
+    "clean": {
+      "title": "Maschine und Mühle reinigen",
+      "detail": "Alte Kaffeeöle schmecken bitter und trocken, egal bei welcher Bohne. Mach eine Rückspülung und bürste die Mühle aus."
+    },
+    "history": {
+      "title": "Dein bester Shot dieser Bohne: {grind}",
+      "detail": "Am {date} gab es {stars}★ bei {grind} ({time})."
+    },
+    "repeat": {
+      "title": "Genau so wiederholen",
+      "detail": "Dieser Shot ist als deine Referenz gespeichert. BrewCurve schlägt dir für diese Bohne nächstes Mal dieselben Einstellungen vor.",
+      "detail-grind": "Dieser Shot ist mit {grind} als deine Referenz gespeichert. BrewCurve schlägt dir für diese Bohne nächstes Mal dieselben Einstellungen vor."
+    }
+  },
+  "why": {
+    "best-cup": "Dort war dein bester Kaffee mit dieser Bohne",
+    "between": "Zwischen zwei Brühungen, die in entgegengesetzte Richtungen danebenlagen",
+    "timed": "{step} machen bei dieser Bohne etwa {seconds} s aus",
+    "days": "{days} Tage seit der Röstung",
+    "extraction": "Extraktion {value} %",
+    "strength": "Stärke {value} %",
+    "helpedFiner": "Feiner gab bei dieser Bohne schon mehr Sterne",
+    "helpedCoarser": "Gröber gab bei dieser Bohne schon mehr Sterne",
+    "helpedHotter": "Heißeres Wasser gab bei dieser Bohne schon mehr Sterne",
+    "helpedCooler": "Kühleres Wasser gab bei dieser Bohne schon mehr Sterne",
+    "helpedLonger": "Mehr Wasser gab bei dieser Bohne schon mehr Sterne",
+    "helpedShorter": "Weniger Wasser gab bei dieser Bohne schon mehr Sterne",
+    "sameElsewhere": "Deine anderen Bohnen schmeckten zuletzt auch so",
+    "brew-longer": "Die Brühung dauerte {time}, {seconds} s länger als geplant",
+    "brew-faster": "Die Brühung dauerte {time}, {seconds} s kürzer als geplant",
+    "shot-longer": "Der Shot dauerte {time}, {seconds} s länger als geplant",
+    "shot-faster": "Der Shot dauerte {time}, {seconds} s kürzer als geplant",
+    "drawdown": "Durchlauf {time}, erwartet etwa {expected}",
+    "flow": "Im Schnitt mit {flow} g/s gegossen",
+    "pourTiming": "Aufgüsse im Schnitt {seconds} s neben dem Plan",
+    "bloom-ratio": "Der Bloom war {ratio}× die Kaffeemenge",
+    "bloom-time": "Der Bloom dauerte {seconds} s",
+    "water-temp": "Das Wasser hatte {temp} °C",
+    "ratio": "Mit 1:{ratio} gebrüht",
+    "filterFast": "{paper} läuft schnell durch",
+    "low-pressure": "Höchster Druck nur {bar} bar",
+    "pressure-fell": "Der Druck fiel um {bar} bar bei {time}",
+    "first-drops": "Erste Tropfen nach {time}",
+    "heatOff": "Maschine bei {actual} °C, geplant {planned} °C",
+    "shot-temp": "Mit {temp} °C gebrüht",
+    "shot-ratio": "Verhältnis 1:{ratio}"
+  },
+  "findings": {
+    "drawdown-missing": {
+      "title": "Durchlauf nicht aufgezeichnet",
+      "detail": "Du hast direkt nach dem letzten Aufguss auf Fertig getippt. Tipp erst darauf, wenn das Kaffeebett trocken ist, dann lassen sich Gesamtzeit und Durchlauf auswerten."
+    },
+    "time-good": {
+      "title": "Brühzeit im Ziel",
+      "detail": "{time}, geplant waren {planned}."
+    },
+    "time-long": {
+      "title": "Brühung dauerte lang (+{seconds} s)",
+      "detail": "{time}, geplant waren {planned}. Die Kontaktzeit ist einer der größten Hebel bei der Extraktion."
+    },
+    "time-short": {
+      "title": "Brühung war schnell fertig (−{seconds} s)",
+      "detail": "{time}, geplant waren {planned}. Die Kontaktzeit ist einer der größten Hebel bei der Extraktion."
+    },
+    "drawdown-slow": {
+      "title": "Langsamer Durchlauf",
+      "detail": "{time} nach dem letzten Aufguss (erwartet etwa {expected}). Meist liegt es an feinem Mahlgrad, viel Feinanteil, langsamem Papier oder zu viel Bewegung am Ende."
+    },
+    "drawdown-fast": {
+      "title": "Schneller Durchlauf",
+      "detail": "{time} nach dem letzten Aufguss (erwartet etwa {expected}). Das Wasser lief schnell durch, die Kontaktzeit war also kürzer."
+    },
+    "bloom-small": {
+      "title": "Kleiner Bloom ({ratio}× Kaffeemenge)",
+      "detail": "Gut ist das 2–3-Fache des Kaffeegewichts, damit alles Kaffeemehl nass wird und gleichmäßig ausgast."
+    },
+    "bloom-good": {
+      "title": "Bloom {ratio}× Kaffeemenge",
+      "detail": "Genug Wasser, um das Kaffeebett zu durchfeuchten."
+    },
+    "bloom-short": {
+      "title": "Kurzer Bloom ({seconds} s)",
+      "detail": "In 30–45 s kann das CO₂ entweichen, dann extrahiert das Wasser gleichmäßig."
+    },
+    "pour-name": "Aufguss {number}",
+    "bloom-name": "Bloom",
+    "pour-missing": {
+      "title": "{pour} nicht erkannt",
+      "detail": "Kein klarer Aufguss um {time}."
+    },
+    "pour-late": {
+      "title": "{pour} begann {seconds} s zu spät",
+      "detail": "Geplant bei {planned}, begonnen bei {time}."
+    },
+    "pour-early": {
+      "title": "{pour} begann {seconds} s zu früh",
+      "detail": "Geplant bei {planned}, begonnen bei {time}."
+    },
+    "pour-over": {
+      "title": "{pour}: {grams} g zu viel",
+      "detail": "Erreicht {reached} g, Ziel {target} g. Probier einen größeren Vorlauf für den Ton in den Einstellungen."
+    },
+    "pour-under": {
+      "title": "{pour}: {grams} g zu wenig",
+      "detail": "Erreicht {reached} g, Ziel {target} g."
+    },
+    "flow-fast": {
+      "title": "Schnelle Aufgüsse ({flow} g/s)",
+      "detail": "Das Rezept empfiehlt {range}. Schnelle Aufgüsse aus großer Höhe wühlen das Kaffeebett auf und können Kanäle graben."
+    },
+    "flow-slow": {
+      "title": "Langsame Aufgüsse ({flow} g/s)",
+      "detail": "Das Rezept empfiehlt {range}. Sehr sanfte Aufgüsse bewegen das Kaffeebett kaum, und es kühlt ab."
+    },
+    "flow-good": {
+      "title": "Gießtempo passt ({flow} g/s)",
+      "detail": "Im Bereich des Rezepts von {range}."
+    },
+    "water-over": {
+      "title": "Insgesamt {grams} g zu viel Wasser",
+      "detail": "Gebrüht mit 1:{ratio} statt {planned}. Mehr Wasser = dünner, aber mehr extrahiert. Weniger Wasser = stärker."
+    },
+    "water-under": {
+      "title": "Insgesamt {grams} g zu wenig Wasser",
+      "detail": "Gebrüht mit 1:{ratio} statt {planned}. Mehr Wasser = dünner, aber mehr extrahiert. Weniger Wasser = stärker."
+    },
+    "ratio-good": {
+      "title": "Brühverhältnis 1:{ratio}",
+      "detail": "Genau wie im Rezept ({planned})."
+    },
+    "temp-cool-light": {
+      "title": "Kühles Wasser für eine helle Röstung",
+      "detail": "Helle Röstungen sind dicht und extrahieren am besten bei 93–100 °C. Du hattest {temp} °C."
+    },
+    "temp-hot-dark": {
+      "title": "Heißes Wasser für eine dunkle Röstung",
+      "detail": "Dunkle Röstungen extrahieren leicht. Mit 83–90 °C bleibt es weniger bitter. Du hattest {temp} °C."
+    },
+    "temp-off": {
+      "title": "Wasser {temp} °C (Rezept {planned} °C)",
+      "detail": "Heißeres Wasser extrahiert mehr, kühleres weniger."
+    },
+    "beans-resting": {
+      "title": "Bohnen ruhen noch ({days} Tage seit der Röstung)",
+      "detail": "Eingeschlossenes CO₂ drückt das Wasser weg, die Extraktion wird ungleichmäßig. Am besten schmecken Bohnen ab zwei Wochen nach der Röstung."
+    },
+    "beans-old": {
+      "title": "Röstung ist {days} Tage her",
+      "detail": "Aromen lassen mit der Zeit nach, der Kaffee wird flacher und schmeckt eher nach Papier."
+    },
+    "paper-for-dark": {
+      "title": "Papier für dunkle Röstungen bei heller Röstung",
+      "detail": "{paper} ist auf dunkle Röstungen bei etwa 83 °C abgestimmt. Helle Röstungen extrahieren mit einem T-92 oder T-90 meist besser."
+    },
+    "paper-for-light": {
+      "title": "Papier für helle Röstungen bei dunkler Röstung",
+      "detail": "{paper} ist auf helle Röstungen abgestimmt. Ein T-83 oder T-90 gibt dunkleren Röstungen mehr Körper und macht sie weniger harsch."
+    },
+    "no-grinder": {
+      "title": "Keine Mühle ausgewählt",
+      "detail": "Trag deine Mühle unter Ausrüstung ein und notiere den Mahlgrad, dann können die Tipps genau sagen, um wie viele Klicks du verstellen sollst."
+    },
+    "grind-not-logged": {
+      "title": "Mahlgrad nicht eingetragen",
+      "detail": "Trag den Mahlgrad ein, dann können dir die Tipps eine genaue Zahl nennen."
+    }
+  },
+  "espresso-findings": {
+    "time-good": {
+      "title": "Shotzeit {time}",
+      "detail": "Genau im Ziel von {planned} (±{tolerance} s)."
+    },
+    "time-short": {
+      "title": "Schneller Shot: {time}",
+      "detail": "{seconds} s schneller als das Ziel von {planned}. Meist ist der Mahlgrad zu grob oder die Kaffeemenge zu klein."
+    },
+    "time-long": {
+      "title": "Langsamer Shot: {time}",
+      "detail": "{seconds} s langsamer als das Ziel von {planned}. Meist ist der Mahlgrad zu fein oder die Kaffeemenge zu groß."
+    },
+    "ratio-off": {
+      "title": "Verhältnis 1:{ratio}, geplant {planned}",
+      "detail": "{actual} in der Tasse statt {target}."
+    },
+    "ratio-good": {
+      "title": "Verhältnis 1:{ratio}",
+      "detail": "{actual} aus {dose} g, wie geplant."
+    },
+    "drops-early": {
+      "title": "Sehr frühe erste Tropfen ({time})",
+      "detail": "Der Kaffee kam fast sofort durch. Das spricht für einen groben Mahlgrad oder einen Kanal im Puck."
+    },
+    "drops-late": {
+      "title": "Späte erste Tropfen ({time})",
+      "detail": "Ein feiner Mahlgrad oder eine lange Präinfusion. In Ordnung, wenn es schmeckt."
+    },
+    "drops-good": {
+      "title": "Erste Tropfen bei {time}",
+      "detail": "Ein normaler Start für einen Shot."
+    },
+    "flow": {
+      "title": "Fluss {flow} g/s",
+      "detail": "Durchschnitt in der Tasse nach den ersten Tropfen. Rezept: {min}–{max} g/s."
+    },
+    "pressure-low": {
+      "title": "Wenig Druck: {bar} bar",
+      "detail": "Das Rezept erwartet etwa {planned} bar. Der Puck hat wenig Widerstand geboten: Mahl feiner oder nimm etwas mehr Kaffee."
+    },
+    "pressure-good": {
+      "title": "Höchster Druck {bar} bar",
+      "detail": "Rezept: etwa {planned} bar."
+    },
+    "pressure-fell": {
+      "title": "Der Druck fiel um {bar} bar bei {time}",
+      "detail": "Ein plötzlicher Abfall während des Shots heißt meist, dass sich im Puck ein Kanal geöffnet hat."
+    },
+    "temp-off": {
+      "title": "Brühtemperatur {temp} °C",
+      "detail": "Geplant {planned} °C. Lass die Maschine ganz aufheizen und spül vor dem Shot."
+    },
+    "beans-resting": {
+      "title": "Bohnen ruhen noch ({days} T.)",
+      "detail": "Viel CO₂ lässt Shots durchschießen und Kanäle bilden. Am besten schmecken Bohnen ab zwei Wochen nach der Röstung."
+    },
+    "beans-old": {
+      "title": "Ältere Bohnen ({days} T.)",
+      "detail": "Der Geschmack lässt nach und Shots laufen schneller. Mahl zum Ausgleich feiner oder nimm frischere Bohnen."
+    }
+  },
+  "lean": {
+    "under": "Eher unterextrahiert",
+    "balanced": "Ausgewogene Extraktion",
+    "over": "Eher überextrahiert",
+    "uneven": "Ungleichmäßige Extraktion",
+    "unknown": "Gemischte Signale"
+  },
+  "headline": {
+    "quiet": "Tipp an, was du geschmeckt hast, dann werden die Tipps genauer.",
+    "untasted": "Probier den Kaffee und sag BrewCurve, wie er war, dann bekommst du passende Tipps.",
+    "untasted-balanced": "Alles lief nach Plan. Jetzt probier und sag BrewCurve, wie es war.",
+    "untasted-over": "Die Daten deuten auf Überextraktion: Achte auf Bitterkeit.",
+    "untasted-under": "Die Daten deuten auf Unterextraktion: Achte auf Säure.",
+    "perfect": "Volltreffer. Diese Einstellungen sind deine Referenz für diesen Kaffee.",
+    "uneven": "Sauer und bitter zugleich deutet auf ungleichmäßige Extraktion.",
+    "sour-under": "Unterextrahiert: Die Brühdaten passen zum sauren Geschmack.",
+    "bitter-over": "Überextrahiert: Die Brühdaten passen zum bitteren Geschmack.",
+    "change": "Das kannst du nächstes Mal ändern, das Wichtigste zuerst.",
+    "tweaks": "Ein paar Feinheiten fürs nächste Mal."
+  },
+  "espresso-headline": {
+    "untasted-balanced": "Der Shot lief nach Plan. Jetzt probier und sag BrewCurve, wie er war.",
+    "untasted-under": "Der Shot lief schnell: Achte auf Säure.",
+    "untasted-over": "Der Shot lief langsam: Achte auf Bitterkeit.",
+    "untasted-uneven": "Die Daten deuten auf Channeling. Probier und sag BrewCurve, wie er war.",
+    "uneven": "Sauer und bitter zugleich deutet auf Channeling. Fang beim Vorbereiten des Pucks an.",
+    "sour-under": "Unterextrahiert: Der schnelle Shot erklärt den sauren Geschmack.",
+    "bitter-over": "Überextrahiert: Der langsame Shot erklärt den bitteren Geschmack."
+  },
+  "start-grind": {
+    "reference-bean": "Deine Referenz für diese Bohne",
+    "reference-recipe": "Deine Referenz für dieses Rezept",
+    "suggested-bean": "Vorschlag nach deiner letzten Bewertung dieser Bohne ({from} → {to})",
+    "suggested-recipe": "Vorschlag nach deiner letzten Bewertung dieses Rezepts ({from} → {to})",
+    "best-bean": "Deine bestbewertete Brühung dieser Bohne ({stars}★)",
+    "best-recipe": "Deine bestbewertete Brühung dieses Rezepts ({stars}★)",
+    "last-bean": "Deine letzte Brühung dieser Bohne",
+    "last-recipe": "Deine letzte Brühung dieses Rezepts",
+    "last-grinder": "Deine letzte Brühung mit dieser Mühle"
+  },
+  "app": {
+    "clicks": "Klicks",
+    "{n} click": "{n} Klick",
+    "{n} clicks": "{n} Klicks",
+    "grinder": "Mühle"
+  }
+}

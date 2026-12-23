@@ -1,4 +1,5 @@
 import { ageText } from './beanAge'
+import { num, tr } from './lang'
 import { newId, roundHalfAway } from './format'
 import type { BrewMethod, Recipe } from './recipe'
 import type { Season } from './season'
@@ -40,7 +41,7 @@ export type GrindUnit = 'clicks' | 'numbers' | 'dial' | 'microns'
 export const GRIND_UNITS: GrindUnit[] = ['clicks', 'numbers', 'dial', 'microns']
 export const GRIND_UNIT_NAMES: Record<GrindUnit, string> = { clicks: 'Clicks', numbers: 'Numbers', dial: 'Dial', microns: 'Microns' }
 const GRIND_SUFFIX: Record<GrindUnit, string> = { clicks: 'clicks', numbers: '', dial: '', microns: 'µm' }
-export const grindSuffix = (unit: GrindUnit): string => GRIND_SUFFIX[unit]
+export const grindSuffix = (unit: GrindUnit): string => tr(GRIND_SUFFIX[unit])
 
 /** A grinder's adjustment scale, so suggestions can be concrete ("try 22 clicks"). */
 export interface GrinderSpec {
@@ -83,15 +84,15 @@ export function defaultStartingValue(spec: GrinderSpec): number {
 const decimalsFor = (spec: GrinderSpec): number => (spec.step < 1 ? (spec.step < 0.1 ? 2 : 1) : 0)
 
 export function formatGrind(spec: GrinderSpec, value: number): string {
-  const number = value.toFixed(decimalsFor(spec))
+  const number = num(value.toFixed(decimalsFor(spec)))
   const suffix = grindSuffix(spec.unit)
   return suffix ? `${number} ${suffix}` : number
 }
 
 export function formatGrindDelta(spec: GrinderSpec, delta: number): string {
-  const number = Math.abs(delta).toFixed(decimalsFor(spec))
+  const number = num(Math.abs(delta).toFixed(decimalsFor(spec)))
   switch (spec.unit) {
-    case 'clicks': return `${number} click${Math.abs(delta) === 1 ? '' : 's'}`
+    case 'clicks': return tr(Math.abs(delta) === 1 ? '{n} click' : '{n} clicks', { n: number })
     case 'microns': return `${number} µm`
     default: return number
   }

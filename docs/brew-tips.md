@@ -39,7 +39,8 @@ same `key` exclude each other, for example finer and coarser: only the better on
 
 ## 3. Words and numbers
 
-The analyzers (`BrewAnalyzer`, `EspressoAnalyzer`) turn a tip into words. "Why" lists the signals behind it that are at
+The words are in [`Shared/lang`](../Shared/lang), one file per language ([languages.md](languages.md)). The analyzers
+(`BrewAnalyzer`, `EspressoAnalyzer`) pick the text of a tip and fill in its numbers. "Why" lists the signals behind it that are at
 0.5 or more. The new grind is, in this order:
 
 1. where this bean had its best cup, if that is in the right direction,
@@ -53,7 +54,7 @@ shows the first tip of the last cup below the bean.
 
 ## Changing it
 
-Change the weights in `Shared/advice.json`, then run
+Change the weights in `Shared/advice.json` or the words in `Shared/lang`, then run
 
 ```bash
 cd web && UPDATE_CASES=1 npx vitest run tests/advice.test.ts
@@ -62,4 +63,5 @@ cd web && UPDATE_CASES=1 npx vitest run tests/advice.test.ts
 This writes the new tips for the 143 sample brews to [`scripts/advice-cases.json`](../scripts/advice-cases.json), so the
 diff shows what your change does. The tests of the iOS app (`AdviceTests.swift`) and the Android app (`AdviceTest.kt`)
 check that they give the same tips, word for word. A new signal or tip has to be added to all three:
-`AdviceNet.swift`, `AdviceNet.kt` and `advice.ts`, and the two analyzers next to each.
+`AdviceNet.swift`, `AdviceNet.kt` and `advice.ts`, and the two analyzers next to each. A tip without numbers needs no code,
+only its words.

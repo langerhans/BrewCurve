@@ -1,4 +1,5 @@
 import { type Bean, type Brew, type Equipment, type MachineSample, type WeightSample, brewRatio, brewScore, daysOffRoast, formatGrind, isReviewed } from '../domain/models'
+import { num, tr } from '../domain/lang'
 import { Extraction } from '../domain/extraction'
 import { PRESET_RECIPES } from '../domain/library'
 import type { Recipe } from '../domain/recipe'
@@ -22,7 +23,7 @@ export function analysisInput(brew: Brew, allBrews: Brew[], bean: Bean | null, s
   alternatives: Recipe[] = PRESET_RECIPES): AnalysisInput | null {
   if (!brew.recipe) return null
   const grinder: GrinderContext | null = brew.grinderSpec
-    ? { name: brew.grinderName || 'grinder', spec: brew.grinderSpec, currentValue: brew.grindValue }
+    ? { name: brew.grinderName || tr('grinder'), spec: brew.grinderSpec, currentValue: brew.grindValue }
     : null
   return {
     recipe: brew.recipe, samples, usedScale: brew.usedScale, totalTime: brew.totalTime, finalWeight: brew.finalWeight,
@@ -71,26 +72,26 @@ export function recommendGrind(beanId: string | null, grinder: Equipment | null,
   const sameGrinder = brews.filter((b) => b.grinderId === grinder.id && b.grindValue != null).sort((a, b) => b.date - a.date)
 
   // Reference brew → its grind. Reviewed with a suggestion → the suggestion. Otherwise → last grind.
-  const fromPool = (pool: Brew[], scope: string): GrindRecommendation | null => {
+  const fromPool = (pool: Brew[], scope: 'bean' | 'recipe'): GrindRecommendation | null => {
     const last = pool[0]
     if (!last || last.grindValue == null) return null
-    if (last.feedback.includes('perfect') || last.rating >= 5) return { value: last.grindValue, reason: `Your reference brew ${scope}` }
+    if (last.feedback.includes('perfect') || last.rating >= 5) return { value: last.grindValue, reason: tr(`start-grind.reference-${scope}`) }
     if (last.suggestedGrind != null && last.suggestedGrind !== last.grindValue) {
-      return { value: last.suggestedGrind, reason: `Suggested after your last review ${scope} (${formatGrind(spec, last.grindValue)} → ${formatGrind(spec, last.suggestedGrind)})` }
+      return { value: last.suggestedGrind, reason: tr(`start-grind.suggested-${scope}`, { from: formatGrind(spec, last.grindValue), to: formatGrind(spec, last.suggestedGrind) }) }
     }
     const best = pool.filter((b) => brewScore(b) >= 4).reduce<Brew | null>((top, b) => (top == null || brewScore(b) > brewScore(top) ? b : top), null)
-    if (best?.grindValue != null) return { value: best.grindValue, reason: `Your best-rated brew ${scope} (${brewScore(best)}★)` }
-    return { value: last.grindValue, reason: `Your last brew ${scope}` }
+    if (best?.grindValue != null) return { value: best.grindValue, reason: tr(`start-grind.best-${scope}`, { stars: num(String(brewScore(best))) }) }
+    return { value: last.grindValue, reason: tr(`start-grind.last-${scope}`) }
   }
 
   if (beanId != null) {
     const sameBean = sameGrinder.filter((b) => b.beanId === beanId)
     const sameRecipe = sameBean.filter((b) => b.recipeId === recipeId)
-    const result = fromPool(sameRecipe.length ? sameRecipe : sameBean, 'of this bean')
+    const result = fromPool(sameRecipe.length ? sameRecipe : sameBean, 'bean')
     if (result) return result
   }
-  const result = fromPool(sameGrinder.filter((b) => b.recipeId === recipeId), 'of this recipe')
+  const result = fromPool(sameGrinder.filter((b) => b.recipeId === recipeId), 'recipe')
   if (result) return result
   const last = sameGrinder[0]
-  return last?.grindValue != null ? { value: last.grindValue, reason: 'Your last brew on this grinder' } : null
+  return last?.grindValue != null ? { value: last.grindValue, reason: tr('start-grind.last-grinder') } : null
 }
