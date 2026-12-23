@@ -21,13 +21,14 @@ enum class WindowShape {
     /** Two columns next to each other: an unfolded phone, a tablet. */
     WIDE,
 
-    /** Half folded like a small laptop: one part stands up, the other lies on the table. */
+    /** Half folded like a small laptop: one part stands up, the other lies on the table. Flip phones are too narrow for it. */
     TABLETOP;
 
     companion object {
         fun of(width: Dp, height: Dp, halfFolded: Boolean): WindowShape = when {
+            width < 600.dp -> PHONE
             halfFolded -> TABLETOP
-            width >= 600.dp && height >= 480.dp -> WIDE
+            height >= 480.dp -> WIDE
             else -> PHONE
         }
     }
