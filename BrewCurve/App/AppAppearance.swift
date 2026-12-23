@@ -12,12 +12,12 @@ enum AccentChoice: String, CaseIterable, Identifiable {
     /// sRGB hex for light and dark mode.
     var hex: (light: UInt32, dark: UInt32) {
         switch self {
-        case .copper: return (0xB86D3C, 0xE29961)
-        case .blue: return (0x0A6CFF, 0x5AA2FF)
-        case .green: return (0x2E9E5B, 0x4CC17D)
-        case .purple: return (0x7B5CE0, 0xA58BFF)
-        case .red: return (0xD6403A, 0xFF6B63)
-        case .graphite: return (0x5F6368, 0xA8ADB3)
+        case .copper: return (0xBC6A30, 0xE79756)
+        case .blue: return (0x246DF7, 0x65A2F7)
+        case .green: return (0x429D50, 0x5DBF72)
+        case .purple: return (0x805CD8, 0xAB8AF7)
+        case .red: return (0xDB392B, 0xFF6657)
+        case .graphite: return (0x636263, 0xADACAE)
         }
     }
 
