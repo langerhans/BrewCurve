@@ -104,6 +104,26 @@ xcodebuild test -project BrewLog.xcodeproj -scheme BrewLog \
   -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
+#### On Linux, in the simulator
+
+[simbox](https://github.com/anshpay/simbox) builds the app, including the Kotlin framework, and runs it in an iOS simulator on x86-64 Linux. This is for local checks; releases are built on a Mac. Apple licenses Xcode and its simulators for Apple computers only, so read [simbox's notice](https://github.com/anshpay/simbox/blob/main/NOTICE.md#apple-licensing-risks) first.
+
+Needs a JDK, the Android SDK, [uv](https://docs.astral.sh/uv/), about 45 GB of free disk space and `Xcode.xip` from Apple in `~/Downloads`.
+
+```bash
+uv tool install simbox
+simbox setup --dev                # simulator, Swift and the iOS SDK
+simbox dev setup swiftbuild
+simbox dev setup xcodegen
+simbox run .                      # build, install and launch
+
+# unit tests (UI tests: scheme BrewLogUITests)
+PATH="$HOME/.local/share/x86sim-dev/bin:$PATH" xcodebuild test \
+  -project BrewLog.xcodeproj -scheme BrewLog -destination 'platform=iOS Simulator,name=iphone'
+```
+
+If the tests report missing XCTest files, `simbox dev status` shows the command that adds them. Widgets and Live Activities are off in this simulator by default, and Bluetooth needs the demo scale.
+
 ### Android
 
 Needs JDK 17 and the Android SDK. See [android/README.md](android/README.md).
