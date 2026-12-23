@@ -79,6 +79,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
@@ -170,6 +171,7 @@ fun JournalScreen(nav: NavHostController, tab: NavBackStackEntry) {
     ListDetail(opened, shownId, detail = { BrewDetailScreen(nav, it, isNew = false, inPane = true) }) {
     BrewScreen(
         title = if (brews.isEmpty()) "Journal" else "",
+        maxWidth = Dp.Infinity,
         titleContent = if (brews.isNotEmpty()) {
             {
                 CapsuleSwitch(
