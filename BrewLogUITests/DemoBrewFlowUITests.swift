@@ -53,7 +53,26 @@ final class DemoBrewFlowUITests: XCTestCase {
         let rinsed = app.buttons["Rinsed"]
         XCTAssertTrue(rinsed.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(tare.frame.height, 60, "Tare must be easy to hit")
+        XCTAssertTrue(app.staticTexts["brew.brewer"].exists, "the brewer to take")
         snapshot("s02-rinse")
+
+        // The Live Activity is there from "Start brew" on: in the Dynamic Island and on the Lock Screen.
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        snapshot("s02b-island")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.5)
+        sleep(2)
+        snapshot("s02c-island-expanded")
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.005))
+            .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.8)))
+        sleep(2)
+        snapshot("s02d-lock-screen")
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(rinsed.waitForExistence(timeout: 10))
         rinsed.tap()
 
         let skipWeighing = app.buttons["Skip weighing"]
@@ -73,6 +92,9 @@ final class DemoBrewFlowUITests: XCTestCase {
         XCTAssertTrue(button(containing: "Hold to finish").waitForExistence(timeout: 15))
         sleep(20)
         snapshot("s06-brewing")
+        // The start lights in the last three seconds before the next pour.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'UP NEXT'")).firstMatch.waitForExistence(timeout: 60))
+        snapshot("s06b-start-lights")
 
         // The full-screen chart turns into place and back.
         app.buttons["Chart full screen"].tap()

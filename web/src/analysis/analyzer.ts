@@ -5,7 +5,8 @@ import {
 } from '../domain/models'
 import { pourSteps, ratio as recipeRatio, ratioText, isPour, type Recipe, type RecipeStep } from '../domain/recipe'
 import { clearerAlternative } from '../domain/recipeFilter'
-import { betterBefore, grindForTime, learnedSignals, nextGrind, ramp, rankTips, tasteSignals, toSuggestions, type Signals } from './advice'
+import { beanPhase } from '../domain/beanAge'
+import { ageSignals, betterBefore, grindForTime, learnedSignals, nextGrind, ramp, rankTips, tasteSignals, toSuggestions, type Signals } from './advice'
 import { analyzeEspresso } from './espresso'
 
 // Rule-based (no AI) brew analysis. 1:1 port of BrewAnalyzer.swift / BrewAnalyzer.kt.
@@ -351,8 +352,6 @@ export function analyze(input: AnalysisInput): BrewAnalysis {
   const ratioHigh = ratio > 0 && ratio > targetRatio + 0.7
   const bloomSmall = bloomRatio != null && bloomRatio < 1.8
   const bloomShort = bloomDuration != null && bloomDuration < 25
-  const tooFresh = input.daysOffRoast != null && input.daysOffRoast < 4
-  const stale = input.daysOffRoast != null && input.daysOffRoast > 45
   const filterSlowish = input.filterFlow === 'slow' || input.filterFlow === 'medium'
   const filterFast = input.filterFlow === 'fast'
 
@@ -436,8 +435,9 @@ export function analyze(input: AnalysisInput): BrewAnalysis {
     }
   }
   if (input.daysOffRoast != null) {
-    if (tooFresh) findings.push({ level: 'info', title: `Very fresh beans (${input.daysOffRoast} days)`, detail: 'Trapped CO₂ pushes water away and causes uneven extraction. Light roasts often peak 7–21 days after roasting.' })
-    else if (stale) findings.push({ level: 'info', title: `Beans are ${input.daysOffRoast} days off roast`, detail: 'Aromatics fade over time, so cups get flatter and more papery.' })
+    const phase = beanPhase(input.daysOffRoast)
+    if (phase === 'resting') findings.push({ level: 'info', title: `Beans still resting (${input.daysOffRoast} days off roast)`, detail: 'Trapped CO₂ pushes water away and causes uneven extraction. Beans taste best from two weeks after roasting.' })
+    else if (phase === 'old') findings.push({ level: 'info', title: `Beans are ${input.daysOffRoast} days off roast`, detail: 'Aromatics fade over time, so cups get flatter and more papery.' })
   }
   if (input.filterIdealRoast != null && roastIndex != null) {
     if (input.filterIdealRoast === 'dark' && roastIndex <= 1) {
@@ -505,8 +505,7 @@ export function analyze(input: AnalysisInput): BrewAnalysis {
     strengthHigh: input.tds != null ? ramp(input.tds - 1.4, 0, 0.2) : 0,
     light, dark,
     natural: input.process === 'natural' || input.process === 'anaerobic' ? 1 : 0,
-    fresh: input.daysOffRoast != null ? ramp(6 - input.daysOffRoast, 0, 4) : 0,
-    stale: input.daysOffRoast != null ? ramp(input.daysOffRoast, 30, 60) : 0,
+    ...ageSignals(input.daysOffRoast),
     filterFast: filterFast ? 1 : 0,
     filterSlow: input.filterFlow === 'slow' ? 1 : input.filterFlow === 'medium' ? 0.5 : 0,
     paperForDark: input.filterIdealRoast === 'dark' ? 1 : 0,
@@ -573,7 +572,7 @@ export function analyze(input: AnalysisInput): BrewAnalysis {
       case 'paper-dark': return { title: 'Use a dark-roast paper', detail: 'CAFEC T-83 (or T-90) gives dark roasts more body and less harshness.' }
       case 'paper-light': return { title: 'Use a light-roast paper', detail: `${input.filterName} is made for dark roasts. CAFEC T-92 or T-90 gets more out of light ones.` }
       case 'fresh': return { title: 'Use fresher beans', detail: 'Aroma and sweetness fade with time, so cups turn flat and bitterness stands out.' }
-      case 'rest': return { title: 'Let the beans rest', detail: 'Fresh beans release gas that pushes the water away. Give them a few more days.' }
+      case 'rest': return { title: 'Let the beans rest', detail: 'Fresh beans release gas that pushes the water away. They taste best from two weeks after roasting.' }
       case 'water': return { title: 'Check your water', detail: 'Very soft water tastes flat or sour, very hard water dulls the acidity. Aim for about 50–100 ppm hardness.' }
       case 'clean': return { title: 'Clean grinder and brewer', detail: 'Old coffee oils taste bitter and dry, whatever the bean.' }
       case 'clarity': return clarityAdvice(recipe, input)

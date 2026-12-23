@@ -12,6 +12,8 @@ struct CarafeView: View {
     let color: Color
     /// The rim turns orange in the last seconds before the next step.
     let hurry: Bool
+    /// 3, 2, 1 in big instead of `time`.
+    var count: Int?
     let time: String?
     let timeIsOver: Bool
     let label: String
@@ -63,7 +65,14 @@ struct CarafeView: View {
 
     private func text(_ timeColor: Color, _ labelColor: Color) -> some View {
         VStack(spacing: 0) {
-            if let time {
+            if let count {
+                Text("\(count)")
+                    .font(.system(size: 42, weight: .heavy, design: .rounded))
+                    .foregroundStyle(timeColor)
+                    .frame(height: 38)
+                    .id(count)
+                    .transition(reduceMotion ? .identity : .scale(scale: 1.8).combined(with: .opacity))
+            } else if let time {
                 Text(time).font(.system(size: 22, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(timeColor)
             }
             Text(label).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(labelColor)
@@ -73,6 +82,7 @@ struct CarafeView: View {
         .padding(.horizontal, 14)
         .offset(y: 16)
         .frame(width: Self.size.width, height: Self.size.height)
+        .animation(.spring(response: 0.25, dampingFraction: 0.6), value: count)
     }
 }
 

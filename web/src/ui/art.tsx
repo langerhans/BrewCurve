@@ -29,8 +29,8 @@ const ROAST_COLOR: Record<RoastLevel, string> = {
 
 let nextId = 0
 
-/** The brewer as a small drawing with coffee in it. It fills up when it appears. */
-export function BrewerArt({ method, level = 0.6, size = 56 }: { method: BrewMethod; level?: number; size?: number }) {
+/** The brewer as a small drawing with coffee in it (`water`: rinse water). It fills up when it appears. */
+export function BrewerArt({ method, level = 0.6, size = 56, water }: { method: BrewMethod; level?: number; size?: number; water?: boolean }) {
   const [id] = useState(() => `vessel-${nextId++}`)
   const [filled, setFilled] = useState(false)
   useEffect(() => {
@@ -70,8 +70,8 @@ export function BrewerArt({ method, level = 0.6, size = 56 }: { method: BrewMeth
       <path d={vessel} fill="var(--text)" opacity="0.13" />
       <g clipPath={`url(#${id})`}>
         <g className="liquid" style={{ transform: `translateY(${surface}px)` }}>
-          <rect width="100" height="100" fill="#8c5430" />
-          <rect width="100" height="3.5" fill="#db9e5c" />
+          <rect width="100" height="100" fill={water ? '#5ba7e0' : '#8c5430'} />
+          <rect width="100" height="3.5" fill={water ? '#b5dcf7' : '#db9e5c'} />
         </g>
       </g>
       <path d={vessel} fill="none" stroke={espresso ? tint : 'var(--text)'} strokeOpacity={espresso ? 1 : 0.3} strokeWidth={espresso ? 3.5 : 2.4} strokeLinejoin="round" />

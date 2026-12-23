@@ -101,10 +101,10 @@ class WidgetSnapshotTest {
         )
         assertEquals(10, bean.cupsLeft)
         assertEquals(WidgetSnapshot.BeanInfo.Freshness.RESTING, bean.freshness(now = date(3), zone = zone))
-        assertEquals(WidgetSnapshot.BeanInfo.Freshness.PEAK, bean.freshness(now = date(10), zone = zone))
+        assertEquals(WidgetSnapshot.BeanInfo.Freshness.PEAK, bean.freshness(now = date(15), zone = zone))
         assertEquals(
             WidgetSnapshot.BeanInfo.Freshness.PAST_PEAK,
-            bean.freshness(now = date(1).plusMillis(40 * 86_400_000L), zone = zone),
+            bean.freshness(now = date(1).plusMillis(43 * 86_400_000L), zone = zone),
         )
 
         bean.lastDose = null

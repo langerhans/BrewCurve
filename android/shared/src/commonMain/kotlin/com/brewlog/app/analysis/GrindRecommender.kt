@@ -20,7 +20,7 @@ fun Brew.relatedHistory(brews: List<Brew>): List<Brew> {
 }
 
 /** Days off roast at the time of brewing. */
-fun Brew.daysOffRoast(bean: Bean?): Int? = bean?.roastDate?.let { ((date - it) / 86_400_000L).toInt() }
+fun Brew.daysOffRoast(bean: Bean?): Int? = bean?.daysOffRoast(date)
 
 fun Brew.analysisInput(
     allBrews: List<Brew>,

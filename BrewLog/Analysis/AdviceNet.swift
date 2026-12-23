@@ -119,6 +119,13 @@ enum AdviceNet {
 /// How far a value is on the way from `from` (0) to `to` (1).
 func ramp(_ value: Double, _ from: Double, _ to: Double) -> Double { min(max((value - from) / (to - from), 0), 1) }
 
+/// How much a coffee's age speaks for resting it (until two weeks) or for fresher beans (from six weeks on).
+func ageSignals(_ days: Int) -> (fresh: Double, stale: Double) {
+    let toRest = Double(BeanAge.restDays - days)
+    let prime = Double(BeanAge.primeDays)
+    return (ramp(toRest, 0, 8), ramp(Double(days), prime - 6, prime + 14))
+}
+
 func fmt1(_ value: Double) -> String { String(format: "%.1f", value) }
 
 extension Bool {

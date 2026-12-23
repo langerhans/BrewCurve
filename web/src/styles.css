@@ -166,6 +166,21 @@ textarea.input { resize: vertical; min-height: 72px; }
 .plan-row:not(:last-child)::after { content: ''; position: absolute; left: 16px; top: calc(50% + 17px); height: calc(100% - 34px); width: 2px; background: var(--accent); opacity: 0.3; }
 .plan-icon { width: 34px; height: 34px; border-radius: 17px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .live { padding: calc(8px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; min-height: 100dvh; }
+.live-scale { width: 48px; display: flex; flex-direction: column; align-items: center; white-space: nowrap; }
+/* Before the pour: a card in the brewer's color with the brewer, the task and the numbers. */
+.prepare { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 24px; background: linear-gradient(160deg, color-mix(in srgb, var(--tint) 30%, transparent), color-mix(in srgb, var(--tint) 7%, transparent) 70%), var(--card); }
+.stages { display: flex; gap: 6px; }
+.stages span { flex: 1; padding-top: 8px; font-size: 12px; font-weight: 600; color: var(--muted); background: linear-gradient(var(--fill), var(--fill)) top / 100% 4px no-repeat; }
+.stages .done, .stages .now { background-image: linear-gradient(var(--tint), var(--tint)); }
+.stages .done { opacity: 0.55; }
+.stages .now { color: var(--text); }
+.brewer-name { font-size: 14px; font-weight: 700; color: var(--tint); }
+.prepare-title { margin: 2px 0 6px; font-size: 24px; font-weight: 700; line-height: 1.15; }
+.dose-readout { display: flex; align-items: baseline; gap: 6px; margin-bottom: 6px; }
+.dose-readout b { font-size: 40px; font-weight: 600; line-height: 1; }
+.facts { display: flex; gap: 8px; }
+.facts > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 14px; background: color-mix(in srgb, var(--card) 55%, transparent); }
+.facts b { color: var(--text); font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .readouts { display: flex; align-items: flex-end; justify-content: space-between; }
 .readout-label { font-size: 11px; font-weight: 600; color: var(--muted); }
 .readout { font-size: 54px; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; }
@@ -327,6 +342,28 @@ textarea.input { resize: vertical; min-height: 72px; }
 .carafe .level { transition: transform 0.15s linear; }
 .carafe .glass { fill: var(--text); }
 .carafe .coffee { fill: #fff; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.4)); }
+.carafe .count { transform-box: fill-box; transform-origin: center; animation: count 0.35s var(--spring); }
+@keyframes count { from { transform: scale(1.7); opacity: 0.2; } }
+/* 3-2-1 before a step: three lights along the top of the card, then all green. */
+.lit { position: relative; }
+.start-lights { position: absolute; top: 5px; left: 18px; right: 18px; display: flex; gap: 6px; }
+.start-lights i { flex: 1; height: 8px; border-radius: 4px; background: var(--fill); }
+.start-lights .on { background: var(--light); box-shadow: 0 0 14px 1px var(--light); animation: light 0.18s ease-out; }
+.start-lights i:nth-child(1) { --light: #ffd60a; }
+.start-lights i:nth-child(2) { --light: #ff9500; }
+.start-lights i:nth-child(3) { --light: #ff3b30; }
+.start-lights.go i { --light: #30d158; }
+@keyframes light { from { transform: scaleY(2.2); opacity: 0.3; } }
+/* How to pour, seen from above. */
+.pour-pattern { flex-shrink: 0; }
+.pour-pattern .turn { animation: turn 1.5s linear infinite; animation-delay: calc(var(--late) - 20s); }
+.pour-pattern .out { animation: out 4.5s ease-in-out infinite alternate; animation-delay: calc(var(--late) - 20s); }
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes out { from { transform: translateX(4px); } to { transform: translateX(30px); } }
+.pour-pattern .ring { animation: ring 1.8s ease-out infinite; animation-delay: calc(var(--late) - 20s); }
+@keyframes ring { from { transform: scale(0.25); opacity: 0.9; } to { transform: scale(1); opacity: 0; } }
+.pour-pattern .stream { animation: stream 0.6s ease-in-out infinite alternate; }
+@keyframes stream { from { transform: scale(0.88); } to { transform: scale(1.08); } }
 .carafe .wave { fill: currentColor; animation: wave 1.6s linear infinite; }
 .carafe .wave.back { opacity: 0.45; animation-duration: 2.3s; animation-direction: reverse; }
 @keyframes wave { to { transform: translateX(-88px); } }
@@ -342,7 +379,8 @@ textarea.input { resize: vertical; min-height: 72px; }
 @keyframes bean { 0% { opacity: 1; transform: none; } 40% { opacity: 1; transform: translate(calc(var(--x) * 0.6), var(--y)) rotate(calc(var(--r) * 0.5)); }
   100% { opacity: 0; transform: translate(var(--x), 230px) rotate(var(--r)); } }
 @media (prefers-reduced-motion: reduce) {
-  .carafe .wave, .star-slot .pop { animation: none; }
+  .carafe .wave, .star-slot .pop, .carafe .count, .start-lights .on, .pour-pattern .stream { animation: none; }
+  .pour-pattern .turn, .pour-pattern .out, .pour-pattern .ring { animation-play-state: paused; }
   .splash, .bean-burst { display: none; }
   .action-tile:active, .btn-primary:active, .btn:active, .chip:active, .best-button:active { transform: none; }
 }
@@ -381,7 +419,8 @@ textarea.input { resize: vertical; min-height: 72px; }
 .bean-thumb { width: 64px; border-radius: 16px; overflow: hidden; flex-shrink: 0; }
 .bean-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .bean-grid:empty { display: none; }
-.bean-tile { padding: 0; gap: 0; overflow: hidden; min-width: 0; }
+.bean-tile { position: relative; padding: 0; gap: 0; overflow: hidden; min-width: 0; }
+.ice-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .bean-tile.finished .picture { filter: saturate(0.6); }
 .bean-tile .picture { position: relative; }
 .bean-tile .text { padding: 11px 12px 13px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
@@ -420,7 +459,7 @@ textarea.input { resize: vertical; min-height: 72px; }
 .season-title { position: relative; display: inline-block; cursor: default; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .big-title .season-title { margin-top: 12px; }
 .topbar .season-title { margin-left: 6px; }
-.season-hat { position: absolute; left: -0.52em; top: -0.62em; width: 1.12em; height: 1.12em; transform: rotate(-16deg); transform-origin: 50% 90%; pointer-events: none; }
+.season-hat { position: absolute; left: -0.55em; top: -0.77em; width: 1.12em; height: 1.12em; transform: rotate(-16deg); transform-origin: 50% 90%; pointer-events: none; }
 .season-hat.hop { animation: hat-hop 0.75s cubic-bezier(0.3, 0.7, 0.4, 1); }
 .season-falling { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .season-falling img { position: absolute; top: -30px; animation: season-fall linear infinite; will-change: transform; }

@@ -42,13 +42,24 @@ final class WidgetStatsTests: XCTestCase {
         var bean = WidgetSnapshot.BeanInfo(name: "Guji", roaster: "", roastDate: date(1), remaining: 160, bagWeight: 250, lastDose: 15)
         XCTAssertEqual(bean.cupsLeft, 10)
         XCTAssertEqual(bean.freshness(now: date(3), calendar: calendar), .resting)
-        XCTAssertEqual(bean.freshness(now: date(10), calendar: calendar), .peak)
-        XCTAssertEqual(bean.freshness(now: date(1).addingTimeInterval(40 * 86_400), calendar: calendar), .pastPeak)
+        XCTAssertEqual(bean.freshness(now: date(15), calendar: calendar), .peak)
+        XCTAssertEqual(bean.freshness(now: date(1).addingTimeInterval(43 * 86_400), calendar: calendar), .pastPeak)
         bean.lastDose = nil
         XCTAssertNil(bean.cupsLeft, "no brew yet: show grams instead")
         bean.lastDose = 18
         bean.remaining = -5
         XCTAssertEqual(bean.cupsLeft, 0)
+    }
+
+    /// The same days as web/tests/beanAge.test.ts and BeanAgeTest.kt.
+    func testBeansRestForTwoWeeks() {
+        XCTAssertEqual([0, 13, 14, 42, 43].map(BeanAge.phase), [.resting, .resting, .prime, .prime, .old])
+        XCTAssertEqual([0, 5, 13, 14, 50].map(BeanAge.text),
+                       ["Ready in 14 days", "Ready in 9 days", "Ready tomorrow", "14 d off roast", "50 d off roast"])
+        XCTAssertEqual([5, 13, 14].map(BeanAge.short), ["Ready in 9 d", "Ready in 1 d", "14 d"])
+        XCTAssertEqual([5, 20, 50].map { BeanAge.rest($0, ready: "Jan 4") },
+                       ["Best from Jan 4, two weeks after roasting", "Rested and in its prime", "Past its prime, drink it soon"])
+        XCTAssertEqual(BeanAge.days(from: date(1, 20), to: date(15, 7), calendar: calendar), 14, "whole days, whatever the hour")
     }
 
     func testOlderSnapshotsStillDecode() throws {

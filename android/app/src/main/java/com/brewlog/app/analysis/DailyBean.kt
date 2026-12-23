@@ -1,6 +1,7 @@
 package com.brewlog.app.analysis
 
 import com.brewlog.app.domain.Bean
+import com.brewlog.app.domain.BeanAge
 import com.brewlog.app.domain.BeanVerdict
 import com.brewlog.app.domain.Brew
 import com.brewlog.app.domain.BuyAgain
@@ -22,7 +23,10 @@ object DailyBean {
     private const val DAY = 86_400_000L
     private val decafWords = Regex("decaf|entkoffein|koffeinfrei", RegexOption.IGNORE_CASE)
 
-    /** The beans worth brewing now, the best first. Empty without a real choice (fewer than two bags with enough left). */
+    /**
+     * The beans worth brewing now, the best first. Empty without a real choice (fewer than two bags with enough left).
+     * Beans that still rest are never offered.
+     */
     fun picks(beans: List<Bean>, brews: List<Brew>, espresso: Boolean, now: ZonedDateTime = ZonedDateTime.now()): List<Pick> {
         val history = brews.sortedByDescending { it.date }
         val dose = history.firstOrNull { it.isEspresso == espresso && it.dose > 0 }?.dose ?: if (espresso) 18.0 else 15.0
@@ -37,7 +41,8 @@ object DailyBean {
         val millis = now.toInstant().toEpochMilli()
         val weekend = now.dayOfWeek == DayOfWeek.SATURDAY || now.dayOfWeek == DayOfWeek.SUNDAY
 
-        return shelf.map { bean ->
+        val ready = shelf.filter { bean -> bean.daysOffRoast(millis)?.let { BeanAge.phase(it) != BeanAge.Phase.RESTING } ?: true }
+        return ready.map { bean ->
             val reasons = mutableListOf<Pair<Int, String>>()
             var score = 0
             fun add(weight: Int, text: String? = null) {
@@ -52,9 +57,9 @@ object DailyBean {
             if (bean.remaining < dose * 2) add(45, "Enough for one last cup")
             bean.daysOffRoast(millis)?.let { days ->
                 when {
-                    days < 5 -> add(-40)
-                    days <= 30 -> add(25, "In its prime, $days days off roast")
-                    else -> add(35, "Drink it soon, $days days off roast")
+                    BeanAge.phase(days) == BeanAge.Phase.OLD -> add(35, "Drink it soon, $days days off roast")
+                    days < BeanAge.REST_DAYS + 7 -> add(40, "Rested $days days, ready now")
+                    else -> add(25, "In its prime, $days days off roast")
                 }
             }
 

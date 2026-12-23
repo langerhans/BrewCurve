@@ -101,10 +101,10 @@ private fun DrawScope.wave(level: Float, height: Float, phase: Float, up: Float,
 
 /**
  * Fills with the current pour ([level] 0..1), with small waves while water runs. The countdown to the next step stands
- * inside; the rim turns orange when it is close ([hurry]). Drops jump out whenever [splash] counts up.
+ * inside; the rim turns orange when it is close ([hurry]), and the last seconds are counted in big ([count]). Drops jump out whenever [splash] counts up.
  */
 @Composable
-fun Carafe(level: Float, flow: Double, color: Color, hurry: Boolean, time: String?, timeIsOver: Boolean, label: String, splash: Int) {
+fun Carafe(level: Float, flow: Double, color: Color, hurry: Boolean, time: String?, timeIsOver: Boolean, label: String, splash: Int, count: Int? = null) {
     val glass = MaterialTheme.colorScheme.surfaceVariant
     val rim = if (hurry) WarnOrange else MaterialTheme.colorScheme.onSurfaceVariant
     val moving = flow >= 0.3
@@ -132,10 +132,10 @@ fun Carafe(level: Float, flow: Double, color: Color, hurry: Boolean, time: Strin
         }
         // Dark text on the glass, white text where the coffee stands.
         val plain = MaterialTheme.colorScheme.onSurface
-        CarafeText(time, label, if (timeIsOver) WarnOrange else plain, plain, Modifier.drawWithContent {
+        CarafeText(time, count, label, if (timeIsOver) WarnOrange else plain, plain, Modifier.drawWithContent {
             clipRect(bottom = size.height * surface(level)) { this@drawWithContent.drawContent() }
         })
-        CarafeText(time, label, Color.White, Color.White, Modifier.drawWithContent {
+        CarafeText(time, count, label, Color.White, Color.White, Modifier.drawWithContent {
             clipRect(top = size.height * surface(level)) { this@drawWithContent.drawContent() }
         }, Shadow(Color.Black.copy(alpha = 0.45f), blurRadius = 6f))
         ParticleBurst(splash, 9, 750, Modifier.fillMaxSize()) { drawOval(color, Offset(-3.5.dp.toPx(), -5.dp.toPx()), Size(7.dp.toPx(), 10.dp.toPx())) }
@@ -143,11 +143,13 @@ fun Carafe(level: Float, flow: Double, color: Color, hurry: Boolean, time: Strin
 }
 
 @Composable
-private fun CarafeText(time: String?, label: String, timeColor: Color, labelColor: Color, modifier: Modifier, shadow: Shadow? = null) {
+private fun CarafeText(time: String?, count: Int?, label: String, timeColor: Color, labelColor: Color, modifier: Modifier, shadow: Shadow? = null) {
     val style = TextStyle(fontFamily = RoundedFont, fontWeight = FontWeight.Bold, shadow = shadow)
     Column(modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        if (time != null) Text(time, color = timeColor, fontSize = 22.sp, lineHeight = 26.sp, maxLines = 1, softWrap = false, style = style)
+        // The last three seconds: only the number, big.
+        if (count != null) Text("$count", color = timeColor, fontSize = 40.sp, lineHeight = 40.sp, maxLines = 1, style = style)
+        else if (time != null) Text(time, color = timeColor, fontSize = 22.sp, lineHeight = 26.sp, maxLines = 1, softWrap = false, style = style)
         Text(label, color = labelColor, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1, softWrap = false, style = style)
     }
 }

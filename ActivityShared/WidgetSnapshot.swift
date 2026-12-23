@@ -41,6 +41,7 @@ struct WidgetSnapshot: Codable, Equatable {
         var roastColor: UInt32? = nil
         /// File name of its photo in the App Group (see `SharedStore.photo`).
         var photo: String? = nil
+        var isFrozen: Bool? = nil
 
         /// About how many more cups the bag makes at the last dose.
         var cupsLeft: Int? {
@@ -59,16 +60,18 @@ struct WidgetSnapshot: Codable, Equatable {
             }
         }
 
-        /// Filter beans: degassing for the first days, best from about day 5 to day 30.
+        /// Resting for two weeks, best until six weeks after roasting.
         func freshness(now: Date = Date(), calendar: Calendar = .current) -> Freshness? {
             guard let days = daysOffRoast(now: now, calendar: calendar) else { return nil }
-            if days < 5 { return .resting }
-            return days <= 30 ? .peak : .pastPeak
+            switch BeanAge.phase(days) {
+            case .resting: return .resting
+            case .prime: return .peak
+            case .old: return .pastPeak
+            }
         }
 
         func daysOffRoast(now: Date = Date(), calendar: Calendar = .current) -> Int? {
-            guard let roastDate else { return nil }
-            return calendar.dateComponents([.day], from: calendar.startOfDay(for: roastDate), to: calendar.startOfDay(for: now)).day
+            roastDate.map { BeanAge.days(from: $0, to: now, calendar: calendar) }
         }
 
         /// 0…1 of the bag left.

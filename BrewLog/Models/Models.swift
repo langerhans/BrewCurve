@@ -40,6 +40,8 @@ final class Bean {
     var bagWeight: Double = 250
     var remaining: Double = 250
     var isArchived: Bool = false
+    /// In the freezer since then: the roast date no longer counts.
+    var frozenAt: Date?
     var createdAt: Date = Date()
     /// Where an imported bean came from, e.g. "beanconqueror:<uuid>". Prevents duplicates on re-import.
     var externalID: String?
@@ -77,10 +79,23 @@ final class Bean {
         set { buyAgainRaw = newValue?.rawValue ?? "" }
     }
 
-    var daysOffRoast: Int? {
-        guard let roastDate else { return nil }
-        return Calendar.current.dateComponents([.day], from: roastDate, to: Date()).day
+    var isFrozen: Bool { frozenAt != nil }
+
+    /// Nil without a roast date, and once the beans are in the freezer: they hardly age there.
+    func daysOffRoast(at now: Date) -> Int? {
+        if let frozenAt, now >= frozenAt { return nil }
+        return roastDate.map { BeanAge.days(from: $0, to: now) }
     }
+
+    var daysOffRoast: Int? { daysOffRoast(at: Date()) }
+
+    /// "Frozen", "Ready in 9 days" or "16 d off roast"; nil without a roast date.
+    var ageText: String? { isFrozen ? "Frozen" : daysOffRoast.map { BeanAge.text($0) } }
+    var shortAge: String? { isFrozen ? "Frozen" : daysOffRoast.map { BeanAge.short($0) } }
+    var ageSymbol: String { isFrozen ? "snowflake" : (isResting ? "hourglass" : "calendar") }
+    var isPastPrime: Bool { daysOffRoast.map { BeanAge.phase($0) == .old } ?? false }
+
+    var isResting: Bool { daysOffRoast.map { BeanAge.phase($0) == .resting } ?? false }
 
     var displayName: String { roaster.isEmpty ? name : "\(name) · \(roaster)" }
 }

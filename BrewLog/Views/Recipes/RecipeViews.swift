@@ -610,6 +610,14 @@ private struct StepEditorRow: View {
                 }
                 .font(.subheadline)
             }
+            if step.kind == .bloom || step.kind == .pour {
+                Picker("Pour", selection: $step.pour) {
+                    Text(RecipeStep.pourStyle(note: step.note) == .circular ? "Auto (circles)" : "Auto (straight)").tag(PourStyle?.none)
+                    Text("In circles").tag(Optional(PourStyle.circular))
+                    Text("Straight").tag(Optional(PourStyle.straight))
+                }
+                .font(.subheadline)
+            }
             TextField("Note (optional)", text: Binding(get: { step.note ?? "" }, set: { step.note = $0.isEmpty ? nil : $0 }))
                 .font(.subheadline)
         }

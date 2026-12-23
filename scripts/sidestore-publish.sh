@@ -1,6 +1,6 @@
 #!/bin/bash
 # Publishes BrewCurve for SideStore (run by GitHub Actions):
-#   release <ipa> <version> <build>  GitHub release with the .ipa + source.json, recipes.json and icon.png
+#   release <ipa> <version> <build>  GitHub release with the .ipa + source.json, recipes.json and the icon
 #   recipes                          only recipes.json (online recipe updates, no app update needed)
 # The files live on the "sidestore" branch of $RELEASE_REPO and are served by raw.githubusercontent.com,
 # so $RELEASE_REPO must be public. Needs GH_TOKEN with write access to it, plus gh, git and python3.
@@ -82,11 +82,15 @@ case "${1:-}" in
     gh release upload "v$version" "$ipa" --repo "$RELEASE_REPO" --clobber
     update_source() {
       copy_recipes
-      cp "$ROOT/BrewLog/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png" "$WORK/icon.png"
+      # AltStore keeps pictures by their address: a new icon needs a new name, or phones go on showing the old one.
+      local art="$ROOT/BrewLog/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png" icon
+      icon="icon-$(git hash-object "$art" | cut -c1-8).png"
+      cp "$art" "$WORK/$icon"
+      cp "$art" "$WORK/icon.png"
       python3 "$ROOT/scripts/sidestore_source.py" "$WORK/source.json" \
         --version "$version" --build "$build" --ipa "$ipa" \
         --download-url "https://github.com/$RELEASE_REPO/releases/download/v$version/$(basename "$ipa")" \
-        --source-url "$RAW/source.json" --icon-url "$RAW/icon.png" --notes "$notes"
+        --source-url "$RAW/source.json" --icon-url "$RAW/$icon" --notes "$notes"
     }
     push_branch "BrewCurve $version" update_source
     echo "SideStore source: $RAW/source.json"

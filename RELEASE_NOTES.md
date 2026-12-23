@@ -3,44 +3,35 @@
      subjects. Write a line under every platform it applies to: a line that is the same for several platforms is
      shown once ("iOS & Android", "All platforms"), so identical lines are never repeated. -->
 iOS
-• Christmas is here: a Santa hat on the page title and snow behind the cards. Other seasons and feasts follow by date, from New Year to Halloween
-• Don't like it? Settings → Appearance switches the hat, the snow and the surprise off separately, or picks another season
-• Tap the page title for a little surprise
-• "For today" on the Brew tab suggests which of your beans to open now, and why
-• The bean picker shows every coffee with its picture, roast, age and what is left
-• Every bean has its own color, taken from its photo. You see it in the picker, on the Brew tab and in the Journal
-• Deleted brews can be brought back for 30 days: with Undo right away, or from "Recently deleted" in the Journal
-• Edit brew has Delete next to Save
-• Slide over the stars and the taste bars to rate in tenths
-• Better tips after a brew: time, pours, temperature, ratio, roast, paper and your earlier cups of the bean are weighed together. The tip that helps most comes first, with the reason
-• New tips, for example pour timing, dark-roast papers, water, a clean grinder or a longer pre-infusion
-• If hotter or cooler water helps most, "Brew again with suggestions" sets it. The Brew tab reminds you of the last tip for a bean
-• Fixed: the question after tapping X during a brew appeared at the bottom. It is now right at the button
+• The Live Activity is there as soon as you tap Start brew: which brewer to take, what to do now, and the beans while you weigh them
+• The screen before the pour shows your brewer big, with coffee, grind and water below it
+• While pouring, a small animation shows how: in circles, or straight in the middle. Circles when the recipe says nothing; the recipe editor can set it per step
+• 3-2-1 before every step like start lights: yellow, orange, red, then all green
+• Frozen: a switch for beans in the freezer. The roast date no longer counts, and the tile gets an icy edge
+• Beans rest for two weeks after roasting: "Ready in 9 days" on tiles, in the picker and on the Brew tab, and the day they are ready on the bean
+• "For today" only suggests beans that have rested for two weeks; beans that just got there come first
+• Tips and widgets go by the same rule: in its prime from two to six weeks off roast
+• The hat now sits on the corner of the page title, so the first letter stays readable
+• With the hat on, page titles are as large as before, and the Journal wears one too
+• AltStore shows the new app icon
 
 Android
-• Christmas is here: a Santa hat on the page title and snow behind the cards. Other seasons and feasts follow by date, from New Year to Halloween
-• Don't like it? Settings → Appearance switches the hat, the snow and the surprise off separately, or picks another season
-• Tap the page title for a little surprise
-• "For today" on the Brew tab suggests which of your beans to open now, and why
-• The bean picker shows every coffee with its picture, roast, age and what is left
-• Every bean has its own color, taken from its photo. You see it in the picker, on the Brew tab and in the Journal
-• Deleted brews can be brought back for 30 days: with Undo right away, or from "Recently deleted" in the Journal
-• Edit brew has Delete next to Save
-• Slide over the stars and the taste bars to rate in tenths
-• Better tips after a brew: time, pours, temperature, ratio, roast, paper and your earlier cups of the bean are weighed together. The tip that helps most comes first, with the reason
-• New tips, for example pour timing, dark-roast papers, water, a clean grinder or a longer pre-infusion
-• If hotter or cooler water helps most, "Brew again with suggestions" sets it. The Brew tab reminds you of the last tip for a bean
+• The brew notification is there as soon as you tap Start brew: which brewer to take, what to do now, and the beans while you weigh them
+• The screen before the pour shows your brewer big, with coffee, grind and water below it
+• While pouring, a small animation shows how: in circles, or straight in the middle. Circles when the recipe says nothing; the recipe editor can set it per step
+• 3-2-1 before every step like start lights: yellow, orange, red, then all green
+• Frozen: a switch for beans in the freezer. The roast date no longer counts, and the tile gets an icy edge
+• Beans rest for two weeks after roasting: "Ready in 9 days" on tiles, in the picker and on the Brew tab, and the day they are ready on the bean
+• "For today" only suggests beans that have rested for two weeks; beans that just got there come first
+• Tips and widgets go by the same rule: in its prime from two to six weeks off roast
+• The hat now sits on the corner of the page title, so the first letter stays readable
 
 Web
-• Christmas is here: a Santa hat on the page title and snow behind the cards. Other seasons and feasts follow by date, from New Year to Halloween
-• Don't like it? Settings → Appearance switches the hat, the snow and the surprise off separately, or picks another season
-• Tap the page title for a little surprise
-• "For today" on the Brew tab suggests which of your beans to open now, and why
-• The bean picker shows every coffee with its picture, roast, age and what is left
-• Every bean has its own color. You see it in the picker, on the Brew tab and in the Journal
-• Deleted brews can be brought back for 30 days: with Undo right away, or from "Recently deleted" in the Journal
-• Edit brew has Delete next to Save
-• Slide over the stars and the taste bars to rate in tenths
-• Better tips after a brew: time, pours, temperature, ratio, roast, paper and your earlier cups of the bean are weighed together. The tip that helps most comes first, with the reason
-• New tips, for example pour timing, dark-roast papers, water, a clean grinder or a longer pre-infusion
-• If hotter or cooler water helps most, "Brew again with suggestions" sets it. The Brew tab reminds you of the last tip for a bean
+• The screen before the pour shows your brewer big, with coffee, grind and water below it
+• While pouring, a small animation shows how: in circles, or straight in the middle. Circles when the recipe says nothing; the recipe editor can set it per step
+• 3-2-1 before every step like start lights: yellow, orange, red, then all green
+• Frozen: a switch for beans in the freezer. The roast date no longer counts, and the tile gets an icy edge
+• Beans rest for two weeks after roasting: "Ready in 9 days" on tiles, in the picker and on the Brew tab, and the day they are ready on the bean
+• "For today" only suggests beans that have rested for two weeks; beans that just got there come first
+• Tips go by the same rule: in its prime from two to six weeks off roast
+• The hat now sits on the corner of the page title, so the first letter stays readable

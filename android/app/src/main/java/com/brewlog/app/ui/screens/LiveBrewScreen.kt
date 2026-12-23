@@ -93,6 +93,13 @@ import com.brewlog.app.ui.components.BrewChart
 import com.brewlog.app.ui.components.Carafe
 import com.brewlog.app.ui.components.PressureChart
 import com.brewlog.app.ui.components.color
+import com.brewlog.app.ui.components.StartLights
+import com.brewlog.app.ui.components.PourPattern
+import com.brewlog.app.domain.startLights
+import com.brewlog.app.domain.pourStyle
+import com.brewlog.app.domain.isPourTime
+import com.brewlog.app.domain.StartLightState
+import com.brewlog.app.brewing.isPreparing
 import com.brewlog.app.analysis.PressureFocus
 import com.brewlog.app.analysis.PressureZone
 import com.brewlog.app.domain.PressureSample
@@ -211,11 +218,23 @@ fun LiveBrewScreen(nav: NavHostController) {
         onDispose { view.keepScreenOn = false }
     }
     val context = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(snapshot.phase, snapshot.elapsed.toLong(), snapshot.currentStepIndex) {
-        if (snapshot.phase == BrewPhase.BREWING) {
-            com.brewlog.app.brewing.BrewNotificationManager.show(context, session.recipe, snapshot)
-        } else {
+    // From "Start brew" on, not only once the timer runs. While weighing it follows the scale about once a second.
+    var beansShown by remember { mutableStateOf(0.0) }
+    LaunchedEffect(session) {
+        while (isActive) {
+            beansShown = session.state.value.let { if (it.phase == BrewPhase.DOSING) it.weight else 0.0 }
+            delay(1_000)
+        }
+    }
+    LaunchedEffect(snapshot.phase, snapshot.elapsed.toLong(), snapshot.currentStepIndex, scaleReady, fmt1(beansShown)) {
+        if (snapshot.phase == BrewPhase.FINISHED) {
             com.brewlog.app.brewing.BrewNotificationManager.dismiss(context)
+        } else {
+            val title = com.brewlog.app.brewing.prepareTitle(snapshot.phase, session.isEspresso, session.followsMachine,
+                if (snapshot.phase.isPreparing) scaleReady else snapshot.usesScale)
+            com.brewlog.app.brewing.BrewNotificationManager.show(context, session.recipe,
+                com.brewlog.app.brewing.notificationText(session.recipe, snapshot, title, config.brewerLabel, session.plannedDose),
+                brewingFor = snapshot.elapsed.takeIf { snapshot.phase == BrewPhase.BREWING })
         }
     }
     DisposableEffect(Unit) {
@@ -248,8 +267,12 @@ fun LiveBrewScreen(nav: NavHostController) {
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Header(config, session.recipe, snapshot.weighedDose ?: config.dose, snapshot.usesScale && scaleReady, pressureLive = pressureReady) { if (snapshot.phase == BrewPhase.BREWING) confirmDiscard = true else close() }
-        if (session.isEspresso) {
+        Header(config, session.recipe, snapshot.weighedDose ?: config.dose, snapshot.usesScale && scaleReady, pressureLive = pressureReady,
+            weight = snapshot.weight.takeIf { snapshot.phase.isPreparing && snapshot.phase != BrewPhase.DOSING && scaleReady }) { if (snapshot.phase == BrewPhase.BREWING) confirmDiscard = true else close() }
+        if (snapshot.phase.isPreparing) {
+            // Nothing to time yet: the brewer and what to do with it take the place of the readouts.
+            PrepareCard(config, session, snapshot, scaleReady, rinses = settings.rinsePaper, weighsBeans = settings.weighBeansFirst)
+        } else if (session.isEspresso) {
             ShotReadouts(snapshot, session.recipe, container.machine, container.pressure,
                 focus = session.pressureFocus, fromSensor = session.pressureFromSensor)
             if (snapshot.stopRequested) {
@@ -260,9 +283,7 @@ fun LiveBrewScreen(nav: NavHostController) {
             Readouts(snapshot, config, session.recipe, pressureReady = pressureReady, pressureBar = currentPressure)
         }
         when (snapshot.phase) {
-            BrewPhase.RINSING -> RinseCard()
-            BrewPhase.DOSING -> DoseCard(snapshot.weight, session.plannedDose, snapshot.doseStatus, intoBrewer = !session.isEspresso)
-            BrewPhase.PREPARING -> PreparingCard(snapshot.usesScale, session)
+            BrewPhase.RINSING, BrewPhase.DOSING, BrewPhase.PREPARING -> if (session.isEspresso) ShotPreparation()
             BrewPhase.ARMED -> ArmedCard(snapshot, session.recipe.steps.firstOrNull(), session)
             else -> ActiveStepCard(snapshot, session, config.recipeDose)
         }
@@ -278,10 +299,6 @@ fun LiveBrewScreen(nav: NavHostController) {
             }
             StepsStrip(config, session.recipe, snapshot)
         } else {
-            // Waiting for the first pour everything is prepared: only the plan matters then.
-            if (session.isEspresso || snapshot.phase != BrewPhase.ARMED) {
-                PreparationList(config, session.recipe, snapshot.weighedDose ?: config.dose)
-            }
             RecipePlan(session.recipe.steps, session.recipe.dose, config.recipeDose, Modifier.weight(1f))
         }
         Controls(
@@ -323,7 +340,7 @@ fun LiveBrewScreen(nav: NavHostController) {
 }
 
 @Composable
-private fun Header(config: BrewConfig, recipe: com.brewlog.app.domain.Recipe, dose: Double, scaleLive: Boolean, pressureLive: Boolean = false, onClose: () -> Unit) {
+private fun Header(config: BrewConfig, recipe: com.brewlog.app.domain.Recipe, dose: Double, scaleLive: Boolean, pressureLive: Boolean = false, weight: Double? = null, onClose: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onClose, modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
             Icon(Icons.Filled.Close, contentDescription = "Close")
@@ -333,7 +350,8 @@ private fun Header(config: BrewConfig, recipe: com.brewlog.app.domain.Recipe, do
             Text("${dose.grams1()} : ${recipe.water.grams()} · ${config.waterTemp.toInt()} °C",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+        Column(horizontalAlignment = Alignment.End) {
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
             if (pressureLive) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFFF9800)))
                 Spacer(Modifier.width(4.dp))
@@ -343,6 +361,10 @@ private fun Header(config: BrewConfig, recipe: com.brewlog.app.domain.Recipe, do
             Box(Modifier.size(8.dp).clip(CircleShape).background(if (scaleLive) GoodGreen else MaterialTheme.colorScheme.onSurfaceVariant))
             Spacer(Modifier.width(4.dp))
             Icon(Icons.Filled.Scale, null, Modifier.size(16.dp))
+          }
+          if (weight != null) {
+              Text("${weight.scaleReadout()} g", style = MaterialTheme.typography.labelLarge.merge(tabular), fontWeight = FontWeight.SemiBold, maxLines = 1)
+          }
         }
     }
 }
@@ -374,25 +396,8 @@ private fun Readouts(
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
             Text("WEIGHT", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (snapshot.usesScale) {
-                val shown = if (snapshot.phase == BrewPhase.PREPARING || snapshot.phase == BrewPhase.DOSING || snapshot.phase == BrewPhase.RINSING) snapshot.weight else maxOf(snapshot.weight, 0.0)
-                Text(shown.scaleReadout(), fontSize = fontSize, fontWeight = FontWeight.SemiBold, style = tabular, maxLines = 1)
+                Text(maxOf(snapshot.weight, 0.0).scaleReadout(), fontSize = fontSize, fontWeight = FontWeight.SemiBold, style = tabular, maxLines = 1)
                 Text("${fmt1(maxOf(snapshot.flowRate, 0.0))} g/s", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // Before the brew: a small bar towards the bean dose, for weighing the coffee on the way.
-                val beforeBrew = snapshot.phase == BrewPhase.RINSING || snapshot.phase == BrewPhase.PREPARING || snapshot.phase == BrewPhase.DOSING
-                if (beforeBrew && recipe.dose > 0) {
-                    val onTarget = com.brewlog.app.brewing.BeanDosing.status(snapshot.weight, recipe.dose) ==
-                        com.brewlog.app.brewing.BeanDosing.Status.ON_TARGET
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                        androidx.compose.material3.LinearProgressIndicator(
-                            progress = { (snapshot.weight / recipe.dose).toFloat().coerceIn(0f, 1f) },
-                            modifier = Modifier.width(44.dp),
-                            color = if (onTarget) GoodGreen else MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text("/ ${recipe.dose.grams1()}", style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
             } else {
                 Text(snapshot.activeTarget?.let { "→${it.toInt()}" } ?: "–", fontSize = fontSize, fontWeight = FontWeight.SemiBold, style = tabular)
                 Text("no scale", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -676,6 +681,9 @@ private fun LandscapeChart(
                     }
                 }
             }
+            if (!session.isEspresso && snapshot.phase == BrewPhase.BREWING) {
+                StartLights(session.recipe.startLights(snapshot.elapsed), Modifier.align(Alignment.TopCenter).fillMaxWidth(0.5f))
+            }
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd)) {
                 Icon(Icons.Filled.FullscreenExit, contentDescription = "Close full screen chart")
             }
@@ -737,72 +745,13 @@ private fun StopNowBanner(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun DoseCard(weight: Double, dose: Double, status: BeanDosing.Status, intoBrewer: Boolean = false) {
-    val color = when (status) {
-        BeanDosing.Status.ON_TARGET -> GoodGreen
-        BeanDosing.Status.OVER -> WarnOrange
-        else -> MaterialTheme.colorScheme.primary
-    }
-    val hint = when (status) {
-        BeanDosing.Status.EMPTY -> if (intoBrewer) {
-            "The scale is tared with the brewer on it: pour the beans in. Ready tares again for the pour."
-        } else {
-            "Put a cup on the scale, tare and add the beans. Or tap Ready to brew without weighing."
-        }
-        BeanDosing.Status.UNDER -> "${fmt1(dose - weight)} g to go." + rescaleNote(weight, dose)
-        BeanDosing.Status.ON_TARGET -> "On target. Tap Ready."
-        BeanDosing.Status.OVER -> "${fmt1(weight - dose)} g more than planned." + rescaleNote(weight, dose)
-    }
-    BrewCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (status == BeanDosing.Status.ON_TARGET) Icons.Filled.CheckCircle else Icons.Filled.Scale, null, Modifier.size(32.dp), tint = color)
-            Spacer(Modifier.width(14.dp))
-            Column {
-                Text(if (intoBrewer) "Pour in ${dose.grams1()} of beans" else "Weigh ${dose.grams1()} of beans", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        val fraction = BeanDosing.progress(weight, dose).toFloat()
-        Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            Box(Modifier.fillMaxWidth(fraction).height(12.dp).clip(RoundedCornerShape(50)).background(color))
-        }
-    }
-}
-
-@Composable
-private fun PreparingCard(usesScale: Boolean, session: BrewSession) {
-    val hint = when {
-        !session.isEspresso -> if (usesScale) "Press Ready to tare. The timer starts by itself when you start pouring."
-            else "No scale connected. Press Ready, then start the timer when you pour."
-        session.followsMachine -> "Press Ready to tare. BrewCurve follows the machine: the timer starts and stops with the pump."
-        session.hasPressure -> "Press Ready to tare. The timer starts when the pressure sensor sees the pump."
-        usesScale -> "Press Ready to tare, then start the shot. The timer starts with the first drops or when you tap Start."
-        else -> "No scale connected. Press Ready, then tap Start when you start the shot."
-    }
-    BrewCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Scale, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(14.dp))
-            Column {
-                Text(if (session.isEspresso) "Lock in the portafilter, cup on the scale" else "Put the brewer with coffee on the scale",
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    hint,
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun ArmedCard(snapshot: BrewSnapshot, first: RecipeStep?, session: BrewSession) {
     val transition = rememberInfiniteTransition(label = "pulse")
     val pulse by transition.animateFloat(0.9f, 1.25f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "pulse")
     BrewCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(contentAlignment = Alignment.Center) {
+            if (!session.isEspresso && first != null && first.kind.isPour) PourPattern(first.pourStyle, size = 60.dp)
+            else Box(contentAlignment = Alignment.Center) {
                 Box(Modifier.size(56.dp).scale(pulse).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)))
                 Icon(Icons.Filled.WaterDrop, null, Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary)
             }
@@ -815,7 +764,8 @@ private fun ArmedCard(snapshot: BrewSnapshot, first: RecipeStep?, session: BrewS
                 }
                 Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 if (first != null) {
-                    Text(first.headline, style = MaterialTheme.typography.bodyMedium,
+                    val how = if (first.kind.isPour && !session.isEspresso) " · ${first.pourStyle.label.lowercase()}" else ""
+                    Text(first.headline + how, style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (snapshot.usesScale) {
@@ -846,6 +796,13 @@ private fun ActiveStepCard(snapshot: BrewSnapshot, session: BrewSession, recipeD
         BrewCue.FINISH -> MaterialTheme.colorScheme.secondary
         else -> Color.Transparent
     }
+    // 3-2-1 before a step. An espresso runs by itself.
+    val brewing = snapshot.phase == BrewPhase.BREWING && !session.isEspresso
+    val lights = if (brewing) recipe.startLights(snapshot.elapsed) else StartLightState()
+    val pourTarget = snapshot.activeTarget
+    // Water should be running (or in a moment): then the card shows how to pour.
+    val pouring = brewing && current != null && current.kind.isPour &&
+        if (snapshot.usesScale && pourTarget != null) snapshot.weight < pourTarget - snapshot.pingLead else recipe.isPourTime(snapshot.elapsed)
     var splashes by remember { mutableStateOf(0) }
     LaunchedEffect(snapshot.flash) { if (snapshot.flash == BrewCue.TARGET) splashes += 1 }
     Box(Modifier.border(if (snapshot.flash != null) 3.dp else 0.dp, flashColor, RoundedCornerShape(20.dp))) {
@@ -874,7 +831,18 @@ private fun ActiveStepCard(snapshot: BrewSnapshot, session: BrewSession, recipeD
                         current.note?.let { RecipeNote(it, session.recipe.dose, recipeDose) }
                     }
                     val target = snapshot.activeTarget
-                    if (snapshot.usesScale && target != null) {
+                    if (pouring && current != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            PourPattern(current.pourStyle)
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(current.pourStyle.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                if (snapshot.usesScale && target != null) {
+                                    Text("${(target - snapshot.weight).toInt()} g to go", color = MaterialTheme.colorScheme.onSurfaceVariant, style = tabular)
+                                }
+                            }
+                        }
+                    } else if (snapshot.usesScale && target != null) {
                         val over = snapshot.overpour
                         when {
                             over != null -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -894,7 +862,6 @@ private fun ActiveStepCard(snapshot: BrewSnapshot, session: BrewSession, recipeD
                 Spacer(Modifier.width(12.dp))
                 val remaining = snapshot.timeToNextStep
                 val overtime = if (next == null) snapshot.elapsed - recipe.targetTime else null
-                val pourTarget = snapshot.activeTarget
                 Carafe(
                     level = carafeLevel(snapshot, recipe),
                     flow = if (snapshot.usesScale && snapshot.phase == BrewPhase.BREWING) snapshot.flowRate else 0.0,
@@ -905,6 +872,7 @@ private fun ActiveStepCard(snapshot: BrewSnapshot, session: BrewSession, recipeD
                         else -> MaterialTheme.colorScheme.primary
                     },
                     hurry = remaining != null && remaining <= 5,
+                    count = lights.count,
                     time = when {
                         remaining != null -> ceil(remaining).mmss()
                         overtime == null -> null
@@ -917,6 +885,7 @@ private fun ActiveStepCard(snapshot: BrewSnapshot, session: BrewSession, recipeD
                 )
             }
         }
+        StartLights(lights, Modifier.align(Alignment.TopCenter).padding(horizontal = 20.dp, vertical = 5.dp))
     }
 }
 
@@ -930,24 +899,11 @@ private fun carafeLevel(snapshot: BrewSnapshot, recipe: com.brewlog.app.domain.R
     }.toFloat()
 }
 
+/** What an espresso needs besides the numbers on the card above. */
 @Composable
-private fun PreparationList(config: BrewConfig, recipe: com.brewlog.app.domain.Recipe, dose: Double) {
-    val grind = when {
-        config.grindValue != null && config.grinder != null -> ", ground at ${config.grinder.grinder.format(config.grindValue)}"
-        config.grindText.isNotEmpty() -> ", ground ${config.grindText}"
-        else -> ""
-    }
+private fun ShotPreparation() {
     BrewCard {
-        (if (recipe.isEspresso) listOf(
-            "Grind ${dose.grams1()} of coffee$grind",
-            "Distribute (WDT) and tamp level",
-            "Flush the group head, lock in the portafilter",
-            "Brew at ${config.waterTemp.toInt()} °C, stop at ${recipe.water.grams()}",
-        ) else listOf(
-            "Add ${dose.grams1()} of coffee$grind",
-            "Shake or swirl to level the bed",
-            "Water at ${config.waterTemp.toInt()} °C",
-        )).forEachIndexed { index, text ->
+        listOf("Distribute (WDT) and tamp level", "Flush the group head, lock in the portafilter").forEachIndexed { index, text ->
             Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                     Text("${index + 1}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -1087,25 +1043,6 @@ private fun StepsStrip(config: BrewConfig, recipe: com.brewlog.app.domain.Recipe
 }
 
 @Composable
-private fun RinseCard() {
-    BrewCard {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.WaterDrop, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(14.dp))
-            Column {
-                Text("Rinse the paper", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Pour hot water through the paper in the brewer to rinse out the paper taste and preheat it, then discard the water.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun Controls(
     snapshot: BrewSnapshot,
     onRinseDone: () -> Unit,
@@ -1174,7 +1111,7 @@ private fun RowScope.TareTile(onClick: () -> Unit) =
     ActionTile("Tare", Icons.Filled.VerticalAlignBottom, Modifier.weight(1f), tinted = true, onClick = onClick)
 
 /** From 0.5 g off the plan the recipe follows what was weighed. */
-private fun rescaleNote(weight: Double, dose: Double): String =
+internal fun rescaleNote(weight: Double, dose: Double): String =
     if (kotlin.math.abs(weight - dose) >= BeanDosing.RESCALE_THRESHOLD) " Ready scales the recipe to ${weight.grams1()}." else ""
 
 

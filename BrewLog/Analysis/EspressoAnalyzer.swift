@@ -131,10 +131,11 @@ enum EspressoAnalyzer {
         }
 
         if let days = input.daysOffRoast {
-            if days < 4 {
-                findings.append(Finding(level: .info, title: "Very fresh beans (\(days) d)",
-                                        detail: "Lots of CO₂ makes shots gush and channel. Espresso usually tastes best 7–21 days off roast."))
-            } else if days > 40 {
+            let phase = BeanAge.phase(days)
+            if phase == .resting {
+                findings.append(Finding(level: .info, title: "Beans still resting (\(days) d)",
+                                        detail: "Lots of CO₂ makes shots gush and channel. Beans taste best from two weeks after roasting."))
+            } else if phase == .old {
                 findings.append(Finding(level: .info, title: "Older beans (\(days) d)",
                                         detail: "Flavour fades and shots run faster. Grind finer to compensate, or use fresher beans."))
             }
@@ -201,8 +202,9 @@ enum EspressoAnalyzer {
         signals["light"] = light
         signals["dark"] = dark
         if let days = input.daysOffRoast {
-            signals["fresh"] = ramp(6 - Double(days), 0, 4)
-            signals["stale"] = ramp(Double(days), 20, 40)
+            let age = ageSignals(days)
+            signals["fresh"] = age.fresh
+            signals["stale"] = age.stale
         }
         signals["waterLogged"] = input.waterLogged.signal
         signals["betterBefore"] = better?.by ?? 0
@@ -260,9 +262,9 @@ enum EspressoAnalyzer {
             case "heat": return .init("Let the machine heat up fully",
                 "Wait a few minutes longer and flush through the portafilter before the shot.")
             case "fresh": return .init("Use fresher beans",
-                "Espresso shows it first when the aroma fades. It is best 7–21 days off roast.")
+                "Espresso shows it first when the aroma fades. It is best two to six weeks off roast.")
             case "rest": return .init("Let the beans rest",
-                "Fresh beans are full of gas: shots gush and channel. Give them a week.")
+                "Fresh beans are full of gas: shots gush and channel. Give them two weeks after roasting.")
             case "water": return .init("Check your water",
                 "Very soft water tastes flat or sour, very hard water dulls everything and scales up the machine. Aim for about 50–100 ppm hardness.")
             case "clean": return .init("Clean machine and grinder",

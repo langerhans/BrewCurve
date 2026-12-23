@@ -25,7 +25,8 @@ struct BrewSessionView: View {
 
     init(config: BrewConfig) {
         self.config = config
-        _session = State(initialValue: BrewSession(recipe: config.recipe))
+        _session = State(initialValue: BrewSession(recipe: config.recipe, brewerName: config.brewerLabel,
+                                                   brewerShape: config.brewerMethod.shape))
         _milkBeforePending = State(initialValue: config.recipe.isMilkDrink && config.recipe.method.isEspresso
                                    && MilkTiming.current == .before)
     }
@@ -58,7 +59,7 @@ struct BrewSessionView: View {
             session.onAutoFinish = { finish() }
             loadBestCup()
             // With the milk weighed first, the session starts when that step is done (both use the scale).
-            if !milkBeforePending { session.activate() }
+            if milkBeforePending { session.waitForMilk() } else { session.activate() }
             UIDevice.current.beginGeneratingDeviceOrientationNotifications()
         }
         .onDisappear {
@@ -92,17 +93,19 @@ struct BrewSessionView: View {
     private var live: some View {
         VStack(spacing: 14) {
             header
-            if session.isEspresso && [.armed, .brewing, .finished].contains(session.phase) {
-                if session.pressureFocus {
+            if session.isPreparing {
+                PrepareCard(session: session, config: config)
+                if session.hasPressure || (session.isEspresso && machine.isConnected) { MachineReadout() }
+            } else {
+                if !session.isEspresso {
+                    readouts
+                } else if session.pressureFocus {
                     PressureFocusReadouts(session: session)
                 } else {
                     ShotReadouts(session: session)
                 }
-            } else {
-                readouts
-                if session.hasPressure || (session.isEspresso && machine.isConnected) { MachineReadout() }
+                stepCard
             }
-            stepCard
             if session.phase == .brewing || session.phase == .finished {
                 // The charts take the room that is left, so the screen never runs past its edges.
                 GeometryReader { proxy in
@@ -112,8 +115,7 @@ struct BrewSessionView: View {
                     .frame(minHeight: 80)
                 stepsStrip
             } else {
-                // Waiting for the first pour everything is prepared: only the plan matters then.
-                if session.isEspresso || session.phase != .armed { preparationCard }
+                if session.isEspresso { shotPreparationCard }
                 RecipePlan(steps: session.recipe.steps, dose: session.recipe.dose, recipeDose: config.recipeDose)
             }
             if session.stopRequested && session.phase == .brewing { StopNowBanner() }
@@ -211,9 +213,19 @@ struct BrewSessionView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            HStack(spacing: 4) {
-                Circle().fill(session.usesScale && scale.isReady ? Color.green : Color.secondary).frame(width: 8, height: 8)
-                Image(systemName: "scalemass.fill").font(.caption)
+            VStack(spacing: 2) {
+                HStack(spacing: 4) {
+                    Circle().fill(session.hasScale && scale.isReady ? Color.green : Color.secondary).frame(width: 8, height: 8)
+                    Image(systemName: "scalemass.fill").font(.caption)
+                }
+                // Until "Ready" the weight is only a side note (what Tare would zero).
+                if session.isPreparing, session.phase != .dosing, scale.isReady {
+                    Text(session.weight.grams1)
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                }
             }
             .frame(width: 44, height: 44)
         }
@@ -235,7 +247,7 @@ struct BrewSessionView: View {
             VStack(alignment: .trailing, spacing: 0) {
                 Text("WEIGHT").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                 if session.usesScale {
-                    Text((session.phase == .preparing || session.phase == .dosing || session.phase == .rinsing ? session.weight : max(session.weight, 0)).scaleReadout)
+                    Text(max(session.weight, 0).scaleReadout)
                         .font(.system(size: 54, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                     // The flow in the chart's flow colour, big enough to read while pouring.
@@ -244,21 +256,6 @@ struct BrewSessionView: View {
                         .foregroundStyle(AccentChoice.flowColor)
                         .monospacedDigit()
                         .contentTransition(.numericText())
-                    // Before the brew: a small bar towards the bean dose, for weighing the coffee on the way.
-                    if [.rinsing, .preparing, .dosing].contains(session.phase), session.plannedDose > 0 {
-                        HStack(spacing: 5) {
-                            ProgressView(value: min(max(session.weight / session.plannedDose, 0), 1))
-                                .frame(width: 44)
-                                .tint(session.doseStatus == .onTarget ? .green : .accentColor)
-                            Text("/ \(session.plannedDose.grams1)")
-                                .font(.caption2)
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.top, 2)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Beans: \(session.weight.grams1) of \(session.plannedDose.grams1)")
-                    }
                 } else {
                     Text(session.activeTarget.map { "→\(Int($0))" } ?? "–")
                         .font(.system(size: 54, weight: .semibold, design: .rounded))
@@ -274,46 +271,20 @@ struct BrewSessionView: View {
     @ViewBuilder
     private var stepCard: some View {
         switch session.phase {
-        case .rinsing:
-            Card {
-                HStack(spacing: 14) {
-                    Image(systemName: "drop.triangle")
-                        .font(.title)
-                        .foregroundStyle(Color.accentColor)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Rinse the paper").font(.headline)
-                        Text("Pour hot water through the paper in the brewer to rinse out the paper taste and preheat it, then discard the water.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-        case .dosing:
-            DoseCard(weight: session.weight, dose: session.plannedDose, status: session.doseStatus,
-                     intoBrewer: !session.isEspresso)
-        case .preparing:
-            Card {
-                HStack(spacing: 14) {
-                    Image(systemName: "scalemass")
-                        .font(.title)
-                        .foregroundStyle(Color.accentColor)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(session.isEspresso ? "Lock in the portafilter, cup on the scale" : "Put the brewer with coffee on the scale")
-                            .font(.headline)
-                        Text(preparingHint)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
+        case .rinsing, .dosing, .preparing:
+            EmptyView()
         case .armed:
             Card {
                 HStack(spacing: 14) {
-                    PulsingDrop()
+                    if !session.isEspresso, let first = session.recipe.steps.first, first.kind.isPour {
+                        PourPattern(style: first.pourStyle, size: 60)
+                    } else {
+                        PulsingDrop()
+                    }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(armedTitle).font(.title3.bold())
+                        Text(session.prepareTitle).font(.title3.bold())
                         if let first = session.recipe.steps.first {
-                            Text(first.headline)
+                            Text(first.kind.isPour && !session.isEspresso ? "\(first.headline) · \(first.pourStyle.label.lowercased())" : first.headline)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
@@ -330,66 +301,18 @@ struct BrewSessionView: View {
         }
     }
 
-    private var preparingHint: String {
-        if session.isEspresso {
-            if session.appStopsShot {
-                return "Press Ready to tare. BrewCurve follows the machine and stops the shot at \(session.recipe.water.grams)."
-            }
-            if session.followsMachine {
-                return "Press Ready to tare. BrewCurve follows the machine: the timer starts and stops with the pump."
-            }
-            return session.usesScale ? "Press Ready to tare, then start the shot. The timer starts with the first drops or when you tap Start."
-                                     : "No scale connected. Press Ready, then tap Start when you start the shot."
-        }
-        return session.usesScale ? "Press Ready to tare. The timer starts by itself when you start pouring."
-                                 : "No scale connected. Press Ready, then start the timer when you pour."
-    }
-
-    private var armedTitle: String {
-        if session.isEspresso { return session.followsMachine ? "Start the shot" : "Ready for the shot" }
-        return session.usesScale ? "Start pouring" : "Ready when you are"
-    }
-
-    @ViewBuilder
-    private var preparationCard: some View {
-        if session.isEspresso {
-            Card {
-                VStack(alignment: .leading, spacing: 10) {
-                    Label("Grind \(session.dose.grams1) of coffee\(grindText)", systemImage: "1.circle.fill")
-                    Label("Distribute (WDT) and tamp level", systemImage: "2.circle.fill")
-                    Label("Flush the group head, lock in the portafilter", systemImage: "3.circle.fill")
-                    Label("Brew at \(Int(config.waterTemp)) °C, stop at \(session.recipe.water.grams)", systemImage: "4.circle.fill")
-                    FlushButton()
-                }
-                .font(.subheadline)
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.primary)
-            }
-        } else {
-            pourOverPreparationCard
-        }
-    }
-
-    private var pourOverPreparationCard: some View {
-        // Rinsing is its own (optional) first step now, so it isn't repeated here.
-        let steps = ["Add \(session.dose.grams1) of coffee\(grindText)", "Shake or swirl to level the bed", "Water at \(Int(config.waterTemp)) °C"]
-        return Card {
+    /// What an espresso needs besides the numbers on the card above.
+    private var shotPreparationCard: some View {
+        Card {
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(steps.enumerated()), id: \.offset) { index, text in
-                    Label(text, systemImage: "\(index + 1).circle.fill")
-                }
+                Label("Distribute (WDT) and tamp level", systemImage: "1.circle.fill")
+                Label("Flush the group head, lock in the portafilter", systemImage: "2.circle.fill")
+                FlushButton()
             }
             .font(.subheadline)
             .symbolRenderingMode(.hierarchical)
             .foregroundStyle(.primary)
         }
-    }
-
-    private var grindText: String {
-        if let value = config.grindValue, let grinder = config.grinder {
-            return ", ground at \(grinder.grinderSpec.format(value))"
-        }
-        return config.grindText.isEmpty ? "" : ", ground \(config.grindText)"
     }
 
     /// The steps while brewing: spread over the whole width when they fit, otherwise scrolling along.
@@ -584,60 +507,6 @@ struct BrewSessionView: View {
     }
 }
 
-// MARK: - Weighing the beans
-
-private struct DoseCard: View {
-    let weight: Double
-    let dose: Double
-    let status: BeanDosing.Status
-    /// Pour-over: after rinsing the brewer stays on the tared scale and the beans go straight in.
-    var intoBrewer = false
-
-    var body: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 14) {
-                    Image(systemName: status == .onTarget ? "checkmark.circle.fill" : "scalemass")
-                        .font(.title)
-                        .foregroundStyle(tint)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(intoBrewer ? "Pour in \(dose.grams1) of beans" : "Weigh \(dose.grams1) of beans").font(.headline)
-                        Text(hint).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
-                ProgressView(value: BeanDosing.progress(weight: weight, dose: dose))
-                    .tint(tint)
-                    .animation(.easeOut(duration: 0.2), value: weight)
-            }
-        }
-    }
-
-    private var tint: Color {
-        switch status {
-        case .empty, .under: return .accentColor
-        case .onTarget: return .green
-        case .over: return .orange
-        }
-    }
-
-    private var hint: String {
-        switch status {
-        case .empty:
-            return intoBrewer
-                ? "The scale is tared with the brewer on it: pour the beans in. Ready tares again for the pour."
-                : "Put a cup on the scale, tare and add the beans. Or tap Ready to brew without weighing."
-        case .under: return "\(String(format: "%.1f", dose - weight)) g to go." + rescaleNote
-        case .onTarget: return "On target. Tap Ready."
-        case .over: return "\(String(format: "%.1f", weight - dose)) g more than planned." + rescaleNote
-        }
-    }
-
-    /// From 0.5 g off the plan the recipe follows what was weighed.
-    private var rescaleNote: String {
-        abs(weight - dose) >= BeanDosing.rescaleThreshold ? " Ready scales the recipe to \(weight.grams1)." : ""
-    }
-}
-
 // MARK: - Recipe text
 
 /// Whether today's amounts differ from the ones the recipe (and its notes) was written with.
@@ -730,7 +599,15 @@ private struct ActiveStepCard: View {
                             RecipeNote(text: note, dose: recipe.dose, recipeDose: recipeDose)
                         }
                     }
-                    if session.usesScale, let target = session.activeTarget {
+                    if let current, isPouring(current) {
+                        HStack(spacing: 10) {
+                            PourPattern(style: current.pourStyle)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(current.pourStyle.label).font(.subheadline.weight(.semibold))
+                                if session.usesScale, let target = session.activeTarget { pourStatus(target: target) }
+                            }
+                        }
+                    } else if session.usesScale, let target = session.activeTarget {
                         pourStatus(target: target)
                     }
                 }
@@ -738,6 +615,7 @@ private struct ActiveStepCard: View {
                 carafe(next: next)
             }
         }
+        .overlay(alignment: .top) { StartLights(state: lights).padding(.horizontal, 20).padding(.top, 5) }
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(flashColor, lineWidth: session.flash == nil ? 0 : 3)
@@ -748,6 +626,18 @@ private struct ActiveStepCard: View {
         }
     }
 
+    /// 3-2-1 before a step. An espresso runs by itself.
+    private var lights: StartLightState {
+        session.isEspresso || session.phase != .brewing ? StartLightState() : session.recipe.startLights(session.elapsed)
+    }
+
+    /// Water should be running (or in a moment): then the card shows how to pour.
+    private func isPouring(_ step: RecipeStep) -> Bool {
+        guard session.phase == .brewing, !session.isEspresso, step.kind.isPour else { return false }
+        guard session.usesScale, let target = session.activeTarget else { return session.recipe.isPourTime(session.elapsed) }
+        return session.weight < target - session.pingLead
+    }
+
     private func carafe(next: RecipeStep?) -> some View {
         let overtime = next == nil ? session.elapsed - session.recipe.targetTime : nil
         let time = session.timeToNextStep.map { $0.rounded(.up).mmss }
@@ -755,6 +645,7 @@ private struct ActiveStepCard: View {
         return CarafeView(level: level, flow: session.usesScale && session.phase == .brewing ? session.flowRate : 0,
                           color: carafeColor,
                           hurry: (session.timeToNextStep ?? 99) <= 5,
+                          count: lights.count,
                           time: time, timeIsOver: (overtime ?? -1) >= 0,
                           label: next.map { shortLabel($0) } ?? (session.isEspresso ? "Yield" : "Drawdown"),
                           splash: splashes)

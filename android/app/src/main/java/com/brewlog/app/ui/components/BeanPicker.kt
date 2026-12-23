@@ -2,6 +2,9 @@
 
 package com.brewlog.app.ui.components
 
+import androidx.compose.material.icons.filled.AcUnit
+import com.brewlog.app.domain.BeanAge
+import androidx.compose.material.icons.filled.HourglassBottom
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -138,6 +141,9 @@ private fun BeanSheet(beans: List<Bean>, selectedId: String?, suggestEspresso: B
         .filter { search.isBlank() || "${it.name} ${it.roaster} ${it.origin}".contains(search.trim(), ignoreCase = true) }
         .sortedByDescending { lastUsed[it.id] ?: it.createdAt }
     val today = if (search.isBlank()) picks.firstOrNull()?.bean else null
+    // What is ready next comes first.
+    val waiting = sorted.filter { it.isResting }.sortedByDescending { it.daysOffRoast() }
+    val ready = sorted.filter { it.id != today?.id && !it.isResting }
     ModalBottomSheet(onDismissRequest = onClose) {
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Text("Choose beans", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
@@ -151,17 +157,21 @@ private fun BeanSheet(beans: List<Bean>, selectedId: String?, suggestEspresso: B
             if (today != null) {
                 item { SheetHeading("For today") }
                 item(key = "today") { BeanOption(today, today.id == selectedId, picks.first().reasons) { onSelect(today.id) } }
-                item { SheetHeading("On the shelf") }
             }
-            items(sorted.filter { it.id != today?.id }, key = { it.id }) { bean ->
+            if (ready.isNotEmpty() && (today != null || waiting.isNotEmpty())) item { SheetHeading("On the shelf") }
+            items(ready, key = { it.id }) { bean ->
                 BeanOption(bean, bean.id == selectedId, picks.firstOrNull { it.bean.id == bean.id }?.reasons) { onSelect(bean.id) }
             }
+            if (waiting.isNotEmpty()) item { SheetHeading("Still resting") }
+            items(waiting, key = { it.id }) { bean -> BeanOption(bean, bean.id == selectedId, null) { onSelect(bean.id) } }
             if (selectedId != null && search.isBlank()) item {
                 TextButton(onClick = { onSelect(null) }, modifier = Modifier.fillMaxWidth()) { Text("Brew without beans") }
             }
         }
     }
 }
+
+private val Bean.isResting: Boolean get() = daysOffRoast()?.let { BeanAge.phase(it) == BeanAge.Phase.RESTING } ?: false
 
 @Composable
 private fun SheetHeading(text: String) {
@@ -182,8 +192,12 @@ private fun BeanOption(bean: Bean, selected: Boolean, reasons: List<String>?, on
             Text(bean.name, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(listOf(bean.roaster.ifEmpty { bean.origin }, bean.roastLevel.displayName).filter { it.isNotEmpty() }.joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(listOfNotNull(bean.daysOffRoast()?.let { "$it d off roast" }, bean.remaining.grams() + " left").joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (bean.isResting) Icon(Icons.Filled.HourglassBottom, null, Modifier.padding(end = 4.dp).size(13.dp), tint = Palette.honey)
+                if (bean.isFrozen) Icon(Icons.Filled.AcUnit, null, Modifier.padding(end = 4.dp).size(13.dp), tint = Palette.sky)
+                Text(listOfNotNull(bean.ageText, bean.remaining.grams() + " left").joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             RemainingBar(bean.remaining, bean.bagWeight)
             if (reasons != null) {
                 Row(Modifier.padding(top = 3.dp)) {

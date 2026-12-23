@@ -1,5 +1,6 @@
 // Which bag on the shelf to open today, and why. Mirrors BrewLog/Analysis/DailyBean.swift and
 // android/app …/analysis/DailyBean.kt: same weights, same texts.
+import { REST_DAYS, beanPhase } from '../domain/beanAge'
 import { beanDisplayName, brewScore, daysOffRoast, type Bean, type Brew } from '../domain/models'
 
 export interface BeanPick { bean: Bean; reasons: string[] }
@@ -10,7 +11,8 @@ const PROCESS_WORDS: Record<string, string> = { washed: 'washed', natural: 'natu
 
 const isEspresso = (brew: Brew): boolean => brew.recipe?.method === 'espresso'
 
-/** The beans worth brewing now, the best first. Empty without a real choice (fewer than two bags with enough left). */
+/** The beans worth brewing now, the best first. Empty without a real choice (fewer than two bags with enough left).
+ * Beans that still rest are never offered. */
 export function dailyBeans(beans: Bean[], brews: Brew[], espresso: boolean, now: Date): BeanPick[] {
   const history = [...brews].sort((a, b) => b.date - a.date)
   const dose = history.find((b) => isEspresso(b) === espresso && b.dose > 0)?.dose ?? (espresso ? 18 : 15)
@@ -25,7 +27,7 @@ export function dailyBeans(beans: Bean[], brews: Brew[], espresso: boolean, now:
   const sameProcess = last ? run((b) => b.process === last.process) : 0
   const hour = now.getHours(), weekend = now.getDay() === 0 || now.getDay() === 6
 
-  return shelf.map((bean) => {
+  return shelf.filter((bean) => { const days = daysOffRoast(bean, now.getTime()); return days == null || beanPhase(days) !== 'resting' }).map((bean) => {
     const reasons: { weight: number; text: string }[] = []
     let score = 0
     const add = (weight: number, text?: string) => { score += weight; if (text) reasons.push({ weight, text }) }
@@ -38,9 +40,9 @@ export function dailyBeans(beans: Bean[], brews: Brew[], espresso: boolean, now:
     if (bean.remaining < dose * 2) add(45, 'Enough for one last cup')
     const days = daysOffRoast(bean, now.getTime())
     if (days != null) {
-      if (days < 5) add(-40)
-      else if (days <= 30) add(25, `In its prime, ${days} days off roast`)
-      else add(35, `Drink it soon, ${days} days off roast`)
+      if (beanPhase(days) === 'old') add(35, `Drink it soon, ${days} days off roast`)
+      else if (days < REST_DAYS + 7) add(40, `Rested ${days} days, ready now`)
+      else add(25, `In its prime, ${days} days off roast`)
     }
 
     if (cups.length === 0) add(weekend ? 45 : 30, weekend ? 'Weekend, time to open a new one' : "You haven't tried it yet")

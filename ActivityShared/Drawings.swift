@@ -61,6 +61,8 @@ struct BrewerDrawing: View, Animatable {
     let shape: BrewerShape
     var level: Double
     let tint: Color
+    /// Rinse water in the glass instead of coffee.
+    var water = false
 
     var animatableData: Double {
         get { level }
@@ -69,6 +71,8 @@ struct BrewerDrawing: View, Animatable {
 
     private static let coffee = Color(red: 0.55, green: 0.33, blue: 0.19)
     private static let crema = Color(red: 0.86, green: 0.62, blue: 0.36)
+    private static let rinse = Color(red: 0.36, green: 0.65, blue: 0.88)
+    private static let rinseTop = Color(red: 0.71, green: 0.86, blue: 0.97)
 
     var body: some View {
         Canvas { context, size in
@@ -94,8 +98,8 @@ struct BrewerDrawing: View, Animatable {
         inside.clip(to: vessel)
         let amount = min(max(level, 0), 1.08)
         let surface = bottom - (bottom - top) * amount
-        inside.fill(Path(CGRect(x: 0, y: surface, width: 100, height: 100)), with: .color(Self.coffee))
-        inside.fill(Path(CGRect(x: 0, y: surface, width: 100, height: 3.5)), with: .color(Self.crema))
+        inside.fill(Path(CGRect(x: 0, y: surface, width: 100, height: 100)), with: .color(water ? Self.rinse : Self.coffee))
+        inside.fill(Path(CGRect(x: 0, y: surface, width: 100, height: 3.5)), with: .color(water ? Self.rinseTop : Self.crema))
     }
 
     private func drawPourOver(_ context: GraphicsContext) {

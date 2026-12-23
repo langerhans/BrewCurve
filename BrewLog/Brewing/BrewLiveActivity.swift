@@ -1,7 +1,8 @@
 import ActivityKit
 import Foundation
 
-/// Shows a running brew on the Lock Screen and in the Dynamic Island, so you can leave the app while brewing.
+/// Shows a brew on the Lock Screen and in the Dynamic Island, so you can leave the app while brewing. It is there from
+/// "Start brew" on: iOS only lets an app start an activity while it is open, and by the first pour the phone may be locked.
 /// The widget counts the timer itself. The app only sends new content when the step changes,
 /// and the weight at most about once per second.
 final class BrewLiveActivity {
@@ -11,13 +12,13 @@ final class BrewLiveActivity {
     private var lastState: State?
     private var lastUpdate = Date.distantPast
 
-    var isRunning: Bool { activity != nil }
-
-    func start(recipe: Recipe, state: State) {
-        guard activity == nil, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        let attributes = BrewActivityAttributes(recipeName: recipe.name, stepCount: recipe.steps.count, dose: recipe.dose,
+    /// Starts the activity, or updates it when it is already there.
+    func show(recipe: Recipe, brewerName: String?, brewerShape: BrewerShape, state: State) {
+        guard activity == nil else { return update(state) }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let attributes = BrewActivityAttributes(recipeName: recipe.name, stepCount: recipe.steps.count,
                                                 accentLight: AccentChoice.current.hex.light, accentDark: AccentChoice.current.hex.dark,
-                                                water: recipe.water)
+                                                brewerName: brewerName, brewerShape: brewerShape.rawValue)
         activity = try? Activity.request(attributes: attributes,
                                          content: ActivityContent(state: state, staleDate: nil),
                                          pushType: nil)
@@ -28,7 +29,7 @@ final class BrewLiveActivity {
     func update(_ state: State) {
         guard let activity, state != lastState else { return }
         let stepChanged = state.stepTitle != lastState?.stepTitle || state.nextDate != lastState?.nextDate
-            || state.targetReached != lastState?.targetReached
+            || state.targetReached != lastState?.targetReached || state.startDate != lastState?.startDate
         guard stepChanged || Date().timeIntervalSince(lastUpdate) >= 1 else { return }
         lastState = state
         lastUpdate = Date()
@@ -46,8 +47,10 @@ final class BrewLiveActivity {
 
     /// Removes activities left over from a brew that never finished (e.g. the app was closed while brewing).
     static func endAll() {
+        // Listed right away, so a brew started in the meantime keeps its own.
+        let leftovers = Activity<BrewActivityAttributes>.activities
         Task {
-            for activity in Activity<BrewActivityAttributes>.activities {
+            for activity in leftovers {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
         }

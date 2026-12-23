@@ -20,9 +20,14 @@ private extension BrewActivityAttributes {
         let hex = dark ? accentDark : accentLight
         return Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
+
+    var shape: BrewerShape { BrewerShape(rawValue: brewerShape) ?? .universal }
 }
 
 private extension BrewActivityAttributes.ContentState {
+    /// Water in whole grams, beans in tenths.
+    func amount(_ grams: Double) -> String { isDosing ? String(format: "%.1f", grams) : "\(Int(grams))" }
+
     /// What the weight says: too much, stop now, or keep pouring.
     func pourColor(accent: Color) -> Color {
         if over != nil { return .orange }
@@ -30,9 +35,9 @@ private extension BrewActivityAttributes.ContentState {
     }
 
     var pourStatus: String? {
-        if let over { return "Over by \(Int(over)) g" }
-        if targetReached { return "Stop pouring" }
-        if let weight, let pourTarget, !isUpcoming { return "\(max(Int((pourTarget - weight).rounded()), 0)) g to go" }
+        if let over { return "Over by \(amount(over)) g" }
+        if targetReached { return isDosing ? "On target" : "Stop pouring" }
+        if let weight, let pourTarget, !isUpcoming { return "\(amount(max(isDosing ? pourTarget - weight : (pourTarget - weight).rounded(), 0))) g to go" }
         return nil
     }
 
@@ -54,16 +59,24 @@ struct BrewLiveActivityWidget: Widget {
             let accent = context.attributes.accent(dark: true)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    BrewTimer(state: state)
-                        .font(.system(size: 30, weight: .semibold, design: .rounded))
-                        .padding(.leading, 4)
+                    if state.isWaiting {
+                        EmptyBrewer(shape: context.attributes.shape, size: 52).padding(.leading, 4)
+                    } else {
+                        BrewTimer(state: state)
+                            .font(.system(size: 30, weight: .semibold, design: .rounded))
+                            .padding(.leading, 4)
+                    }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     WeightText(state: state, size: 30)
                         .padding(.trailing, 4)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    if state.finishedAt != nil {
+                    if state.isWaiting {
+                        WaitingText(attributes: context.attributes, state: state, accent: accent)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 4)
+                    } else if state.finishedAt != nil {
                         FinishedRow(attributes: context.attributes, state: state, accent: accent).padding(.horizontal, 4)
                     } else {
                         VStack(alignment: .leading, spacing: 6) {
@@ -75,14 +88,20 @@ struct BrewLiveActivityWidget: Widget {
                     }
                 }
             } compactLeading: {
-                HStack(spacing: 4) {
-                    Image(systemName: state.stepSymbol)
-                    BrewTimer(state: state).frame(maxWidth: 42)
+                if state.isWaiting {
+                    EmptyBrewer(shape: context.attributes.shape, size: 24)
+                } else {
+                    HStack(spacing: 4) {
+                        Image(systemName: state.stepSymbol)
+                        BrewTimer(state: state).frame(maxWidth: 42)
+                    }
+                    .foregroundStyle(accent)
                 }
-                .foregroundStyle(accent)
             } compactTrailing: {
                 if let weight = state.weight {
-                    Text("\(Int(weight)) g").monospacedDigit().foregroundStyle(state.pourColor(accent: accent))
+                    Text("\(state.amount(weight)) g").monospacedDigit().foregroundStyle(state.pourColor(accent: accent))
+                } else if state.isWaiting {
+                    Text(state.shortTitle).fontWeight(.semibold).foregroundStyle(accent)
                 } else if let date = state.nextDate, date > Date() {
                     // Without a scale: the time until the next step.
                     Text(timerInterval: Date()...date, countsDown: true)
@@ -93,7 +112,9 @@ struct BrewLiveActivityWidget: Widget {
                     Image(systemName: "timer").foregroundStyle(accent)
                 }
             } minimal: {
-                if let progress = state.pourProgress, state.finishedAt == nil {
+                if state.isWaiting {
+                    EmptyBrewer(shape: context.attributes.shape, size: 22)
+                } else if let progress = state.pourProgress, state.finishedAt == nil {
                     ProgressView(value: progress) { Image(systemName: state.stepSymbol).font(.caption2) }
                         .progressViewStyle(.circular)
                         .tint(state.pourColor(accent: accent))
@@ -121,25 +142,72 @@ private struct LockScreenView: View {
             HStack {
                 Text(attributes.recipeName).lineLimit(1)
                 Spacer(minLength: 8)
-                if state.finishedAt == nil, state.stepNumber > 0, attributes.stepCount > 1 {
+                if state.isWaiting {
+                    Text("Getting ready")
+                } else if state.finishedAt == nil, state.stepNumber > 0, attributes.stepCount > 1 {
                     Text("Step \(state.stepNumber) of \(attributes.stepCount)").monospacedDigit()
                 }
             }
             .font(.caption.weight(.semibold))
             .foregroundStyle(.secondary)
-            HStack(alignment: .firstTextBaseline) {
-                BrewTimer(state: state)
-                    .font(.system(size: 36, weight: .semibold, design: .rounded))
-                Spacer(minLength: 8)
-                WeightText(state: state, size: 36)
-            }
-            if state.finishedAt != nil {
-                FinishedRow(attributes: attributes, state: state, accent: accent)
+            if state.isWaiting {
+                HStack(spacing: 14) {
+                    EmptyBrewer(shape: attributes.shape, size: 64)
+                    WaitingText(attributes: attributes, state: state, accent: accent)
+                    Spacer(minLength: 4)
+                    WeightText(state: state, size: 30)
+                }
             } else {
-                StepRow(state: state, accent: accent)
-                StepBar(state: state, accent: accent)
-                NextRow(state: state)
+                HStack(alignment: .firstTextBaseline) {
+                    BrewTimer(state: state)
+                        .font(.system(size: 36, weight: .semibold, design: .rounded))
+                    Spacer(minLength: 8)
+                    WeightText(state: state, size: 36)
+                }
+                if state.finishedAt != nil {
+                    FinishedRow(attributes: attributes, state: state, accent: accent)
+                } else {
+                    StepRow(state: state, accent: accent)
+                    StepBar(state: state, accent: accent)
+                    NextRow(state: state)
+                }
             }
+        }
+    }
+}
+
+/// The brewer to take, still empty.
+private struct EmptyBrewer: View {
+    let shape: BrewerShape
+    let size: CGFloat
+
+    var body: some View {
+        BrewerDrawing(shape: shape, level: 0, tint: shape.tint)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Before the pour: which brewer, and what to do with it now.
+private struct WaitingText: View {
+    let attributes: BrewActivityAttributes
+    let state: BrewActivityAttributes.ContentState
+    let accent: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let name = attributes.brewerName {
+                Text(name).font(.caption.weight(.bold)).foregroundStyle(attributes.shape.tint).lineLimit(1)
+            }
+            Text(state.stepTitle).font(.title3.weight(.bold)).lineLimit(2).minimumScaleFactor(0.8)
+            if let detail = state.isDosing ? state.pourStatus : state.nextLabel {
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(state.targetReached || state.over != nil ? state.pourColor(accent: accent) : Color.secondary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+            }
+            if state.isDosing { StepBar(state: state, accent: accent).padding(.top, 4) }
         }
     }
 }
@@ -150,10 +218,12 @@ private struct BrewTimer: View {
 
     var body: some View {
         Group {
-            if let finishedAt = state.finishedAt, finishedAt >= state.startDate {
-                Text(timerInterval: state.startDate...finishedAt, pauseTime: finishedAt, countsDown: false)
-            } else {
-                Text(timerInterval: state.startDate...Date.distantFuture, countsDown: false)
+            if let start = state.startDate {
+                if let finishedAt = state.finishedAt, finishedAt >= start {
+                    Text(timerInterval: start...finishedAt, pauseTime: finishedAt, countsDown: false)
+                } else {
+                    Text(timerInterval: start...Date.distantFuture, countsDown: false)
+                }
             }
         }
         .monospacedDigit()
@@ -169,11 +239,11 @@ private struct WeightText: View {
     var body: some View {
         if let weight = state.weight {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text("\(Int(weight))")
+                Text(state.amount(weight))
                     .font(.system(size: size, weight: .semibold, design: .rounded))
                     .foregroundStyle(state.pourColor(accent: .primary))
                     .contentTransition(.numericText())
-                Text(state.pourTarget.map { "/ \(Int($0)) g" } ?? "g")
+                Text(state.pourTarget.map { "/ \(state.amount($0)) g" } ?? "g")
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
             }
@@ -256,8 +326,8 @@ private struct FinishedRow: View {
                 .font(.headline)
                 .foregroundStyle(accent)
             Spacer(minLength: 4)
-            if let weight = state.weight, attributes.dose > 0 {
-                Text(String(format: "1:%.1f", weight / attributes.dose))
+            if let weight = state.weight, state.dose > 0 {
+                Text(String(format: "1:%.1f", weight / state.dose))
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
             }

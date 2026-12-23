@@ -5,7 +5,7 @@ extension Palette {
     static func tint(_ symbol: String) -> Color { symbols[symbol] ?? .accentColor }
 
     private static let symbols: [String: Color] = [
-        "scalemass": honey, "scalemass.fill": honey, "circle.grid.3x3.fill": mocha,
+        "scalemass": honey, "scalemass.fill": honey, "hourglass": honey, "snowflake": sky, "circle.grid.3x3.fill": mocha,
         "drop": sky, "drop.fill": sky, "drop.triangle": lagoon, "drop.triangle.fill": lagoon,
         "drop.degreesign": lagoon, "drop.halffull": mocha, "flask.fill": lagoon,
         "thermometer.medium": coral, "flame": coral, "flame.fill": coral, "bolt.fill": coral, "gauge.with.needle": coral,

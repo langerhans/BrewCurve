@@ -72,11 +72,11 @@ enum WidgetSync {
     }
 
     private static func info(_ bean: Bean, photo: String?) -> WidgetSnapshot.BeanInfo {
-        WidgetSnapshot.BeanInfo(name: bean.name, roaster: bean.roaster, roastDate: bean.roastDate,
+        WidgetSnapshot.BeanInfo(name: bean.name, roaster: bean.roaster, roastDate: bean.isFrozen ? nil : bean.roastDate,
                                 remaining: bean.remaining, bagWeight: bean.bagWeight,
                                 lastDose: (bean.brews ?? []).max(by: { $0.date < $1.date })?.dose,
                                 id: bean.id.uuidString, process: bean.process.rawValue,
-                                roastColor: BeanPlaceholder.hex(bean.roastLevel), photo: photo)
+                                roastColor: BeanPlaceholder.hex(bean.roastLevel), photo: photo, isFrozen: bean.isFrozen)
     }
 
     /// Puts a small copy of each photo where the widgets can read it (they can't open the app's database) and

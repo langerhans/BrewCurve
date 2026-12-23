@@ -8,11 +8,13 @@ struct BrewerArt: View {
     var size: CGFloat = 56
     /// Fills up from empty when it appears.
     var fills = true
+    /// Rinse water in the glass instead of coffee.
+    var water = false
     @State private var shown = 0.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        BrewerDrawing(shape: method.shape, level: fills && !reduceMotion ? shown : level, tint: method.tint)
+        BrewerDrawing(shape: method.shape, level: fills && !reduceMotion ? shown : level, tint: method.tint, water: water)
             .frame(width: size, height: size)
             .onAppear {
                 guard fills, shown == 0 else { return }

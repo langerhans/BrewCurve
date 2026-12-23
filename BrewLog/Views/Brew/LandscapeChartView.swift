@@ -70,6 +70,11 @@ struct LandscapeChartView: View {
         .padding(.horizontal, 62)
         .padding(.vertical, 14)
         .frame(width: size.width, height: size.height)
+        .overlay(alignment: .top) {
+            if !session.isEspresso, session.phase == .brewing {
+                StartLights(state: session.recipe.startLights(session.elapsed)).frame(maxWidth: size.width * 0.5).padding(.top, 8)
+            }
+        }
         .overlay(alignment: .topTrailing) {
             Button(action: close) {
                 Image(systemName: "arrow.down.right.and.arrow.up.left")

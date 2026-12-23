@@ -10,11 +10,14 @@ list in a few seconds and the app picks it up within a few hours (or right away 
 
 ```
 push to main ──► .github/workflows/ios.yml ──► GitHub release v<version>  (BrewCurve.ipa, BrewCurve.apk)
-                                          └─► branch "sidestore": source.json, recipes.json, icon.png
+                                          └─► branch "sidestore": source.json, recipes.json, icon-<hash>.png
                 .github/workflows/recipes.yml ─► branch "sidestore": recipes.json
 AltStore ◄── https://raw.githubusercontent.com/proelio57/BrewLog/sidestore/source.json
 BrewCurve app ◄── https://raw.githubusercontent.com/proelio57/BrewLog/sidestore/recipes.json
 ```
+
+The icon's file name changes with the picture, because AltStore keeps pictures by their address. If an old icon still
+shows, clear AltStore's cache: AltStore → Settings → Clear Cache.
 
 The branch keeps its old name `sidestore`: the source URL and the recipe list URL in the app point to it.
 

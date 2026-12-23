@@ -1,5 +1,6 @@
 package com.brewlog.app.analysis
 
+import com.brewlog.app.domain.BeanAge
 import com.brewlog.app.domain.MachineSample
 import com.brewlog.app.domain.TasteFeedback
 import com.brewlog.app.domain.WeightSample
@@ -120,9 +121,10 @@ object EspressoAnalyzer {
             }
         }
         input.daysOffRoast?.let { days ->
-            if (days < 4) findings += Finding(FindingLevel.INFO, "Very fresh beans ($days d)",
-                "Lots of CO₂ makes shots gush and channel. Espresso usually tastes best 7–21 days off roast.")
-            else if (days > 40) findings += Finding(FindingLevel.INFO, "Older beans ($days d)",
+            val phase = BeanAge.phase(days)
+            if (phase == BeanAge.Phase.RESTING) findings += Finding(FindingLevel.INFO, "Beans still resting ($days d)",
+                "Lots of CO₂ makes shots gush and channel. Beans taste best from two weeks after roasting.")
+            else if (phase == BeanAge.Phase.OLD) findings += Finding(FindingLevel.INFO, "Older beans ($days d)",
                 "Flavour fades and shots run faster. Grind finer to compensate, or use fresher beans.")
         }
 
@@ -148,7 +150,7 @@ object EspressoAnalyzer {
         val better = input.betterBefore()
         val fast = ramp(-timeDelta, 1.0, 2 * TIME_TOLERANCE - 1)
         val lowPressure = pressure?.let { ramp(targetPressure - it.peak, 1.0, 3.0) } ?: 0.0
-        val signals = taste + input.learnedSignals() + mapOf(
+        val signals = taste + input.learnedSignals() + ageSignals(input.daysOffRoast) + mapOf(
             "timeShort" to fast,
             "timeLong" to ramp(timeDelta, 1.0, 2 * TIME_TOLERANCE - 1),
             "tooOpen" to max(fast, lowPressure),
@@ -165,8 +167,6 @@ object EspressoAnalyzer {
             "strengthLow" to (input.tds?.let { ramp(8 - it, 0.0, 2.0) } ?: 0.0),
             "strengthHigh" to (input.tds?.let { ramp(it - 11, 0.0, 2.0) } ?: 0.0),
             "light" to light, "dark" to dark,
-            "fresh" to (input.daysOffRoast?.let { ramp(6.0 - it, 0.0, 4.0) } ?: 0.0),
-            "stale" to (input.daysOffRoast?.let { ramp(it.toDouble(), 20.0, 40.0) } ?: 0.0),
             "waterLogged" to input.waterLogged.signal(),
             "betterBefore" to (better?.second ?: 0.0),
         )
@@ -211,8 +211,8 @@ object EspressoAnalyzer {
             }
             "preinfusion" -> TipWords("Pre-infuse longer", "Start with 5–8 s at 2–4 bar, so the whole puck is wet before the full pressure.")
             "heat" -> TipWords("Let the machine heat up fully", "Wait a few minutes longer and flush through the portafilter before the shot.")
-            "fresh" -> TipWords("Use fresher beans", "Espresso shows it first when the aroma fades. It is best 7–21 days off roast.")
-            "rest" -> TipWords("Let the beans rest", "Fresh beans are full of gas: shots gush and channel. Give them a week.")
+            "fresh" -> TipWords("Use fresher beans", "Espresso shows it first when the aroma fades. It is best two to six weeks off roast.")
+            "rest" -> TipWords("Let the beans rest", "Fresh beans are full of gas: shots gush and channel. Give them two weeks after roasting.")
             "water" -> TipWords("Check your water", "Very soft water tastes flat or sour, very hard water dulls everything and scales up the machine. Aim for about 50–100 ppm hardness.")
             "clean" -> TipWords("Clean machine and grinder", "Old coffee oils taste bitter and dry, whatever the bean. Backflush and brush out the grinder.")
             "history" -> better?.let { input.historyWords(it.first, "shot") }

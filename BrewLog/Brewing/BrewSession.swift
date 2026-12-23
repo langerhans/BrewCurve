@@ -78,10 +78,17 @@ final class BrewSession {
     @ObservationIgnored private var lastTickSecond: Int?
     @ObservationIgnored private let pourIndices: [Int]
     @ObservationIgnored private let liveActivity = BrewLiveActivity()
+    /// The brewer to take, for the Live Activity.
+    @ObservationIgnored private let brewerName: String?
+    @ObservationIgnored private let brewerShape: BrewerShape
+    /// The milk is weighed before the shot, on its own screen.
+    @ObservationIgnored private var milkComesFirst = false
 
-    init(recipe: Recipe, scale: ScaleManager = .shared, sound: SoundPlayer = .shared, machine: MachineManager = .shared,
-         monitor: PressureMonitor = .shared) {
+    init(recipe: Recipe, brewerName: String? = nil, brewerShape: BrewerShape? = nil, scale: ScaleManager = .shared,
+         sound: SoundPlayer = .shared, machine: MachineManager = .shared, monitor: PressureMonitor = .shared) {
         self.plannedRecipe = recipe
+        self.brewerName = brewerName
+        self.brewerShape = brewerShape ?? recipe.method.shape
         self.recipe = recipe
         self.scale = scale
         self.sound = sound
@@ -117,6 +124,14 @@ final class BrewSession {
                 weighBeans()
             }
         }
+        milkComesFirst = false
+        if phase != .finished { showLiveActivity() }
+    }
+
+    /// "Weigh the milk: Before the shot": the Live Activity starts with that step, before `activate()`.
+    func waitForMilk() {
+        milkComesFirst = true
+        showLiveActivity()
     }
 
     func deactivate() {
@@ -137,6 +152,45 @@ final class BrewSession {
         voice.stop()
         sound.stop()
         UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    // MARK: Before the pour
+
+    /// Rinsing, weighing the beans or setting up: time and flow don't mean anything yet.
+    var isPreparing: Bool { phase == .rinsing || phase == .dosing || phase == .preparing }
+
+    /// A scale is used, or would be with "Ready" pressed now (it may connect while the paper is being rinsed).
+    var hasScale: Bool {
+        isPreparing ? scale.isReady || (isEspresso && machine.isConnected && machine.status.hasWeight) : usesScale
+    }
+
+    /// What to do now, until the first pour.
+    var prepareTitle: String {
+        switch phase {
+        case .rinsing:
+            return "Rinse the paper"
+        case .dosing:
+            return isEspresso ? "Weigh the beans" : "Pour in the beans"
+        case .preparing:
+            if isEspresso { return "Lock in the portafilter, cup on the scale" }
+            return hasScale ? "Put it on the scale" : "Add the coffee"
+        case .armed, .brewing, .finished:
+            if isEspresso { return followsMachine ? "Start the shot" : "Ready for the shot" }
+            return usesScale ? "Start pouring" : "Ready when you are"
+        }
+    }
+
+    /// The stations up to the pour, each in a word or two.
+    var stages: [String] {
+        let beans = phase == .dosing || (phase == .rinsing && AppSettings.weighBeansFirst && scale.isReady)
+        let rinse = AppSettings.rinsePaper && !isEspresso ? ["Rinse"] : []
+        return rinse + [beans ? "Beans" : "Set up", isEspresso ? "Shot" : "Pour"]
+    }
+
+    /// Which of the `stages` is on.
+    var stage: Int {
+        if phase == .rinsing { return 0 }
+        return isPreparing ? stages.count - 2 : stages.count - 1
     }
 
     // MARK: Rinsing the paper
@@ -550,14 +604,21 @@ final class BrewSession {
         if !isEspresso, let first = recipe.steps.first(where: { $0.time <= 0 }) {
             voice.say(StepAnnouncement.text(for: first), delay: 0)
         }
-        liveActivity.start(recipe: recipe, state: liveActivityState())
+        showLiveActivity()
+    }
+
+    private func showLiveActivity() {
+        liveActivity.show(recipe: recipe, brewerName: brewerName, brewerShape: brewerShape, state: liveActivityState())
     }
 
     /// Called when a brew runs past the maximum duration (e.g. the user walked away).
     @ObservationIgnored var onAutoFinish: (() -> Void)?
 
     private func tick() {
-        guard phase == .brewing, let startDate else { return }
+        guard phase == .brewing, let startDate else {
+            if startDate == nil { liveActivity.update(liveActivityState()) }
+            return
+        }
         elapsed = Date().timeIntervalSince(startDate)
         if elapsed >= InputLimits.maxBrewSeconds {
             onAutoFinish?()
@@ -571,8 +632,8 @@ final class BrewSession {
     }
 
     /// What the Lock Screen / Dynamic Island shows right now.
-    private func liveActivityState() -> BrewLiveActivity.State {
-        let start = startDate ?? Date()
+    func liveActivityState() -> BrewLiveActivity.State {
+        guard let start = startDate else { return waitingState() }
         let finished = phase == .finished
         // Like the app: in the seconds before the next pour the scale already tracks its target, so show that pour.
         let upcoming = activePourIndex.flatMap { $0 > (currentStepIndex ?? -1) ? $0 : nil }
@@ -601,8 +662,35 @@ final class BrewSession {
             isUpcoming: !finished && upcoming != nil,
             stepDate: finished ? nil : currentStepIndex.map { start.addingTimeInterval(recipe.steps[$0].time) } ?? start,
             targetReached: usesScale && !finished && (activeTarget.map { weight >= $0 - pingLead } ?? false),
-            over: finished ? nil : overpour?.rounded()
+            over: finished ? nil : overpour?.rounded(),
+            dose: dose
         )
+    }
+
+    /// Before the timer runs: what to do now, and the beans on the scale while they are weighed.
+    private func waitingState() -> BrewLiveActivity.State {
+        var state = BrewLiveActivity.State(stepTitle: prepareTitle, stepSymbol: "cup.and.saucer.fill", pourBase: 0)
+        state.dose = dose
+        state.nextLabel = "\(dose.grams1) : \(recipe.water.grams)"
+        state.shortTitle = stages[stage]
+        if milkComesFirst {
+            state.stepTitle = "Weigh the milk"
+            state.shortTitle = "Milk"
+        } else if phase == .dosing {
+            state.isDosing = true
+            state.weight = (max(weight, 0) * 10).rounded() / 10
+            state.pourTarget = plannedDose
+            state.targetReached = doseStatus == .onTarget
+            state.over = doseStatus == .over ? weight - plannedDose : nil
+        } else if phase == .armed {
+            state.nextLabel = recipe.steps.first?.headline
+            // Until the tare has reached the scale it still shows the brewer.
+            if usesScale && zeroConfirmed {
+                state.weight = max(weight, 0).rounded()
+                state.pourTarget = activeTarget
+            }
+        }
+        return state
     }
 
     private func checkStepStarts() {

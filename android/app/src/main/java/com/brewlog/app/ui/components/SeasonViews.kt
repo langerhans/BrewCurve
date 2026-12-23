@@ -157,7 +157,8 @@ fun SeasonTitle(text: String, style: TextStyle = MaterialTheme.typography.titleL
     ) {
         Text(text, style = style, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (season != null && settings.seasonHats) {
-            Image(painterResource(drawing(season.hat)), null, Modifier.offset(-hat * 0.38f, -hat * 0.46f).size(hat).graphicsLayer {
+            // On the letter's corner, so the letter can still be read.
+            Image(painterResource(drawing(season.hat)), null, Modifier.offset(-hat * 0.42f, -hat * 0.66f).size(hat).graphicsLayer {
                 transformOrigin = TransformOrigin(0.5f, 1f)
                 translationY = -hop.value * size.height * 0.8f
                 rotationZ = -16f + hop.value * 42f

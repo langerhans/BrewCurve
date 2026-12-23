@@ -5,8 +5,8 @@ import Foundation
 /// Compiled into both the app and the BrewLogWidgets extension.
 struct BrewActivityAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
-        /// When the brew timer started. The widget counts up from here by itself.
-        var startDate: Date
+        /// When the brew timer started; the widget counts up from here by itself. Nil while the brew is being prepared.
+        var startDate: Date?
         /// Set when the brew is finished; the timer then stops at this moment.
         var finishedAt: Date?
         /// Current step, e.g. "Pour to 150 g".
@@ -33,15 +33,24 @@ struct BrewActivityAttributes: ActivityAttributes {
         var targetReached = false
         /// Grams poured too much, nil while within tolerance.
         var over: Double?
+        /// Coffee dose in grams (what was weighed, if it was), for the ratio of the finished brew.
+        var dose: Double = 0
+        /// Before the pour: the task in one word for the Dynamic Island, e.g. "Rinse".
+        var shortTitle = ""
+        /// `weight` and `pourTarget` are the beans: shown in tenths of a gram.
+        var isDosing = false
+
+        /// Rinsing, weighing the beans, taring: the timer doesn't run yet.
+        var isWaiting: Bool { startDate == nil }
     }
 
     var recipeName: String
     var stepCount: Int
-    /// Coffee dose in grams, for the ratio of the finished brew.
-    var dose: Double
     /// The app's accent color as sRGB hex (the extension can't read the app's settings).
     var accentLight: UInt32
     var accentDark: UInt32
-    /// Total water of the recipe in grams.
-    var water: Double
+    /// The brewer to take, nil for a recipe for any pour-over without one chosen.
+    var brewerName: String?
+    /// How it is drawn (`BrewerShape`).
+    var brewerShape: String
 }

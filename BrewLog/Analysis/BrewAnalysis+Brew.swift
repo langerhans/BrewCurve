@@ -47,8 +47,7 @@ extension Brew {
 
     /// Days off roast at the time of brewing.
     var daysOffRoast: Int? {
-        guard let roastDate = bean?.roastDate else { return nil }
-        return Calendar.current.dateComponents([.day], from: roastDate, to: date).day
+        bean?.daysOffRoast(at: date)
     }
 }
 

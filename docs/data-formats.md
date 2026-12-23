@@ -38,6 +38,7 @@ recipe. All values are validated and clamped on import (see `RecipeValidation.sw
 | `steps[].time` | – | seconds from start |
 | `steps[].target` | – | cumulative grams on the scale (pours and blooms) |
 | `steps[].valve` | – | `open` / `closed` (Hario Switch) |
+| `steps[].pour` | – | `circular` / `straight`: how to pour, shown as an animation. Without it the note decides ("center pour", "slow circles"), otherwise circular |
 | `pressure` | – | Espresso only: peak pressure in bar (e.g. 9, turbo shots 6) |
 
 **Espresso recipes** use `"method": "espresso"`, `water` = yield in the cup, `targetTime` = shot time,
@@ -73,8 +74,9 @@ twice adds nothing. The same **Import** also reads recipe files and Beanconquero
   2 MB each; anything else is ignored. Added on import to new beans and to existing beans that have no photo.
   Apps without bean photos ignore the key.
 - **Bean:** `id, name, roaster, origin, varietal, process, roastLevel, roastDate (or null), tastingNotes, notes,
-  bagWeight, remaining, isArchived, verdict (standout|solid|ordinary), buyAgain (yes|maybe|no), createdAt,
-  externalId`. `verdict` and `buyAgain` are optional, missing or null = not said.
+  bagWeight, remaining, isArchived, frozenAt, verdict (standout|solid|ordinary), buyAgain (yes|maybe|no), createdAt,
+  externalId`. `verdict` and `buyAgain` are optional, missing or null = not said. `frozenAt` (optional): in the freezer
+  since then, the roast date no longer counts.
 - **Equipment:** `id, name, type (brewer|grinder|kettle|filter|scale|water), notes, method, filterFlow, idealRoast,
   grinder {unit, step, adjustStep, finerIsLower, rangeNote, defaultGrind, micronsPerStep}, waterHardness,
   waterAlkalinity, createdAt, externalId`; iOS also writes `isFavorite`. `micronsPerStep` (µm one smallest step moves

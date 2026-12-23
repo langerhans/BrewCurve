@@ -2,6 +2,8 @@
 
 package com.brewlog.app.ui.screens
 
+import androidx.compose.material.icons.filled.AcUnit
+import com.brewlog.app.ui.components.RestLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -172,7 +174,8 @@ private fun AboutCard(bean: Bean, ratings: List<Double>) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Tag(bean.roastLevel.displayName, Icons.Filled.LocalFireDepartment, Palette.coral)
             Tag(bean.process.displayName, Icons.Filled.WaterDrop, bean.process.tint)
-            bean.daysOffRoast()?.let { Tag("$it days off roast", Icons.Filled.CalendarToday, Palette.plum) }
+            if (bean.isFrozen) Tag("Frozen", Icons.Filled.AcUnit, Palette.sky)
+            else bean.daysOffRoast()?.let { Tag("$it days off roast", Icons.Filled.CalendarToday, Palette.plum) }
         }
         Spacer(Modifier.height(14.dp))
         if (!bean.isArchived) {
@@ -183,6 +186,7 @@ private fun AboutCard(bean: Bean, ratings: List<Double>) {
             Spacer(Modifier.height(6.dp))
             RemainingBar(bean.remaining, bean.bagWeight)
             Spacer(Modifier.height(12.dp))
+            bean.roastDate?.takeIf { !bean.isFrozen }?.let { RestLine(it); Spacer(Modifier.height(12.dp)) }
         }
         BeanRatingLine(ratings)
     }

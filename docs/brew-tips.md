@@ -19,7 +19,8 @@ brew that ran 25 s long therefore counts more than one that ran 16 s long, inste
   Only few stars: the app asks what you tasted, and the tips stay general.
 - **The brew**: time, drawdown, pour rate, pour times, bloom, temperature, ratio. Espresso: pressure, sudden drops, first
   drops, the machine's temperature.
-- **The coffee and gear**: roast level, process, days off roast, paper, a chosen water, measured TDS and extraction.
+- **The coffee and gear**: roast level, process, days off roast (beans rest for two weeks: the signal "fresh" fades out until day 14,
+  "stale" starts at about six weeks), paper, a chosen water, measured TDS and extraction.
 - **What you learned before**: if grinding finer brought this bean more stars, "finer" gets a push (the same for coarser,
   hotter, cooler, more and less water). Only brews with the same recipe count. If your other beans had the same problem
   lately, the cause is probably the water, or a grinder that needs cleaning.

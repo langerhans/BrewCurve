@@ -1,5 +1,15 @@
 package com.brewlog.app.ui.components
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawWithCache
+import com.brewlog.app.domain.formatDate
+import com.brewlog.app.domain.Bean
+import com.brewlog.app.domain.BeanAge
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.HourglassBottom
 import android.animation.ValueAnimator
 import android.graphics.BitmapFactory
 import androidx.compose.animation.animateColorAsState
@@ -207,10 +217,12 @@ fun IconTile(icon: ImageVector, tint: Color = Palette.tint(icon), size: Dp = 30.
 
 private val CoffeeBrown = Color(0xFF8C5430)
 private val Crema = Color(0xFFDB9E5C)
+private val RinseWater = Color(0xFF6BB8EB)
+private val RinseSurface = Color(0xFFC2E6FF)
 
-/** The brewer as a small drawing with coffee in it, filling up when it appears. */
+/** The brewer as a small drawing with coffee (or [water], for rinsing) in it, filling up when it appears. */
 @Composable
-fun BrewerArt(method: BrewMethod, modifier: Modifier = Modifier, level: Float = 0.6f, size: Dp = 56.dp) {
+fun BrewerArt(method: BrewMethod, modifier: Modifier = Modifier, level: Float = 0.6f, size: Dp = 56.dp, water: Boolean = false) {
     var filled by rememberSaveable { mutableStateOf(!ValueAnimator.areAnimatorsEnabled()) }
     LaunchedEffect(Unit) { filled = true }
     val amount by animateFloatAsState(if (filled) level else 0f, spring(0.62f, 45f), label = "level")
@@ -219,7 +231,7 @@ fun BrewerArt(method: BrewMethod, modifier: Modifier = Modifier, level: Float = 
     Canvas(modifier.size(size)) {
         // Drawn on a 100 × 100 grid.
         scale(this.size.width / 100f, this.size.height / 100f, Offset.Zero) {
-            if (method.isEspresso) drawEspressoCup(tint, line, amount) else drawPourOver(method, tint, line, amount)
+            if (method.isEspresso) drawEspressoCup(tint, line, amount) else drawPourOver(method, tint, line, amount, water)
         }
     }
 }
@@ -238,13 +250,14 @@ fun BrewerTile(method: BrewMethod, level: Float = 0.6f, size: Dp = 58.dp) {
 private fun DrawScope.box(color: Color, x: Float, y: Float, width: Float, height: Float, radius: Float) =
     drawRoundRect(color, Offset(x, y), Size(width, height), CornerRadius(radius, radius))
 
-private fun DrawScope.fillWithCoffee(vessel: Path, level: Float, top: Float, bottom: Float) = clipPath(vessel) {
+private fun DrawScope.fillWithCoffee(vessel: Path, level: Float, top: Float, bottom: Float, water: Boolean = false) = clipPath(vessel) {
     val surface = bottom - (bottom - top) * level.coerceIn(0f, 1.08f)
-    drawRect(CoffeeBrown, Offset(0f, surface), Size(100f, 100f))
-    drawRect(Crema, Offset(0f, surface), Size(100f, 3.5f))
+    if (level <= 0f) return@clipPath
+    drawRect(if (water) RinseWater else CoffeeBrown, Offset(0f, surface), Size(100f, 100f))
+    drawRect(if (water) RinseSurface else Crema, Offset(0f, surface), Size(100f, 3.5f))
 }
 
-private fun DrawScope.drawPourOver(method: BrewMethod, tint: Color, line: Color, level: Float) {
+private fun DrawScope.drawPourOver(method: BrewMethod, tint: Color, line: Color, level: Float, water: Boolean) {
     val flat = method == BrewMethod.KALITA
     val dripper = Path().apply {
         if (flat) { moveTo(20f, 9f); lineTo(80f, 9f); lineTo(68f, 42f); lineTo(32f, 42f) }
@@ -272,7 +285,7 @@ private fun DrawScope.drawPourOver(method: BrewMethod, tint: Color, line: Color,
         close()
     }
     drawPath(glass, line.copy(alpha = 0.13f))
-    fillWithCoffee(glass, level, 60f, 94f)
+    fillWithCoffee(glass, level, 60f, 94f, water)
     drawPath(glass, line.copy(alpha = 0.3f), style = Stroke(2.4f, join = StrokeJoin.Round))
 }
 
@@ -374,6 +387,78 @@ fun RemainingBar(remaining: Double, bag: Double, modifier: Modifier = Modifier) 
     Box(modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
         Box(Modifier.fillMaxWidth(share).fillMaxHeight().clip(CircleShape).background(color))
     }
+}
+
+/** Two weeks of rest after roasting: how far the beans are, and from when they taste best. */
+@Composable
+fun RestLine(roastDate: Long, modifier: Modifier = Modifier) {
+    val days = Bean(roastDate = roastDate).daysOffRoast() ?: return
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (BeanAge.phase(days) == BeanAge.Phase.RESTING) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.HourglassBottom, null, Modifier.size(16.dp), tint = Palette.honey)
+                Spacer(Modifier.width(6.dp))
+                Text("Resting", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                Text("$days of ${BeanAge.REST_DAYS} days", style = MaterialTheme.typography.labelLarge)
+            }
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                Box(Modifier.fillMaxWidth(days.coerceAtLeast(0) / BeanAge.REST_DAYS.toFloat()).fillMaxHeight().clip(CircleShape).background(Palette.honey))
+            }
+        }
+        Text(BeanAge.rest(days, formatDate(roastDate + BeanAge.REST_DAYS * 86_400_000L)), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private val icicles = floatArrayOf(20f, 11f, 28f, 14f, 9f, 23f, 12f, 17f)
+private val frost = floatArrayOf(10f, 3f, 12f, 5f, 9f, 2f)
+
+/** The ice around frozen beans, over the clipped content. The same edge as web/src/ui/iceFrame.tsx and IceFrame in BeanViews.swift. */
+fun Modifier.iceFrame(): Modifier = drawWithCache {
+    val edge = iceEdge(size.width / density, size.height / density)
+    edge.transform(Matrix().apply { scale(density, density) })
+    val ring = Path().apply {
+        fillType = PathFillType.EvenOdd
+        addRect(Rect(Offset.Zero, size))
+        addPath(edge)
+    }
+    val ice = Brush.linearGradient(0f to Color(0xF2FFFFFF), 0.5f to Color(0xE6CDEBFF), 1f to Color(0xE68FCBF7), end = Offset(size.width, size.height))
+    val chill = Brush.verticalGradient(0f to Color(0x4DBFE6FF), 0.6f to Color(0x00BFE6FF))
+    onDrawWithContent {
+        drawContent()
+        drawRect(chill)
+        drawPath(ring, ice)
+        drawPath(edge, Color(0xBFFFFFFF), style = Stroke(1.dp.toPx()))
+    }
+}
+
+/** Where the ice ends on the inside, in dp: icicles at the top, uneven frost on the other sides. */
+private fun iceEdge(w: Float, h: Float): Path = Path().apply {
+    if (w <= 60 || h <= 60) return@apply
+    moveTo(5f, 24f)
+    quadraticTo(5f, 6f, 20f, 6f)
+    val count = ((w - 44) / 11).roundToInt().coerceAtLeast(1)
+    val step = (w - 44) / count
+    for (i in 0..count) {
+        val x = 22 + step * i
+        // Short on the right, where a tile shows the verdict.
+        val tip = if (x > w - 62) minOf(icicles[i % 8], 11f) else icicles[i % 8]
+        lineTo(x - 4.5f, 6f)
+        quadraticTo(x - 1, 7f, x, tip)
+        quadraticTo(x + 1, 7f, x + 4.5f, 6f)
+    }
+    lineTo(w - 20, 6f)
+    quadraticTo(w - 5, 6f, w - 5, 24f)
+    val rows = ((h - 46) / 24).roundToInt().coerceAtLeast(1)
+    val tall = (h - 46) / rows
+    for (i in 0 until rows) quadraticTo(w - frost[i % 6], 24 + tall * (i + 0.5f), w - 5, 24 + tall * (i + 1))
+    quadraticTo(w - 5, h - 5, w - 22, h - 5)
+    val columns = ((w - 44) / 26).roundToInt().coerceAtLeast(1)
+    val wide = (w - 44) / columns
+    for (i in 0 until columns) quadraticTo(w - 22 - wide * (i + 0.5f), h - frost[i % 6], w - 22 - wide * (i + 1), h - 5)
+    quadraticTo(5f, h - 5, 5f, h - 22)
+    for (i in 0 until rows) quadraticTo(frost[(i + 2) % 6], h - 22 - tall * (i + 0.5f), 5f, h - 22 - tall * (i + 1))
+    close()
 }
 
 // MARK: Segments

@@ -61,18 +61,24 @@ final class DailyBeanTests: XCTestCase {
         XCTAssertEqual(found.first?.reasons, ["A change after 3 cups of Guji"])
     }
 
-    func testEmptiesABagAndLetsAFreshOneRest() {
-        let bags = [bag("fresh") { $0.daysOffRoast = 2 }, bag("rest") { $0.remaining = 20; $0.daysOffRoast = 12 },
-                    bag("open") { $0.daysOffRoast = 12 }]
+    func testEmptiesABag() {
+        let bags = [bag("rest") { $0.remaining = 20; $0.daysOffRoast = 25 }, bag("open") { $0.daysOffRoast = 25 }]
         let found = picks(bags, bags.map { cup($0.name, 2) })
         XCTAssertEqual(found.first?.name, "rest")
-        XCTAssertEqual(found.first?.reasons, ["Enough for one last cup", "In its prime, 12 days off roast"])
-        XCTAssertFalse(found.contains { $0.name == "fresh" })
+        XCTAssertEqual(found.first?.reasons, ["Enough for one last cup", "In its prime, 25 days off roast"])
+    }
+
+    func testWaitsUntilBeansHaveRestedForTwoWeeks() {
+        let found = picks([bag("soon") { $0.remaining = 20; $0.daysOffRoast = 13 }, bag("ready") { $0.daysOffRoast = 14 },
+                           bag("prime") { $0.daysOffRoast = 30 }], [])
+        XCTAssertEqual(found.map(\.name), ["ready", "prime"])
+        XCTAssertEqual(found.first?.reasons, ["Rested 14 days, ready now", "You haven't tried it yet"])
+        XCTAssertTrue(picks([bag("a") { $0.daysOffRoast = 2 }, bag("b") { $0.daysOffRoast = 9 }], []).isEmpty)
     }
 
     func testHurriesWithOldBeans() {
-        let found = picks([bag("old") { $0.daysOffRoast = 41 }, bag("now") { $0.daysOffRoast = 12 }], [cup("now", 1), cup("old", 12)])
-        XCTAssertEqual(found.first?.reasons, ["Drink it soon, 41 days off roast", "You last had it 12 days ago"])
+        let found = picks([bag("old") { $0.daysOffRoast = 45 }, bag("now") { $0.daysOffRoast = 25 }], [cup("now", 1), cup("old", 12)])
+        XCTAssertEqual(found.first?.reasons, ["Drink it soon, 45 days off roast", "You last had it 12 days ago"])
     }
 
     func testOpensANewBagOnTheWeekend() {
@@ -82,7 +88,7 @@ final class DailyBeanTests: XCTestCase {
     }
 
     func testDecafInTheEvening() {
-        let bags = [bag("Night Decaf"), bag("Guji") { $0.daysOffRoast = 10 }, bag("Yirga") { $0.daysOffRoast = 10 }]
+        let bags = [bag("Night Decaf"), bag("Guji") { $0.daysOffRoast = 25 }, bag("Yirga") { $0.daysOffRoast = 25 }]
         let cups = [cup("Guji", 1), cup("Night Decaf", 2), cup("Yirga", 3)]
         XCTAssertEqual(picks(bags, cups, now: at(23, 20)).first?.name, "Night Decaf")
         XCTAssertFalse(picks(bags, cups).contains { $0.name == "Night Decaf" })
@@ -96,7 +102,7 @@ final class DailyBeanTests: XCTestCase {
     }
 
     func testNoEspressoBeansForFilter() {
-        let found = picks([bag("blend") { $0.roast = .dark; $0.daysOffRoast = 10 }, bag("filter") { $0.daysOffRoast = 10 }],
+        let found = picks([bag("blend") { $0.roast = .dark; $0.daysOffRoast = 25 }, bag("filter") { $0.daysOffRoast = 25 }],
                           [cup("blend", 2, espresso: true), cup("blend", 3, espresso: true), cup("filter", 4)])
         XCTAssertEqual(found.first?.name, "filter")
     }

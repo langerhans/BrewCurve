@@ -1,4 +1,4 @@
-import { type Bean, type Brew, type Equipment, type MachineSample, type WeightSample, brewRatio, brewScore, formatGrind, isReviewed } from '../domain/models'
+import { type Bean, type Brew, type Equipment, type MachineSample, type WeightSample, brewRatio, brewScore, daysOffRoast, formatGrind, isReviewed } from '../domain/models'
 import { Extraction } from '../domain/extraction'
 import { PRESET_RECIPES } from '../domain/library'
 import type { Recipe } from '../domain/recipe'
@@ -16,7 +16,7 @@ export function relatedHistory(brew: Brew, brews: Brew[]): Brew[] {
 
 /** Days off roast at the time of brewing. */
 export const brewDaysOffRoast = (brew: Brew, bean: Bean | null): number | null =>
-  bean?.roastDate != null ? Math.floor((brew.date - bean.roastDate) / 86_400_000) : null
+  bean ? daysOffRoast(bean, brew.date) : null
 
 export function analysisInput(brew: Brew, allBrews: Brew[], bean: Bean | null, samples: WeightSample[], machine: MachineSample[] = [],
   alternatives: Recipe[] = PRESET_RECIPES): AnalysisInput | null {

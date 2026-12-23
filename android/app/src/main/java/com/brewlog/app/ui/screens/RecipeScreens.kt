@@ -82,6 +82,7 @@ import androidx.navigation.NavHostController
 import com.brewlog.app.LocalContainer
 import com.brewlog.app.domain.BrewMethod
 import com.brewlog.app.domain.EquipmentType
+import com.brewlog.app.domain.PourStyle
 import com.brewlog.app.domain.Recipe
 import com.brewlog.app.domain.RecipeFilter
 import com.brewlog.app.domain.RecipeLibrary
@@ -91,6 +92,7 @@ import com.brewlog.app.domain.ValveState
 import com.brewlog.app.domain.grams
 import com.brewlog.app.domain.mmss
 import com.brewlog.app.domain.newId
+import com.brewlog.app.domain.pourStyleOf
 import com.brewlog.app.domain.validated
 import com.brewlog.app.ui.Routes
 import com.brewlog.app.ui.components.BrewCard
@@ -471,7 +473,9 @@ private class EditableStep(step: RecipeStep) {
     var target by mutableStateOf(step.target)
     var valve by mutableStateOf(step.valve)
     var note by mutableStateOf(step.note ?: "")
-    fun toStep() = RecipeStep(kind, time, if (kind.isPour) target ?: 0.0 else null, valve, note.ifBlank { null })
+    var pour by mutableStateOf(step.pour)
+    fun toStep() = RecipeStep(kind, time, if (kind.isPour) target ?: 0.0 else null, valve, note.ifBlank { null },
+        pour = pour.takeIf { kind.isPour })
 }
 
 @Composable
@@ -620,6 +624,14 @@ private fun StepEditor(step: EditableStep, showValve: Boolean, onDelete: () -> U
                     PillChip("Valve –", step.valve == null) { step.valve = null }
                     PillChip("Open", step.valve == ValveState.OPEN) { step.valve = ValveState.OPEN }
                     PillChip("Closed", step.valve == ValveState.CLOSED) { step.valve = ValveState.CLOSED }
+                }
+            }
+            if (step.kind != StepKind.EXTRACT) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val auto = if (pourStyleOf(step.note) == PourStyle.CIRCULAR) "circles" else "straight"
+                    PillChip("Auto ($auto)", step.pour == null) { step.pour = null }
+                    PillChip("In circles", step.pour == PourStyle.CIRCULAR) { step.pour = PourStyle.CIRCULAR }
+                    PillChip("Straight", step.pour == PourStyle.STRAIGHT) { step.pour = PourStyle.STRAIGHT }
                 }
             }
         }

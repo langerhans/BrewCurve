@@ -11,14 +11,14 @@ import com.brewlog.app.MainActivity
 import com.brewlog.app.domain.Recipe
 
 /**
- * Ongoing notification for active brew sessions.
+ * Ongoing notification from "Start brew" to the end of the brew: first what to do, then the timer and the step.
  * Equivalent to iOS BrewLiveActivity (Lock Screen timer and Dynamic Island).
  */
 object BrewNotificationManager {
     private const val CHANNEL_ID = "brew_session"
     private const val NOTIFICATION_ID = 1001
 
-    fun show(context: Context, recipe: Recipe, snapshot: BrewSnapshot) {
+    fun show(context: Context, recipe: Recipe, content: String, brewingFor: Double?) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -43,19 +43,14 @@ object BrewNotificationManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val currentStep = snapshot.currentStepIndex?.let { recipe.steps.getOrNull(it) }
-        val stepTitle = currentStep?.headline ?: "Brewing"
-        val weightText = if (snapshot.usesScale) " · ${(if (snapshot.phase == BrewPhase.PREPARING || snapshot.phase == BrewPhase.DOSING) snapshot.weight else maxOf(snapshot.weight, 0.0)).toInt()} g" else ""
-        val content = "$stepTitle$weightText"
-
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(recipe.name)
             .setContentText(content)
             // The system ticks the brew timer itself, so it runs every second even between updates.
-            .setUsesChronometer(true)
-            .setShowWhen(true)
-            .setWhen(System.currentTimeMillis() - (snapshot.elapsed * 1000).toLong())
+            .setUsesChronometer(brewingFor != null)
+            .setShowWhen(brewingFor != null)
+            .setWhen(System.currentTimeMillis() - ((brewingFor ?: 0.0) * 1000).toLong())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(pendingIntent)

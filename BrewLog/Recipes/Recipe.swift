@@ -95,6 +95,8 @@ struct RecipeStep: Codable, Hashable {
     /// Optional valve state for immersion/hybrid brewers like the Hario Switch.
     var valve: ValveState?
     var note: String?
+    /// How to pour; without it the note decides (`pourStyle`).
+    var pour: PourStyle?
 
     var headline: String {
         if kind.isPour, let target {

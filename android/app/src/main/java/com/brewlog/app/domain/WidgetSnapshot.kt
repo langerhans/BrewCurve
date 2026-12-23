@@ -37,6 +37,7 @@ data class WidgetSnapshot(
         val bagWeight: Double,
         /** Dose of this bean's last brew, for "cups left". */
         var lastDose: Double? = null,
+        val isFrozen: Boolean = false,
     ) {
         /** About how many more cups the bag makes at the last dose. */
         val cupsLeft: Int?
@@ -52,13 +53,13 @@ data class WidgetSnapshot(
             PAST_PEAK("Past its peak"),
         }
 
-        /** Filter beans: degassing for the first days, best from about day 5 to day 30. */
+        /** Resting for two weeks, best until six weeks after roasting. */
         fun freshness(now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): Freshness? {
             val days = daysOffRoast(now, zone) ?: return null
-            return when {
-                days < 5 -> Freshness.RESTING
-                days <= 30 -> Freshness.PEAK
-                else -> Freshness.PAST_PEAK
+            return when (BeanAge.phase(days)) {
+                BeanAge.Phase.RESTING -> Freshness.RESTING
+                BeanAge.Phase.PRIME -> Freshness.PEAK
+                BeanAge.Phase.OLD -> Freshness.PAST_PEAK
             }
         }
 
@@ -197,10 +198,11 @@ data class WidgetSnapshot(
                     BeanInfo(
                         name = it.name,
                         roaster = it.roaster,
-                        roastDate = it.roastDate,
+                        roastDate = if (it.isFrozen) null else it.roastDate,
                         remaining = it.remaining,
                         bagWeight = it.bagWeight,
                         lastDose = beanLastBrew?.dose,
+                        isFrozen = it.isFrozen,
                     )
                 },
                 next = next,

@@ -75,6 +75,8 @@ final class RatingTests: XCTestCase {
         let bean = Bean(name: "Guji")
         bean.verdict = .standout
         bean.buyAgain = .yes
+        bean.roastDate = Date(timeIntervalSinceNow: -60 * 86_400)
+        bean.frozenAt = Date(timeIntervalSinceNow: -30 * 86_400)
         source.mainContext.insert(bean)
         let brew = Brew()
         source.mainContext.insert(brew)
@@ -92,5 +94,11 @@ final class RatingTests: XCTestCase {
         XCTAssertEqual(copy.tasteScores, [.sweetness: 4])
         XCTAssertEqual(copy.bean?.verdict, .standout)
         XCTAssertEqual(copy.bean?.buyAgain, .yes)
+        // Frozen: the roast date no longer counts, cups from before keep the age of the beans.
+        XCTAssertEqual(copy.bean?.ageText, "Frozen")
+        XCTAssertNil(copy.bean?.daysOffRoast)
+        XCTAssertEqual(copy.bean?.daysOffRoast(at: Date(timeIntervalSinceNow: -31 * 86_400)), 29)
+        copy.bean?.frozenAt = nil
+        XCTAssertEqual(copy.bean?.ageText, "60 d off roast")
     }
 }

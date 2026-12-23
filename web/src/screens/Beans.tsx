@@ -1,7 +1,9 @@
-import { ChevronDown, CircleCheck, Leaf, Plus, Star, Trash2 } from 'lucide-react'
+import { IceFrame } from '../ui/iceFrame'
+import { ChevronDown, CircleCheck, Hourglass, Snowflake, Leaf, Plus, Star, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { goBack, navigate, repository, settings, setup } from '../app'
 import { useStore } from '../data/store'
+import { REST_DAYS, ageShort, beanPhase, restText } from '../domain/beanAge'
 import { fmt1, formatDate, grams, mmss } from '../domain/format'
 import {
   PROCESS_METHODS, PROCESS_NAMES, ROAST_LEVELS, ROAST_NAMES, type Bean, brewScore, daysOffRoast, grindDisplay, newBean,
@@ -27,7 +29,8 @@ export function BeanList() {
         <div className="picture">
           <BeanBagArt bean={bean} height={118} />
           {(bean.verdict === 'standout' || bean.buyAgain === 'yes' || bean.buyAgain === 'no') && <span className="pill verdict"><BeanVerdictIcons bean={bean} /></span>}
-          {!bean.isArchived && days != null && <span className="pill age" style={{ color: days < 4 || days > 45 ? 'var(--warn)' : undefined }}>{days} d</span>}
+          {!bean.isArchived && bean.frozenAt != null && <span className="pill age"><Snowflake size={13} color="var(--sky)" />Frozen</span>}
+          {!bean.isArchived && days != null && <span className="pill age" style={{ color: beanPhase(days) === 'old' ? 'var(--warn)' : undefined }}>{beanPhase(days) === 'resting' && <Hourglass size={13} color="var(--honey)" />}{ageShort(days)}</span>}
         </div>
         <div className="text">
           <div className="clamp2 name">{bean.name}</div>
@@ -36,6 +39,7 @@ export function BeanList() {
             ? <div className="small muted row" style={{ gap: 5 }}><Star size={13} fill="var(--star)" color="var(--star)" />{average != null ? fmt1(average) : 'Not rated'}</div>
             : <><div className="row small" style={{ fontWeight: 600 }}><span className="grow">{grams(bean.remaining)} left</span><span className="muted">{ROAST_NAMES[bean.roastLevel]}</span></div><RemainingBar bean={bean} /></>}
         </div>
+        {!bean.isArchived && bean.frozenAt != null && <IceFrame />}
       </div>
     )
   }
@@ -58,6 +62,22 @@ export function BeanList() {
           {archived.length > 0 && !folded && <div className="bean-grid">{archived.map(tile)}</div>}
         </div>
       )}
+    </div>
+  )
+}
+
+/** Two weeks of rest after roasting: how far the beans are, and from when they taste best. */
+function RestLine({ bean }: { bean: Bean }) {
+  const days = daysOffRoast(bean)
+  if (bean.roastDate == null || days == null) return null
+  const resting = beanPhase(days) === 'resting'
+  return (
+    <div className="small" style={{ display: 'grid', gap: 6 }}>
+      {resting && <>
+        <div className="row" style={{ fontWeight: 600, gap: 6 }}><Hourglass size={14} color="var(--honey)" /><span className="grow">Resting</span><span className="tnum">{days} of {REST_DAYS} days</span></div>
+        <div className="progress" style={{ height: 7 }}><div className="fill" style={{ width: `${(days / REST_DAYS) * 100}%`, background: 'var(--honey)' }} /></div>
+      </>}
+      <div className="muted">{restText(days, new Date(bean.roastDate + REST_DAYS * 86_400_000).toLocaleDateString('en', { month: 'short', day: 'numeric' }))}</div>
     </div>
   )
 }
@@ -116,7 +136,10 @@ export function BeanEditor({ beanId }: { beanId: string }) {
             <input className="input" type="date" value={dateValue} max={new Date().toISOString().slice(0, 10)}
               onChange={(e) => set({ roastDate: e.target.value ? Math.min(Date.parse(e.target.value), Date.now()) : null })} />
           </Field>
-          <div className="small muted">Roast level and age are used in the analysis. Light roasts need hotter water, very fresh beans extract unevenly, and old beans taste flat.</div>
+          {!draft.isArchived && <RestLine bean={draft} />}
+          <Toggle label="Frozen" checked={draft.frozenAt != null} onChange={(v) => set({ frozenAt: v ? Date.now() : null })} />
+          {draft.frozenAt != null && <div className="small muted">Frozen beans hardly age, so the roast date doesn't count.</div>}
+          <div className="small muted">Roast level and age are used in the analysis. Light roasts need hotter water, beans that haven't rested extract unevenly, and old beans taste flat.</div>
         </Card>
         <SectionHeader title="Bag" />
         <Card>

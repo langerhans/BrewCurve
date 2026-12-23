@@ -31,6 +31,34 @@ export const isEspresso = (recipe: { method: BrewMethod } | null | undefined): b
 
 export type ValveState = 'open' | 'closed'
 
+/** How the water goes on the bed: in circles, or straight down in the middle. */
+export type PourStyle = 'circular' | 'straight'
+
+/** The step's own setting, otherwise what its note says; in circles when the recipe says nothing. */
+export function pourStyle(step: RecipeStep): PourStyle {
+  if (step.pour) return step.pour
+  const note = step.note ?? ''
+  if (/circ|spiral|kreis/i.test(note)) return 'circular'
+  return /\b(cent(er|re|ral)|middle|mitt(e|ig)|zentr|straight(?! (away|after)))/i.test(note) ? 'straight' : 'circular'
+}
+
+/** Without a scale: whether the recipe has water running at this moment, from 3 seconds before a pour starts. */
+export function isPourTime(recipe: Recipe, elapsed: number): boolean {
+  const curve = targetCurve(recipe)
+  return curve.some(([t, w], i) => i > 0 && w > curve[i - 1][1] && elapsed >= curve[i - 1][0] - 3 && elapsed < t)
+}
+
+/**
+ * Three start lights before every step and the end of the brew: one more is on with each of the last three seconds,
+ * then all are green for a moment.
+ */
+export function startLights(recipe: Recipe, elapsed: number): { on: number; go: boolean } {
+  const times = [...recipe.steps.map((step) => step.time), recipe.targetTime].filter((time) => time > 0)
+  if (times.some((time) => elapsed >= time && elapsed - time < 0.9)) return { on: 3, go: true }
+  const remaining = Math.min(...times.filter((time) => time > elapsed)) - elapsed
+  return { on: remaining <= 3 ? 4 - Math.ceil(remaining) : 0, go: false }
+}
+
 /** Whether a step changes the valve position compared to the last set position. */
 export function valveChange(recipe: Recipe, stepIndex: number): ValveState | null {
   if (stepIndex <= 0 || stepIndex >= recipe.steps.length) return null
@@ -54,6 +82,8 @@ export interface RecipeStep {
   /** Cumulative target weight in grams (pours/blooms only). */
   target?: number | null
   valve?: ValveState | null
+  /** How to pour; without it the note decides (`pourStyle`). */
+  pour?: PourStyle | null
   note?: string | null
 }
 

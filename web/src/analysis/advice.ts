@@ -1,4 +1,5 @@
 import adviceJson from '../../../Shared/advice.json'
+import { PRIME_DAYS, REST_DAYS } from '../domain/beanAge'
 import type { TasteAspect, TasteFeedback } from '../domain/models'
 import type { AnalysisInput, PastBrew, Suggestion } from './analyzer'
 
@@ -13,6 +14,10 @@ const TABLE = adviceJson as unknown as { show: number; signals: Record<string, s
 
 /** How far a value is on the way from `from` (0) to `to` (1). */
 export const ramp = (value: number, from: number, to: number): number => Math.min(Math.max((value - from) / (to - from), 0), 1)
+
+/** How much a coffee's age speaks for resting it (until two weeks) or for fresher beans (from six weeks on). */
+export const ageSignals = (days: number | null): { fresh: number; stale: number } =>
+  days == null ? { fresh: 0, stale: 0 } : { fresh: ramp(REST_DAYS - days, 0, 8), stale: ramp(days, PRIME_DAYS - 6, PRIME_DAYS + 14) }
 
 /** Sums don't depend on the order they were added in. */
 const even = (x: number) => Math.round(x * 1e6) / 1e6

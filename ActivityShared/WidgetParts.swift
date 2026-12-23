@@ -99,8 +99,15 @@ extension WidgetSnapshot.BeanInfo {
         cupsLeft.map { $0 == 1 ? "≈ 1 cup left" : "≈ \($0) cups left" } ?? "\(Int(remaining)) g left"
     }
 
+    /// "Frozen", "Ready in 9 days" or "16 d off roast"; nil without a roast date.
+    func ageText(now: Date) -> String? {
+        isFrozen == true ? "Frozen" : daysOffRoast(now: now).map { BeanAge.text($0) }
+    }
+
     func freshnessText(now: Date) -> String? {
+        if isFrozen == true { return "Frozen" }
         guard let days = daysOffRoast(now: now), let freshness = freshness(now: now) else { return nil }
+        if freshness == .resting { return "Resting · \(BeanAge.short(days).lowercased())" }
         return "\(freshness.title) · day \(days)"
     }
 }

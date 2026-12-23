@@ -1,5 +1,6 @@
 package com.brewlog.app.widget
 
+import com.brewlog.app.domain.BeanAge
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -105,7 +106,7 @@ private fun StatusContent(context: Context, snapshot: WidgetSnapshot?) {
             )
         } else {
             Text(bean.name, maxLines = 1, style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp, color = colors.onSurface))
-            val days = bean.daysOffRoast()?.let { "$it d off roast" }
+            val days = if (bean.isFrozen) "Frozen" else bean.daysOffRoast()?.let(BeanAge::text)
             val amount = bean.cupsLeft?.let { if (it == 1) "≈ 1 cup left" else "≈ $it cups left" } ?: "${bean.remaining.toInt()} g left"
             val details = listOfNotNull(days, amount)
             Text(details.joinToString(" · "), style = TextStyle(fontSize = 12.sp, color = colors.onSurfaceVariant))
@@ -322,7 +323,12 @@ private fun BeansLeftContent(context: Context, snapshot: WidgetSnapshot?) {
             Spacer(GlanceModifier.height(4.dp))
             val days = bean.daysOffRoast()
             val fresh = bean.freshness()
-            val freshText = if (fresh != null && days != null) "${fresh.title} · day $days" else days?.let { "$it d off roast" }
+            val freshText = when {
+                bean.isFrozen -> "Frozen"
+                days == null || fresh == null -> null
+                fresh == WidgetSnapshot.BeanInfo.Freshness.RESTING -> "Resting · ${BeanAge.short(days).lowercase()}"
+                else -> "${fresh.title} · day $days"
+            }
             if (freshText != null) {
                 Text(freshText, maxLines = 1, style = TextStyle(fontSize = 11.sp, color = colors.onSurfaceVariant))
             }

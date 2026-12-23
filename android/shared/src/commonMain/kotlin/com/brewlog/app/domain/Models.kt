@@ -231,6 +231,8 @@ data class Bean(
     val bagWeight: Double = 250.0,
     val remaining: Double = 250.0,
     val isArchived: Boolean = false,
+    /** In the freezer since then: the roast date no longer counts. */
+    val frozenAt: Long? = null,
     /** What you think of the coffee itself, whatever single cups were like; null = not said. */
     val verdict: BeanVerdict? = null,
     val buyAgain: BuyAgain? = null,
@@ -239,8 +241,14 @@ data class Bean(
 ) {
     val displayName: String get() = if (roaster.isEmpty()) name else "$name · $roaster"
 
+    val isFrozen: Boolean get() = frozenAt != null
+
+    /** Null without a roast date, and once the beans are in the freezer: they hardly age there. */
     fun daysOffRoast(now: Long = currentTimeMillis()): Int? =
-        roastDate?.let { ((now - it) / 86_400_000L).toInt() }
+        roastDate?.takeIf { frozenAt == null || now < frozenAt }?.let { ((now - it) / 86_400_000L).toInt() }
+
+    /** "Frozen", "Ready in 9 days" or "16 d off roast"; null without a roast date. */
+    val ageText: String? get() = if (isFrozen) "Frozen" else daysOffRoast()?.let(BeanAge::text)
 }
 
 @OptIn(ExperimentalSerializationApi::class)

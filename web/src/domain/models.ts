@@ -1,3 +1,4 @@
+import { ageText } from './beanAge'
 import { newId, roundHalfAway } from './format'
 import type { BrewMethod, Recipe } from './recipe'
 import type { Season } from './season'
@@ -153,6 +154,8 @@ export interface Bean {
   bagWeight: number
   remaining: number
   isArchived: boolean
+  /** In the freezer since then: the roast date no longer counts. */
+  frozenAt?: number | null
   /** What you think of the coffee itself, whatever single cups were like. */
   verdict?: BeanVerdict | null
   buyAgain?: BuyAgain | null
@@ -168,8 +171,17 @@ export const newBean = (fields: Partial<Bean> = {}): Bean => ({
 
 export const beanDisplayName = (bean: Bean): string => (bean.roaster ? `${bean.name} · ${bean.roaster}` : bean.name)
 
-export const daysOffRoast = (bean: Bean, now = Date.now()): number | null =>
-  bean.roastDate == null ? null : Math.floor((now - bean.roastDate) / 86_400_000)
+type Aging = Pick<Bean, 'roastDate' | 'frozenAt'>
+
+/** Null without a roast date, and once the beans are in the freezer: they hardly age there. */
+export const daysOffRoast = ({ roastDate, frozenAt }: Aging, now = Date.now()): number | null =>
+  roastDate == null || (frozenAt != null && now >= frozenAt) ? null : Math.floor((now - roastDate) / 86_400_000)
+
+/** "Frozen", "Ready in 9 days" or "16 d off roast"; null without a roast date. */
+export function beanAgeText(bean: Aging): string | null {
+  const days = daysOffRoast(bean)
+  return bean.frozenAt != null ? 'Frozen' : days != null ? ageText(days) : null
+}
 
 export interface WaterProfile {
   id: string

@@ -31,6 +31,7 @@ enum DailyBean {
     }
 
     /// The beans worth brewing now, the best first. Empty without a real choice (fewer than two bags with enough left).
+    /// Beans that still rest are never offered.
     static func picks(bags: [Bag], cups: [Cup], espresso: Bool, now: Date, calendar: Calendar = .current) -> [Pick] {
         let history = cups.sorted { $0.date > $1.date }
         let dose = history.first { $0.espresso == espresso && $0.dose > 0 }?.dose ?? (espresso ? 18 : 15)
@@ -44,7 +45,8 @@ enum DailyBean {
         let sameProcess = recent.prefix(while: { $0.process == last?.process }).count
         let hour = calendar.component(.hour, from: now), weekend = calendar.isDateInWeekend(now)
 
-        let rated: [(bag: Bag, score: Int, pick: Pick)] = shelf.map { bag in
+        let ready = shelf.filter { bag in bag.daysOffRoast.map { BeanAge.phase($0) != .resting } ?? true }
+        let rated: [(bag: Bag, score: Int, pick: Pick)] = ready.map { bag in
             var reasons: [(weight: Int, text: String)] = []
             var score = 0
             func add(_ weight: Int, _ text: String? = nil) {
@@ -57,12 +59,12 @@ enum DailyBean {
 
             if bag.remaining < dose * 2 { add(45, "Enough for one last cup") }
             if let days = bag.daysOffRoast {
-                if days < 5 {
-                    add(-40)
-                } else if days <= 30 {
-                    add(25, "In its prime, \(days) days off roast")
-                } else {
+                if BeanAge.phase(days) == .old {
                     add(35, "Drink it soon, \(days) days off roast")
+                } else if days < BeanAge.restDays + 7 {
+                    add(40, "Rested \(days) days, ready now")
+                } else {
+                    add(25, "In its prime, \(days) days off roast")
                 }
             }
 

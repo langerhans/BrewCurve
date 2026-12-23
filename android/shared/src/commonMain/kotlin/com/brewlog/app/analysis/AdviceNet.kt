@@ -1,5 +1,6 @@
 package com.brewlog.app.analysis
 
+import com.brewlog.app.domain.BeanAge
 import com.brewlog.app.domain.BrewMethod
 import com.brewlog.app.domain.StarScore
 import com.brewlog.app.domain.TasteFeedback
@@ -70,6 +71,12 @@ object AdviceNet {
 
 /** How far a value is on the way from [from] (0) to [to] (1). */
 internal fun ramp(value: Double, from: Double, to: Double): Double = ((value - from) / (to - from)).coerceIn(0.0, 1.0)
+
+/** How much a coffee's age speaks for resting it (until two weeks) or for fresher beans (from six weeks on). */
+internal fun ageSignals(days: Int?): Map<String, Double> = mapOf(
+    "fresh" to (days?.let { ramp((BeanAge.REST_DAYS - it).toDouble(), 0.0, 8.0) } ?: 0.0),
+    "stale" to (days?.let { ramp(it.toDouble(), BeanAge.PRIME_DAYS - 6.0, BeanAge.PRIME_DAYS + 14.0) } ?: 0.0),
+)
 
 internal fun Boolean.signal(): Double = if (this) 1.0 else 0.0
 

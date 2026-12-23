@@ -115,6 +115,8 @@ extension BrewLogBackup {
         /// Left out when not said.
         var verdict: BeanVerdict?
         var buyAgain: BuyAgain?
+        /// Left out when not frozen.
+        var frozenAt: Date?
     }
 
     struct GearRecord: Codable, Equatable {
@@ -252,6 +254,7 @@ extension BrewLogBackup.BeanRecord {
         externalId = c.externalID(.externalId)
         verdict = c.lenient(BeanVerdict.self, .verdict)
         buyAgain = c.lenient(BuyAgain.self, .buyAgain)
+        frozenAt = c.date(.frozenAt).map { min($0, Date()) }
     }
 }
 

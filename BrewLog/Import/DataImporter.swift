@@ -114,6 +114,7 @@ enum DataImporter {
             bean.externalID = record.externalId
             bean.verdict = record.verdict
             bean.buyAgain = record.buyAgain
+            bean.frozenAt = record.frozenAt
             if let photo = backup.photos[record.id] { bean.photo = photo }
             context.insert(bean)
             beans[id] = bean
@@ -209,7 +210,8 @@ enum DataImporter {
                 id: id($0.id), name: $0.name, roaster: $0.roaster, origin: $0.origin, varietal: $0.varietal,
                 process: $0.process, roastLevel: $0.roastLevel, roastDate: $0.roastDate, tastingNotes: $0.tastingNotes,
                 notes: $0.notes, bagWeight: $0.bagWeight, remaining: $0.remaining, isArchived: $0.isArchived,
-                createdAt: $0.createdAt, externalId: $0.externalID, verdict: $0.verdict, buyAgain: $0.buyAgain)
+                createdAt: $0.createdAt, externalId: $0.externalID, verdict: $0.verdict, buyAgain: $0.buyAgain,
+                frozenAt: $0.frozenAt)
         }
         for bean in beans where includePhotos {
             if let photo = bean.photo, BrewLogBackup.isPhoto(photo) { backup.photos[id(bean.id)] = photo }

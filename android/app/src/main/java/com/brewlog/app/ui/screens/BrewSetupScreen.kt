@@ -273,7 +273,7 @@ fun BrewSetupScreen(nav: NavHostController) {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                listOfNotNull(selectedBean.roastLevel.displayName, selectedBean.daysOffRoast()?.let { "$it d off roast" },
+                                listOfNotNull(selectedBean.roastLevel.displayName, selectedBean.ageText,
                                     selectedBean.remaining.grams() + " left").joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

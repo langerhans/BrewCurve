@@ -53,6 +53,8 @@ data class RecipeStep(
     val note: String? = null,
     val water: Double? = null,
     val description: String? = null,
+    /** How to pour; without it the note decides ([pourStyle]). */
+    val pour: PourStyle? = null,
 ) {
     val effectiveTarget: Double? get() = target ?: water
     val effectiveNote: String? get() = note ?: description

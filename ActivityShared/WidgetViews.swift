@@ -530,7 +530,7 @@ struct StatsWidgetView: View {
             WidgetBeanPicture(bean: bean).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 3) {
                 Text(bean.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text([bean.amountText, bean.daysOffRoast(now: date).map { "\($0) d off roast" }].compactMap { $0 }.joined(separator: " · "))
+                Text([bean.amountText, bean.ageText(now: date)].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                 WidgetBar(value: bean.fraction, tint: bean.isLow ? Palette.coral : bean.tint)
             }

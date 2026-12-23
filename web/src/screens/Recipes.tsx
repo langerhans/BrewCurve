@@ -7,7 +7,7 @@ import { blankRecipe } from '../domain/library'
 import { encodeRecipes, recipeFileName } from '../import/recipeFile'
 import { ImportButton, shareOrDownload } from '../ui/files'
 import {
-  BREW_METHODS, METHOD_NAMES, STEP_KINDS, STEP_TITLES, isPour, ratioText, stepHeadline, type BrewMethod, type Recipe, type RecipeStep,
+  BREW_METHODS, METHOD_NAMES, STEP_KINDS, STEP_TITLES, isPour, pourStyle, ratioText, stepHeadline, type BrewMethod, type Recipe, type RecipeStep,
 } from '../domain/recipe'
 import { validatedRecipe } from '../domain/validation'
 import { Card, Chip, Field, NumberInput, STEP_ICONS, SectionHeader, Stat, Stepper, TasteBars, TextInput, TopBar } from '../ui/components'
@@ -240,6 +240,13 @@ export function RecipeEditor({ recipeId, duplicate }: { recipeId: string; duplic
                   <Chip title="Valve –" selected={!step.valve} onClick={() => setStep(i, { valve: null })} />
                   <Chip title="Open" selected={step.valve === 'open'} onClick={() => setStep(i, { valve: 'open' })} />
                   <Chip title="Closed" selected={step.valve === 'closed'} onClick={() => setStep(i, { valve: 'closed' })} />
+                </div>
+              )}
+              {(step.kind === 'bloom' || step.kind === 'pour') && draft.method !== 'espresso' && (
+                <div className="chips">
+                  <Chip title={`Auto (${pourStyle({ ...step, pour: null }) === 'circular' ? 'circles' : 'center'})`} selected={!step.pour} onClick={() => setStep(i, { pour: null })} />
+                  <Chip title="In circles" selected={step.pour === 'circular'} onClick={() => setStep(i, { pour: 'circular' })} />
+                  <Chip title="Straight" selected={step.pour === 'straight'} onClick={() => setStep(i, { pour: 'straight' })} />
                 </div>
               )}
               <TextInput label="Note (optional)" value={step.note ?? ''} onChange={(note) => setStep(i, { note })} max={200} />

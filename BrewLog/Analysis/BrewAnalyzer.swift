@@ -387,8 +387,6 @@ enum BrewAnalyzer {
         let ratioHigh = ratio > 0 && ratio > recipe.ratio + 0.7
         let bloomSmall = bloomRatio.map { $0 < 1.8 } ?? false
         let bloomShort = bloomDuration.map { $0 < 25 } ?? false
-        let tooFresh = input.daysOffRoast.map { $0 < 4 } ?? false
-        let stale = input.daysOffRoast.map { $0 > 45 } ?? false
         let filterSlowish = input.filterFlow == .slow || input.filterFlow == .medium
         let filterFast = input.filterFlow == .fast
 
@@ -493,10 +491,13 @@ enum BrewAnalyzer {
         }
 
         if let days = input.daysOffRoast {
-            if tooFresh {
-                findings.append(Finding(level: .info, title: "Very fresh beans (\(days) days)",
-                                        detail: "Trapped CO₂ pushes water away and causes uneven extraction. Light roasts often peak 7–21 days after roasting."))
-            } else if stale {
+            switch BeanAge.phase(days) {
+            case .resting:
+                findings.append(Finding(level: .info, title: "Beans still resting (\(days) days off roast)",
+                                        detail: "Trapped CO₂ pushes water away and causes uneven extraction. Beans taste best from two weeks after roasting."))
+            case .prime:
+                break
+            case .old:
                 findings.append(Finding(level: .info, title: "Beans are \(days) days off roast",
                                         detail: "Aromatics fade over time, so cups get flatter and more papery."))
             }
@@ -598,8 +599,9 @@ enum BrewAnalyzer {
         signals["dark"] = dark
         signals["natural"] = (input.process == .natural || input.process == .anaerobic).signal
         if let days = input.daysOffRoast {
-            signals["fresh"] = ramp(6 - Double(days), 0, 4)
-            signals["stale"] = ramp(Double(days), 30, 60)
+            let age = ageSignals(days)
+            signals["fresh"] = age.fresh
+            signals["stale"] = age.stale
         }
         signals["filterFast"] = filterFast.signal
         signals["filterSlow"] = input.filterFlow == .slow ? 1 : input.filterFlow == .medium ? 0.5 : 0
@@ -699,7 +701,7 @@ enum BrewAnalyzer {
             case "fresh": return .init("Use fresher beans",
                 "Aroma and sweetness fade with time, so cups turn flat and bitterness stands out.")
             case "rest": return .init("Let the beans rest",
-                "Fresh beans release gas that pushes the water away. Give them a few more days.")
+                "Fresh beans release gas that pushes the water away. They taste best from two weeks after roasting.")
             case "water": return .init("Check your water",
                 "Very soft water tastes flat or sour, very hard water dulls the acidity. Aim for about 50–100 ppm hardness.")
             case "clean": return .init("Clean grinder and brewer",

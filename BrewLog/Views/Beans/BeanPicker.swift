@@ -60,10 +60,21 @@ struct BeanPickerSheet: View {
                 if let today {
                     Section("For today") { row(today) }
                 }
-                Section {
-                    ForEach(sorted.filter { $0.id != today?.id }) { row($0) }
-                } header: {
-                    if today != nil { Text("On the shelf") }
+                let shelf = sorted
+                let ready = shelf.filter { $0.id != today?.id && !$0.isResting }
+                // What is ready next comes first.
+                let waiting = shelf.filter(\.isResting).sorted { ($0.daysOffRoast ?? 0) > ($1.daysOffRoast ?? 0) }
+                if !ready.isEmpty {
+                    Section {
+                        ForEach(ready) { row($0) }
+                    } header: {
+                        if today != nil || !waiting.isEmpty { Text("On the shelf") }
+                    }
+                }
+                if !waiting.isEmpty {
+                    Section("Still resting") {
+                        ForEach(waiting) { row($0) }
+                    }
                 }
                 if selection != nil, search.isEmpty {
                     Section {

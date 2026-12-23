@@ -53,6 +53,7 @@ export function validatedRecipe(recipe: Recipe): Recipe {
       time: clamped(step.time, 0, LIMITS.maxBrewSeconds),
       target: isPour(step.kind) ? clamped(step.target ?? 0, 0, water * 1.5) : null,
       valve: step.valve ?? null,
+      ...(step.pour && isPour(step.kind) ? { pour: step.pour } : {}),
       note: note || null,
     }
   })
@@ -134,6 +135,7 @@ export function parseRecipe(raw: unknown): Recipe | null {
     time: num(s.time, 0, LIMITS.maxBrewSeconds, 0),
     target: optNum(s.target, 0, LIMITS.maxWater * 1.5),
     valve: optOneOf(s.valve, ['open', 'closed'] as const),
+    pour: optOneOf(s.pour, ['circular', 'straight'] as const),
     note: typeof s.note === 'string' ? s.note : null,
   }))
   const lastTarget = Math.max(0, ...steps.map((s) => s.target ?? 0))
@@ -192,6 +194,7 @@ export function parseBean(raw: unknown): Bean | null {
     bagWeight: num(raw.bagWeight, 0, LIMITS.maxBagWeight, 250),
     remaining: num(raw.remaining, 0, LIMITS.maxBagWeight, 250),
     isArchived: bool(raw.isArchived, false),
+    frozenAt: raw.frozenAt == null ? null : Math.min(time(raw.frozenAt), Date.now()),
     verdict: optOneOf(raw.verdict, BEAN_VERDICTS),
     buyAgain: optOneOf(raw.buyAgain, BUY_AGAIN),
     createdAt: time(raw.createdAt),

@@ -1,7 +1,8 @@
+import { beanPhase } from '../domain/beanAge'
 import { fmt1, grams, mmss, roundHalfAway } from '../domain/format'
 import type { MachineSample, WeightSample } from '../domain/models'
 import { ratio as recipeRatio, ratioText } from '../domain/recipe'
-import { betterBefore, learnedSignals, nextGrind, ramp, rankTips, tasteSignals, toSuggestions, type Signals } from './advice'
+import { ageSignals, betterBefore, learnedSignals, nextGrind, ramp, rankTips, tasteSignals, toSuggestions, type Signals } from './advice'
 import { type AnalysisInput, type BrewAnalysis, type ExtractionLean, type Finding, type Words, commonReasons, grindWords, historyWords, repeatTip } from './analyzer'
 
 // Port of EspressoAnalyzer.swift (rule-based, no AI):
@@ -108,8 +109,9 @@ export function analyzeEspresso(input: AnalysisInput): BrewAnalysis {
     }
   }
   if (input.daysOffRoast != null) {
-    if (input.daysOffRoast < 4) findings.push({ level: 'info', title: `Very fresh beans (${input.daysOffRoast} d)`, detail: 'Lots of CO₂ makes shots gush and channel. Espresso usually tastes best 7–21 days off roast.' })
-    else if (input.daysOffRoast > 40) findings.push({ level: 'info', title: `Older beans (${input.daysOffRoast} d)`, detail: 'Flavour fades and shots run faster. Grind finer to compensate, or use fresher beans.' })
+    const phase = beanPhase(input.daysOffRoast)
+    if (phase === 'resting') findings.push({ level: 'info', title: `Beans still resting (${input.daysOffRoast} d)`, detail: 'Lots of CO₂ makes shots gush and channel. Beans taste best from two weeks after roasting.' })
+    else if (phase === 'old') findings.push({ level: 'info', title: `Older beans (${input.daysOffRoast} d)`, detail: 'Flavour fades and shots run faster. Grind finer to compensate, or use fresher beans.' })
   }
 
   // Lean
@@ -152,8 +154,7 @@ export function analyzeEspresso(input: AnalysisInput): BrewAnalysis {
     strengthLow: input.tds != null ? ramp(8 - input.tds, 0, 2) : 0,
     strengthHigh: input.tds != null ? ramp(input.tds - 11, 0, 2) : 0,
     light, dark,
-    fresh: input.daysOffRoast != null ? ramp(6 - input.daysOffRoast, 0, 4) : 0,
-    stale: input.daysOffRoast != null ? ramp(input.daysOffRoast, 20, 40) : 0,
+    ...ageSignals(input.daysOffRoast),
     waterLogged: input.waterLogged ? 1 : 0,
     betterBefore: better?.signal ?? 0,
   }
@@ -199,8 +200,8 @@ export function analyzeEspresso(input: AnalysisInput): BrewAnalysis {
       case 'preinfusion':
         return { title: 'Pre-infuse longer', detail: 'Start with 5–8 s at 2–4 bar, so the whole puck is wet before the full pressure.' }
       case 'heat': return { title: 'Let the machine heat up fully', detail: 'Wait a few minutes longer and flush through the portafilter before the shot.' }
-      case 'fresh': return { title: 'Use fresher beans', detail: 'Espresso shows it first when the aroma fades. It is best 7–21 days off roast.' }
-      case 'rest': return { title: 'Let the beans rest', detail: 'Fresh beans are full of gas: shots gush and channel. Give them a week.' }
+      case 'fresh': return { title: 'Use fresher beans', detail: 'Espresso shows it first when the aroma fades. It is best two to six weeks off roast.' }
+      case 'rest': return { title: 'Let the beans rest', detail: 'Fresh beans are full of gas: shots gush and channel. Give them two weeks after roasting.' }
       case 'water': return { title: 'Check your water', detail: 'Very soft water tastes flat or sour, very hard water dulls everything and scales up the machine. Aim for about 50–100 ppm hardness.' }
       case 'clean': return { title: 'Clean machine and grinder', detail: 'Old coffee oils taste bitter and dry, whatever the bean. Backflush and brush out the grinder.' }
       case 'history': return better ? historyWords(input, better.brew, 'shot') : null

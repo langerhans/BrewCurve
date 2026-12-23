@@ -31,6 +31,8 @@ struct SeasonTitle: View {
     let text: String
     var font: Font = .title.bold()
     var hatSize: CGFloat = 34
+    /// Never smaller than the font: the navigation bar offers too little room and would shrink it.
+    var fullSize = false
 
     @ActiveSeason private var season
     @AppStorage(SettingsKey.seasonHats) private var hats = true
@@ -49,6 +51,7 @@ struct SeasonTitle: View {
             .font(font)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
+            .fixedSize(horizontal: fullSize, vertical: fullSize)
             .overlay(alignment: .topLeading) {
                 if hats, let season { hat(season.look.hat) }
             }
@@ -74,7 +77,8 @@ struct SeasonTitle: View {
                     CubicKeyframe(0, duration: 0.24)
                 }
             }
-            .offset(x: -hatSize * 0.38, y: -hatSize * 0.46)
+            // On the letter's corner, so the letter can still be read.
+            .offset(x: -hatSize * 0.42, y: -hatSize * 0.66)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -110,7 +114,7 @@ private struct SeasonTitleBar: ViewModifier {
                 if #available(iOS 26.0, *) {
                     if season != nil {
                         ToolbarItem(placement: .largeTitle) {
-                            SeasonTitle(text: title, font: .largeTitle.bold(), hatSize: 38)
+                            SeasonTitle(text: title, font: .largeTitle.bold(), hatSize: 38, fullSize: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }

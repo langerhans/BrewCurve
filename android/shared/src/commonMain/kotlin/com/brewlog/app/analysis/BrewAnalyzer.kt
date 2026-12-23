@@ -1,5 +1,6 @@
 package com.brewlog.app.analysis
 
+import com.brewlog.app.domain.BeanAge
 import com.brewlog.app.domain.FilterFlow
 import com.brewlog.app.domain.GrinderSpec
 import com.brewlog.app.domain.ProcessMethod
@@ -382,15 +383,13 @@ object BrewAnalyzer {
         val ratioHigh = ratio > 0 && ratio > recipe.ratio + 0.7
         val bloomSmall = bloomRatioValue?.let { it < 1.8 } ?: false
         val bloomShort = bloomDurationValue?.let { it < 25 } ?: false
-        val tooFresh = input.daysOffRoast?.let { it < 4 } ?: false
-        val stale = input.daysOffRoast?.let { it > 45 } ?: false
         val filterSlowish = input.filterFlow == FilterFlow.SLOW || input.filterFlow == FilterFlow.MEDIUM
         val filterFast = input.filterFlow == FilterFlow.FAST
 
         val findings = buildFindings(
             input, recipe, pours, tolerance, timeDelta, timeLong, drawdownMissing, drawdownValue, expectedDrawdownValue,
             drawdownSlow, drawdownFast, bloomRatioValue, bloomSmall, bloomDurationValue, bloomShort, averageFlow, flowFast,
-            flowSlow, ratio, roastIndex, tooFresh, stale,
+            flowSlow, ratio, roastIndex,
         )
 
         var overScore = 0.0
@@ -429,7 +428,7 @@ object BrewAnalyzer {
         val drawdownDelta = if (drawdownValue != null && expectedDrawdownValue != null) drawdownValue - expectedDrawdownValue else 0.0
         val flow = averageFlow ?: 0.0
         val better = input.betterBefore()
-        val signals = taste + input.learnedSignals() + mapOf(
+        val signals = taste + input.learnedSignals() + ageSignals(input.daysOffRoast) + mapOf(
             "timeShort" to if (drawdownMissing) 0.0 else ramp(-timeDelta, tolerance * 0.5, tolerance * 1.5),
             "timeLong" to if (drawdownMissing) 0.0 else ramp(timeDelta, tolerance * 0.5, tolerance * 1.5),
             "drawdownFast" to ramp(-drawdownDelta, 10.0, 40.0),
@@ -450,8 +449,6 @@ object BrewAnalyzer {
             "strengthHigh" to (input.tds?.let { ramp(it - 1.4, 0.0, 0.2) } ?: 0.0),
             "light" to light, "dark" to dark,
             "natural" to (input.process == ProcessMethod.NATURAL || input.process == ProcessMethod.ANAEROBIC).signal(),
-            "fresh" to (input.daysOffRoast?.let { ramp(6.0 - it, 0.0, 4.0) } ?: 0.0),
-            "stale" to (input.daysOffRoast?.let { ramp(it.toDouble(), 30.0, 60.0) } ?: 0.0),
             "filterFast" to filterFast.signal(),
             "filterSlow" to if (input.filterFlow == FilterFlow.SLOW) 1.0 else if (input.filterFlow == FilterFlow.MEDIUM) 0.5 else 0.0,
             "paperForDark" to (input.filterIdealRoast == RoastLevel.DARK).signal(),
@@ -516,7 +513,7 @@ object BrewAnalyzer {
             "paper-dark" -> TipWords("Use a dark-roast paper", "CAFEC T-83 (or T-90) gives dark roasts more body and less harshness.")
             "paper-light" -> TipWords("Use a light-roast paper", "${input.filterName} is made for dark roasts. CAFEC T-92 or T-90 gets more out of light ones.")
             "fresh" -> TipWords("Use fresher beans", "Aroma and sweetness fade with time, so cups turn flat and bitterness stands out.")
-            "rest" -> TipWords("Let the beans rest", "Fresh beans release gas that pushes the water away. Give them a few more days.")
+            "rest" -> TipWords("Let the beans rest", "Fresh beans release gas that pushes the water away. They taste best from two weeks after roasting.")
             "water" -> TipWords("Check your water", "Very soft water tastes flat or sour, very hard water dulls the acidity. Aim for about 50–100 ppm hardness.")
             "clean" -> TipWords("Clean grinder and brewer", "Old coffee oils taste bitter and dry, whatever the bean.")
             "clarity" -> clarityAdvice(recipe, input)?.let { TipWords(it.first, it.second) }
@@ -563,7 +560,7 @@ object BrewAnalyzer {
         timeLong: Boolean, drawdownMissing: Boolean, drawdown: Double?, expectedDrawdown: Double?,
         drawdownSlow: Boolean, drawdownFast: Boolean, bloomRatio: Double?, bloomSmall: Boolean,
         bloomDuration: Double?, bloomShort: Boolean, averageFlow: Double?, flowFast: Boolean, flowSlow: Boolean,
-        ratio: Double, roastIndex: Int?, tooFresh: Boolean, stale: Boolean,
+        ratio: Double, roastIndex: Int?,
     ): List<Finding> {
         val findings = mutableListOf<Finding>()
         val planned = "${input.totalTime.mmss()} vs ${recipe.targetTime.mmss()} planned."
@@ -663,10 +660,11 @@ object BrewAnalyzer {
 
         val days = input.daysOffRoast
         if (days != null) {
-            if (tooFresh) {
-                findings += Finding(FindingLevel.INFO, "Very fresh beans ($days days)",
-                    "Trapped CO₂ pushes water away and causes uneven extraction. Light roasts often peak 7–21 days after roasting.")
-            } else if (stale) {
+            val phase = BeanAge.phase(days)
+            if (phase == BeanAge.Phase.RESTING) {
+                findings += Finding(FindingLevel.INFO, "Beans still resting ($days days off roast)",
+                    "Trapped CO₂ pushes water away and causes uneven extraction. Beans taste best from two weeks after roasting.")
+            } else if (phase == BeanAge.Phase.OLD) {
                 findings += Finding(FindingLevel.INFO, "Beans are $days days off roast",
                     "Aromatics fade over time, so cups get flatter and more papery.")
             }

@@ -31,6 +31,8 @@ export interface BrewSnapshot {
   countdownProgress: number
   activeTarget: number | null
   activePourBase: number
+  /** The pour the scale is tracking; the next step already shortly before it starts. */
+  activePourIndex: number | null
   overpour: number | null
   pingLead: number
   flash: BrewCue | null
@@ -611,6 +613,7 @@ export class BrewSession {
       countdownProgress: this.countdownProgress(),
       activeTarget: active != null ? this.recipe.steps[active].target ?? null : null,
       activePourBase: this.activePourBase(),
+      activePourIndex: this.activePourIndex(),
       overpour: this.overpour(),
       pingLead: this.pingLead(),
       flash: this.flash,
