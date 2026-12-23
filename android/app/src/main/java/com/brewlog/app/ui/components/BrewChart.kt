@@ -1,3 +1,6 @@
+// The shared module has a BrewChart.kt in this package too: with the same class name only one of them is found, and opening a brew crashes.
+@file:JvmName("AppBrewChartKt")
+
 package com.brewlog.app.ui.components
 
 import androidx.compose.runtime.Composable
