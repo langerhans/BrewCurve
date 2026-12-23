@@ -64,6 +64,18 @@ class TimemoreDotTest {
         assertTrue(parser.feed(weightFrame(99_999.0)).isEmpty())
     }
 
+    /** With the larger packet the Dot sends everything it has queued at once, up to the packet size. */
+    @Test fun readsAFullPacketOfQueuedMessages() {
+        val parser = TimemoreDotProtocol.Parser()
+        val ack = bytes(0xA5, 0x5A, 0x03, 0x0D, 0x00, 0x01, 0x01, 0, 0)
+        val battery = bytes(0xA5, 0x5A, 0x01, 0x05, 0x00, 0x02, 0x02, 0x48, 0, 0)
+        val weights = (1..9).map { it * 10.0 }
+        val packet = weights.fold(ack + battery) { all, grams -> all + weightFrame(grams) }
+        assertTrue(packet.size <= ScaleModel.TIMEMORE_DOT.mtu!! - 3)
+        assertEquals(listOf(Event.Battery(72)) + weights.map { Event.Weight(it, 0) }, parser.feed(packet))
+        assertNull("BOOKOO scales keep the default", ScaleModel.BOOKOO.mtu)
+    }
+
     @Test fun detectsTheModelFromTheAdvertisement() {
         assertEquals(ScaleModel.TIMEMORE_DOT, ScaleModel.detect("TIMEMORE Dot", emptyList()))
         assertEquals(ScaleModel.TIMEMORE_DOT, ScaleModel.detect("TES017-1A2B", emptyList()))
