@@ -5,6 +5,7 @@ package com.brewlog.app.ui.screens
 import com.brewlog.app.ui.components.ListDetail
 import com.brewlog.app.ui.components.openedFrame
 import com.brewlog.app.ui.components.rememberOpened
+import com.brewlog.app.ui.components.rememberShownId
 import com.brewlog.app.ui.components.iceFrame
 import androidx.compose.material.icons.filled.AcUnit
 import com.brewlog.app.ui.components.RestLine
@@ -118,8 +119,8 @@ fun BeanListScreen(nav: NavHostController, tab: NavBackStackEntry) {
     val opened = rememberOpened(nav, tab) { Routes.beanPage(it) }
     // Nothing opened yet: the beans chosen for the next brew.
     val setup = LocalContainer.current.activeSetup
-    val shownId = (beans.firstOrNull { it.id == opened.id } ?: beans.firstOrNull { it.id == setup.beanId }
-        ?: beans.firstOrNull { !it.isArchived } ?: beans.firstOrNull())?.id
+    val choice = (beans.firstOrNull { it.id == setup.beanId } ?: beans.firstOrNull { !it.isArchived } ?: beans.firstOrNull())?.id
+    val shownId = rememberShownId(opened, "${beans.firstOrNull()?.id} ${setup.beanId}", choice) { id -> beans.any { it.id == id } }
     fun frame(bean: Bean) = opened.wide && bean.id == shownId
     ListDetail(opened, shownId, detail = { BeanDetailScreen(nav, it, inPane = true) }) {
     BrewScreen(

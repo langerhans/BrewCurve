@@ -10,9 +10,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,6 +73,32 @@ fun OnPageArrived(tab: NavBackStackEntry, action: () -> Unit) {
             action()
         }
     }
+}
+
+/** What shows next to the list while nothing was opened, and what the choice was based on. */
+data class ShownUnasked(val basis: String, val id: String?) {
+    companion object {
+        /**
+         * Keeps what is already shown, even if it is no longer the first choice: rating a brew or finishing a bag must
+         * not put another one under the finger. Chooses again for a new [basis] or when the item is gone.
+         */
+        fun next(last: ShownUnasked?, basis: String, choice: String?, exists: (String) -> Boolean): ShownUnasked =
+            if (last?.id != null && last.basis == basis && exists(last.id)) last else ShownUnasked(basis, choice)
+    }
+}
+
+private val shownUnaskedSaver = listSaver<ShownUnasked?, String?>(
+    save = { if (it == null) emptyList() else listOf(it.basis, it.id) },
+    restore = { ShownUnasked(it[0].orEmpty(), it[1]) },
+)
+
+/** The id to show next to the list: the opened one, otherwise [choice], see [ShownUnasked.next]. */
+@Composable
+fun rememberShownId(opened: Opened, basis: String, choice: String?, exists: (String) -> Boolean): String? {
+    var last by rememberSaveable(stateSaver = shownUnaskedSaver) { mutableStateOf<ShownUnasked?>(null) }
+    val shown = ShownUnasked.next(last, "${opened.wide} $basis", choice, exists)
+    SideEffect { if (last != shown) last = shown }
+    return opened.id?.takeIf(exists) ?: shown.id
 }
 
 /** The list on the left half, the item with [shownId] on the right one. Just the list when there is nothing to show or no room. */
