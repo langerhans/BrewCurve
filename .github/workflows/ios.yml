@@ -1,30 +1,10 @@
-# Builds BrewCurve for iOS on every push to main, runs the unit tests and publishes the unsigned .ipa
-# for AltStore (a GitHub release + source.json). AltStore signs the app with your Apple ID when installing.
+# Builds BrewCurve for iOS and runs the unit tests on pull requests. Releases come from the home server: it builds every
+# merge to main and publishes the unsigned .ipa for AltStore (a GitHub release + source.json). AltStore signs the app
+# with your Apple ID when installing. Started by hand on main, this workflow publishes instead, if the server can't.
 # Setup: docs/altstore.md
 name: iOS
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "BrewCurve/**"
-      - "BrewCurveWidgets/**"
-      - "ActivityShared/**"
-      - "BrewCurveTests/**"
-      - "Shared/**"
-      - "android/shared/**"
-      - "android/gradle/**"
-      - "android/*.kts"
-      - "android/gradle.properties"
-      - "Config/**"
-      - "project.yml"
-      - "scripts/build-ipa.sh"
-      - "scripts/ci-annotate.sh"
-      - "scripts/sidestore*"
-      - "scripts/release-notes.sh"
-      - "scripts/test-release-notes.sh"
-      - "scripts/*next-version.sh"
-      - ".github/workflows/ios.yml"
   pull_request:
     paths:
       - "BrewCurve/**"
@@ -44,6 +24,7 @@ on:
       - "scripts/release-notes.sh"
       - "scripts/test-release-notes.sh"
       - "scripts/*next-version.sh"
+      - "scripts/*next-build.sh"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
     inputs:
@@ -53,7 +34,7 @@ on:
 
 concurrency:
   group: ios-${{ github.ref }}
-  # A new push to a pull request replaces its running check. Release runs on main always finish.
+  # A new push to a pull request replaces its running check. Release runs always finish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -102,11 +83,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # One version for iOS and Android: semantic versioning from the merged commits (scripts/next-version.sh).
-          # The version is shared with Android; the build number is this workflow's run number, which only goes up
-          # (iOS and AltStore compare it on updates).
+          # The version is shared with Android; the build number only goes up, also between here and the home server
+          # (scripts/next-build.sh; iOS and AltStore compare it on updates).
           version="${{ inputs.version }}"
           if [ -z "$version" ]; then version=$(scripts/next-version.sh); fi
-          build=$GITHUB_RUN_NUMBER
+          build=$(scripts/next-build.sh "$GITHUB_RUN_NUMBER")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "Version $version ($build)"
@@ -119,7 +100,7 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      # Tests run on the pull request; the release build after the merge skips them.
+      # Tests run on the pull request; a release started by hand skips them.
       - name: Unit tests
         if: vars.SKIP_TESTS != 'true' && github.event_name == 'pull_request'
         timeout-minutes: 25
@@ -142,6 +123,7 @@ jobs:
         run: |
           bash scripts/test-release-notes.sh
           bash scripts/test-next-version.sh
+          bash scripts/test-next-build.sh
           bash scripts/test-sidestore-source.sh
 
       - name: Build unsigned IPA
