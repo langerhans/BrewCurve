@@ -3,18 +3,10 @@
      subjects. Write a line under every platform it applies to: a line that is the same for several platforms is
      shown once ("iOS & Android", "All platforms"), so identical lines are never repeated. -->
 iOS
-• The app now speaks German too: pick the language at the top of Settings, English stays the default
-• Voice prompts, widgets and the built-in recipes are in German as well
-• The accent colors are a touch warmer
+• Switching tabs is quicker and calmer: the pages fade into each other with a small shift towards the chosen tab
 
 Android
-• The app now speaks German too: pick the language at the top of Settings, English stays the default
-• Voice prompts and the built-in recipes are in German as well
-• Foldables and tablets use the whole screen: lists and details side by side, larger numbers while you brew, and a layout for the half-folded phone
-• Opening a brew no longer crashes the app
-• The accent colors are a touch warmer
+• No changes in this release
 
 Web
-• The app now speaks German too: pick the language at the top of Settings, English stays the default
-• The built-in recipes are in German as well
-• The accent colors are a touch warmer
+• No changes in this release
