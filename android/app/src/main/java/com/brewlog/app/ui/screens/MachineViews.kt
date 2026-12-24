@@ -72,7 +72,8 @@ import com.brewlog.app.AppContainer
 import com.brewlog.app.LocalContainer
 import com.brewlog.app.data.DataImporter
 import com.brewlog.app.domain.Recipe
-import com.brewlog.app.domain.fmt1
+import com.brewlog.app.domain.num1
+import com.brewlog.app.domain.tr
 import com.brewlog.app.machine.LaMarzoccoCloud
 import com.brewlog.app.machine.MachineManager
 import kotlinx.coroutines.launch
@@ -90,7 +91,7 @@ import com.brewlog.app.ui.components.StatView
 // Port of MachineCard.swift and the machine part of SettingsView (iOS) / screens/Machine.tsx (web).
 
 private fun connectionText(connection: MachineConnection, brewing: Boolean): String =
-    if (connection == MachineConnection.CONNECTED && brewing) "Brewing" else connection.label
+    if (connection == MachineConnection.CONNECTED && brewing) tr("Brewing") else connection.label
 
 /**
  * The espresso machine at the top of the Brew tab (espresso), like MachineCard.swift: its state, the boiler heating
@@ -106,14 +107,14 @@ fun MachineCard(recipe: Recipe, dose: Double, temperature: Double, onOpenSetting
     val heat = if (temp != null && target != null && target > 30) ((temp - 20) / (target - 20)).coerceIn(0.0, 1.0) else null
     val atTemperature = temp != null && target != null && kotlin.math.abs(temp - target) <= 1.5
     val (stateText, stateColor) = when (state.connection) {
-        MachineConnection.OFF -> "Off" to MaterialTheme.colorScheme.onSurfaceVariant
-        MachineConnection.CONNECTING -> "Connecting…" to com.brewlog.app.ui.theme.WarnOrange
-        MachineConnection.UNREACHABLE -> "Offline" to Color(0xFFFF3B30)
+        MachineConnection.OFF -> tr("Off") to MaterialTheme.colorScheme.onSurfaceVariant
+        MachineConnection.CONNECTING -> tr("Connecting…") to com.brewlog.app.ui.theme.WarnOrange
+        MachineConnection.UNREACHABLE -> tr("Offline") to Color(0xFFFF3B30)
         MachineConnection.CONNECTED -> when {
-            status.isBrewing -> "Brewing" to com.brewlog.app.ui.theme.GoodGreen
-            heat != null && atTemperature -> "Ready" to com.brewlog.app.ui.theme.GoodGreen
-            heat != null -> "Heating" to com.brewlog.app.ui.theme.WarnOrange
-            else -> "Connected" to com.brewlog.app.ui.theme.GoodGreen
+            status.isBrewing -> tr("Brewing") to com.brewlog.app.ui.theme.GoodGreen
+            heat != null && atTemperature -> tr("Ready") to com.brewlog.app.ui.theme.GoodGreen
+            heat != null -> tr("Heating") to com.brewlog.app.ui.theme.WarnOrange
+            else -> tr("Connected") to com.brewlog.app.ui.theme.GoodGreen
         }
     }
     BrewCard {
@@ -121,7 +122,7 @@ fun MachineCard(recipe: Recipe, dose: Double, temperature: Double, onOpenSetting
             Icon(Icons.Filled.Coffee, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(if (state.kind == MachineKind.NONE) "Espresso machine" else machine.displayName,
+                Text(if (state.kind == MachineKind.NONE) tr("Espresso machine") else machine.displayName,
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 if (state.kind != MachineKind.NONE) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -132,20 +133,20 @@ fun MachineCard(recipe: Recipe, dose: Double, temperature: Double, onOpenSetting
                 }
             }
             IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Filled.Settings, contentDescription = "Machine settings", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Filled.Settings, contentDescription = tr("Machine settings"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         when {
             state.kind == MachineKind.NONE -> {
                 Spacer(Modifier.height(8.dp))
-                Text("Connect a GaggiMate to record pressure and temperature, start shots from here and send recipes as profiles. Without one, BrewCurve times the shot with your scale.",
+                Text(tr("Connect a GaggiMate to record pressure and temperature, start shots from here and send recipes as profiles. Without one, BrewCurve times the shot with your scale."),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = onOpenSettings) { Text("Set up machine") }
+                TextButton(onClick = onOpenSettings) { Text(tr("Set up machine")) }
             }
             state.connection != MachineConnection.CONNECTED -> {
                 Spacer(Modifier.height(8.dp))
-                Text(if (state.connection == MachineConnection.CONNECTING) "Connecting to ${state.host}…"
-                    else "Can't reach ${state.host}. Is the machine on and in the same Wi-Fi?",
+                Text(if (state.connection == MachineConnection.CONNECTING) tr("Connecting to {host}…", "host" to state.host)
+                    else tr("Can't reach {host}. Is the machine on and in the same Wi-Fi?", "host" to state.host),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> {
@@ -154,24 +155,24 @@ fun MachineCard(recipe: Recipe, dose: Double, temperature: Double, onOpenSetting
                 Row(verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.Bottom) {
-                            Text(temp?.let { "${fmt1(it)}°" } ?: "–", style = big)
+                            Text(temp?.let { "${num1(it)}°" } ?: "–", style = big)
                             target?.let {
                                 Spacer(Modifier.width(4.dp))
                                 Text("/ ${it.toInt()}°", style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
                             }
                         }
-                        Text("Boiler", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("Boiler"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (machine.readsPressure) {
                         Column(horizontalAlignment = Alignment.End) {
                             Row(verticalAlignment = Alignment.Bottom) {
-                                Text(status.pressure?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "–", style = big)
+                                Text(status.pressure?.let { num1(it) } ?: "–", style = big)
                                 Spacer(Modifier.width(3.dp))
                                 Text("bar", style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
                             }
-                            Text("Pressure", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("Pressure"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -197,7 +198,7 @@ fun MachineCard(recipe: Recipe, dose: Double, temperature: Double, onOpenSetting
                         FilledTonalButton(onClick = { machine.sendProfile(recipe, dose, temperature) }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.AutoMirrored.Filled.Send, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Send recipe", maxLines = 1)
+                            Text(tr("Send recipe"), maxLines = 1)
                         }
                     } else {
                         Spacer(Modifier.weight(1f))
@@ -206,11 +207,11 @@ fun MachineCard(recipe: Recipe, dose: Double, temperature: Double, onOpenSetting
                         Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { machine.nudgeTemperature(false) }) {
-                                    Icon(Icons.Filled.Remove, contentDescription = "1 °C cooler", tint = MaterialTheme.colorScheme.primary)
+                                    Icon(Icons.Filled.Remove, contentDescription = tr("1 °C cooler"), tint = MaterialTheme.colorScheme.primary)
                                 }
                                 Icon(Icons.Filled.Thermostat, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                                 IconButton(onClick = { machine.nudgeTemperature(true) }) {
-                                    Icon(Icons.Filled.Add, contentDescription = "1 °C hotter", tint = MaterialTheme.colorScheme.primary)
+                                    Icon(Icons.Filled.Add, contentDescription = tr("1 °C hotter"), tint = MaterialTheme.colorScheme.primary)
                                 }
                             }
                         }
@@ -240,7 +241,7 @@ fun EspressoMachineSettingsCard() {
     var importMessage by remember { mutableStateOf<String?>(null) }
     var showDecentSheet by remember { mutableStateOf(false) }
     val valid = gaggiMateUrl(host) != null
-    SectionHeader("Espresso machine")
+    SectionHeader(tr("Espresso machine"))
     Spacer(Modifier.height(8.dp))
     BrewCard {
         FlowRow(
@@ -254,13 +255,13 @@ fun EspressoMachineSettingsCard() {
         if (state.kind == MachineKind.GAGGIMATE) {
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
-                value = host, onValueChange = { host = it.take(253) }, label = { Text("Address") }, singleLine = true,
+                value = host, onValueChange = { host = it.take(253) }, label = { Text(tr("Address")) }, singleLine = true,
                 isError = !valid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (!valid) Text("Enter a host name like gaggimate.local or an IP address like 192.168.1.20.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFF9500))
+            if (!valid) Text(tr("Enter a host name like gaggimate.local or an IP address like 192.168.1.20."), style = MaterialTheme.typography.bodySmall, color = Color(0xFFFF9500))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { machine.configure(MachineKind.GAGGIMATE, host) }, enabled = valid && host != state.host) { Text("Connect") }
+                TextButton(onClick = { machine.configure(MachineKind.GAGGIMATE, host) }, enabled = valid && host != state.host) { Text(tr("Connect")) }
             }
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             Row(
@@ -272,12 +273,12 @@ fun EspressoMachineSettingsCard() {
                         machine.fetchProfiles { recipes ->
                             importLoading = false
                             if (recipes == null) {
-                                importMessage = "The machine didn't send its profiles. Check the connection and try again."
+                                importMessage = tr("The machine didn't send its profiles. Check the connection and try again.")
                             } else if (recipes.isEmpty()) {
-                                importMessage = "No brew profiles on the machine besides the ones BrewCurve sent."
+                                importMessage = tr("No brew profiles on the machine besides the ones BrewCurve sent.")
                             } else {
                                 val summary = DataImporter.importRecipes(recipes, container.repository, container.presets)
-                                importMessage = summary.message + " They're with the espresso recipes."
+                                importMessage = tr("{result} They're with the espresso recipes.", "result" to summary.message)
                             }
                         }
                     }
@@ -286,7 +287,7 @@ fun EspressoMachineSettingsCard() {
             ) {
                 Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
-                Text("Import profiles as recipes", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text(tr("Import profiles as recipes"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 if (importLoading) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 }
@@ -310,7 +311,7 @@ fun EspressoMachineSettingsCard() {
                 Spacer(Modifier.width(8.dp))
                 Text("DE1", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    if (decent.hasSavedMachine) (connectedName ?: "Paired") else "Find machine",
+                    if (decent.hasSavedMachine) (connectedName ?: tr("Paired")) else tr("Find machine"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -331,9 +332,9 @@ fun EspressoMachineSettingsCard() {
             ) {
                 Icon(Icons.Default.AccountCircle, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
-                Text("La Marzocco account", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text(tr("La Marzocco account"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    currentMachine?.name ?: (if (signedInAs == null) "Sign in" else "Choose machine"),
+                    currentMachine?.name ?: (if (signedInAs == null) tr("Sign in") else tr("Choose machine")),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -344,18 +345,18 @@ fun EspressoMachineSettingsCard() {
         }
         if (state.kind != MachineKind.NONE) {
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                Text("Status", Modifier.weight(1f))
+                Text(tr("Status"), Modifier.weight(1f))
                 Text(connectionText(state.connection, state.status.isBrewing) +
-                    (state.status.temperature?.takeIf { state.connection == MachineConnection.CONNECTED }?.let { " · ${fmt1(it)} °C" } ?: ""),
+                    (state.status.temperature?.takeIf { state.connection == MachineConnection.CONNECTED }?.let { " · ${num1(it)} °C" } ?: ""),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         val explText = when (state.kind) {
-            MachineKind.GAGGIMATE -> "GaggiMate: BrewCurve connects over your Wi-Fi, records pressure, temperature and flow, follows the shot and can start it, switch modes and send recipes as profiles. Use the address from GaggiMate's web interface (the IP address works if your phone can't resolve gaggimate.local). Your scale can stay connected to GaggiMate; BrewCurve then reads the weight from there."
-            MachineKind.DECENT -> "Decent DE1: BrewCurve connects over Bluetooth, records live pressure, flow and head temperature, follows the shot and can start and stop it. Close the Decent tablet app first: the DE1 talks to one app at a time."
-            MachineKind.LA_MARZOCCO -> "La Marzocco: BrewCurve connects through your La Marzocco account, turns the machine on and off and sets boiler temperatures."
-            MachineKind.DEMO -> "Demo machine: simulated espresso machine with realistic pressure, temperature and flow curves."
-            MachineKind.NONE -> "Without a machine, BrewCurve times your espresso shots with your scale."
+            MachineKind.GAGGIMATE -> tr("GaggiMate: BrewCurve connects over your Wi-Fi, records pressure, temperature and flow, follows the shot and can start it, switch modes and send recipes as profiles. Use the address from GaggiMate's web interface (the IP address works if your phone can't resolve gaggimate.local). Your scale can stay connected to GaggiMate; BrewCurve then reads the weight from there.")
+            MachineKind.DECENT -> tr("Decent DE1: BrewCurve connects over Bluetooth, records live pressure, flow and head temperature, follows the shot and can start and stop it. Close the Decent tablet app first: the DE1 talks to one app at a time.")
+            MachineKind.LA_MARZOCCO -> tr("La Marzocco: BrewCurve connects through your La Marzocco account, turns the machine on and off and sets boiler temperatures.")
+            MachineKind.DEMO -> tr("Demo machine: simulated espresso machine with realistic pressure, temperature and flow curves.")
+            MachineKind.NONE -> tr("Without a machine, BrewCurve times your espresso shots with your scale.")
         }
         Text(explText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -370,10 +371,10 @@ fun MachineWarningDialog() {
     if (state.startBlockedBy.isEmpty()) return
     AlertDialog(
         onDismissRequest = { machine.dismissStartWarning() },
-        title = { Text("The machine reports a warning") },
-        text = { Text("GaggiMate didn't start the shot (${state.startBlockedBy.joinToString()}). Check the machine first.") },
-        confirmButton = { TextButton(onClick = { machine.startShot(ignoreWarnings = true) }) { Text("Start anyway", color = Color(0xFFFF3B30)) } },
-        dismissButton = { TextButton(onClick = { machine.dismissStartWarning() }) { Text("Cancel") } },
+        title = { Text(tr("The machine reports a warning")) },
+        text = { Text(tr("GaggiMate didn't start the shot ({warnings}). Check the machine first.", "warnings" to state.startBlockedBy.joinToString())) },
+        confirmButton = { TextButton(onClick = { machine.startShot(ignoreWarnings = true) }) { Text(tr("Start anyway"), color = Color(0xFFFF3B30)) } },
+        dismissButton = { TextButton(onClick = { machine.dismissStartWarning() }) { Text(tr("Cancel")) } },
     )
 }
 
@@ -410,14 +411,14 @@ fun MachineProfilesSheet(onDismiss: () -> Unit) {
     deleting?.let { profile ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Delete ${profile.label} from ${machine.displayName}?") },
-            text = { Text("The profile is removed from the machine. Recipes in BrewCurve stay.") },
+            title = { Text(tr("Delete {profile} from {machine}?", "profile" to profile.label, "machine" to machine.displayName)) },
+            text = { Text(tr("The profile is removed from the machine. Recipes in BrewCurve stay.")) },
             confirmButton = {
                 TextButton(onClick = { machine.deleteProfile(profile.id); deleting = null }) {
-                    Text("Delete", color = Color(0xFFD32F2F))
+                    Text(tr("Delete"), color = Color(0xFFD32F2F))
                 }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr("Cancel")) } },
         )
     }
 
@@ -434,15 +435,15 @@ fun MachineProfilesSheet(onDismiss: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Machine profiles", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                TextButton(onClick = onDismiss) { Text("Done") }
+                Text(tr("Machine profiles"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = onDismiss) { Text(tr("Done")) }
             }
 
             if (!state.isConnected) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Warning, null, tint = Color(0xFFFF9500), modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("The machine isn't connected.", color = Color(0xFFFF9500), style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("The machine isn't connected."), color = Color(0xFFFF9500), style = MaterialTheme.typography.bodyMedium)
                 }
             } else if (state.profiles.isEmpty()) {
                 if (state.profilesLoading) {
@@ -450,7 +451,7 @@ fun MachineProfilesSheet(onDismiss: () -> Unit) {
                         CircularProgressIndicator(modifier = Modifier.size(24.dp))
                     }
                 } else {
-                    Text("No profiles on the machine.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("No profiles on the machine."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
             }
 
@@ -483,14 +484,14 @@ fun MachineProfilesSheet(onDismiss: () -> Unit) {
                             )
                             if (profile.isFavorite) {
                                 Spacer(Modifier.width(6.dp))
-                                Icon(Icons.Filled.Star, contentDescription = "Favorite", tint = Color(0xFFFFCC00), modifier = Modifier.size(16.dp))
+                                Icon(Icons.Filled.Star, contentDescription = tr("Favorite"), tint = Color(0xFFFFCC00), modifier = Modifier.size(16.dp))
                             }
                             Spacer(Modifier.weight(1f))
                             if (profile.isSelected) {
-                                Icon(Icons.Filled.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Filled.Check, contentDescription = tr("Selected"), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                             }
                             IconButton(onClick = { deleting = profile }) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Delete from the machine",
+                                Icon(Icons.Filled.Delete, contentDescription = tr("Delete from the machine"),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                             }
                         }
@@ -502,7 +503,7 @@ fun MachineProfilesSheet(onDismiss: () -> Unit) {
                 Text(notice, color = Color(0xFFFF9500), style = MaterialTheme.typography.bodySmall)
             }
             Text(
-                "Tap a profile to brew with it: it is selected on the machine and here, with its yield, time and pressure. The bin deletes it from the machine.",
+                tr("Tap a profile to brew with it: it is selected on the machine and here, with its yield, time and pressure. The bin deletes it from the machine."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -543,7 +544,7 @@ fun DecentConnectSheet(onDismiss: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Decent DE1", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                TextButton(onClick = onDismiss) { Text("Done") }
+                TextButton(onClick = onDismiss) { Text(tr("Done")) }
             }
 
             Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)) {
@@ -565,23 +566,23 @@ fun DecentConnectSheet(onDismiss: () -> Unit) {
                         TextButton(
                             onClick = { machine.forgetDecent() },
                         ) {
-                            Text("Disconnect & forget", color = Color(0xFFFF3B30))
+                            Text(tr("Disconnect & forget"), color = Color(0xFFFF3B30))
                         }
                     }
                 }
             }
 
             Text(
-                "Switch the DE1 on and keep the phone nearby. Close the Decent tablet app first: the DE1 talks to one app at a time.",
+                tr("Switch the DE1 on and keep the phone nearby. Close the Decent tablet app first: the DE1 talks to one app at a time."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )
 
             if (state != ScaleConnectionState.CONNECTED) {
-                Text("Nearby machines", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(tr("Nearby machines"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 if (discovered.isEmpty()) {
                     Text(
-                        if (state == ScaleConnectionState.SCANNING) "Searching…" else "Tap Search to find your DE1",
+                        if (state == ScaleConnectionState.SCANNING) tr("Searching…") else tr("Tap Search to find your DE1"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -615,7 +616,7 @@ fun DecentConnectSheet(onDismiss: () -> Unit) {
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(if (state == ScaleConnectionState.SCANNING) "Stop searching" else "Search")
+                    Text(if (state == ScaleConnectionState.SCANNING) tr("Stop searching") else tr("Search"))
                 }
             }
         }
@@ -652,7 +653,7 @@ fun LaMarzoccoAccountSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("La Marzocco", style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = onDismiss) { Text("Done") }
+                TextButton(onClick = onDismiss) { Text(tr("Done")) }
             }
 
             Spacer(Modifier.height(16.dp))
@@ -664,7 +665,7 @@ fun LaMarzoccoAccountSheet(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("Signed in as", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("Signed in as"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(account, style = MaterialTheme.typography.bodyLarge)
                         Spacer(Modifier.height(12.dp))
                         TextButton(
@@ -674,19 +675,19 @@ fun LaMarzoccoAccountSheet(
                             },
                             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         ) {
-                            Text("Sign out")
+                            Text(tr("Sign out"))
                         }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Signing out deletes your login and BrewCurve's key from this phone. Nothing is sent to La Marzocco afterwards.",
+                    tr("Signing out deletes your login and BrewCurve's key from this phone. Nothing is sent to La Marzocco afterwards."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
                 Spacer(Modifier.height(20.dp))
-                Text("Machine", style = MaterialTheme.typography.titleMedium)
+                Text(tr("Machine"), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
 
                 if (machines.isEmpty() && currentMachine != null) {
@@ -751,9 +752,9 @@ fun LaMarzoccoAccountSheet(
                         scope.launch {
                             try {
                                 val list = cloud.reloadMachines()
-                                if (list.isEmpty()) error = "No coffee machine in this La Marzocco account."
+                                if (list.isEmpty()) error = tr("No coffee machine in this La Marzocco account.")
                             } catch (e: Exception) {
-                                error = e.message ?: "Failed to load machines"
+                                error = e.message ?: tr("Failed to load machines")
                             } finally {
                                 working = false
                             }
@@ -769,16 +770,16 @@ fun LaMarzoccoAccountSheet(
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                     }
-                    Text(if (machines.isEmpty()) "Show my machines" else "Reload machines")
+                    Text(if (machines.isEmpty()) tr("Show my machines") else tr("Reload machines"))
                 }
             } else {
-                Text("Your La Marzocco account", style = MaterialTheme.typography.titleMedium)
+                Text(tr("Your La Marzocco account"), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(12.dp))
 
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("Email") },
+                    label = { Text(tr("Email")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, capitalization = KeyboardCapitalization.None),
                     modifier = Modifier.fillMaxWidth(),
@@ -787,7 +788,7 @@ fun LaMarzoccoAccountSheet(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Password") },
+                    label = { Text(tr("Password")) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -795,7 +796,7 @@ fun LaMarzoccoAccountSheet(
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "BrewCurve talks to La Marzocco's servers with your La Marzocco account, like their app does. Your login stays in this phone's Keychain. BrewCurve reads whether the machine is on and brewing and its brew temperature, and can switch it on or to standby and change the temperature.",
+                    tr("BrewCurve talks to La Marzocco's servers with your La Marzocco account, like their app does. Your login stays in this phone's Keychain. BrewCurve reads whether the machine is on and brewing and its brew temperature, and can switch it on or to standby and change the temperature."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -814,10 +815,10 @@ fun LaMarzoccoAccountSheet(
                                     machine.laMarzoccoChanged()
                                     onDismiss()
                                 } else if (list.isEmpty()) {
-                                    error = "No coffee machine in this La Marzocco account."
+                                    error = tr("No coffee machine in this La Marzocco account.")
                                 }
                             } catch (e: Exception) {
-                                error = e.message ?: "Sign in failed"
+                                error = e.message ?: tr("Sign in failed")
                             } finally {
                                 working = false
                             }
@@ -830,7 +831,7 @@ fun LaMarzoccoAccountSheet(
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                         Spacer(Modifier.width(8.dp))
                     }
-                    Text("Sign in")
+                    Text(tr("Sign in"))
                 }
             }
 

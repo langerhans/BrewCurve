@@ -1,14 +1,17 @@
 package com.brewlog.app.analysis
 
+import com.brewlog.app.domain.tr
 import kotlin.math.abs
 
 /** Settings → Pressure view: when the live shot screen is about the pressure (big number, big graph). */
-enum class PressureFocusMode(val raw: String, val title: String) {
+enum class PressureFocusMode(val raw: String, private val shown: () -> String) {
     /** While a pressure sensor (BOOKOO Espresso Monitor) gives the pressure: for setting it by hand. */
-    AUTOMATIC("automatic", "Automatic"),
+    AUTOMATIC("automatic", { tr("Automatic") }),
     /** Also with the machine's own pressure (GaggiMate, DE1). */
-    ALWAYS("always", "Always"),
-    OFF("off", "Off"),
+    ALWAYS("always", { tr("Always") }),
+    OFF("off", { tr("Off") });
+
+    val title: String get() = shown()
 }
 
 /** Where the live pressure is relative to the recipe's target. */

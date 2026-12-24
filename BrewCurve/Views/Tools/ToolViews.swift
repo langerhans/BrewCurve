@@ -34,26 +34,28 @@ struct ExtractionChart: View {
         }
         .chartXScale(domain: yieldDomain)
         .chartYScale(domain: tdsDomain)
-        .chartXAxisLabel("Extraction yield %")
-        .chartYAxisLabel("TDS %")
+        .chartXAxisLabel(tr("Extraction yield %"))
+        .chartYAxisLabel(tr("TDS %"))
         .chartOverlay { _ in
             VStack {
                 HStack {
-                    Text("strong").font(.caption2).foregroundStyle(.secondary)
+                    Text(tr("strong|strength")).font(.caption2).foregroundStyle(.secondary)
                     Spacer()
                 }
                 Spacer()
                 HStack {
-                    Text("under").font(.caption2).foregroundStyle(.secondary)
+                    Text(tr("under|extraction")).font(.caption2).foregroundStyle(.secondary)
                     Spacer()
-                    Text("over").font(.caption2).foregroundStyle(.secondary)
+                    Text(tr("over|extraction")).font(.caption2).foregroundStyle(.secondary)
                 }
             }
             .padding(6)
             .allowsHitTesting(false)
         }
         .frame(height: height)
-        .accessibilityLabel(readings.last.map { String(format: "TDS %.2f percent, extraction %.1f percent", $0.tds, $0.yield) } ?? "No reading")
+        .accessibilityLabel(readings.last.map {
+            tr("TDS {tds} percent, extraction {yield} percent", ["tds": num(String(format: "%.2f", $0.tds)), "yield": num1($0.yield)])
+        } ?? tr("No reading"))
     }
 }
 
@@ -72,17 +74,17 @@ struct ExtractionCalculatorView: View {
     var body: some View {
         Form {
             Section {
-                Picker("Method", selection: $espresso) {
-                    Text("Filter").tag(false)
-                    Text("Espresso").tag(true)
+                Picker(tr("Method"), selection: $espresso) {
+                    Text(tr("Filter")).tag(false)
+                    Text(tr("Espresso")).tag(true)
                 }
                 .pickerStyle(.segmented)
-                ToolNumberRow(title: "Coffee", unit: "g", value: $dose, focus: $focused)
-                ToolNumberRow(title: espresso ? "Shot weight" : "Drink weight", unit: "g", value: $beverage, focus: $focused)
+                ToolNumberRow(title: tr("Coffee"), unit: "g", value: $dose, focus: $focused)
+                ToolNumberRow(title: tr(espresso ? "Shot weight" : "Drink weight"), unit: "g", value: $beverage, focus: $focused)
                 HStack {
                     Text("TDS")
                     Spacer()
-                    TextField(espresso ? "e.g. 9.5" : "e.g. 1.35", value: $tds, format: .number.precision(.fractionLength(0...2)))
+                    TextField(tr("e.g. {n}", ["n": num(espresso ? "9.5" : "1.35")]), value: $tds, format: .number.precision(.fractionLength(0...2)))
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 90)
@@ -90,29 +92,30 @@ struct ExtractionCalculatorView: View {
                     Text("%").foregroundStyle(.secondary)
                 }
             } footer: {
-                Text(espresso
+                Text(tr(espresso
                      ? "Weigh the shot in the cup and measure a well-stirred sample."
-                     : "Weigh the coffee in the server, not the water poured: the grounds hold back about twice their weight.")
+                     : "Weigh the coffee in the server, not the water poured: the grounds hold back about twice their weight."))
             }
             if let reading {
-                Section("Result") {
+                Section(tr("Result")) {
                     ExtractionResultRows(reading: reading)
                     ExtractionChart(readings: [reading], espresso: espresso)
                         .padding(.vertical, 6)
                 }
             }
             Section {
-                Text("Extraction yield = drink weight × TDS ÷ coffee dose. The green box is the classic ideal: \(espresso ? "8–12" : "1.15–1.45") % TDS at 18–22 % extraction.")
+                Text(tr("Extraction yield = drink weight × TDS ÷ coffee dose. The green box is the classic ideal: {tds} % TDS at 18–22 % extraction.",
+                        ["tds": num(espresso ? "8–12" : "1.15–1.45")]))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
         }
-        .navigationTitle("Extraction")
+        .navigationTitle(tr("Extraction"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") { focused = false }
+                Button(tr("Done")) { focused = false }
             }
         }
     }
@@ -122,8 +125,8 @@ struct ExtractionResultRows: View {
     let reading: Extraction.Reading
 
     var body: some View {
-        LabeledContent("Extraction yield", value: String(format: "%.1f %%", reading.yield))
-        LabeledContent("Strength", value: String(format: "%.2f %% TDS · %@", reading.tds, reading.strength.title))
+        LabeledContent(tr("Extraction yield"), value: "\(num1(reading.yield)) %")
+        LabeledContent(tr("Strength"), value: num(String(format: "%.2f", reading.tds)) + " % TDS · " + reading.strength.title)
         Label(reading.verdict.title, systemImage: reading.verdict == .ideal ? "checkmark.seal.fill" : "exclamationmark.triangle")
             .foregroundStyle(reading.verdict == .ideal ? Color.green : Color.orange)
         Text(reading.advice).font(.footnote).foregroundStyle(.secondary)
@@ -149,13 +152,14 @@ struct BrewExtractionCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Extraction", symbol: "drop.degreesign")
+            SectionHeader(title: tr("Extraction"), symbol: "drop.degreesign")
             Card {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Label("TDS", systemImage: "drop.degreesign").foregroundStyle(.secondary)
                         Spacer()
-                        TextField(brew.isEspresso ? "e.g. 9.5" : "e.g. 1.35", value: tdsBinding, format: .number.precision(.fractionLength(0...2)))
+                        TextField(tr("e.g. {n}", ["n": num(brew.isEspresso ? "9.5" : "1.35")]), value: tdsBinding,
+                                  format: .number.precision(.fractionLength(0...2)))
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                             .frame(width: 90)
@@ -164,7 +168,7 @@ struct BrewExtractionCard: View {
                         Text("%").foregroundStyle(.secondary)
                     }
                     HStack {
-                        Label(brew.isEspresso ? "Shot weight" : "Drink weight", systemImage: "scalemass").foregroundStyle(.secondary)
+                        Label(tr(brew.isEspresso ? "Shot weight" : "Drink weight"), systemImage: "scalemass").foregroundStyle(.secondary)
                         Spacer()
                         TextField(String(format: "≈ %.0f", brew.effectiveBeverageWeight), value: beverageBinding, format: .number.precision(.fractionLength(0...1)))
                             .keyboardType(.decimalPad)
@@ -178,7 +182,7 @@ struct BrewExtractionCard: View {
                         ExtractionResultRows(reading: reading)
                         ExtractionChart(readings: [reading], espresso: brew.isEspresso, height: 180)
                     } else {
-                        Text("Have a refractometer? Enter the TDS to see the extraction yield.")
+                        Text(tr("Have a refractometer? Enter the TDS to see the extraction yield."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -205,6 +209,7 @@ struct WaterCalculatorView: View {
     @State private var saved = false
     @FocusState private var focused: Bool
 
+    /// The tag of the picker, not shown.
     private static let custom = "Custom"
 
     private var recipe: WaterChemistry.Recipe {
@@ -214,31 +219,31 @@ struct WaterCalculatorView: View {
     var body: some View {
         Form {
             targetSection
-            Section("Batch") {
+            Section(tr("Batch")) {
                 Stepper(value: $litres, in: 0.5...20, step: 0.5) {
-                    LabeledContent("Water", value: String(format: "%.1f L", litres))
+                    LabeledContent(tr("Water"), value: "\(num1(litres)) L")
                 }
                 VStack(alignment: .leading) {
-                    Text("Hardness from magnesium \(Int(magnesiumPercent)) %")
+                    Text(tr("Hardness from magnesium {n} %", ["n": Int(magnesiumPercent)]))
                     Slider(value: $magnesiumPercent, in: 0...100, step: 10)
-                    Text("The rest comes from calcium chloride. Magnesium tastes brighter, calcium rounder and scales machines faster.")
+                    Text(tr("The rest comes from calcium chloride. Magnesium tastes brighter, calcium rounder and scales machines faster."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Picker("Use", selection: $concentrates) {
-                    Text("Dry minerals").tag(false)
-                    Text("Concentrates").tag(true)
+                Picker(tr("Use"), selection: $concentrates) {
+                    Text(tr("Dry minerals")).tag(false)
+                    Text(tr("Concentrates")).tag(true)
                 }
                 .pickerStyle(.segmented)
             }
             resultSection
             saveSection
         }
-        .navigationTitle("Water")
+        .navigationTitle(tr("Water"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") { focused = false }
+                Button(tr("Done")) { focused = false }
             }
         }
         .onChange(of: presetName) {
@@ -250,18 +255,18 @@ struct WaterCalculatorView: View {
 
     private var targetSection: some View {
         Section {
-            Picker("Recipe", selection: $presetName) {
+            Picker(tr("Recipe"), selection: $presetName) {
                 ForEach(WaterChemistry.presets) { Text($0.name).tag($0.name) }
-                Text(Self.custom).tag(Self.custom)
+                Text(tr("Custom|water")).tag(Self.custom)
             }
-            ToolNumberRow(title: "Hardness (GH)", unit: "ppm", value: customBinding($hardness), focus: $focused)
-            ToolNumberRow(title: "Alkalinity (KH)", unit: "ppm", value: customBinding($alkalinity), focus: $focused)
+            ToolNumberRow(title: tr("Hardness (GH)"), unit: "ppm", value: customBinding($hardness), focus: $focused)
+            ToolNumberRow(title: tr("Alkalinity (KH)"), unit: "ppm", value: customBinding($alkalinity), focus: $focused)
         } header: {
-            Text("Target")
+            Text(tr("Target"))
         } footer: {
             let note = WaterChemistry.presets.first { $0.name == presetName }?.note ?? ""
-            Text([note, WaterChemistry.character(hardness: hardness, alkalinity: alkalinity)].filter { !$0.isEmpty }.joined(separator: " ")
-                 + " ppm = mg/L as CaCO3.")
+            Text([note, WaterChemistry.character(hardness: hardness, alkalinity: alkalinity), tr("ppm = mg/L as CaCO3.")]
+                .filter { !$0.isEmpty }.joined(separator: " "))
         }
     }
 
@@ -281,43 +286,45 @@ struct WaterCalculatorView: View {
     private var resultSection: some View {
         Section {
             if concentrates {
-                if recipe.hardnessConcentrateGrams > 0 { amountRow("Hardness concentrate (Epsom)", recipe.hardnessConcentrateGrams) }
-                if recipe.calciumConcentrateGrams > 0 { amountRow("Calcium concentrate", recipe.calciumConcentrateGrams) }
-                amountRow("Buffer concentrate (baking soda)", recipe.bufferConcentrateGrams)
-                amountRow("Distilled water", recipe.distilledGrams, decimals: 0)
+                if recipe.hardnessConcentrateGrams > 0 { amountRow(tr("Hardness concentrate (Epsom)"), recipe.hardnessConcentrateGrams) }
+                if recipe.calciumConcentrateGrams > 0 { amountRow(tr("Calcium concentrate"), recipe.calciumConcentrateGrams) }
+                amountRow(tr("Buffer concentrate (baking soda)"), recipe.bufferConcentrateGrams)
+                amountRow(tr("Distilled water"), recipe.distilledGrams, decimals: 0)
             } else {
-                if recipe.epsomGrams > 0 { amountRow("Epsom salt (MgSO4·7H2O)", recipe.epsomGrams, decimals: 3) }
-                if recipe.calciumChlorideGrams > 0 { amountRow("Calcium chloride (CaCl2·2H2O)", recipe.calciumChlorideGrams, decimals: 3) }
-                amountRow("Baking soda (NaHCO3)", recipe.bakingSodaGrams, decimals: 3)
+                if recipe.epsomGrams > 0 { amountRow(tr("Epsom salt (MgSO4·7H2O)"), recipe.epsomGrams, decimals: 3) }
+                if recipe.calciumChlorideGrams > 0 { amountRow(tr("Calcium chloride (CaCl2·2H2O)"), recipe.calciumChlorideGrams, decimals: 3) }
+                amountRow(tr("Baking soda (NaHCO3)"), recipe.bakingSodaGrams, decimals: 3)
             }
         } header: {
-            Text(String(format: "For %.1f L", litres))
+            Text(tr("For {n} L", ["n": num1(litres)]))
         } footer: {
             if concentrates {
-                Text(String(format: "Make each concentrate once: %.2f g Epsom salt, %.2f g calcium chloride or %.2f g baking soda in 1 L distilled water (1000 ppm). Then 1 g of concentrate per litre adds 1 ppm.",
-                            WaterChemistry.epsomConcentrate, WaterChemistry.calciumChlorideConcentrate, WaterChemistry.bakingSodaConcentrate))
+                Text(tr("Make each concentrate once: {epsom} g Epsom salt, {calcium} g calcium chloride or {soda} g baking soda in 1 L distilled water (1000 ppm). Then 1 g of concentrate per litre adds 1 ppm.",
+                        ["epsom": num(String(format: "%.2f", WaterChemistry.epsomConcentrate)),
+                         "calcium": num(String(format: "%.2f", WaterChemistry.calciumChlorideConcentrate)),
+                         "soda": num(String(format: "%.2f", WaterChemistry.bakingSodaConcentrate))]))
             } else {
-                Text("Dissolve in distilled or reverse-osmosis water. Small amounts need a scale with 0.01 g resolution, otherwise use concentrates.")
+                Text(tr("Dissolve in distilled or reverse-osmosis water. Small amounts need a scale with 0.01 g resolution, otherwise use concentrates."))
             }
         }
     }
 
     private var saveSection: some View {
         Section {
-            TextField("Name, e.g. \(presetName == Self.custom ? "My water" : presetName)", text: $saveName)
-            Button(saved ? "Saved to your gear" : "Save as water profile") { save() }
+            TextField(tr("Name, e.g. {name}", ["name": presetName == Self.custom ? tr("My water") : presetName]), text: $saveName)
+            Button(tr(saved ? "Saved to your gear" : "Save as water profile")) { save() }
                 .disabled(saved)
         } footer: {
-            Text("Water profiles appear under Gear and can be chosen for a brew, so you can compare waters in the journal.")
+            Text(tr("Water profiles appear under Gear and can be chosen for a brew, so you can compare waters in the journal."))
         }
     }
 
     private func amountRow(_ title: String, _ grams: Double, decimals: Int = 1) -> some View {
-        LabeledContent(title, value: String(format: "%.\(decimals)f g", grams))
+        LabeledContent(title, value: num(String(format: "%.\(decimals)f g", grams)))
     }
 
     private func save() {
-        let fallback = presetName == Self.custom ? "My water" : presetName
+        let fallback = presetName == Self.custom ? tr("My water") : presetName
         let name = saveName.sanitized(maxLength: InputLimits.maxNameLength)
         let item = Equipment(name: name.isEmpty ? fallback : name, type: .water,
                              notes: WaterChemistry.summary(hardness: hardness, alkalinity: alkalinity)
@@ -371,11 +378,11 @@ struct GrindConverterView: View {
         let to = options.first { $0.id == toID }
         Form {
             Section {
-                Picker("From", selection: $fromID) {
+                Picker(tr("From"), selection: $fromID) {
                     ForEach(options) { Text($0.name).tag($0.id) }
                 }
                 HStack {
-                    Text("Setting")
+                    Text(tr("Setting"))
                     Spacer()
                     TextField(from.flatMap { $0.spec.defaultGrind }.map { $0.formatted() } ?? "–", value: $value,
                               format: .number.precision(.fractionLength(0...2)))
@@ -385,35 +392,36 @@ struct GrindConverterView: View {
                         .focused($focused)
                     Text(from?.spec.unit.suffix ?? "").foregroundStyle(.secondary)
                 }
-                Picker("To", selection: $toID) {
+                Picker(tr("To"), selection: $toID) {
                     ForEach(options) { Text($0.name).tag($0.id) }
                 }
             }
             if let from, let to, let input = value ?? from.spec.defaultGrind,
                let result = GrindConverter.convert(input, from: from.spec, to: to.spec) {
-                Section("Result") {
-                    LabeledContent("\(from.spec.format(input)) on \(from.name)", value: "≈ " + to.spec.format(result))
+                Section(tr("Result")) {
+                    LabeledContent(tr("{setting} on {grinder}", ["setting": from.spec.format(input), "grinder": from.name]), value: "≈ " + to.spec.format(result))
                         .font(.headline)
                     if let microns = GrindConverter.microns(for: input, spec: from.spec) {
-                        LabeledContent("Grind size", value: String(format: "≈ %.0f µm", microns))
+                        LabeledContent(tr("Grind size"), value: String(format: "≈ %.0f µm", microns))
                     }
                 }
             }
             Section {
-                Text("A starting point, not an exact match: burrs and zero points differ between grinders, even of the same model. Taste and adjust from there.")
+                Text(tr("A starting point, not an exact match: burrs and zero points differ between grinders, even of the same model. Taste and adjust from there."))
                 if !uncalibrated.isEmpty {
-                    Text("Not calibrated yet: \(uncalibrated.joined(separator: ", ")). Add the filter starting point and µm per step in the grinder's settings under Gear.")
+                    Text(tr("Not calibrated yet: {grinders}. Add the filter starting point and µm per step in the grinder's settings under Gear.",
+                            ["grinders": uncalibrated.joined(separator: ", ")]))
                 }
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
         }
-        .navigationTitle("Grind converter")
+        .navigationTitle(tr("Grind converter"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") { focused = false }
+                Button(tr("Done")) { focused = false }
             }
         }
         .onAppear {
@@ -453,12 +461,12 @@ struct ToolsSection: View {
     var body: some View {
         Section {
             if refractometer {
-                NavigationLink { ExtractionCalculatorView() } label: { TileLabel(title: "Extraction calculator", symbol: "drop.degreesign") }
+                NavigationLink { ExtractionCalculatorView() } label: { TileLabel(title: tr("Extraction calculator"), symbol: "drop.degreesign") }
             }
-            NavigationLink { WaterCalculatorView() } label: { TileLabel(title: "Water recipes", symbol: "flask.fill") }
-            NavigationLink { GrindConverterView() } label: { TileLabel(title: "Grind converter", symbol: "arrow.left.arrow.right") }
+            NavigationLink { WaterCalculatorView() } label: { TileLabel(title: tr("Water recipes"), symbol: "flask.fill") }
+            NavigationLink { GrindConverterView() } label: { TileLabel(title: tr("Grind converter"), symbol: "arrow.left.arrow.right") }
         } header: {
-            Text("Tools")
+            Text(tr("Tools"))
         }
     }
 }

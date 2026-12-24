@@ -30,20 +30,20 @@ enum WaterChemistry {
     }
 
     /// Well-known recipes (Barista Hustle concentrate amounts, rounded).
-    static let presets: [Profile] = [
+    static var presets: [Profile] { [
         Profile(name: "SCA standard", hardness: 68, alkalinity: 40,
-                note: "The SCA target for brewing water: 68 ppm hardness, 40 ppm alkalinity."),
+                note: tr("The SCA target for brewing water: 68 ppm hardness, 40 ppm alkalinity.")),
         Profile(name: "Rao", hardness: 76, alkalinity: 50,
-                note: "Close to Scott Rao's recommendation. A bit more buffer, rounder and less bright."),
+                note: tr("Close to Scott Rao's recommendation. A bit more buffer, rounder and less bright.")),
         Profile(name: "Barista Hustle", hardness: 81, alkalinity: 40,
-                note: "Barista Hustle's original recipe. Lots of hardness for sweetness and body."),
+                note: tr("Barista Hustle's original recipe. Lots of hardness for sweetness and body.")),
         Profile(name: "Hendon", hardness: 100, alkalinity: 31,
-                note: "Centre of Hendon's and Colonna-Dashwood's ideal zone. High hardness, low buffer, very bright."),
+                note: tr("Centre of Hendon's and Colonna-Dashwood's ideal zone. High hardness, low buffer, very bright.")),
         Profile(name: "World of Coffee Budapest", hardness: 51, alkalinity: 40,
-                note: "Competition water. Balanced and clean."),
+                note: tr("Competition water. Balanced and clean.")),
         Profile(name: "Melbourne", hardness: 24, alkalinity: 12,
-                note: "Very soft, like Melbourne tap water. Clear and delicate, great for light roasts."),
-    ]
+                note: tr("Very soft, like Melbourne tap water. Clear and delicate, great for light roasts.")),
+    ] }
 
     /// How much of the hardness comes from magnesium (Epsom salt) vs calcium (calcium chloride).
     /// Magnesium tends to taste brighter, calcium rounder. Calcium also scales machines faster.
@@ -82,14 +82,14 @@ enum WaterChemistry {
 
     /// What the water does to the cup, from the hardness and the buffer.
     static func character(hardness: Double, alkalinity: Double) -> String {
-        if hardness <= 0 && alkalinity <= 0 { return "Pure water: flat, sour coffee. Add minerals." }
+        if hardness <= 0 && alkalinity <= 0 { return tr("Pure water: flat, sour coffee. Add minerals.") }
         var parts: [String] = []
-        if alkalinity < 20 { parts.append("Low buffer: bright, more acidity.") }
-        else if alkalinity > 60 { parts.append("High buffer: mutes acidity, can taste chalky.") }
-        else { parts.append("Moderate buffer: balanced acidity.") }
-        if hardness < 30 { parts.append("Soft: clean but less sweetness and body.") }
-        else if hardness > 120 { parts.append("Very hard: heavy, can over-extract and scales machines.") }
-        else { parts.append("Hardness extracts sweetness well.") }
+        if alkalinity < 20 { parts.append(tr("Low buffer: bright, more acidity.")) }
+        else if alkalinity > 60 { parts.append(tr("High buffer: mutes acidity, can taste chalky.")) }
+        else { parts.append(tr("Moderate buffer: balanced acidity.")) }
+        if hardness < 30 { parts.append(tr("Soft: clean but less sweetness and body.")) }
+        else if hardness > 120 { parts.append(tr("Very hard: heavy, can over-extract and scales machines.")) }
+        else { parts.append(tr("Hardness extracts sweetness well.")) }
         return parts.joined(separator: " ")
     }
 }

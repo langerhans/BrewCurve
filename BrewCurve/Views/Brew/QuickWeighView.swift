@@ -139,7 +139,7 @@ struct QuickWeighView: View {
                     .monospacedDigit()
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
-                Text("grams · \(String(format: "%.1f", max(model.flow, 0))) g/s")
+                Text(tr("grams · {flow} g/s", ["flow": num1(max(model.flow, 0))]))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -157,7 +157,7 @@ struct QuickWeighView: View {
 
             ratioRow
 
-            Toggle("Start the timer when I start pouring", isOn: $autoStart)
+            Toggle(tr("Start the timer when I start pouring"), isOn: $autoStart)
                 .font(.subheadline)
                 .padding(.horizontal, 4)
                 .onChange(of: autoStart) { model.autoStart = autoStart }
@@ -168,13 +168,13 @@ struct QuickWeighView: View {
             Spacer(minLength: 0)
             // At the bottom, in reach of the thumb.
             HStack(spacing: 10) {
-                ActionTile(title: "Reset", symbol: "arrow.counterclockwise") { model.reset() }
+                ActionTile(title: tr("Reset"), symbol: "arrow.counterclockwise") { model.reset() }
                     .accessibilityIdentifier("quickweigh.reset")
-                ActionTile(title: "Tare", symbol: "arrow.down.to.line", tinted: true) { model.tare() }
+                ActionTile(title: tr("Tare"), symbol: "arrow.down.to.line", tinted: true) { model.tare() }
                     .accessibilityIdentifier("quickweigh.tare")
             }
             Button { model.toggleTimer() } label: {
-                Label(model.isRunning ? "Pause timer" : "Start timer", systemImage: model.isRunning ? "pause.fill" : "play.fill")
+                Label(tr(model.isRunning ? "Pause timer" : "Start timer"), systemImage: model.isRunning ? "pause.fill" : "play.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 18)
@@ -195,9 +195,9 @@ struct QuickWeighView: View {
     }
 
     private var timerHint: String {
-        if model.isRunning { return "Timer running" }
-        if model.isArmed { return "Start pouring, the timer starts automatically" }
-        return autoStart ? "Tare, then pour. The timer starts by itself" : "Press Start when you pour"
+        if model.isRunning { return tr("Timer running") }
+        if model.isArmed { return tr("Start pouring, the timer starts automatically") }
+        return tr(autoStart ? "Tare, then pour. The timer starts by itself" : "Press Start when you pour")
     }
 
     private var header: some View {
@@ -209,10 +209,10 @@ struct QuickWeighView: View {
                     .background(Color(.tertiarySystemFill), in: Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Close")
+            .accessibilityLabel(tr("Close"))
             .accessibilityIdentifier("quickweigh.close")
             Spacer()
-            Text("Quick weigh").font(.headline)
+            Text(tr("Quick weigh")).font(.headline)
             Spacer()
             Button { showConnect = true } label: {
                 HStack(spacing: 4) {
@@ -222,7 +222,7 @@ struct QuickWeighView: View {
                 .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Scale connection")
+            .accessibilityLabel(tr("Scale connection"))
         }
     }
 
@@ -231,11 +231,11 @@ struct QuickWeighView: View {
             HStack(spacing: 12) {
                 Image(systemName: "scalemass").font(.title2).foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("No scale connected").font(.headline)
-                    Text("Connect your scale (BOOKOO, Timemore Dot, Decent) or turn on the demo scale.").font(.caption).foregroundStyle(.secondary)
+                    Text(tr("No scale connected")).font(.headline)
+                    Text(tr("Connect your scale (BOOKOO, Timemore Dot, Decent) or turn on the demo scale.")).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("Connect") { showConnect = true }
+                Button(tr("Connect")) { showConnect = true }
                     .buttonStyle(.borderedProminent)
             }
         }
@@ -247,24 +247,24 @@ struct QuickWeighView: View {
         if let coffee = model.coffee {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Coffee \(coffee.grams1)").font(.subheadline.weight(.semibold))
-                    Text("1:\(Int(QuickRatio.usual)) is \((coffee * QuickRatio.usual).grams)")
+                    Text(tr("Coffee {amount}", ["amount": coffee.grams1])).font(.subheadline.weight(.semibold))
+                    Text(tr("{ratio} is {amount}", ["ratio": "1:\(Int(QuickRatio.usual))", "amount": (coffee * QuickRatio.usual).grams]))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
-                Text(QuickRatio.text(weight: model.weight, coffee: coffee) ?? "1:–")
+                Text(QuickRatio.text(weight: model.weight, coffee: coffee).map(num) ?? "1:–")
                     .font(.system(size: 30, weight: .semibold, design: .rounded))
                     .foregroundStyle(Color.accentColor)
-                    .accessibilityLabel("Brew ratio")
-                    .accessibilityValue(QuickRatio.text(weight: model.weight, coffee: coffee) ?? "nothing poured yet")
+                    .accessibilityLabel(tr("Brew ratio"))
+                    .accessibilityValue(QuickRatio.text(weight: model.weight, coffee: coffee).map(num) ?? tr("nothing poured yet"))
                 Button { model.clearCoffee() } label: {
                     Image(systemName: "xmark").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Remove the coffee dose")
+                .accessibilityLabel(tr("Remove the coffee dose"))
             }
             .monospacedDigit()
             .padding(.leading, 16)
@@ -273,7 +273,7 @@ struct QuickWeighView: View {
         } else if scale.isReady {
             let dose = QuickRatio.dose(from: model.weight)
             Button { model.useAsCoffee() } label: {
-                Label(dose.map { "Use \($0.grams1) as coffee dose" } ?? "Weigh coffee to see the ratio", systemImage: "divide.circle")
+                Label(dose.map { tr("Use {amount} as coffee dose", ["amount": $0.grams1]) } ?? tr("Weigh coffee to see the ratio"), systemImage: "divide.circle")
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
                     .frame(maxWidth: .infinity, minHeight: 48)

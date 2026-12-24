@@ -28,9 +28,9 @@ fun Double.noiseFree(): Double = if (abs(this) < 0.05) 0.0 else this
 
 fun Double.grams(): String = fmt0(noiseFree()) + " g"
 
-fun Double.grams1(): String = fmt1(noiseFree()) + " g"
+fun Double.grams1(): String = num1(noiseFree()) + " g"
 
-fun Double.scaleReadout(): String = fmt1(noiseFree())
+fun Double.scaleReadout(): String = num1(noiseFree())
 
 expect fun newId(): String
 

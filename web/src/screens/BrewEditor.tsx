@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { allRecipes, goBack, repository, showsRefractometer } from '../app'
 import { useStore } from '../data/store'
 import { parseNumber } from '../domain/format'
+import { tr } from '../domain/lang'
 import type { Equipment } from '../domain/models'
 import { scaled } from '../domain/recipe'
 import { TRASH_DAYS } from '../domain/trash'
@@ -35,7 +36,7 @@ export function BrewEditor({ brewId }: { brewId: string }) {
   const [filterId, setFilterId] = useState(brew?.filterId ?? null)
   const [waterId, setWaterId] = useState(brew?.waterId ?? null)
 
-  if (!brew) return <div className="screen"><TopBar title="Edit brew" onBack={() => goBack('/journal')} /></div>
+  if (!brew) return <div className="screen"><TopBar title={tr('Edit brew')} onBack={() => goBack('/journal')} /></div>
 
   const gear = (type: Equipment['type'], current: string | null, name: string) => {
     const options = data.equipment.filter((e) => e.type === type).map((e) => ({ id: e.id, name: e.name }))
@@ -99,57 +100,57 @@ export function BrewEditor({ brewId }: { brewId: string }) {
   }
 
   const recipeOptions = [
-    ...(!brew.recipe ? [{ id: '', name: brew.recipeName ? `${brew.recipeName} (no recipe)` : 'None' }] : []),
+    ...(!brew.recipe ? [{ id: '', name: brew.recipeName ? tr('{name} (no recipe)', { name: brew.recipeName }) : tr('None') }] : []),
     ...(brew.recipe && !recipes.some((r) => r.id === brew.recipeId) ? [{ id: brew.recipeId, name: brew.recipeName }] : []),
     ...recipes.map((r) => ({ id: r.id, name: r.name })),
   ]
 
   return (
     <div className="screen">
-      <TopBar title="Edit brew" onBack={() => goBack(`/brews/${brew.id}`)} actions={<>
-        <button className="icon-btn" aria-label="Delete brew" onClick={() => {
-          if (!window.confirm(`Delete this brew? You can restore it from the journal for ${TRASH_DAYS} days.`)) return
+      <TopBar title={tr('Edit brew')} onBack={() => goBack(`/brews/${brew.id}`)} actions={<>
+        <button className="icon-btn" aria-label={tr('Delete brew')} onClick={() => {
+          if (!window.confirm(tr('Delete this brew? You can restore it from the journal for {n} days.', { n: TRASH_DAYS }))) return
           goBack('/journal', 2)
           repository.deleteBrew(brew.id)
         }}><Trash2 size={20} color="var(--warn)" /></button>
-        <button className="link" style={{ padding: 8 }} onClick={save}>Save</button>
+        <button className="link" style={{ padding: 8 }} onClick={save}>{tr('Save')}</button>
       </>} />
       <div className="content">
         <Card>
-          <Field label="Date">
+          <Field label={tr('Date')}>
             <input className="input" type="datetime-local" value={date} max={toLocalInput(Date.now())} onChange={(e) => setDate(e.target.value)} />
           </Field>
-          <Field label="Recipe">
+          <Field label={tr('Recipe')}>
             <select className="input" value={recipeId} onChange={(e) => setRecipeId(e.target.value)}>
               {recipeOptions.map((o) => <option key={o.id || 'none'} value={o.id}>{o.name}</option>)}
             </select>
           </Field>
-          <div className="small muted">Choosing a recipe for a brew without one, for example an imported brew, enables the analysis.</div>
+          <div className="small muted">{tr('Choosing a recipe for a brew without one, for example an imported brew, enables the analysis.')}</div>
         </Card>
-        <SectionHeader title="Amounts" />
+        <SectionHeader title={tr('Amounts')} />
         <Card>
-          <Field label="Coffee (g)"><NumberInput label="Coffee (g)" value={dose} onChange={setDose} max={LIMITS.maxDose} /></Field>
-          <Field label={brew.recipe?.method === 'espresso' ? 'Yield (g)' : 'Water (g)'}>
-            <NumberInput label="Water (g)" value={finalWeight} onChange={setFinalWeight} max={LIMITS.maxWater} />
+          <Field label={tr('Coffee (g)')}><NumberInput label={tr('Coffee (g)')} value={dose} onChange={setDose} max={LIMITS.maxDose} /></Field>
+          <Field label={brew.recipe?.method === 'espresso' ? tr('Yield (g)') : tr('Water (g)')}>
+            <NumberInput label={tr('Water (g)')} value={finalWeight} onChange={setFinalWeight} max={LIMITS.maxWater} />
           </Field>
-          <Field label="Water temp (°C)"><NumberInput label="Water temp (°C)" value={waterTemp} onChange={setWaterTemp} max={100} /></Field>
-          <Field label="Total time (m:ss)">
+          <Field label={tr('Water temp (°C)')}><NumberInput label={tr('Water temp (°C)')} value={waterTemp} onChange={setWaterTemp} max={100} /></Field>
+          <Field label={tr('Total time (m:ss)')}>
             <input className="input" inputMode="numeric" value={time} onChange={(e) => setTime(e.target.value.slice(0, 8))} />
           </Field>
         </Card>
 
-        {(showsRefractometer() || brew.tds != null) && <><SectionHeader title="Refractometer (Extraction)" />
+        {(showsRefractometer() || brew.tds != null) && <><SectionHeader title={tr('Refractometer (Extraction)')} />
         <Card>
-          <Field label="TDS (%)"><NumberInput label="TDS (%)" value={tds} onChange={setTds} max={30} decimals={2} /></Field>
-          <Field label="Drink weight in cup (g)"><NumberInput label="Drink weight (g)" value={drinkWeight} onChange={setDrinkWeight} max={LIMITS.maxWater} decimals={1} /></Field>
+          <Field label={tr('TDS (%)')}><NumberInput label={tr('TDS (%)')} value={tds} onChange={setTds} max={30} decimals={2} /></Field>
+          <Field label={tr('Drink weight in cup (g)')}><NumberInput label={tr('Drink weight (g)')} value={drinkWeight} onChange={setDrinkWeight} max={LIMITS.maxWater} decimals={1} /></Field>
         </Card></>}
 
-        <SectionHeader title="Gear" />
+        <SectionHeader title={tr('Gear')} />
         <Card>
-          <SelectRow label="Brewer" icon={Coffee} options={gear('brewer', brewerId, brew.brewerName)} value={brewerId} onChange={setBrewerId} />
-          <SelectRow label="Grinder" icon={Wrench} options={gear('grinder', grinderId, brew.grinderName)} value={grinderId} onChange={setGrinderId} />
-          <SelectRow label="Filter" icon={FileText} options={gear('filter', filterId, brew.filterName)} value={filterId} onChange={setFilterId} />
-          <SelectRow label="Water" icon={Droplet} options={gear('water', waterId, brew.waterName ?? '')} value={waterId} onChange={setWaterId} />
+          <SelectRow label={tr('Brewer')} icon={Coffee} options={gear('brewer', brewerId, brew.brewerName)} value={brewerId} onChange={setBrewerId} />
+          <SelectRow label={tr('Grinder')} icon={Wrench} options={gear('grinder', grinderId, brew.grinderName)} value={grinderId} onChange={setGrinderId} />
+          <SelectRow label={tr('Filter')} icon={FileText} options={gear('filter', filterId, brew.filterName)} value={filterId} onChange={setFilterId} />
+          <SelectRow label={tr('Water')} icon={Droplet} options={gear('water', waterId, brew.waterName ?? '')} value={waterId} onChange={setWaterId} />
         </Card>
       </div>
     </div>

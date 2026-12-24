@@ -47,10 +47,12 @@ data class WidgetSnapshot(
                 return (maxOf(remaining, 0.0) / dose).toInt()
             }
 
-        enum class Freshness(val title: String) {
-            RESTING("Resting"),
-            PEAK("In its prime"),
-            PAST_PEAK("Past its peak"),
+        enum class Freshness(private val shown: () -> String) {
+            RESTING({ tr("Resting") }),
+            PEAK({ tr("In its prime") }),
+            PAST_PEAK({ tr("Past its peak") });
+
+            val title: String get() = shown()
         }
 
         /** Resting for two weeks, best until six weeks after roasting. */
@@ -217,10 +219,10 @@ data class WidgetSnapshot(
         fun relative(date: Long, now: Long = System.currentTimeMillis()): String {
             val minutes = ((now - date) / 60_000).coerceAtLeast(0)
             return when {
-                minutes < 1 -> "just now"
-                minutes < 60 -> "$minutes min ago"
-                minutes < 48 * 60 -> "${minutes / 60} h ago"
-                else -> "${minutes / (24 * 60)} d ago"
+                minutes < 1 -> tr("just now")
+                minutes < 60 -> tr("{n} min ago", "n" to minutes)
+                minutes < 48 * 60 -> tr("{n} h ago", "n" to minutes / 60)
+                else -> tr("{n} d ago", "n" to minutes / (24 * 60))
             }
         }
     }

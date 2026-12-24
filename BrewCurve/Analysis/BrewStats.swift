@@ -33,9 +33,9 @@ enum BrewStats {
 
         var title: String {
             switch self {
-            case .improving: return "Improving"
-            case .steady: return "Steady"
-            case .declining: return "Declining"
+            case .improving: return tr("Improving")
+            case .steady: return tr("Steady")
+            case .declining: return tr("Declining")
             }
         }
     }
@@ -85,7 +85,7 @@ enum BrewStats {
     /// Same thresholds as `EspressoAnalyzer`: a sudden drop of 2 bar or first drops before 3 s hint at channeling.
     static let channelingDrop = 2.0
     static let channelingFirstDrops = 3.0
-    static let noBeanName = "No bean"
+    static var noBeanName: String { tr("No bean") }
 
     static func summary(_ entries: [Entry], espresso: Bool, since: Date?, now: Date, calendar: Calendar) -> Summary {
         let selected = entries.filter { entry in

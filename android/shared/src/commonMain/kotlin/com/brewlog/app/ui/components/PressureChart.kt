@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.brewlog.app.analysis.PressureFocus
 import com.brewlog.app.analysis.PressureZone
 import com.brewlog.app.domain.PressureSample
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.theme.Accent
 
 /** Colours of the pressure relative to the target (same as iOS): below blue, on target green, above red. */
@@ -95,7 +96,7 @@ fun PressureChart(
                 }
             }
         }
-        Text("Pressure (bar)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Text(tr("Pressure (bar)"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 22.dp, top = 2.dp))
     }
 }

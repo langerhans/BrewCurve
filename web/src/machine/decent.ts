@@ -1,3 +1,4 @@
+import { tr } from '../domain/lang'
 import type { MachineMode, MachineStatus } from '../domain/models'
 
 export const DECENT_SERVICE_UUID = '0000a000-0000-1000-8000-00805f9b34fb'
@@ -61,13 +62,13 @@ export interface DecentStateResult {
 function errorMessage(substate: number, state: number): string {
   switch (substate) {
     case 204:
-      return 'Temperature sensor error'
+      return tr('Temperature sensor error')
     case 205:
-      return 'Pressure sensor error'
+      return tr('Pressure sensor error')
     case 206:
-      return 'Water level error'
+      return tr('Water level error')
     default:
-      return substate >= 200 ? `Machine error ${substate}` : `Machine error (state ${state})`
+      return substate >= 200 ? tr('Machine error {code}', { code: substate }) : tr('Machine error (state {state})', { state })
   }
 }
 
@@ -279,7 +280,7 @@ export class DecentConnection {
 
   async connect(_deviceId?: string): Promise<void> {
     if (typeof navigator === 'undefined' || !navigator.bluetooth) {
-      throw new Error('Web Bluetooth is not supported in this browser.')
+      throw new Error(tr('Web Bluetooth is not supported in this browser.'))
     }
 
     try {
@@ -295,7 +296,7 @@ export class DecentConnection {
       })
 
       const server = await device.gatt?.connect()
-      if (!server) throw new Error('Could not connect to DE1 GATT server.')
+      if (!server) throw new Error(tr('Could not connect to DE1 GATT server.'))
       const service = await server.getPrimaryService(DECENT_SERVICE_UUID)
 
       this.requestedStateChar = await service.getCharacteristic(DECENT_REQUESTED_STATE_UUID)
@@ -343,7 +344,7 @@ export class DecentConnection {
   }
 
   async sendCommand(command: Uint8Array): Promise<void> {
-    if (!this.requestedStateChar) throw new Error('DE1 not connected.')
+    if (!this.requestedStateChar) throw new Error(tr('DE1 not connected.'))
     await this.requestedStateChar.writeValueWithResponse(command.buffer as ArrayBuffer)
   }
 

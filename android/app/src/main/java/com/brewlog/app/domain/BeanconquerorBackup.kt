@@ -99,7 +99,7 @@ data class BeanconquerorBackup(
             if (isZip(data)) return parseZip(data)
             val element = json.parseToJsonElement(data.decodeToString())
             if (!looksLikeBackup(element) || element !is JsonObject) {
-                throw IllegalArgumentException("This file is not a Beanconqueror backup.")
+                throw IllegalArgumentException(tr("This file is not a Beanconqueror backup."))
             }
             return parseJsonObject(element)
         }
@@ -119,10 +119,10 @@ data class BeanconquerorBackup(
             }
 
             val mainBytes = entries["Beanconqueror.json"]
-                ?: throw IllegalArgumentException("The ZIP file does not contain a Beanconqueror.json.")
+                ?: throw IllegalArgumentException(tr("The ZIP file does not contain a Beanconqueror.json."))
 
             val mainElement = json.parseToJsonElement(mainBytes.decodeToString()) as? JsonObject
-                ?: throw IllegalArgumentException("This file is not a valid Beanconqueror JSON.")
+                ?: throw IllegalArgumentException(tr("This file is not a valid Beanconqueror JSON."))
 
             // Handle split backups where chunks are saved as Beanconqueror_Brews_1.json, etc.
             val mergedMap = mainElement.toMutableMap()

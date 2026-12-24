@@ -10,24 +10,24 @@ struct ShotReadouts: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack(alignment: .bottom) {
-                big("TIME", session.elapsed.mmss, detail: "target \(session.recipe.targetTime.mmss)",
+                big(tr("TIME"), session.elapsed.mmss, detail: tr("target {time}", ["time": session.recipe.targetTime.mmss]),
                     detailColor: session.isPastTargetTime && session.phase == .brewing ? .orange : .secondary)
                 Spacer()
-                big("WEIGHT", session.usesScale ? max(session.weight, 0).scaleReadout : "–",
-                    detail: session.usesScale ? "of \(session.recipe.water.grams)" : "no scale", alignment: .trailing)
+                big(tr("WEIGHT"), session.usesScale ? max(session.weight, 0).scaleReadout : "–",
+                    detail: session.usesScale ? tr("of {amount}", ["amount": session.recipe.water.grams]) : tr("no scale"), alignment: .trailing)
             }
             if session.usesScale { flow }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 8) {
-                tile("Ratio", session.liveRatio.map { String(format: "1:%.1f", $0) } ?? "–")
+                tile(tr("Ratio"), session.liveRatio.map { "1:" + num1($0) } ?? "–")
                 if session.hasPressure {
-                    tile("Pressure", livePressure.map { String(format: "%.1f bar", $0) } ?? "–",
-                         detail: session.peakPressure > 0 ? String(format: "peak %.1f", session.peakPressure) : nil,
+                    tile(tr("Pressure"), livePressure.map { num1($0) + " bar" } ?? "–",
+                         detail: session.peakPressure > 0 ? tr("peak {pressure}", ["pressure": num1(session.peakPressure)]) : nil,
                          color: PressureFocus.zone(pressure: livePressure, target: session.recipe.pressure).color)
                 }
                 if machine.isConnected {
-                    tile("Temp", liveTemperature.map { String(format: "%.1f °C", $0) } ?? "–")
+                    tile(tr("Temp"), liveTemperature.map { num1($0) + " °C" } ?? "–")
                 }
-                tile("First drops", session.firstDropsTime.map { "\(Int($0.rounded())) s" } ?? "–")
+                tile(tr("First drops"), session.firstDropsTime.map { "\(Int($0.rounded())) s" } ?? "–")
             }
         }
     }
@@ -37,8 +37,8 @@ struct ShotReadouts: View {
     /// The flow big and in the flow colour of the charts, with the recipe's target range.
     private var flow: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("FLOW").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-            Text(String(format: "%.1f", max(session.flowRate, 0)))
+            Text(tr("FLOW")).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            Text(num1(max(session.flowRate, 0)))
                 .font(.system(size: 34, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .contentTransition(.numericText())
@@ -46,7 +46,8 @@ struct ShotReadouts: View {
             Text("g/s").font(.headline).foregroundStyle(AccentChoice.flowColor)
             Spacer()
             if session.recipe.flowMax > 0 {
-                Text(String(format: "target %g–%g g/s", session.recipe.flowMin, session.recipe.flowMax))
+                Text(tr("target {from}–{to} g/s", ["from": num(String(format: "%g", session.recipe.flowMin)),
+                                                   "to": num(String(format: "%g", session.recipe.flowMax))]))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -56,7 +57,7 @@ struct ShotReadouts: View {
         .padding(.vertical, 4)
         .background(AccentChoice.flowColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(format: "Flow %.1f grams per second", max(session.flowRate, 0)))
+        .accessibilityLabel(tr("Flow {flow} grams per second", ["flow": num1(max(session.flowRate, 0))]))
     }
 
     private var liveTemperature: Double? {
@@ -91,7 +92,7 @@ struct ShotReadouts: View {
 /// Shown when the yield is (almost) reached and the app can't stop the machine itself.
 struct StopNowBanner: View {
     var body: some View {
-        Label("Stop now — target yield reached", systemImage: "hand.raised.fill")
+        Label(tr("Stop now — target yield reached"), systemImage: "hand.raised.fill")
             .font(.headline)
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)

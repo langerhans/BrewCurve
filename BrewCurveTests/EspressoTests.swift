@@ -3,6 +3,7 @@ import XCTest
 
 /// Espresso recipes, analysis and the GaggiMate protocol. No SwiftData, so these also run on Linux.
 final class EspressoTests: XCTestCase {
+    override func setUp() { Lang.current = "en" }
 
     private let grinder = GrinderSpec(unit: .clicks, step: 1, adjustStep: 1, finerIsLower: true)
 

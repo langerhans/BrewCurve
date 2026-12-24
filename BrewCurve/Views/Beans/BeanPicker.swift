@@ -13,12 +13,12 @@ struct BeanPickerRow: View {
         let bean = beans.first { $0.id == selection }
         HStack(spacing: 10) {
             IconTile(symbol: "leaf.fill")
-            Text("Beans").fixedSize()
+            Text(tr("Beans")).fixedSize()
             Spacer(minLength: 8)
             Button { showPicker = true } label: {
                 HStack(spacing: 8) {
                     VStack(alignment: .trailing, spacing: 1) {
-                        Text(bean?.name ?? "None").fontWeight(.medium).foregroundStyle(Color.accentColor)
+                        Text(bean?.name ?? tr("None")).fontWeight(.medium).foregroundStyle(Color.accentColor)
                         if let bean, !bean.roaster.isEmpty {
                             Text(bean.roaster).font(.caption).foregroundStyle(.secondary)
                         }
@@ -58,7 +58,7 @@ struct BeanPickerSheet: View {
             List {
                 let today: Bean? = search.isEmpty ? picks.first.flatMap { pick in beans.first { $0.id == pick.id } } : nil
                 if let today {
-                    Section("For today") { row(today) }
+                    Section(tr("For today")) { row(today) }
                 }
                 let shelf = sorted
                 let ready = shelf.filter { $0.id != today?.id && !$0.isResting }
@@ -68,31 +68,31 @@ struct BeanPickerSheet: View {
                     Section {
                         ForEach(ready) { row($0) }
                     } header: {
-                        if today != nil || !waiting.isEmpty { Text("On the shelf") }
+                        if today != nil || !waiting.isEmpty { Text(tr("On the shelf")) }
                     }
                 }
                 if !waiting.isEmpty {
-                    Section("Still resting") {
+                    Section(tr("Still resting")) {
                         ForEach(waiting) { row($0) }
                     }
                 }
                 if selection != nil, search.isEmpty {
                     Section {
-                        Button("Brew without beans") { choose(nil) }
+                        Button(tr("Brew without beans")) { choose(nil) }
                     }
                 }
             }
             .overlay {
                 if beans.isEmpty {
-                    ContentUnavailableView("The shelf is empty", systemImage: "leaf",
-                                           description: Text("Add your coffee with the plus next to Beans."))
+                    ContentUnavailableView(tr("The shelf is empty"), systemImage: "leaf",
+                                           description: Text(tr("Add your coffee with the plus next to Beans.")))
                 }
             }
             .modifier(SearchWhenLong(text: $search, isLong: beans.count > 8))
-            .navigationTitle("Choose beans")
+            .navigationTitle(tr("Choose beans"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
             }
             .onAppear {
                 if suggests, let suggestFor { picks = DailyBean.picks(beans: beans, brews: brews, espresso: suggestFor == .espresso) }
@@ -146,7 +146,7 @@ private struct SearchWhenLong: ViewModifier {
     let isLong: Bool
 
     func body(content: Content) -> some View {
-        if isLong { content.searchable(text: $text, prompt: "Name, roaster, origin") } else { content }
+        if isLong { content.searchable(text: $text, prompt: tr("Name, roaster, origin")) } else { content }
     }
 }
 
@@ -186,7 +186,7 @@ struct DailyBeanCard: View {
             HStack(alignment: .top, spacing: 12) {
                 BeanThumbnail(photo: pick.bean.photo, roast: pick.bean.roastLevel, process: pick.bean.process, size: 60)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("For today").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(tr("For today")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     Text(pick.bean.name).font(.headline).lineLimit(1)
                     Text(pick.reasons.joined(separator: ". ") + ".")
                         .font(.subheadline)
@@ -201,20 +201,20 @@ struct DailyBeanCard: View {
                 }
                 .padding(.top, -10)
                 .padding(.trailing, -10)
-                .accessibilityLabel("No suggestion now")
+                .accessibilityLabel(tr("No suggestion now"))
             }
             .id(pick.bean.id)
             .transition(.push(from: .trailing))
             HStack(spacing: 10) {
                 Button { onPick(pick.bean) } label: {
-                    Label("Use these beans", systemImage: "leaf.fill").frame(maxWidth: .infinity)
+                    Label(tr("Use these beans"), systemImage: "leaf.fill").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 if picks.count > 1 {
                     Button {
                         Haptics.tap()
                         withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { index += 1 }
-                    } label: { Label("Another", systemImage: "shuffle") }
+                    } label: { Label(tr("Another"), systemImage: "shuffle") }
                     .buttonStyle(.bordered)
                 }
             }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only what the system shows itself (the list of widgets), in the language of the phone. Everything else: Shared/lang. -->
+<resources>
+    <string name="widget_status_title">Nächste Brühung</string>
+    <string name="widget_status_description">Deine Bohnen mit Tagen seit der Röstung und Restmenge, dazu Mahlgrad und Rezept für die nächste Tasse.</string>
+    <string name="widget_quick_title">Schnellstart</string>
+    <string name="widget_quick_description">Mit einem Tipp brühen oder „Schnell wiegen“ öffnen.</string>
+    <string name="widget_stats_title">Kaffeestatistik</string>
+    <string name="widget_stats_description">Brühungen dieser Woche, deine Serie und Bewertungen.</string>
+    <string name="widget_beans_left_title">Bohnenvorrat</string>
+    <string name="widget_beans_left_description">Wie viele Tassen deine Bohnen bei deiner Kaffeemenge noch ergeben und ob sie auf dem Höhepunkt sind.</string>
+</resources>

@@ -10,29 +10,29 @@ struct PressureMonitorSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Toggle("Use a pressure sensor", isOn: $monitor.isEnabled)
+                    Toggle(tr("Use a pressure sensor"), isOn: $monitor.isEnabled)
                 } footer: {
-                    Text("The BOOKOO Espresso Monitor measures the pressure at the group head. BrewCurve records it with every shot, next to the weight from your scale, and starts the shot timer when the pressure rises.")
+                    Text(tr("The BOOKOO Espresso Monitor measures the pressure at the group head. BrewCurve records it with every shot, next to the weight from your scale, and starts the shot timer when the pressure rises."))
                 }
                 if monitor.isEnabled {
                     Section {
                         HStack {
-                            Label(monitor.isDemo ? "Demo sensor" : monitor.state.label, systemImage: "gauge.with.dots.needle.67percent")
+                            Label(monitor.isDemo ? tr("Demo sensor") : monitor.state.label, systemImage: "gauge.with.dots.needle.67percent")
                             Spacer()
                             if monitor.state == .scanning || monitor.state == .connecting { ProgressView() }
                         }
                         if monitor.isReady {
-                            LabeledContent("Pressure", value: String(format: "%.2f bar", monitor.pressure))
-                            if let battery = monitor.batteryLevel { LabeledContent("Battery", value: "\(battery)%") }
+                            LabeledContent(tr("Pressure"), value: num(String(format: "%.2f bar", monitor.pressure)))
+                            if let battery = monitor.batteryLevel { LabeledContent(tr("Battery"), value: tr("{percent}%", ["percent": battery])) }
                         }
                         if monitor.state == .connected, !monitor.isDemo {
-                            Button("Disconnect & forget", role: .destructive) { monitor.disconnect(forget: true) }
+                            Button(tr("Disconnect & forget"), role: .destructive) { monitor.disconnect(forget: true) }
                         }
                     }
                     if !monitor.isDemo && monitor.state != .connected {
-                        Section("Nearby sensors") {
+                        Section(tr("Nearby sensors")) {
                             if monitor.discovered.isEmpty {
-                                Text(monitor.state == .scanning ? "Searching…" : "Tap Search to find your sensor")
+                                Text(tr(monitor.state == .scanning ? "Searching…" : "Tap Search to find your sensor"))
                                     .foregroundStyle(.secondary)
                             }
                             ForEach(monitor.discovered) { device in
@@ -45,22 +45,22 @@ struct PressureMonitorSheet: View {
                                     }
                                 }
                             }
-                            Button(monitor.state == .scanning ? "Stop searching" : "Search") {
+                            Button(tr(monitor.state == .scanning ? "Stop searching" : "Search")) {
                                 monitor.state == .scanning ? monitor.stopScan() : monitor.startScan()
                             }
                         }
                     }
                     Section {
-                        Toggle("Demo sensor", isOn: $monitor.isDemo)
+                        Toggle(tr("Demo sensor"), isOn: $monitor.isDemo)
                     } footer: {
-                        Text("Simulates the pressure of a shot. Use it to try the pressure curve without the sensor.")
+                        Text(tr("Simulates the pressure of a shot. Use it to try the pressure curve without the sensor."))
                     }
                 }
             }
-            .navigationTitle("Pressure sensor")
+            .navigationTitle(tr("Pressure sensor"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } }
             }
             .onAppear {
                 if monitor.isEnabled && !monitor.isDemo && monitor.state != .connected { monitor.startScan() }
@@ -79,7 +79,7 @@ struct PressureMonitorRow: View {
     var body: some View {
         Button { showSheet = true } label: {
             HStack {
-                Label("Pressure sensor", systemImage: "gauge.with.dots.needle.67percent")
+                Label(tr("Pressure sensor"), systemImage: "gauge.with.dots.needle.67percent")
                 Spacer()
                 Text(status).foregroundStyle(.secondary)
             }
@@ -88,8 +88,8 @@ struct PressureMonitorRow: View {
     }
 
     private var status: String {
-        guard monitor.isEnabled else { return "Off" }
-        if monitor.isReady { return String(format: "%.1f bar", monitor.pressure) }
+        guard monitor.isEnabled else { return tr("Off") }
+        if monitor.isReady { return num1(monitor.pressure) + " bar" }
         return monitor.state.label
     }
 }

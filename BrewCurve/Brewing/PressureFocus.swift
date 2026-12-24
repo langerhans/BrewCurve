@@ -12,9 +12,9 @@ enum PressureFocusMode: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .automatic: return "Automatic"
-        case .always: return "Always"
-        case .off: return "Off"
+        case .automatic: return tr("Automatic")
+        case .always: return tr("Always")
+        case .off: return tr("Off")
         }
     }
 

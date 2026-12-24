@@ -63,6 +63,7 @@ import com.brewlog.app.analysis.BeanColor
 import com.brewlog.app.analysis.DailyBean
 import com.brewlog.app.domain.Bean
 import com.brewlog.app.domain.grams
+import com.brewlog.app.domain.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
@@ -104,14 +105,14 @@ fun BeanPickerRow(beans: List<Bean>, selectedId: String?, suggestEspresso: Boole
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconTile(Icons.Filled.Eco)
         Spacer(Modifier.width(10.dp))
-        Text("Beans")
+        Text(tr("Beans"))
         Spacer(Modifier.width(12.dp))
         Row(
-            Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Choose beans") { open = true }.padding(vertical = 6.dp, horizontal = 4.dp),
+            Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = tr("Choose beans")) { open = true }.padding(vertical = 6.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End,
         ) {
             Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.End) {
-                Text(bean?.name ?: "None", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium,
+                Text(bean?.name ?: tr("None"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium,
                     style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (bean != null && bean.roaster.isNotEmpty()) {
                     Text(bean.roaster, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium,
@@ -146,26 +147,26 @@ private fun BeanSheet(beans: List<Bean>, selectedId: String?, suggestEspresso: B
     val ready = sorted.filter { it.id != today?.id && !it.isResting }
     ModalBottomSheet(onDismissRequest = onClose) {
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { Text("Choose beans", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+            item { Text(tr("Choose beans"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             if (beans.isEmpty()) item {
-                Text("The shelf is empty. Add your coffee with the plus next to Beans.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("The shelf is empty. Add your coffee with the plus next to Beans."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (beans.size > 8) item {
                 OutlinedTextField(search, { search = it.take(80) }, Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text("Name, roaster, origin") }, leadingIcon = { Icon(Icons.Filled.Search, null) })
+                    placeholder = { Text(tr("Name, roaster, origin")) }, leadingIcon = { Icon(Icons.Filled.Search, null) })
             }
             if (today != null) {
-                item { SheetHeading("For today") }
+                item { SheetHeading(tr("For today")) }
                 item(key = "today") { BeanOption(today, today.id == selectedId, picks.first().reasons) { onSelect(today.id) } }
             }
-            if (ready.isNotEmpty() && (today != null || waiting.isNotEmpty())) item { SheetHeading("On the shelf") }
+            if (ready.isNotEmpty() && (today != null || waiting.isNotEmpty())) item { SheetHeading(tr("On the shelf")) }
             items(ready, key = { it.id }) { bean ->
                 BeanOption(bean, bean.id == selectedId, picks.firstOrNull { it.bean.id == bean.id }?.reasons) { onSelect(bean.id) }
             }
-            if (waiting.isNotEmpty()) item { SheetHeading("Still resting") }
+            if (waiting.isNotEmpty()) item { SheetHeading(tr("Still resting")) }
             items(waiting, key = { it.id }) { bean -> BeanOption(bean, bean.id == selectedId, null) { onSelect(bean.id) } }
             if (selectedId != null && search.isBlank()) item {
-                TextButton(onClick = { onSelect(null) }, modifier = Modifier.fillMaxWidth()) { Text("Brew without beans") }
+                TextButton(onClick = { onSelect(null) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Brew without beans")) }
             }
         }
     }
@@ -195,7 +196,7 @@ private fun BeanOption(bean: Bean, selected: Boolean, reasons: List<String>?, on
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (bean.isResting) Icon(Icons.Filled.HourglassBottom, null, Modifier.padding(end = 4.dp).size(13.dp), tint = Palette.honey)
                 if (bean.isFrozen) Icon(Icons.Filled.AcUnit, null, Modifier.padding(end = 4.dp).size(13.dp), tint = Palette.sky)
-                Text(listOfNotNull(bean.ageText, bean.remaining.grams() + " left").joinToString(" · "),
+                Text(listOfNotNull(bean.ageText, tr("{amount} left", "amount" to bean.remaining.grams())).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             RemainingBar(bean.remaining, bean.bagWeight)
@@ -207,7 +208,7 @@ private fun BeanOption(bean: Bean, selected: Boolean, reasons: List<String>?, on
                 }
             }
         }
-        if (selected) Icon(Icons.Filled.CheckCircle, "Selected", Modifier.padding(start = 8.dp).size(24.dp), tint = color)
+        if (selected) Icon(Icons.Filled.CheckCircle, tr("Selected"), Modifier.padding(start = 8.dp).size(24.dp), tint = color)
     }
 }
 
@@ -228,18 +229,18 @@ fun DailyBeanCard(picks: List<DailyBean.Pick>, onPick: (Bean) -> Unit, onDismiss
             BeanPicture(pick.bean.id, pick.bean.roastLevel, pick.bean.process, Modifier.size(60.dp).clip(RoundedCornerShape(15.dp)))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("For today", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("For today"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(pick.bean.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(pick.reasons.joinToString(". ") + ".", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Box { IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "No suggestion now", Modifier.size(20.dp)) } }
+            Box { IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, tr("No suggestion now"), Modifier.size(20.dp)) } }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { onPick(pick.bean) }, modifier = Modifier.weight(1f)) { Text("Use these beans") }
+            Button(onClick = { onPick(pick.bean) }, modifier = Modifier.weight(1f)) { Text(tr("Use these beans")) }
             if (picks.size > 1) FilledTonalButton(onClick = { index += 1 }) {
                 Icon(Icons.Filled.Shuffle, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Another")
+                Text(tr("Another"))
             }
         }
     }

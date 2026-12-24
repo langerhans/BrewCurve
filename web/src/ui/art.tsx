@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
+import { tr } from '../domain/lang'
 import type { Bean, ProcessMethod, RoastLevel, TasteFeedback } from '../domain/models'
 import type { BrewMethod, StepKind } from '../domain/recipe'
 
@@ -8,7 +9,7 @@ export const METHOD_TINT: Record<BrewMethod, string> = {
   v60: 'var(--honey)', switch: 'var(--lagoon)', kalita: 'var(--rose)', universal: 'var(--sky)', espresso: 'var(--mocha)',
 }
 export const METHOD_SHORT: Record<BrewMethod, string> = {
-  v60: 'V60', switch: 'Switch', kalita: 'Flat', universal: 'Any', espresso: 'Espresso',
+  v60: 'V60', switch: 'Switch', get kalita() { return tr('Flat') }, get universal() { return tr('Any|method') }, espresso: 'Espresso',
 }
 export const STEP_TINT: Record<StepKind, string> = {
   bloom: 'var(--honey)', pour: 'var(--sky)', swirl: 'var(--plum)', stir: 'var(--plum)', closeValve: 'var(--lagoon)',

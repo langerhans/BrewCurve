@@ -25,6 +25,7 @@ import android.os.Looper
 import android.os.ParcelUuid
 import androidx.core.content.ContextCompat
 import com.brewlog.app.domain.sanitized
+import com.brewlog.app.domain.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,14 +38,16 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
-enum class PressureConnectionState(val label: String) {
-    BLUETOOTH_OFF("Bluetooth is off"),
-    NO_PERMISSION("Bluetooth permission needed"),
-    UNSUPPORTED("Bluetooth not supported"),
-    IDLE("Not connected"),
-    SCANNING("Searching…"),
-    CONNECTING("Connecting…"),
-    CONNECTED("Connected"),
+enum class PressureConnectionState(private val shown: () -> String) {
+    BLUETOOTH_OFF({ tr("Bluetooth is off") }),
+    NO_PERMISSION({ tr("Bluetooth permission needed") }),
+    UNSUPPORTED({ tr("Bluetooth not supported") }),
+    IDLE({ tr("Not connected") }),
+    SCANNING({ tr("Searching…") }),
+    CONNECTING({ tr("Connecting…") }),
+    CONNECTED({ tr("Connected") });
+
+    val label: String get() = shown()
 }
 
 data class DiscoveredPressureDevice(val address: String, val name: String, val rssi: Int)
@@ -106,7 +109,7 @@ class PressureManager(
 
     override val isReady: Boolean get() = _isEnabled.value && (_isDemo.value || _state.value == PressureConnectionState.CONNECTED)
 
-    val displayName: String get() = if (_isDemo.value) "Demo pressure" else (_connectedName.value ?: "Espresso Monitor")
+    val displayName: String get() = if (_isDemo.value) tr("Demo pressure") else (_connectedName.value ?: "Espresso Monitor")
 
     private var gatt: BluetoothGatt? = null
     private var commandCharacteristic: BluetoothGattCharacteristic? = null

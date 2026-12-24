@@ -42,9 +42,9 @@ enum Extraction {
         case under, ideal, over
         var title: String {
             switch self {
-            case .under: return "Under-extracted"
-            case .ideal: return "In the ideal range"
-            case .over: return "Over-extracted"
+            case .under: return tr("Under-extracted")
+            case .ideal: return tr("In the ideal range")
+            case .over: return tr("Over-extracted")
             }
         }
     }
@@ -53,9 +53,9 @@ enum Extraction {
         case weak, ideal, strong
         var title: String {
             switch self {
-            case .weak: return "weak"
-            case .ideal: return "ideal strength"
-            case .strong: return "strong"
+            case .weak: return tr("weak|strength")
+            case .ideal: return tr("ideal strength")
+            case .strong: return tr("strong|strength")
             }
         }
     }
@@ -70,16 +70,16 @@ enum Extraction {
         var advice: String {
             var parts: [String] = []
             switch verdict {
-            case .under: parts.append("Extract more: grind finer, use hotter water or brew longer.")
-            case .over: parts.append("Extract less: grind coarser, use cooler water or brew shorter.")
+            case .under: parts.append(tr("Extract more: grind finer, use hotter water or brew longer."))
+            case .over: parts.append(tr("Extract less: grind coarser, use cooler water or brew shorter."))
             case .ideal: break
             }
             switch strength {
-            case .weak: parts.append("For a stronger cup use more coffee for the same water (lower ratio).")
-            case .strong: parts.append("For a lighter cup use more water for the same coffee (higher ratio).")
+            case .weak: parts.append(tr("For a stronger cup use more coffee for the same water (lower ratio)."))
+            case .strong: parts.append(tr("For a lighter cup use more water for the same coffee (higher ratio)."))
             case .ideal: break
             }
-            return parts.isEmpty ? "Balanced on both strength and extraction." : parts.joined(separator: " ")
+            return parts.isEmpty ? tr("Balanced on both strength and extraction.") : parts.joined(separator: " ")
         }
     }
 

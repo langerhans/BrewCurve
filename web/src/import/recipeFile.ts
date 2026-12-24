@@ -1,3 +1,4 @@
+import { tr } from '../domain/lang'
 import type { Recipe } from '../domain/recipe'
 import { parseRecipe } from '../domain/validation'
 
@@ -14,7 +15,7 @@ export function decodeRecipes(value: unknown): Recipe[] {
   else if (isObj(value)) list = [value]
   else list = []
   const recipes = list.slice(0, 200).map(parseRecipe).filter((r): r is Recipe => r !== null)
-  if (!recipes.length) throw new Error('No recipes found. A recipe file needs at least a "name" and "steps".')
+  if (!recipes.length) throw new Error(tr('No recipes found. A recipe file needs at least a "name" and "steps".'))
   return recipes
 }
 

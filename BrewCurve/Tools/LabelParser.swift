@@ -26,15 +26,15 @@ enum LabelParser {
         /// Names of the fields found, for "Found: origin, process, roast date".
         var foundFields: [String] {
             var fields: [String] = []
-            if name != nil { fields.append("name") }
-            if roaster != nil { fields.append("roaster") }
-            if origin != nil { fields.append("origin") }
-            if varietal != nil { fields.append("varietal") }
-            if process != nil { fields.append("process") }
-            if roastLevel != nil { fields.append("roast level") }
-            if roastDate != nil { fields.append("roast date") }
-            if bagWeight != nil { fields.append("bag weight") }
-            if tastingNotes != nil { fields.append("tasting notes") }
+            if name != nil { fields.append(tr("name")) }
+            if roaster != nil { fields.append(tr("roaster")) }
+            if origin != nil { fields.append(tr("origin")) }
+            if varietal != nil { fields.append(tr("varietal")) }
+            if process != nil { fields.append(tr("process")) }
+            if roastLevel != nil { fields.append(tr("roast level")) }
+            if roastDate != nil { fields.append(tr("roast date")) }
+            if bagWeight != nil { fields.append(tr("bag weight")) }
+            if tastingNotes != nil { fields.append(tr("tasting notes")) }
             return fields
         }
     }

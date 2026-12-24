@@ -1,5 +1,9 @@
 import Foundation
 
+/// A text that is data (a built-in recipe or gear preset), in the language of the app if there is a translation of it.
+/// `tr` cuts at a `|`, which only texts the user wrote have.
+func shownText(_ text: String) -> String { text.contains("|") ? text : tr(text) }
+
 /// Brewing method a recipe was designed for.
 enum BrewMethod: String, Codable, CaseIterable, Identifiable {
     case v60
@@ -16,8 +20,8 @@ enum BrewMethod: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .v60: return "V60"
         case .hybrid: return "Hario Switch"
-        case .kalita: return "Flat bottom"
-        case .universal: return "Any pour-over"
+        case .kalita: return tr("Flat bottom")
+        case .universal: return tr("Any pour-over")
         case .espresso: return "Espresso"
         }
     }
@@ -54,15 +58,15 @@ enum StepKind: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .bloom: return "Bloom"
-        case .pour: return "Pour"
-        case .swirl: return "Swirl"
-        case .stir: return "Stir"
-        case .closeValve: return "Close valve"
-        case .openValve: return "Open valve"
-        case .remove: return "Remove dripper"
-        case .preinfuse: return "Pre-infusion"
-        case .extract: return "Extract"
+        case .bloom: return tr("Bloom")
+        case .pour: return tr("Pour")
+        case .swirl: return tr("Swirl")
+        case .stir: return tr("Stir")
+        case .closeValve: return tr("Close valve")
+        case .openValve: return tr("Open valve")
+        case .remove: return tr("Remove dripper")
+        case .preinfuse: return tr("Pre-infusion")
+        case .extract: return tr("Extract")
         }
     }
 
@@ -100,11 +104,14 @@ struct RecipeStep: Codable, Hashable {
 
     var headline: String {
         if kind.isPour, let target {
-            let verb = kind == .bloom ? "Bloom to" : (kind == .extract ? "Extract to" : "Pour to")
-            return "\(verb) \(Int(target.rounded())) g"
+            return tr(kind == .bloom ? "Bloom to {grams} g" : (kind == .extract ? "Extract to {grams} g" : "Pour to {grams} g"),
+                      ["grams": Int(target.rounded())])
         }
         return kind.title
     }
+
+    /// The note as it is shown: those of the built-in recipes are translated, your own stay as they are.
+    var shownNote: String? { note.map(shownText) }
 }
 
 /// One phase of an espresso pressure profile, sent to a GaggiMate as it is (pre-infusion, soak, ramp, decline).
@@ -160,9 +167,13 @@ struct Recipe: Codable, Hashable, Identifiable {
     /// A milk drink: the recipe has a milk amount.
     var isMilkDrink: Bool { (milk ?? 0) > 0 }
 
+    /// As they are shown: the texts of the built-in recipes are translated, your own stay as they are.
+    var shownSummary: String { shownText(summary) }
+    var shownTasteNotes: String { shownText(tasteNotes) }
+
     var ratio: Double { dose > 0 ? water / dose : 0 }
 
-    var ratioText: String { String(format: "1:%.1f", ratio) }
+    var ratioText: String { "1:\(num1(ratio))" }
 
     var pourSteps: [RecipeStep] { steps.filter { $0.kind.isPour && $0.target != nil } }
 

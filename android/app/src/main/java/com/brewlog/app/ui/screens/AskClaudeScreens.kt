@@ -39,6 +39,9 @@ import com.brewlog.app.LocalContainer
 import com.brewlog.app.ai.BeanAdvisor
 import com.brewlog.app.domain.Bean
 import com.brewlog.app.domain.EquipmentType
+import com.brewlog.app.domain.GrinderSpec
+import com.brewlog.app.domain.Lang
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.SectionHeader
 import kotlinx.coroutines.Dispatchers
@@ -58,32 +61,30 @@ fun AiSettingsScreen(nav: NavHostController) {
     var hasKey by remember { mutableStateOf(container.secrets.get(BeanAdvisor.KEY_ACCOUNT) != null) }
     var webSearch by remember { mutableStateOf(prefs.getBoolean(PREF_WEB_SEARCH, true)) }
 
-    BrewScreen(title = "Ask Claude", onBack = { nav.popBackStack() }) { padding ->
+    BrewScreen(title = tr("Ask Claude"), onBack = { nav.popBackStack() }) { padding ->
         CardList(padding) {
             item {
                 BrewCard {
                     if (hasKey) {
-                        Text("API key saved (encrypted on this phone).")
+                        Text(tr("API key saved (encrypted on this phone)."))
                         TextButton(onClick = { container.secrets.set(BeanAdvisor.KEY_ACCOUNT, null); hasKey = false }) {
-                            Text("Remove key", color = MaterialTheme.colorScheme.error)
+                            Text(tr("Remove key"), color = MaterialTheme.colorScheme.error)
                         }
                     } else {
                         OutlinedTextField(key, { key = it.take(300) }, Modifier.fillMaxWidth(), singleLine = true,
-                            label = { Text("Anthropic API key (sk-ant-…)") }, visualTransformation = PasswordVisualTransformation(),
+                            label = { Text(tr("Anthropic API key (sk-ant-…)")) }, visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                         TextButton(onClick = {
                             container.secrets.set(BeanAdvisor.KEY_ACCOUNT, key)
                             key = ""
                             hasKey = container.secrets.get(BeanAdvisor.KEY_ACCOUNT) != null
-                        }, enabled = key.isNotBlank()) { Text("Save key") }
+                        }, enabled = key.isNotBlank()) { Text(tr("Save key")) }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Search the web", Modifier.weight(1f))
+                        Text(tr("Search the web"), Modifier.weight(1f))
                         Switch(webSearch, { webSearch = it; prefs.edit().putBoolean(PREF_WEB_SEARCH, it).apply() })
                     }
-                    Text("\"Ask Claude\" on a bean sends that bean, your gear and your brews of it to Anthropic, using your own API key " +
-                        "from console.anthropic.com (billed to you). With web search, Claude also looks for the roaster's notes and " +
-                        "community posts about the coffee. Nothing is sent unless you tap Ask Claude.",
+                    Text(tr("\"Ask Claude\" on a bean sends that bean, your gear and your brews of it to Anthropic, using your own API key from console.anthropic.com (billed to you). With web search, Claude also looks for the roaster's notes and community posts about the coffee. Nothing is sent unless you tap Ask Claude."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -108,14 +109,15 @@ fun BeanAdviceScreen(nav: NavHostController, beanId: String) {
         loading = true
         error = null
         scope.launch {
-            val language = Locale.getDefault().getDisplayLanguage(Locale.ENGLISH).ifEmpty { "English" }
+            // The question is in English, the answer in the language of the app.
+            val language = Locale.forLanguageTag(Lang.language).getDisplayLanguage(Locale.ENGLISH).ifEmpty { "English" }
             val key = container.secrets.get(BeanAdvisor.KEY_ACCOUNT) ?: ""
             try {
                 answer = withContext(Dispatchers.IO) { BeanAdvisor.ask(adviceContext(container, bean), key, language, webSearch) }
             } catch (e: BeanAdvisor.AdvisorException) {
                 error = e.message
             } catch (e: Exception) {
-                error = "Something went wrong. Try again."
+                error = tr("Something went wrong. Try again.")
             } finally {
                 loading = false
             }
@@ -123,7 +125,7 @@ fun BeanAdviceScreen(nav: NavHostController, beanId: String) {
     }
     LaunchedEffect(beanId) { if (answer == null && error == null) ask() }
 
-    BrewScreen(title = "Ask Claude", onBack = { nav.popBackStack() }) { padding ->
+    BrewScreen(title = tr("Ask Claude"), onBack = { nav.popBackStack() }) { padding ->
         CardList(padding) {
             item {
                 Column {
@@ -137,16 +139,16 @@ fun BeanAdviceScreen(nav: NavHostController, beanId: String) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(10.dp))
-                        Text(if (webSearch) "Searching the web and thinking… this can take a minute." else "Thinking…",
+                        Text(if (webSearch) tr("Searching the web and thinking… this can take a minute.") else tr("Thinking…"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 error != null -> item {
                     BrewCard {
                         Text(error!!, color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = { ask() }) { Text("Try again") }
+                        TextButton(onClick = { ask() }) { Text(tr("Try again")) }
                         if (container.secrets.get(BeanAdvisor.KEY_ACCOUNT) == null) {
-                            TextButton(onClick = { nav.navigate(com.brewlog.app.ui.Routes.AI) }) { Text("Add API key") }
+                            TextButton(onClick = { nav.navigate(com.brewlog.app.ui.Routes.AI) }) { Text(tr("Add API key")) }
                         }
                     }
                 }
@@ -154,7 +156,7 @@ fun BeanAdviceScreen(nav: NavHostController, beanId: String) {
                     item { BrewCard { SelectionContainer { Text(answer!!.text, style = MaterialTheme.typography.bodyMedium) } } }
                     if (answer!!.sources.isNotEmpty()) {
                         item {
-                            SectionHeader("Sources")
+                            SectionHeader(tr("Sources"))
                             Spacer(Modifier.height(8.dp))
                             BrewCard {
                                 answer!!.sources.forEach { source ->
@@ -170,7 +172,7 @@ fun BeanAdviceScreen(nav: NavHostController, beanId: String) {
                         }
                     }
                     item {
-                        Text("AI answers can be wrong. Taste and adjust.", style = MaterialTheme.typography.bodySmall,
+                        Text(tr("AI answers can be wrong. Taste and adjust."), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -179,24 +181,25 @@ fun BeanAdviceScreen(nav: NavHostController, beanId: String) {
     }
 }
 
-/** Only this bean, the brewing gear and this bean's brews are sent. */
+/** Only this bean, the brewing gear and this bean's brews are sent, in English whatever the app speaks. */
 private fun adviceContext(container: AppContainer, bean: Bean): BeanAdvisor.Context {
     val data = container.repository.data.value
     val gearTypes = setOf(EquipmentType.BREWER, EquipmentType.GRINDER, EquipmentType.FILTER, EquipmentType.WATER)
     val brews = data.brews.filter { it.beanId == bean.id }.sortedByDescending { it.date }.take(BeanAdvisor.MAX_BREWS)
     return BeanAdvisor.Context(
         name = bean.name, roaster = bean.roaster, origin = bean.origin, varietal = bean.varietal,
-        process = bean.process.displayName, roastLevel = bean.roastLevel.displayName, daysOffRoast = bean.daysOffRoast(),
+        process = bean.process.english, roastLevel = bean.roastLevel.english, daysOffRoast = bean.daysOffRoast(),
         tastingNotes = bean.tastingNotes,
         gear = data.equipment.filter { it.type in gearTypes }.map { item ->
-            if (item.type == EquipmentType.GRINDER) "${item.name} (grinder, ${item.grinder.unit.displayName.lowercase()})"
+            if (item.type == EquipmentType.GRINDER) "${item.name} (grinder, ${item.grinder.unit.english.lowercase()})"
             else "${item.name} (${item.type.name.lowercase()})"
         },
         brews = brews.map { brew ->
             BeanAdvisor.BrewSummary(
-                date = Instant.ofEpochMilli(brew.date), recipe = brew.recipeName, method = brew.recipe?.method?.displayName ?: "",
+                date = Instant.ofEpochMilli(brew.date), recipe = brew.recipeName, method = brew.recipe?.method?.english ?: "",
                 dose = brew.dose, water = brew.finalWeight, temperature = brew.waterTemp, time = brew.totalTime,
-                grind = brew.grindDisplay, rating = brew.score, feedback = brew.feedback.sortedBy { it.name }.map { it.title },
+                grind = brew.grindValue?.let { (brew.grinderSpec ?: GrinderSpec()).plain(it) } ?: brew.grindSetting,
+                rating = brew.score, feedback = brew.feedback.sortedBy { it.name }.map { it.english },
                 notes = brew.notes,
             )
         },

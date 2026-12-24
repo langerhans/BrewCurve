@@ -2,13 +2,27 @@ import { Check, CheckCircle2, Droplet, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { goBack, repository } from '../app'
 import { useStore } from '../data/store'
-import { fmt1, newId } from '../domain/format'
-import { Extraction, type ExtractionReading } from '../domain/extraction'
+import { newId } from '../domain/format'
+import { num, num1, tr } from '../domain/lang'
+import { Extraction, type ExtractionReading, type ExtractionStrength } from '../domain/extraction'
 import { GrindConverter } from '../domain/grindConverter'
 import { WaterChemistry } from '../domain/waterChemistry'
-import { defaultGrinderSpec, type Equipment, type GrinderSpec, type WaterProfile } from '../domain/models'
+import { defaultGrinderSpec, type Equipment, type GrindUnit, type GrinderSpec, type WaterProfile } from '../domain/models'
 import { GRINDER_PRESETS } from '../domain/library'
 import { CapsuleSwitch, Card, Chip, Field, NumberInput, SectionHeader, TopBar } from '../ui/components'
+
+/** A grinder's unit inside a sentence or after a number. */
+export function grindUnitWord(unit: GrindUnit): string {
+  switch (unit) {
+    case 'clicks': return tr('clicks')
+    case 'numbers': return tr('numbers')
+    case 'dial': return tr('dial')
+    case 'microns': return tr('microns')
+  }
+}
+
+export const strengthWord = (strength: ExtractionStrength): string =>
+  tr(strength === 'weak' ? 'weak|strength' : strength === 'strong' ? 'strong|strength' : 'ideal|strength')
 
 // MARK: - Extraction Chart
 
@@ -74,7 +88,7 @@ export function ExtractionChart({
         {/* Y-axis labels */}
         {(espresso ? [8, 10, 12] : [1.1, 1.3, 1.5]).map((tds) => (
           <text key={tds} x={paddingLeft - 4} y={getY(tds) + 3} fontSize={9} fill="var(--muted)" textAnchor="end">
-            {fmt1(tds)}
+            {num1(tds)}
           </text>
         ))}
 
@@ -91,9 +105,9 @@ export function ExtractionChart({
           />
         ))}
       </svg>
-      <div style={{ position: 'absolute', top: 4, left: 36, fontSize: 10, color: 'var(--muted)' }}>strong</div>
-      <div style={{ position: 'absolute', bottom: 20, left: 36, fontSize: 10, color: 'var(--muted)' }}>under</div>
-      <div style={{ position: 'absolute', bottom: 20, right: 20, fontSize: 10, color: 'var(--muted)' }}>over</div>
+      <div style={{ position: 'absolute', top: 4, left: 36, fontSize: 10, color: 'var(--muted)' }}>{tr('strong|strength')}</div>
+      <div style={{ position: 'absolute', bottom: 20, left: 36, fontSize: 10, color: 'var(--muted)' }}>{tr('under|extraction')}</div>
+      <div style={{ position: 'absolute', bottom: 20, right: 20, fontSize: 10, color: 'var(--muted)' }}>{tr('over|extraction')}</div>
     </div>
   )
 }
@@ -112,13 +126,13 @@ export function ExtractionCalculatorScreen() {
 
   return (
     <div className="screen">
-      <TopBar title="Extraction" onBack={() => goBack('/gear')} />
+      <TopBar title={tr('Extraction')} onBack={() => goBack('/gear')} />
       <div className="content">
         <CapsuleSwitch
           fullWidth
           options={[
-            { id: 'filter', title: 'Filter' },
-            { id: 'espresso', title: 'Espresso' },
+            { id: 'filter', title: tr('Filter') },
+            { id: 'espresso', title: tr('Espresso') },
           ]}
           selected={espresso ? 'espresso' : 'filter'}
           onChange={(val) => {
@@ -131,37 +145,37 @@ export function ExtractionCalculatorScreen() {
         />
 
         <Card>
-          <Field label="Coffee dose (g)">
-            <NumberInput label="Coffee dose (g)" value={dose} onChange={setDose} max={100} />
+          <Field label={tr('Coffee dose (g)')}>
+            <NumberInput label={tr('Coffee dose (g)')} value={dose} onChange={setDose} max={100} />
           </Field>
-          <Field label={espresso ? 'Shot weight in cup (g)' : 'Drink weight in server (g)'}>
-            <NumberInput label="Drink weight (g)" value={beverage} onChange={setBeverage} max={2000} />
+          <Field label={espresso ? tr('Shot weight in cup (g)') : tr('Drink weight in server (g)')}>
+            <NumberInput label={tr('Drink weight (g)')} value={beverage} onChange={setBeverage} max={2000} />
           </Field>
-          <Field label="TDS (%)">
-            <NumberInput label="TDS (%)" value={tds} onChange={setTds} max={30} decimals={2} placeholder={espresso ? 'e.g. 9.5' : 'e.g. 1.35'} />
+          <Field label={tr('TDS (%)')}>
+            <NumberInput label={tr('TDS (%)')} value={tds} onChange={setTds} max={30} decimals={2} placeholder={espresso ? tr('e.g. 9.5') : tr('e.g. 1.35')} />
           </Field>
           <div className="small muted">
             {espresso
-              ? 'Weigh the shot in the cup and measure a well-stirred sample.'
-              : 'Weigh the coffee in the server, not the water poured: the grounds hold back about twice their weight.'}
+              ? tr('Weigh the shot in the cup and measure a well-stirred sample.')
+              : tr('Weigh the coffee in the server, not the water poured: the grounds hold back about twice their weight.')}
           </div>
         </Card>
 
         {reading && (
           <>
-            <SectionHeader title="Result" />
+            <SectionHeader title={tr('Result')} />
             <Card>
               <div className="row">
-                <span className="grow muted">Extraction yield</span>
-                <span style={{ fontWeight: 600, fontSize: 16 }}>{fmt1(reading.yield)} %</span>
+                <span className="grow muted">{tr('Extraction yield')}</span>
+                <span style={{ fontWeight: 600, fontSize: 16 }}>{num1(reading.yield)} %</span>
               </div>
               <div className="row">
-                <span className="grow muted">Strength</span>
-                <span style={{ fontWeight: 600 }}>{fmt1(reading.tds)} % TDS · {reading.strength}</span>
+                <span className="grow muted">{tr('Strength')}</span>
+                <span style={{ fontWeight: 600 }}>{num1(reading.tds)} % TDS · {strengthWord(reading.strength)}</span>
               </div>
               <div className="row" style={{ color: reading.verdict === 'ideal' ? 'var(--good)' : 'var(--warn)' }}>
                 {reading.verdict === 'ideal' ? <CheckCircle2 size={18} /> : <TriangleAlert size={18} />}
-                <span style={{ fontWeight: 600 }}>{reading.verdict === 'ideal' ? 'Ideal extraction' : reading.verdict === 'under' ? 'Under-extracted' : 'Over-extracted'}</span>
+                <span style={{ fontWeight: 600 }}>{reading.verdict === 'ideal' ? tr('Ideal extraction') : reading.verdict === 'under' ? tr('Under-extracted') : tr('Over-extracted')}</span>
               </div>
               <div className="small muted">{reading.advice}</div>
               <div className="divider" />
@@ -171,8 +185,9 @@ export function ExtractionCalculatorScreen() {
         )}
 
         <div className="small muted" style={{ marginTop: 8 }}>
-          Extraction yield = drink weight × TDS ÷ coffee dose. The green box is the classic ideal:{' '}
-          {espresso ? '8–12' : '1.15–1.45'} % TDS at 18–22 % extraction.
+          {tr(espresso
+            ? 'Extraction yield = drink weight × TDS ÷ coffee dose. The green box is the classic ideal: 8–12 % TDS at 18–22 % extraction.'
+            : 'Extraction yield = drink weight × TDS ÷ coffee dose. The green box is the classic ideal: 1.15–1.45 % TDS at 18–22 % extraction.')}
         </div>
       </div>
     </div>
@@ -203,8 +218,8 @@ export function WaterCalculatorScreen() {
   }
 
   const saveProfile = () => {
-    const name = (saveName.trim() || presetName || 'My water').slice(0, 50)
-    const notes = `${WaterChemistry.summary(hardness, alkalinity)}, ${Math.round(magnesiumPercent)} % magnesium`
+    const name = (saveName.trim() || presetName || tr('My water')).slice(0, 50)
+    const notes = tr('{water}, {n} % magnesium', { water: WaterChemistry.summary(hardness, alkalinity), n: Math.round(magnesiumPercent) })
     const profile: WaterProfile = {
       id: newId(),
       name,
@@ -230,120 +245,121 @@ export function WaterCalculatorScreen() {
 
   return (
     <div className="screen">
-      <TopBar title="Water recipes" onBack={() => goBack('/gear')} />
+      <TopBar title={tr('Water recipes')} onBack={() => goBack('/gear')} />
       <div className="content">
-        <SectionHeader title="Target" />
+        <SectionHeader title={tr('Target')} />
         <Card>
-          <div className="small muted">Recipe preset</div>
+          <div className="small muted">{tr('Recipe preset')}</div>
           <select className="input" value={presetName} onChange={(e) => choosePreset(e.target.value)}>
             {WaterChemistry.presets.map((p) => (
               <option key={p.name} value={p.name}>
                 {p.name} ({p.hardness}/{p.alkalinity})
               </option>
             ))}
-            <option value="Custom">Custom</option>
+            <option value="Custom">{tr('Custom')}</option>
           </select>
 
-          <Field label="Hardness (GH, ppm)">
-            <NumberInput label="Hardness" value={hardness} onChange={(v) => { setHardness(v ?? 0); setPresetName('Custom') }} max={500} />
+          <Field label={tr('Hardness (GH, ppm)')}>
+            <NumberInput label={tr('Hardness')} value={hardness} onChange={(v) => { setHardness(v ?? 0); setPresetName('Custom') }} max={500} />
           </Field>
-          <Field label="Alkalinity (KH, ppm)">
-            <NumberInput label="Alkalinity" value={alkalinity} onChange={(v) => { setAlkalinity(v ?? 0); setPresetName('Custom') }} max={300} />
+          <Field label={tr('Alkalinity (KH, ppm)')}>
+            <NumberInput label={tr('Alkalinity')} value={alkalinity} onChange={(v) => { setAlkalinity(v ?? 0); setPresetName('Custom') }} max={300} />
           </Field>
           <div className="small muted">
-            {WaterChemistry.character(hardness, alkalinity)} ppm = mg/L as CaCO3.
+            {WaterChemistry.character(hardness, alkalinity)} {tr('ppm = mg/L as CaCO3.')}
           </div>
         </Card>
 
-        <SectionHeader title="Batch" />
+        <SectionHeader title={tr('Batch')} />
         <Card>
           <div className="row">
-            <span className="grow muted">Batch volume</span>
-            <span style={{ fontWeight: 600 }}>{fmt1(litres)} L</span>
+            <span className="grow muted">{tr('Batch volume')}</span>
+            <span style={{ fontWeight: 600 }}>{num1(litres)} L</span>
           </div>
           <input className="range" type="range" min={0.5} max={10} step={0.5} value={litres} onChange={(e) => setLitres(Number(e.target.value))} />
 
           <div className="row" style={{ marginTop: 8 }}>
-            <span className="grow muted">Hardness from magnesium</span>
+            <span className="grow muted">{tr('Hardness from magnesium')}</span>
             <span style={{ fontWeight: 600 }}>{Math.round(magnesiumPercent)} %</span>
           </div>
           <input className="range" type="range" min={0} max={100} step={10} value={magnesiumPercent} onChange={(e) => setMagnesiumPercent(Number(e.target.value))} />
-          <div className="tiny muted">Magnesium tastes brighter; calcium rounder and scales faster.</div>
+          <div className="tiny muted">{tr('Magnesium tastes brighter; calcium rounder and scales faster.')}</div>
 
           <div className="divider" />
           <div className="chips">
-            <Chip title="Dry minerals" selected={!concentrates} onClick={() => setConcentrates(false)} />
-            <Chip title="Concentrates" selected={concentrates} onClick={() => setConcentrates(true)} />
+            <Chip title={tr('Dry minerals')} selected={!concentrates} onClick={() => setConcentrates(false)} />
+            <Chip title={tr('Concentrates')} selected={concentrates} onClick={() => setConcentrates(true)} />
           </div>
         </Card>
 
-        <SectionHeader title={`For ${fmt1(litres)} L`} />
+        <SectionHeader title={tr('For {n} L', { n: num1(litres) })} />
         <Card>
           {concentrates ? (
             <>
               {recipe.hardnessConcentrateGrams > 0 && (
                 <div className="row">
-                  <span className="grow muted">Hardness concentrate (Epsom)</span>
-                  <span style={{ fontWeight: 600 }}>{fmt1(recipe.hardnessConcentrateGrams)} g</span>
+                  <span className="grow muted">{tr('Hardness concentrate (Epsom)')}</span>
+                  <span style={{ fontWeight: 600 }}>{num1(recipe.hardnessConcentrateGrams)} g</span>
                 </div>
               )}
               {recipe.calciumConcentrateGrams > 0 && (
                 <div className="row">
-                  <span className="grow muted">Calcium concentrate</span>
-                  <span style={{ fontWeight: 600 }}>{fmt1(recipe.calciumConcentrateGrams)} g</span>
+                  <span className="grow muted">{tr('Calcium concentrate')}</span>
+                  <span style={{ fontWeight: 600 }}>{num1(recipe.calciumConcentrateGrams)} g</span>
                 </div>
               )}
               <div className="row">
-                <span className="grow muted">Buffer concentrate (baking soda)</span>
-                <span style={{ fontWeight: 600 }}>{fmt1(recipe.bufferConcentrateGrams)} g</span>
+                <span className="grow muted">{tr('Buffer concentrate (baking soda)')}</span>
+                <span style={{ fontWeight: 600 }}>{num1(recipe.bufferConcentrateGrams)} g</span>
               </div>
               <div className="row">
-                <span className="grow muted">Distilled water</span>
+                <span className="grow muted">{tr('Distilled water')}</span>
                 <span style={{ fontWeight: 600 }}>{Math.round(recipe.distilledGrams)} g</span>
               </div>
               <div className="tiny muted" style={{ marginTop: 6 }}>
-                Make concentrates once: {fmt1(WaterChemistry.EPSOM_PER_PPM)} g Epsom salt, {fmt1(WaterChemistry.CALCIUM_CHLORIDE_PER_PPM)} g calcium chloride, or {fmt1(WaterChemistry.BAKING_SODA_PER_PPM)} g baking soda in 1 L distilled water (1000 ppm).
+                {tr('Make concentrates once: {epsom} g Epsom salt, {calcium} g calcium chloride, or {soda} g baking soda in 1 L distilled water (1000 ppm).',
+                  { epsom: num1(WaterChemistry.EPSOM_PER_PPM), calcium: num1(WaterChemistry.CALCIUM_CHLORIDE_PER_PPM), soda: num1(WaterChemistry.BAKING_SODA_PER_PPM) })}
               </div>
             </>
           ) : (
             <>
               {recipe.epsomGrams > 0 && (
                 <div className="row">
-                  <span className="grow muted">Epsom salt (MgSO4·7H2O)</span>
-                  <span style={{ fontWeight: 600 }}>{recipe.epsomGrams.toFixed(3)} g</span>
+                  <span className="grow muted">{tr('Epsom salt (MgSO4·7H2O)')}</span>
+                  <span style={{ fontWeight: 600 }}>{num(recipe.epsomGrams.toFixed(3))} g</span>
                 </div>
               )}
               {recipe.calciumChlorideGrams > 0 && (
                 <div className="row">
-                  <span className="grow muted">Calcium chloride (CaCl2·2H2O)</span>
-                  <span style={{ fontWeight: 600 }}>{recipe.calciumChlorideGrams.toFixed(3)} g</span>
+                  <span className="grow muted">{tr('Calcium chloride (CaCl2·2H2O)')}</span>
+                  <span style={{ fontWeight: 600 }}>{num(recipe.calciumChlorideGrams.toFixed(3))} g</span>
                 </div>
               )}
               <div className="row">
-                <span className="grow muted">Baking soda (NaHCO3)</span>
-                <span style={{ fontWeight: 600 }}>{recipe.bakingSodaGrams.toFixed(3)} g</span>
+                <span className="grow muted">{tr('Baking soda (NaHCO3)')}</span>
+                <span style={{ fontWeight: 600 }}>{num(recipe.bakingSodaGrams.toFixed(3))} g</span>
               </div>
               <div className="tiny muted" style={{ marginTop: 6 }}>
-                Dissolve in distilled or reverse-osmosis water. Small amounts need a 0.01 g scale.
+                {tr('Dissolve in distilled or reverse-osmosis water. Small amounts need a 0.01 g scale.')}
               </div>
             </>
           )}
         </Card>
 
-        <SectionHeader title="Save as gear" />
+        <SectionHeader title={tr('Save as gear')} />
         <Card>
           <input
             className="input"
-            placeholder={`Name, e.g. ${presetName === 'Custom' ? 'My water' : presetName}`}
+            placeholder={tr('Name, e.g. {example}', { example: presetName === 'Custom' ? tr('My water') : presetName })}
             value={saveName}
             onChange={(e) => setSaveName(e.target.value)}
           />
           <button className="btn tinted" style={{ marginTop: 8 }} onClick={saveProfile} disabled={saved}>
             {saved ? <Check size={18} /> : <Droplet size={18} />}
-            {saved ? 'Saved to gear' : 'Save as water profile'}
+            {saved ? tr('Saved to gear') : tr('Save as water profile')}
           </button>
           <div className="tiny muted">
-            Saved water profiles appear under Gear and can be linked to your brews.
+            {tr('Saved water profiles appear under Gear and can be linked to your brews.')}
           </div>
         </Card>
       </div>
@@ -392,10 +408,10 @@ export function GrindConverterScreen() {
 
   return (
     <div className="screen">
-      <TopBar title="Grind converter" onBack={() => goBack('/gear')} />
+      <TopBar title={tr('Grind converter')} onBack={() => goBack('/gear')} />
       <div className="content">
         <Card>
-          <Field label="From grinder">
+          <Field label={tr('From grinder')}>
             <select className="input" value={fromId} onChange={(e) => { setFromId(e.target.value); setValue(null) }}>
               {allOptions.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -404,16 +420,16 @@ export function GrindConverterScreen() {
               ))}
             </select>
           </Field>
-          <Field label={`Setting (${fromOption?.spec.unit ?? 'clicks'})`}>
+          <Field label={tr('Setting ({unit})', { unit: grindUnitWord(fromOption?.spec.unit ?? 'clicks') })}>
             <NumberInput
-              label="Setting"
+              label={tr('Setting')}
               value={inputValue}
               onChange={setValue}
               max={10000}
               decimals={fromOption && fromOption.spec.step < 1 ? 2 : 0}
             />
           </Field>
-          <Field label="To grinder">
+          <Field label={tr('To grinder')}>
             <select className="input" value={toId} onChange={(e) => setToId(e.target.value)}>
               {allOptions.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -426,19 +442,19 @@ export function GrindConverterScreen() {
 
         {fromOption && toOption && result != null && (
           <>
-            <SectionHeader title="Result" />
+            <SectionHeader title={tr('Result')} />
             <Card>
               <div className="row">
                 <span className="grow muted">
-                  {inputValue} on {fromOption.name}
+                  {tr('{setting} on {grinder}', { setting: num(String(inputValue)), grinder: fromOption.name })}
                 </span>
                 <span style={{ fontWeight: 700, fontSize: 18 }}>
-                  ≈ {result} {toOption.spec.unit}
+                  ≈ {num(String(result))} {grindUnitWord(toOption.spec.unit)}
                 </span>
               </div>
               {microns != null && (
                 <div className="row">
-                  <span className="grow muted">Grind size</span>
+                  <span className="grow muted">{tr('Grind size')}</span>
                   <span style={{ fontWeight: 600 }}>≈ {Math.round(microns)} µm</span>
                 </div>
               )}
@@ -447,7 +463,7 @@ export function GrindConverterScreen() {
         )}
 
         <div className="small muted" style={{ marginTop: 8 }}>
-          A starting point, not an exact match: burrs and zero points differ between grinders, even of the same model. Taste and adjust from there.
+          {tr('A starting point, not an exact match: burrs and zero points differ between grinders, even of the same model. Taste and adjust from there.')}
         </div>
       </div>
     </div>

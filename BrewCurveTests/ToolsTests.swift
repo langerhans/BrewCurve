@@ -3,6 +3,8 @@ import XCTest
 
 /// Extraction, water, grind conversion, label scan and voice prompt texts. No UIKit, so these also run on Linux.
 final class ToolsTests: XCTestCase {
+    override func setUp() { Lang.current = "en" }
+
     // MARK: Extraction
 
     func testExtractionYield() throws {

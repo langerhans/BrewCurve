@@ -52,7 +52,8 @@ enum WidgetSync {
                                         temperature: setup.waterTemp),
             best: best.map(cup),
             shelf: shelf.map { info($0, photo: photos[$0.id]) },
-            accent: WidgetSnapshot.Accent(light: accent.light, dark: accent.dark))
+            accent: WidgetSnapshot.Accent(light: accent.light, dark: accent.dark),
+            language: Lang.current)
 
         // Widget reloads are budgeted by iOS: only when something changed.
         if var previous = SharedStore.load() {

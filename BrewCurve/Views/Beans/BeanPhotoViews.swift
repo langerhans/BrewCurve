@@ -27,7 +27,7 @@ struct BeanThumbnail: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(canZoom ? "Bean photo" : "")
+            .accessibilityLabel(canZoom ? tr("Bean photo") : "")
             .accessibilityHidden(!canZoom)
             .accessibilityAddTraits(canZoom ? .isButton : [])
     }
@@ -87,7 +87,7 @@ struct BeanPhotoViewer: View {
                     .foregroundStyle(.white, .black.opacity(0.5))
                     .padding()
             }
-            .accessibilityLabel("Close")
+            .accessibilityLabel(tr("Close"))
         }
     }
 }
@@ -220,25 +220,25 @@ struct BeanPhotoSection: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Menu {
                         if CameraPicker.isAvailable {
-                            Button { choose(.photo, camera: true) } label: { Label("Take photo", systemImage: "camera") }
+                            Button { choose(.photo, camera: true) } label: { Label(tr("Take photo"), systemImage: "camera") }
                         }
-                        Button { choose(.photo, camera: false) } label: { Label("Choose photo", systemImage: "photo") }
+                        Button { choose(.photo, camera: false) } label: { Label(tr("Choose photo"), systemImage: "photo") }
                         if photo != nil {
-                            Button(role: .destructive) { photo = nil } label: { Label("Remove photo", systemImage: "trash") }
+                            Button(role: .destructive) { photo = nil } label: { Label(tr("Remove photo"), systemImage: "trash") }
                         }
                     } label: {
-                        Label(photo == nil ? "Add photo" : "Change photo", systemImage: "photo.badge.plus")
+                        Label(tr(photo == nil ? "Add photo" : "Change photo"), systemImage: "photo.badge.plus")
                     }
                     Menu {
                         if CameraPicker.isAvailable {
-                            Button { choose(.scan, camera: true) } label: { Label("Photograph the label", systemImage: "camera") }
+                            Button { choose(.scan, camera: true) } label: { Label(tr("Photograph the label"), systemImage: "camera") }
                         }
-                        Button { choose(.scan, camera: false) } label: { Label("Choose a photo", systemImage: "photo") }
+                        Button { choose(.scan, camera: false) } label: { Label(tr("Choose a photo"), systemImage: "photo") }
                     } label: {
                         if scanning {
-                            HStack { ProgressView(); Text("Reading label…") }
+                            HStack { ProgressView(); Text(tr("Reading label…")) }
                         } else {
-                            Label("Scan label", systemImage: "text.viewfinder")
+                            Label(tr("Scan label"), systemImage: "text.viewfinder")
                         }
                     }
                     .disabled(scanning)
@@ -266,9 +266,9 @@ struct BeanPhotoSection: View {
                 Text(message).font(.caption).foregroundStyle(.secondary)
             }
         } header: {
-            Text("Photo")
+            Text(tr("Photo"))
         } footer: {
-            Text("Scan label reads name, origin, process, varietal, roast date and weight from the bag. The text is recognized on this iPhone, nothing is uploaded. Check the fields afterwards.")
+            Text(tr("Scan label reads name, origin, process, varietal, roast date and weight from the bag. The text is recognized on this iPhone, nothing is uploaded. Check the fields afterwards."))
         }
     }
 
@@ -291,7 +291,9 @@ struct BeanPhotoSection: View {
         }
     }
 
-    private static let cameraDenied = "BrewCurve may not use the camera. Allow it in Settings → BrewCurve → Camera, or choose a photo instead."
+    private static var cameraDenied: String {
+        tr("BrewCurve may not use the camera. Allow it in Settings → BrewCurve → Camera, or choose a photo instead.")
+    }
 
     private func openCamera() {
         guard CameraPicker.isAvailable, !showCamera else { return }
@@ -312,9 +314,9 @@ struct BeanPhotoSection: View {
             // The bag photo doubles as the bean's photo when there is none yet.
             if photo == nil { photo = BeanPhoto.jpeg(from: image) }
             if result.isEmpty {
-                message = "No details found. Try a sharper photo, straight on and in good light."
+                message = tr("No details found. Try a sharper photo, straight on and in good light.")
             } else {
-                message = "Found " + result.foundFields.joined(separator: ", ") + "."
+                message = tr("Found {fields}.", ["fields": result.foundFields.joined(separator: ", ")])
                 onScan(result)
             }
         }

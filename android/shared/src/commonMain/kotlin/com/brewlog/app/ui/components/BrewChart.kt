@@ -43,8 +43,9 @@ import com.brewlog.app.analysis.WeightCleanup
 import com.brewlog.app.domain.PressureSample
 import com.brewlog.app.domain.Recipe
 import com.brewlog.app.domain.WeightSample
-import com.brewlog.app.domain.fmt1
 import com.brewlog.app.domain.mmss
+import com.brewlog.app.domain.num1
+import com.brewlog.app.domain.tr
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
@@ -245,7 +246,7 @@ fun PureBrewChart(
         }
         if (flowVisible && showFlowRange && recipe != null) {
             Text(
-                "Shaded band: the recipe's target pour rate (${flowLabel(recipe.flowMin)}–${flowLabel(recipe.flowMax)} g/s)",
+                tr("Shaded band: the recipe's target pour rate ({from}–{to} g/s)", "from" to flowLabel(recipe.flowMin), "to" to flowLabel(recipe.flowMax)),
                 style = MaterialTheme.typography.labelSmall,
                 color = labelColor.copy(alpha = 0.7f),
                 modifier = Modifier.padding(top = 2.dp),
@@ -294,10 +295,10 @@ private fun Legend(
 ) {
     val flowColor = MaterialTheme.colorScheme.secondary
     Row(verticalAlignment = Alignment.CenterVertically) {
-        LegendItem("Weight g") { Box(Modifier.width(14.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(accent)) }
+        LegendItem(tr("Weight g")) { Box(Modifier.width(14.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(accent)) }
         if (hasRecipe) {
             Spacer(Modifier.width(14.dp))
-            LegendItem("Recipe") {
+            LegendItem(tr("Recipe")) {
                 Canvas(Modifier.width(14.dp).height(3.dp)) {
                     drawLine(recipeColor, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), strokeWidth = size.height,
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)))
@@ -306,18 +307,18 @@ private fun Legend(
         }
         if (hasBestCup) {
             Spacer(Modifier.width(14.dp))
-            LegendItem("Best cup") { Box(Modifier.width(14.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(BestCupGreen)) }
+            LegendItem(tr("Best cup")) { Box(Modifier.width(14.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(BestCupGreen)) }
         }
         if (hasPressure) {
             Spacer(Modifier.width(14.dp))
-            LegendItem("Pressure bar") { Box(Modifier.width(14.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(PressureAmber)) }
+            LegendItem(tr("Pressure bar")) { Box(Modifier.width(14.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(PressureAmber)) }
         }
         Spacer(Modifier.width(14.dp))
         Row(
             Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onToggleFlow).padding(2.dp).alpha(if (flowVisible) 1f else 0.45f),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LegendItem("Flow g/s") {
+            LegendItem(tr("Flow g/s")) {
                 Box(
                     Modifier.size(14.dp, 8.dp).clip(RoundedCornerShape(2.dp))
                         .background(flowColor.copy(alpha = if (flowVisible) 0.5f else 0.15f))
@@ -337,4 +338,4 @@ private fun LegendItem(title: String, swatch: @Composable () -> Unit) {
     }
 }
 
-fun flowLabel(value: Double): String = if (value == floor(value)) value.toInt().toString() else fmt1(value)
+fun flowLabel(value: Double): String = if (value == floor(value)) value.toInt().toString() else num1(value)

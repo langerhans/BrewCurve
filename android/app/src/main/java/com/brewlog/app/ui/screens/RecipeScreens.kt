@@ -98,6 +98,7 @@ import com.brewlog.app.domain.mmss
 import com.brewlog.app.domain.newId
 import com.brewlog.app.domain.pourStyleOf
 import com.brewlog.app.domain.validated
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.Routes
 import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.MethodBadge
@@ -129,7 +130,7 @@ fun RecipeListScreen(nav: NavHostController, tab: NavBackStackEntry) {
                     importResult = summary.message
                 }
             } catch (e: Exception) {
-                importResult = "Import failed: ${e.localizedMessage ?: "Unknown error"}"
+                importResult = tr("Import failed: {error}", "error" to (e.localizedMessage ?: tr("Unknown error")))
             }
         }
     }
@@ -141,23 +142,23 @@ fun RecipeListScreen(nav: NavHostController, tab: NavBackStackEntry) {
     val shownId = (recipes.firstOrNull { it.id == opened.id } ?: recipes.firstOrNull { it.id == chosen } ?: recipes.firstOrNull())?.id
     ListDetail(opened, shownId, detail = { RecipeDetailScreen(nav, it, inPane = true) }) {
     BrewScreen(
-        title = "Recipes",
+        title = tr("Recipes"),
         seasonal = true,
         actions = {
             androidx.compose.foundation.layout.Box {
                 IconButton(onClick = { showMenu = true }) {
-                    Icon(Icons.Filled.Add, contentDescription = "Add or import recipe")
+                    Icon(Icons.Filled.Add, contentDescription = tr("Add or import recipe"))
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                     DropdownMenuItem(
-                        text = { Text("New recipe") },
+                        text = { Text(tr("New recipe")) },
                         onClick = {
                             showMenu = false
                             nav.navigate(Routes.recipeEditor(Routes.NEW))
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Import from file…") },
+                        text = { Text(tr("Import from file…")) },
                         onClick = {
                             showMenu = false
                             showImportDialog = true
@@ -165,7 +166,7 @@ fun RecipeListScreen(nav: NavHostController, tab: NavBackStackEntry) {
                     )
                     if (data.customRecipes.isNotEmpty()) {
                         DropdownMenuItem(
-                            text = { Text("Share my recipes") },
+                            text = { Text(tr("Share my recipes")) },
                             onClick = {
                                 showMenu = false
                                 val jsonStr = com.brewlog.app.domain.RecipeFile.encode(data.customRecipes)
@@ -174,7 +175,7 @@ fun RecipeListScreen(nav: NavHostController, tab: NavBackStackEntry) {
                                     putExtra(android.content.Intent.EXTRA_TEXT, jsonStr)
                                     type = "application/json"
                                 }
-                                val shareIntent = android.content.Intent.createChooser(sendIntent, "Share recipes")
+                                val shareIntent = android.content.Intent.createChooser(sendIntent, tr("Share recipes"))
                                 context.startActivity(shareIntent)
                             },
                         )
@@ -210,9 +211,9 @@ fun RecipeListScreen(nav: NavHostController, tab: NavBackStackEntry) {
     importResult?.let { message ->
         AlertDialog(
             onDismissRequest = { importResult = null },
-            title = { Text("Import") },
+            title = { Text(tr("Import")) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { importResult = null }) { Text("OK") } },
+            confirmButton = { TextButton(onClick = { importResult = null }) { Text(tr("OK")) } },
         )
     }
 }
@@ -224,7 +225,7 @@ fun RecipePickerScreen(nav: NavHostController) {
     val yours = brewerMethod(container)
     // Start with the recipes for the brewer you've selected.
     var filter by rememberSaveable { mutableStateOf(yours?.takeIf { it != BrewMethod.UNIVERSAL }) }
-    BrewScreen(title = "Choose recipe", onBack = { nav.popBackStack() }) { padding ->
+    BrewScreen(title = tr("Choose recipe"), onBack = { nav.popBackStack() }) { padding ->
         CardList(padding) {
             item(key = "filter") { MethodFilterBar(data.customRecipes + container.presets, filter, brewerMethod = yours) { filter = it } }
             recipeSections(data.customRecipes, container.presets, filter) { recipe ->
@@ -248,10 +249,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.recipeSections(
     custom: List<Recipe>, presets: List<Recipe>, method: BrewMethod?, row: @Composable (Recipe) -> Unit,
 ) {
     RecipeFilter.sections(custom, presets, method).forEach { section ->
-        val prefix = if (section.title == "My recipes") "c-" else ""
+        val prefix = if (section.isMine) "c-" else ""
         item(key = "h-" + section.title) {
-            val method = BrewMethod.entries.firstOrNull { it.displayName == section.title }
-            SectionHeader(section.title, "${section.recipes.size}", method?.filterIcon ?: Icons.Filled.Favorite, method?.tint)
+            SectionHeader(section.title, "${section.recipes.size}", section.method?.filterIcon ?: Icons.Filled.Favorite, section.method?.tint)
         }
         items(section.recipes, key = { prefix + it.id }) { row(it) }
     }
@@ -266,7 +266,7 @@ private fun brewerMethod(container: com.brewlog.app.AppContainer): BrewMethod? =
  *  Tapping the selected segment again shows all recipes. */
 @Composable
 private fun MethodFilterBar(recipes: List<Recipe>, selection: BrewMethod?, brewerMethod: BrewMethod?, onSelect: (BrewMethod?) -> Unit) {
-    val options = listOf(Segment<BrewMethod?>(null, "All", Icons.Filled.GridView, MaterialTheme.colorScheme.primary)) +
+    val options = listOf(Segment<BrewMethod?>(null, tr("All"), Icons.Filled.GridView, MaterialTheme.colorScheme.primary)) +
         RecipeFilter.methods(recipes).map { Segment<BrewMethod?>(it, it.shortName, it.filterIcon, it.tint, marked = it == brewerMethod) }
     SegmentBar(options, selection, stacked = true) { onSelect(if (it == selection) null else it) }
 }
@@ -291,13 +291,13 @@ private fun RecipeRow(recipe: Recipe, modifier: Modifier = Modifier, selected: B
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(recipe.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (selected) Icon(Icons.Filled.CheckCircle, "Selected", tint = MaterialTheme.colorScheme.primary)
+                    if (selected) Icon(Icons.Filled.CheckCircle, tr("Selected"), tint = MaterialTheme.colorScheme.primary)
                 }
                 if (recipe.author.isNotEmpty()) {
                     Text(recipe.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
                 if (recipe.tasteNotes.isNotEmpty()) {
-                    Text(recipe.tasteNotes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text(recipe.shownTasteNotes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.height(6.dp))
@@ -339,23 +339,23 @@ fun RecipeDetailScreen(nav: NavHostController, recipeId: String, inPane: Boolean
         title = recipe.name,
         onBack = if (inPane) null else ({ nav.popBackStack() }),
         actions = {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.Edit, contentDescription = "Edit") }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.Edit, contentDescription = tr("Edit")) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (isCustom) {
-                    DropdownMenuItem(text = { Text("Edit") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                    DropdownMenuItem(text = { Text(tr("Edit")) }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
                         onClick = { menu = false; nav.navigate(Routes.recipeEditor(recipe.id)) })
                 }
-                DropdownMenuItem(text = { Text("Duplicate & edit") }, leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
+                DropdownMenuItem(text = { Text(tr("Duplicate & edit")) }, leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
                     onClick = { menu = false; nav.navigate(Routes.recipeEditor(recipe.id, duplicate = true)) })
                 if (isCustom) {
-                    DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Filled.Delete, null) },
+                    DropdownMenuItem(text = { Text(tr("Delete")) }, leadingIcon = { Icon(Icons.Filled.Delete, null) },
                         onClick = { menu = false; confirmDelete = true })
                 }
             }
         },
         bottomBar = {
             Column(Modifier.padding(16.dp)) {
-                PrimaryButton("Brew this", Icons.Filled.WaterDrop) {
+                PrimaryButton(tr("Brew this"), Icons.Filled.WaterDrop) {
                     if (recipe.isEspresso) {
                         container.brewMode = "espresso"
                         container.espressoSetup.select(recipe)
@@ -386,47 +386,47 @@ fun RecipeDetailScreen(nav: NavHostController, recipeId: String, inPane: Boolean
                         Text(recipe.author, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         if (recipe.summary.isNotEmpty()) {
                             Spacer(Modifier.height(4.dp))
-                            Text(recipe.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(recipe.shownSummary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
             item {
-                SectionHeader("How it should taste", icon = Icons.Filled.Favorite)
+                SectionHeader(tr("How it should taste"), icon = Icons.Filled.Favorite)
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     if (recipe.tasteNotes.isNotEmpty()) {
-                        Text(recipe.tasteNotes, style = MaterialTheme.typography.bodyMedium)
+                        Text(recipe.shownTasteNotes, style = MaterialTheme.typography.bodyMedium)
                         Spacer(Modifier.height(12.dp))
                     }
                     TasteProfileBars(recipe.taste)
                 }
             }
             item {
-                SectionHeader("Parameters", icon = Icons.Filled.Scale)
+                SectionHeader(tr("Parameters"), icon = Icons.Filled.Scale)
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     Row {
-                        StatView(recipe.dose.grams(), "Coffee")
-                        StatView(recipe.water.grams(), "Water")
-                        StatView(recipe.ratioText, "Ratio")
+                        StatView(recipe.dose.grams(), tr("Coffee"))
+                        StatView(recipe.water.grams(), tr("Water"))
+                        StatView(recipe.ratioText, tr("Ratio"))
                     }
                     Spacer(Modifier.height(10.dp))
                     Row {
-                        StatView("${recipe.temperature.toInt()} °C", "Temp")
-                        StatView(recipe.targetTime.mmss(), "Total time")
-                        StatView("${recipe.flowMin.toInt()}–${recipe.flowMax.toInt()}", "Pour g/s")
+                        StatView("${recipe.temperature.toInt()} °C", tr("Temp"))
+                        StatView(recipe.targetTime.mmss(), tr("Total time"))
+                        StatView("${recipe.flowMin.toInt()}–${recipe.flowMax.toInt()}", tr("Pour g/s"))
                     }
                     HorizontalDivider(Modifier.padding(vertical = 10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Tune, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(recipe.grind, style = MaterialTheme.typography.bodyMedium)
+                        Text(recipe.shownGrind, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
             item {
-                SectionHeader("Steps", icon = Icons.Filled.FormatListNumbered)
+                SectionHeader(tr("Steps"), icon = Icons.Filled.FormatListNumbered)
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     recipe.steps.forEachIndexed { index, step ->
@@ -441,7 +441,7 @@ fun RecipeDetailScreen(nav: NavHostController, recipeId: String, inPane: Boolean
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f).padding(top = 6.dp, bottom = 16.dp)) {
                                 Text(step.headline, fontWeight = FontWeight.SemiBold)
-                                step.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                step.shownNote?.takeIf { step.note != null }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
                             Text(step.time.mmss(), Modifier.padding(start = 8.dp, top = 6.dp), color = tint, fontWeight = FontWeight.Bold)
                         }
@@ -450,10 +450,10 @@ fun RecipeDetailScreen(nav: NavHostController, recipeId: String, inPane: Boolean
             }
             if (recipe.tips.isNotEmpty()) {
                 item {
-                    SectionHeader("Tips", icon = Icons.Filled.Lightbulb)
+                    SectionHeader(tr("Tips"), icon = Icons.Filled.Lightbulb)
                     Spacer(Modifier.height(8.dp))
                     BrewCard {
-                        recipe.tips.forEach { tip ->
+                        recipe.shownTips.forEach { tip ->
                             Row(Modifier.padding(vertical = 4.dp)) {
                                 Icon(Icons.Filled.Lightbulb, null, Modifier.size(18.dp), tint = Palette.honey)
                                 Spacer(Modifier.width(8.dp))
@@ -469,13 +469,13 @@ fun RecipeDetailScreen(nav: NavHostController, recipeId: String, inPane: Boolean
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this recipe?") },
+            title = { Text(tr("Delete this recipe?")) },
             confirmButton = {
                 TextButton(onClick = { container.repository.deleteRecipe(recipe.id); confirmDelete = false; if (!inPane) nav.popBackStack() }) {
-                    Text("Delete", color = Color(0xFFFF3B30))
+                    Text(tr("Delete"), color = Color(0xFFFF3B30))
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel")) } },
         )
     }
 }
@@ -500,7 +500,7 @@ fun RecipeEditorScreen(nav: NavHostController, recipeId: String, duplicate: Bool
         val base = data.customRecipes.firstOrNull { it.id == recipeId } ?: container.presets.firstOrNull { it.id == recipeId }
         when {
             base == null -> RecipeLibrary.blankRecipe()
-            duplicate -> base.copy(id = "custom-" + newId(), name = if (base.isCustom == true) "${base.name} copy" else "My ${base.name}", isCustom = true)
+            duplicate -> base.copy(id = "custom-" + newId(), name = if (base.isCustom == true) tr("{name} copy", "name" to base.name) else tr("My {name}", "name" to base.name), isCustom = true)
             else -> base
         }
     }
@@ -532,17 +532,17 @@ fun RecipeEditorScreen(nav: NavHostController, recipeId: String, duplicate: Bool
     }
 
     BrewScreen(
-        title = if (recipeId == Routes.NEW || duplicate) "New recipe" else "Edit recipe",
+        title = if (recipeId == Routes.NEW || duplicate) tr("New recipe") else tr("Edit recipe"),
         onBack = { nav.popBackStack() },
-        actions = { TextButton(onClick = ::save) { Text("Save", fontWeight = FontWeight.SemiBold) } },
+        actions = { TextButton(onClick = ::save) { Text(tr("Save"), fontWeight = FontWeight.SemiBold) } },
     ) { padding ->
         CardList(padding) {
             item {
-                SectionHeader("Recipe")
+                SectionHeader(tr("Recipe"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
-                    OutlinedTextField(name, { name = it.take(80) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(author, { author = it.take(80) }, label = { Text("Author") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(name, { name = it.take(80) }, label = { Text(tr("Name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(author, { author = it.take(80) }, label = { Text(tr("Author")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         BrewMethod.entries.forEach { m -> PillChip(m.displayName, method == m) { method = m } }
@@ -550,26 +550,26 @@ fun RecipeEditorScreen(nav: NavHostController, recipeId: String, duplicate: Bool
                 }
             }
             item {
-                SectionHeader("Parameters")
+                SectionHeader(tr("Parameters"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumberField("Coffee g", dose, { dose = it }, Modifier.weight(1f), 1.0..150.0)
-                        NumberField("Water g", water, { water = it }, Modifier.weight(1f), 10.0..3000.0, decimals = 0)
-                        NumberField("Temp °C", temperature, { temperature = it }, Modifier.weight(1f), 0.0..100.0, decimals = 0)
+                        NumberField(tr("Coffee g"), dose, { dose = it }, Modifier.weight(1f), 1.0..150.0)
+                        NumberField(tr("Water g"), water, { water = it }, Modifier.weight(1f), 10.0..3000.0, decimals = 0)
+                        NumberField(tr("Temp °C"), temperature, { temperature = it }, Modifier.weight(1f), 0.0..100.0, decimals = 0)
                     }
                     Spacer(Modifier.height(8.dp))
-                    StepperRow("Total time", targetTime.mmss(), onMinus = { targetTime = maxOf(30.0, targetTime - 5) },
+                    StepperRow(tr("Total time"), targetTime.mmss(), onMinus = { targetTime = maxOf(30.0, targetTime - 5) },
                         onPlus = { targetTime = minOf(1200.0, targetTime + 5) })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumberField("Min pour g/s", flowMin, { flowMin = it }, Modifier.weight(1f), 0.5..30.0)
-                        NumberField("Max pour g/s", flowMax, { flowMax = it }, Modifier.weight(1f), 1.0..40.0)
+                        NumberField(tr("Min pour g/s"), flowMin, { flowMin = it }, Modifier.weight(1f), 0.5..30.0)
+                        NumberField(tr("Max pour g/s"), flowMax, { flowMax = it }, Modifier.weight(1f), 1.0..40.0)
                     }
-                    OutlinedTextField(grind, { grind = it.take(200) }, label = { Text("Grind description") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(grind, { grind = it.take(200) }, label = { Text(tr("Grind description")) }, modifier = Modifier.fillMaxWidth())
                 }
             }
             item {
-                SectionHeader("Steps")
+                SectionHeader(tr("Steps"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     steps.forEachIndexed { index, step ->
@@ -584,22 +584,22 @@ fun RecipeEditorScreen(nav: NavHostController, recipeId: String, duplicate: Bool
                             steps.add(EditableStep(RecipeStep(StepKind.POUR, (last?.time ?: -30.0) + 30, minOf(lastTarget + 50, water ?: 250.0))))
                         },
                         enabled = steps.size < 30,
-                    ) { Text("Add step") }
-                    Text("Pour targets are cumulative scale weights. BrewCurve pings a little before each target and chimes when each step starts.",
+                    ) { Text(tr("Add step")) }
+                    Text(tr("Pour targets are cumulative scale weights. BrewCurve pings a little before each target and chimes when each step starts."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             item {
-                SectionHeader("How it should taste")
+                SectionHeader(tr("How it should taste"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
-                    OutlinedTextField(tasteNotes, { tasteNotes = it.take(2000) }, label = { Text("Taste description") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(tasteNotes, { tasteNotes = it.take(2000) }, label = { Text(tr("Taste description")) }, minLines = 2, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    TasteStepper("Acidity", taste.acidity) { taste = taste.copy(acidity = it) }
-                    TasteStepper("Sweetness", taste.sweetness) { taste = taste.copy(sweetness = it) }
-                    TasteStepper("Body", taste.body) { taste = taste.copy(body = it) }
-                    TasteStepper("Clarity", taste.clarity) { taste = taste.copy(clarity = it) }
-                    OutlinedTextField(summary, { summary = it.take(2000) }, label = { Text("Summary") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    TasteStepper(tr("Acidity"), taste.acidity) { taste = taste.copy(acidity = it) }
+                    TasteStepper(tr("Sweetness"), taste.sweetness) { taste = taste.copy(sweetness = it) }
+                    TasteStepper(tr("Body"), taste.body) { taste = taste.copy(body = it) }
+                    TasteStepper(tr("Clarity"), taste.clarity) { taste = taste.copy(clarity = it) }
+                    OutlinedTextField(summary, { summary = it.take(2000) }, label = { Text(tr("Summary")) }, minLines = 2, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
@@ -628,27 +628,27 @@ private fun StepEditor(step: EditableStep, showValve: Boolean, onDelete: () -> U
                 }
             }
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Delete step") }
+            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = tr("Delete step")) }
         }
-        StepperRow("Starts at", step.time.mmss(), onMinus = { step.time = maxOf(0.0, step.time - 5) }, onPlus = { step.time = minOf(1200.0, step.time + 5) })
+        StepperRow(tr("Starts at"), step.time.mmss(), onMinus = { step.time = maxOf(0.0, step.time - 5) }, onPlus = { step.time = minOf(1200.0, step.time + 5) })
         if (step.kind.isPour) {
-            NumberField("Pour to (g total)", step.target, { step.target = it }, Modifier.fillMaxWidth(), 0.0..3000.0, decimals = 0)
+            NumberField(tr("Pour to (g total)"), step.target, { step.target = it }, Modifier.fillMaxWidth(), 0.0..3000.0, decimals = 0)
             if (showValve) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PillChip("Valve –", step.valve == null) { step.valve = null }
-                    PillChip("Open", step.valve == ValveState.OPEN) { step.valve = ValveState.OPEN }
-                    PillChip("Closed", step.valve == ValveState.CLOSED) { step.valve = ValveState.CLOSED }
+                    PillChip(tr("Valve –"), step.valve == null) { step.valve = null }
+                    PillChip(tr("Open|valve"), step.valve == ValveState.OPEN) { step.valve = ValveState.OPEN }
+                    PillChip(tr("Closed|valve"), step.valve == ValveState.CLOSED) { step.valve = ValveState.CLOSED }
                 }
             }
             if (step.kind != StepKind.EXTRACT) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val auto = if (pourStyleOf(step.note) == PourStyle.CIRCULAR) "circles" else "straight"
-                    PillChip("Auto ($auto)", step.pour == null) { step.pour = null }
-                    PillChip("In circles", step.pour == PourStyle.CIRCULAR) { step.pour = PourStyle.CIRCULAR }
-                    PillChip("Straight", step.pour == PourStyle.STRAIGHT) { step.pour = PourStyle.STRAIGHT }
+                    val auto = tr(if (pourStyleOf(step.note) == PourStyle.CIRCULAR) "Auto (circles)" else "Auto (straight)")
+                    PillChip(auto, step.pour == null) { step.pour = null }
+                    PillChip(tr("In circles"), step.pour == PourStyle.CIRCULAR) { step.pour = PourStyle.CIRCULAR }
+                    PillChip(tr("Straight"), step.pour == PourStyle.STRAIGHT) { step.pour = PourStyle.STRAIGHT }
                 }
             }
         }
-        OutlinedTextField(step.note, { step.note = it.take(200) }, label = { Text("Note (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(step.note, { step.note = it.take(200) }, label = { Text(tr("Note (optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
     }
 }

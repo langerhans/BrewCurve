@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.brewlog.app.BuildConfig
+import com.brewlog.app.domain.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -112,7 +113,7 @@ object AppUpdater {
             _updateState.value = UpdateState.Available(info)
             info
         } catch (e: Exception) {
-            _updateState.value = UpdateState.Error(e.localizedMessage ?: "Failed to check for updates")
+            _updateState.value = UpdateState.Error(e.localizedMessage ?: tr("Failed to check for updates"))
             null
         }
     }
@@ -155,7 +156,7 @@ object AppUpdater {
                 installApk(context, targetFile)
             }
         } catch (e: Exception) {
-            _updateState.value = UpdateState.Error(e.localizedMessage ?: "Download failed")
+            _updateState.value = UpdateState.Error(e.localizedMessage ?: tr("Download failed"))
         }
     }
 

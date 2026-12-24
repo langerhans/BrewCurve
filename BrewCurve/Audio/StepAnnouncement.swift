@@ -7,38 +7,44 @@ enum StepAnnouncement {
 
     /// Spoken at the start of a step, e.g. "Pour to 150 grams."
     static func text(for step: RecipeStep) -> String {
+        let amount = step.target.map(grams)
         var sentence: String
         switch step.kind {
-        case .bloom, .pour, .extract:
-            if let target = step.target {
-                let verb = step.kind == .bloom ? "Bloom to" : (step.kind == .extract ? "Extract to" : "Pour to")
-                sentence = "\(verb) \(grams(target))."
-            } else {
-                sentence = "\(step.kind.title)."
-            }
-        case .swirl: sentence = "Swirl gently."
-        case .stir: sentence = "Stir."
-        case .closeValve: sentence = "Close the valve."
-        case .openValve: sentence = "Open the valve."
-        case .remove: sentence = "Remove the dripper."
-        case .preinfuse: sentence = "Pre-infusion."
+        case .bloom: sentence = amount.map { tr("Bloom to {amount}.", ["amount": $0]) } ?? tr("Bloom.")
+        case .pour: sentence = amount.map { tr("Pour to {amount}.", ["amount": $0]) } ?? tr("Pour.")
+        case .extract: sentence = amount.map { tr("Extract to {amount}.", ["amount": $0]) } ?? tr("Extract.")
+        case .swirl: sentence = tr("Swirl gently.")
+        case .stir: sentence = tr("Stir.")
+        case .closeValve: sentence = tr("Close the valve.")
+        case .openValve: sentence = tr("Open the valve.")
+        case .remove: sentence = tr("Remove the dripper.")
+        case .preinfuse: sentence = tr("Pre-infusion.")
         }
-        if let note = spokenNote(step.note) { sentence += " " + note }
+        if let note = spokenNote(step) { sentence += " " + note }
         return sentence
     }
 
     /// Spoken a few seconds before a step, e.g. "Next, pour to 250 grams."
     static func preview(for step: RecipeStep) -> String {
-        let action = text(for: RecipeStep(kind: step.kind, time: step.time, target: step.target, valve: step.valve, note: nil))
-        let lowered = action.prefix(1).lowercased() + action.dropFirst().dropLast()
-        return "Next, \(lowered)."
+        let amount = step.target.map(grams)
+        switch step.kind {
+        case .bloom: return amount.map { tr("Next, bloom to {amount}.", ["amount": $0]) } ?? tr("Next, bloom.")
+        case .pour: return amount.map { tr("Next, pour to {amount}.", ["amount": $0]) } ?? tr("Next, pour.")
+        case .extract: return amount.map { tr("Next, extract to {amount}.", ["amount": $0]) } ?? tr("Next, extract.")
+        case .swirl: return tr("Next, swirl gently.")
+        case .stir: return tr("Next, stir.")
+        case .closeValve: return tr("Next, close the valve.")
+        case .openValve: return tr("Next, open the valve.")
+        case .remove: return tr("Next, remove the dripper.")
+        case .preinfuse: return tr("Next, pre-infusion.")
+        }
     }
 
-    static let finished = "Brew time reached."
+    static var finished: String { tr("Brew time reached.") }
 
     static func grams(_ value: Double) -> String {
         let rounded = Int(value.rounded())
-        return rounded == 1 ? "1 gram" : "\(rounded) grams"
+        return tr(rounded == 1 ? "{n} gram" : "{n} grams", ["n": rounded])
     }
 
     static func mentionsGrams(_ note: String) -> Bool {
@@ -46,10 +52,10 @@ enum StepAnnouncement {
     }
 
     /// Short notes are read out, long ones would run into the next step.
-    private static func spokenNote(_ note: String?) -> String? {
-        guard let note = note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty, note.count <= 80 else { return nil }
+    private static func spokenNote(_ step: RecipeStep) -> String? {
+        guard let note = step.shownNote?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty, note.count <= 80 else { return nil }
         // "Pour to 190 g" in a note is for the recipe's own dose: the sentence above already says today's amount.
-        guard !mentionsGrams(note) else { return nil }
+        guard !mentionsGrams(step.note ?? "") else { return nil }
         return note.hasSuffix(".") || note.hasSuffix("!") ? note : note + "."
     }
 }

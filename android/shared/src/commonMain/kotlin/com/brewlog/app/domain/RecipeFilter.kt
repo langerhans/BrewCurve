@@ -31,18 +31,21 @@ object RecipeFilter {
         return best
     }
 
-    data class Section(val title: String, val recipes: List<Recipe>)
+    /** [method] is null for your own recipes. */
+    data class Section(val title: String, val recipes: List<Recipe>, val method: BrewMethod? = null) {
+        val isMine: Boolean get() = method == null
+    }
 
     /** "My recipes" first, then the built-in recipes grouped by method; the filtered method's group comes first. */
     fun sections(custom: List<Recipe>, presets: List<Recipe>, method: BrewMethod?): List<Section> {
         val result = ArrayList<Section>()
         val mine = custom.filter { matches(it, method) }
-        if (mine.isNotEmpty()) result += Section("My recipes", mine)
+        if (mine.isNotEmpty()) result += Section(tr("My recipes"), mine)
         val order = BrewMethod.entries.toMutableList()
         if (method != null) { order.remove(method); order.add(0, method) }
         for (group in order) {
             val recipes = presets.filter { it.method == group && matches(it, method) }
-            if (recipes.isNotEmpty()) result += Section(group.displayName, recipes)
+            if (recipes.isNotEmpty()) result += Section(group.displayName, recipes, group)
         }
         return result
     }

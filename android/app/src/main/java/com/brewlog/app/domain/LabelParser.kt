@@ -30,9 +30,9 @@ object LabelParser {
         /** Names of the fields found, for "Found: origin, process, roast date". */
         val foundFields: List<String>
             get() = listOfNotNull(
-                name?.let { "name" }, roaster?.let { "roaster" }, origin?.let { "origin" }, varietal?.let { "varietal" },
-                process?.let { "process" }, roastLevel?.let { "roast level" }, roastDate?.let { "roast date" },
-                bagWeight?.let { "bag weight" }, tastingNotes?.let { "tasting notes" },
+                name?.let { tr("name") }, roaster?.let { tr("roaster") }, origin?.let { tr("origin") }, varietal?.let { tr("varietal") },
+                process?.let { tr("process") }, roastLevel?.let { tr("roast level") }, roastDate?.let { tr("roast date") },
+                bagWeight?.let { tr("bag weight") }, tastingNotes?.let { tr("tasting notes") },
             )
     }
 

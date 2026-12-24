@@ -7,11 +7,12 @@ import com.brewlog.app.domain.Brew
 import com.brewlog.app.domain.BuyAgain
 import com.brewlog.app.domain.ProcessMethod
 import com.brewlog.app.domain.RoastLevel
+import com.brewlog.app.domain.num1
+import com.brewlog.app.domain.tr
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.util.Locale
 
 /**
  * Which bag on the shelf to open today, and why. Mirrors BrewCurve/Analysis/DailyBean.swift and
@@ -52,41 +53,47 @@ object DailyBean {
 
             val cups = history.filter { it.beanId == bean.id }
             val decaf = decafWords.containsMatchIn("${bean.name} ${bean.varietal} ${bean.tastingNotes} ${bean.notes}")
-            if (decaf && now.hour >= 17) add(60, "Decaf for the evening") else if (decaf) add(-30)
+            if (decaf && now.hour >= 17) add(60, tr("Decaf for the evening")) else if (decaf) add(-30)
 
-            if (bean.remaining < dose * 2) add(45, "Enough for one last cup")
+            if (bean.remaining < dose * 2) add(45, tr("Enough for one last cup"))
             bean.daysOffRoast(millis)?.let { days ->
                 when {
-                    BeanAge.phase(days) == BeanAge.Phase.OLD -> add(35, "Drink it soon, $days days off roast")
-                    days < BeanAge.REST_DAYS + 7 -> add(40, "Rested $days days, ready now")
-                    else -> add(25, "In its prime, $days days off roast")
+                    BeanAge.phase(days) == BeanAge.Phase.OLD -> add(35, tr("Drink it soon, {n} days off roast", "n" to days))
+                    days < BeanAge.REST_DAYS + 7 -> add(40, tr("Rested {n} days, ready now", "n" to days))
+                    else -> add(25, tr("In its prime, {n} days off roast", "n" to days))
                 }
             }
 
             if (cups.isEmpty()) {
-                add(if (weekend) 45 else 30, if (weekend) "Weekend, time to open a new one" else "You haven't tried it yet")
+                add(if (weekend) 45 else 30, if (weekend) tr("Weekend, time to open a new one") else tr("You haven't tried it yet"))
             } else {
                 val ago = (millis - cups.first().date) / DAY
-                if (ago >= 7) add(20, "You last had it $ago days ago")
+                if (ago >= 7) add(20, tr("You last had it {n} days ago", "n" to ago))
             }
 
             if (last != null) {
                 if (bean.id == last.id) add(-40)
                 else if (sameProcess >= 3 && bean.process != last.process && last.process != ProcessMethod.OTHER) {
-                    add(40, "A change after $sameProcess ${last.process.displayName.lowercase()} coffees")
-                } else if (sameBean >= 3) add(30, "A change after $sameBean cups of ${last.name}")
+                    add(40, when (last.process) {
+                        ProcessMethod.WASHED -> tr("A change after {n} washed coffees", "n" to sameProcess)
+                        ProcessMethod.NATURAL -> tr("A change after {n} natural coffees", "n" to sameProcess)
+                        ProcessMethod.HONEY -> tr("A change after {n} honey coffees", "n" to sameProcess)
+                        ProcessMethod.ANAEROBIC -> tr("A change after {n} anaerobic coffees", "n" to sameProcess)
+                        ProcessMethod.OTHER -> null
+                    })
+                } else if (sameBean >= 3) add(30, tr("A change after {n} cups of {bean}", "n" to sameBean, "bean" to last.name))
             }
 
             val rated = cups.map { it.score }.filter { it > 0 }
             val average = if (rated.isEmpty()) 0.0 else rated.average()
             if (bean.verdict == BeanVerdict.STANDOUT || (rated.size >= 2 && average >= 4.3)) {
-                add(20, if (rated.isEmpty()) "One of your best" else "One of your best, ${String.format(Locale.US, "%.1f", average)} stars")
+                add(20, if (rated.isEmpty()) tr("One of your best") else tr("One of your best, {stars} stars", "stars" to num1(average)))
             } else if (bean.buyAgain == BuyAgain.NO || (rated.size >= 2 && average < 2.8)) add(-25)
 
             val here = cups.count { it.isEspresso == espresso }
             if (cups.size >= 2 && here == 0) add(-30)
             else if (here == 0 && bean.roastLevel == (if (espresso) RoastLevel.LIGHT else RoastLevel.DARK)) add(-15)
-            if (!weekend && now.hour in 5..9 && here >= 2 && average >= 3.5) add(12, "Dialed in, quick for the morning")
+            if (!weekend && now.hour in 5..9 && here >= 2 && average >= 3.5) add(12, tr("Dialed in, quick for the morning"))
 
             score to Pick(bean, reasons.sortedByDescending { it.first }.take(2).map { it.second })
         }

@@ -57,7 +57,7 @@ enum QuickRatio {
     /// "1:12.3", or nil while there is nothing in the cup.
     static func text(weight: Double, coffee: Double) -> String? {
         guard coffee > 0, weight >= 1 else { return nil }
-        return String(format: "1:%.1f", weight / coffee)
+        return "1:\(num1(weight / coffee))"
     }
 
     /// The reading to keep as the coffee dose; nil when it can't be one.

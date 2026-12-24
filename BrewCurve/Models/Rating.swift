@@ -16,20 +16,23 @@ enum StarScore {
         stars > 0 && whole(stars) == rating ? stars : Double(rating)
     }
 
-    /// "4" or "4.5".
-    static func text(_ score: Double) -> String {
+    /// "4" or "4.5", the way the language of the app writes it.
+    static func text(_ score: Double) -> String { num(plain(score)) }
+
+    /// The same with a point in every language: for what is stored, and for the question to Claude.
+    static func plain(_ score: Double) -> String {
         score == score.rounded() ? String(format: "%.0f", score) : String(format: "%.1f", score)
     }
 
     static func word(_ score: Double) -> String {
         switch score {
-        case ..<0.5: return "Tap or slide to rate"
-        case ..<1.5: return "Not for me"
-        case ..<2.5: return "Below average"
-        case ..<3.5: return "Decent"
-        case ..<4.5: return "Good"
-        case ..<5: return "Great"
-        default: return "Outstanding"
+        case ..<0.5: return tr("Tap or slide to rate")
+        case ..<1.5: return tr("Not for me")
+        case ..<2.5: return tr("Below average")
+        case ..<3.5: return tr("Decent")
+        case ..<4.5: return tr("Good")
+        case ..<5: return tr("Great")
+        default: return tr("Outstanding")
         }
     }
 }
@@ -38,7 +41,15 @@ enum StarScore {
 enum TasteAspect: String, Codable, CaseIterable, Identifiable {
     case aroma, sweetness, acidity, body, aftertaste
     var id: String { rawValue }
-    var title: String { rawValue.capitalized }
+    var title: String {
+        switch self {
+        case .aroma: return tr("Aroma")
+        case .sweetness: return tr("Sweetness")
+        case .acidity: return tr("Acidity")
+        case .body: return tr("Body")
+        case .aftertaste: return tr("Aftertaste")
+        }
+    }
 }
 
 /// How good the coffee itself is. A well brewed cup can still be nothing special.
@@ -47,9 +58,9 @@ enum BeanVerdict: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .standout: return "Standout"
-        case .solid: return "Solid"
-        case .ordinary: return "Nothing special"
+        case .standout: return tr("Standout")
+        case .solid: return tr("Solid")
+        case .ordinary: return tr("Nothing special")
         }
     }
     var symbol: String {
@@ -66,9 +77,9 @@ enum BuyAgain: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .yes: return "Buy again"
-        case .maybe: return "Maybe"
-        case .no: return "Not again"
+        case .yes: return tr("Buy again")
+        case .maybe: return tr("Maybe")
+        case .no: return tr("Not again")
         }
     }
     var symbol: String {

@@ -20,11 +20,11 @@ enum SoundTheme: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .chime: return "Chime"
-        case .marimba: return "Marimba"
-        case .bowl: return "Singing bowl"
-        case .soft: return "Soft"
-        case .digital: return "Digital"
+        case .chime: return tr("Chime")
+        case .marimba: return tr("Marimba")
+        case .bowl: return tr("Singing bowl")
+        case .soft: return tr("Soft")
+        case .digital: return tr("Digital")
         }
     }
 

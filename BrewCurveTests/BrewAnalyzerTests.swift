@@ -2,6 +2,7 @@ import XCTest
 @testable import BrewLog
 
 final class BrewAnalyzerTests: XCTestCase {
+    override func setUp() { Lang.current = "en" }
 
     private let comandante = GrinderSpec(unit: .clicks, step: 1, adjustStep: 2, finerIsLower: true)
 

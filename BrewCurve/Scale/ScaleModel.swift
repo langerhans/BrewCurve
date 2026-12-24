@@ -7,7 +7,7 @@ enum ScaleModel: String, CaseIterable {
 
     var defaultName: String {
         switch self {
-        case .bookoo: return "BOOKOO scale"
+        case .bookoo: return tr("BOOKOO scale")
         case .timemoreDot: return "Timemore Dot"
         }
     }

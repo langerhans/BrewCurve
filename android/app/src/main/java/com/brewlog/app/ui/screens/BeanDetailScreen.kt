@@ -52,6 +52,7 @@ import com.brewlog.app.domain.BrewMethod
 import com.brewlog.app.domain.formatDate
 import com.brewlog.app.domain.grams
 import com.brewlog.app.domain.mmss
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.Routes
 import com.brewlog.app.ui.components.BeanPhotoViewer
 import com.brewlog.app.ui.components.BeanPicture
@@ -89,10 +90,10 @@ fun BeanDetailScreen(nav: NavHostController, beanId: String, inPane: Boolean = f
     BrewScreen(
         title = bean.name,
         onBack = if (inPane) null else ({ nav.popBackStack() }),
-        actions = { TextButton(onClick = { nav.navigate(Routes.bean(beanId)) }) { Text("Edit", fontWeight = FontWeight.SemiBold) } },
+        actions = { TextButton(onClick = { nav.navigate(Routes.bean(beanId)) }) { Text(tr("Edit"), fontWeight = FontWeight.SemiBold) } },
         bottomBar = {
             if (!bean.isArchived) Box(Modifier.padding(16.dp)) {
-                PrimaryButton("Brew these beans", Icons.Filled.WaterDrop) {
+                PrimaryButton(tr("Brew these beans"), Icons.Filled.WaterDrop) {
                     // In the mode they were last brewed in.
                     brews.firstOrNull()?.let { container.brewMode = if (it.isEspresso) "espresso" else "filter" }
                     container.setup.beanId = beanId
@@ -107,12 +108,12 @@ fun BeanDetailScreen(nav: NavHostController, beanId: String, inPane: Boolean = f
             item {
                 BeanPicture(beanId, bean.roastLevel, bean.process,
                     Modifier.fillMaxWidth().height(if (photo == null) 190.dp else 320.dp).clip(RoundedCornerShape(26.dp))
-                        .then(if (photo == null) Modifier else Modifier.clickable(onClickLabel = "Show photo") { showPhoto = true }))
+                        .then(if (photo == null) Modifier else Modifier.clickable(onClickLabel = tr("Show photo")) { showPhoto = true }))
             }
             item { Box(Modifier.riseIn(1)) { AboutCard(bean, brews.map { it.score }) } }
             item {
                 Column(Modifier.riseIn(2)) {
-                    SectionHeader("Your verdict", icon = Icons.Filled.Favorite)
+                    SectionHeader(tr("Your verdict"), icon = Icons.Filled.Favorite)
                     Spacer(Modifier.height(8.dp))
                     BrewCard {
                         BeanVerdictChips(bean.verdict, bean.buyAgain,
@@ -123,7 +124,7 @@ fun BeanDetailScreen(nav: NavHostController, beanId: String, inPane: Boolean = f
             }
             if (bean.tastingNotes.isNotEmpty() || bean.notes.isNotEmpty()) {
                 item {
-                    SectionHeader("Notes", icon = Icons.Filled.EditNote)
+                    SectionHeader(tr("Notes"), icon = Icons.Filled.EditNote)
                     Spacer(Modifier.height(8.dp))
                     BrewCard {
                         if (bean.tastingNotes.isNotEmpty()) Text(bean.tastingNotes, fontWeight = FontWeight.Medium)
@@ -133,7 +134,7 @@ fun BeanDetailScreen(nav: NavHostController, beanId: String, inPane: Boolean = f
             }
             if (brews.isNotEmpty()) {
                 item {
-                    SectionHeader("Grind log", icon = Icons.Filled.Tune)
+                    SectionHeader(tr("Grind log"), icon = Icons.Filled.Tune)
                     Spacer(Modifier.height(8.dp))
                     BrewCard {
                         brews.take(20).forEach { brew ->
@@ -174,14 +175,14 @@ private fun AboutCard(bean: Bean, ratings: List<Double>) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Tag(bean.roastLevel.displayName, Icons.Filled.LocalFireDepartment, Palette.coral)
             Tag(bean.process.displayName, Icons.Filled.WaterDrop, bean.process.tint)
-            if (bean.isFrozen) Tag("Frozen", Icons.Filled.AcUnit, Palette.sky)
-            else bean.daysOffRoast()?.let { Tag("$it days off roast", Icons.Filled.CalendarToday, Palette.plum) }
+            if (bean.isFrozen) Tag(tr("Frozen"), Icons.Filled.AcUnit, Palette.sky)
+            else bean.daysOffRoast()?.let { Tag(tr(if (it == 1) "{n} day off roast" else "{n} days off roast", "n" to it), Icons.Filled.CalendarToday, Palette.plum) }
         }
         Spacer(Modifier.height(14.dp))
         if (!bean.isArchived) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(bean.remaining.grams() + " left", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("of " + bean.bagWeight.grams(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("{amount} left", "amount" to bean.remaining.grams()), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(tr("of {amount}", "amount" to bean.bagWeight.grams()), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(6.dp))
             RemainingBar(bean.remaining, bean.bagWeight)

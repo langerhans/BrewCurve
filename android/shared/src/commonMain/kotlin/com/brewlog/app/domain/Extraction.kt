@@ -30,9 +30,17 @@ object Extraction {
         }
     }
 
-    enum class Verdict(val title: String) { UNDER("Under-extracted"), IDEAL("In the ideal range"), OVER("Over-extracted") }
+    enum class Verdict(private val shown: () -> String) {
+        UNDER({ tr("Under-extracted") }), IDEAL({ tr("In the ideal range") }), OVER({ tr("Over-extracted") });
 
-    enum class Strength(val title: String) { WEAK("weak"), IDEAL("ideal strength"), STRONG("strong") }
+        val title: String get() = shown()
+    }
+
+    enum class Strength(private val shown: () -> String) {
+        WEAK({ tr("weak|strength") }), IDEAL({ tr("ideal strength") }), STRONG({ tr("strong|strength") });
+
+        val title: String get() = shown()
+    }
 
     data class Reading(val tds: Double, val yield: Double, val verdict: Verdict, val strength: Strength) {
         /** Plain-language advice for the next brew. */
@@ -40,16 +48,16 @@ object Extraction {
             get() {
                 val parts = mutableListOf<String>()
                 when (verdict) {
-                    Verdict.UNDER -> parts += "Extract more: grind finer, use hotter water or brew longer."
-                    Verdict.OVER -> parts += "Extract less: grind coarser, use cooler water or brew shorter."
+                    Verdict.UNDER -> parts += tr("Extract more: grind finer, use hotter water or brew longer.")
+                    Verdict.OVER -> parts += tr("Extract less: grind coarser, use cooler water or brew shorter.")
                     Verdict.IDEAL -> Unit
                 }
                 when (strength) {
-                    Strength.WEAK -> parts += "For a stronger cup use more coffee for the same water (lower ratio)."
-                    Strength.STRONG -> parts += "For a lighter cup use more water for the same coffee (higher ratio)."
+                    Strength.WEAK -> parts += tr("For a stronger cup use more coffee for the same water (lower ratio).")
+                    Strength.STRONG -> parts += tr("For a lighter cup use more water for the same coffee (higher ratio).")
                     Strength.IDEAL -> Unit
                 }
-                return if (parts.isEmpty()) "Balanced on both strength and extraction." else parts.joinToString(" ")
+                return if (parts.isEmpty()) tr("Balanced on both strength and extraction.") else parts.joinToString(" ")
             }
     }
 

@@ -10,26 +10,26 @@ struct WeeklyBrewsChart: View {
 
     var body: some View {
         Chart(weeks, id: \.start) { week in
-            BarMark(x: .value("Week", week.start, unit: .weekOfYear), y: .value("Brews", grown ? week.brews : 0), width: .ratio(0.6))
+            BarMark(x: .value(tr("Week"), week.start, unit: .weekOfYear), y: .value(tr("Brews"), grown ? week.brews : 0), width: .ratio(0.6))
                 .foregroundStyle(LinearGradient(colors: [Palette.sky, Palette.lagoon], startPoint: .top, endPoint: .bottom))
                 .opacity(selectedWeek == nil || selectedWeek?.start == week.start ? 1 : 0.35)
                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: 6, topTrailingRadius: 6))
             if let week = selectedWeek {
-                RuleMark(x: .value("Week", week.start, unit: .weekOfYear))
+                RuleMark(x: .value(tr("Week"), week.start, unit: .weekOfYear))
                     .foregroundStyle(.clear)
                     .annotation(position: .top, overflowResolution: .init(x: .fit, y: .disabled)) {
-                        ChartCallout(title: week.start.formatted(.dateTime.day().month()),
-                                     value: "\(week.brews) brew\(week.brews == 1 ? "" : "s")")
+                        ChartCallout(title: week.start.formatted(.dateTime.day().month().locale(Lang.locale)),
+                                     value: tr(week.brews == 1 ? "{n} brew" : "{n} brews", ["n": week.brews]))
                     }
             }
         }
         .chartXSelection(value: $selected)
         .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine().foregroundStyle(.quaternary); AxisValueLabel() } }
-        .chartXAxis { AxisMarks(values: .stride(by: .weekOfYear, count: 3)) { _ in AxisValueLabel(format: .dateTime.day().month()) } }
+        .chartXAxis { AxisMarks(values: .stride(by: .weekOfYear, count: 3)) { _ in AxisValueLabel(format: .dateTime.day().month().locale(Lang.locale)) } }
         .chartYScale(domain: 0...max(weeks.map(\.brews).max() ?? 1, 1))
         .frame(height: 140)
         .onAppear { withAnimation(.spring(response: 0.7, dampingFraction: 0.7).delay(0.15)) { grown = true } }
-        .accessibilityLabel("Brews per week")
+        .accessibilityLabel(tr("Brews per week"))
     }
 
     private var selectedWeek: BrewStats.Week? {
@@ -50,26 +50,26 @@ struct RatingTrendChart: View {
                 Label(trend.title, systemImage: trend.symbol)
                     .font(.subheadline.weight(.semibold))
             } else {
-                Text("Rate brews in 3 different weeks to see a trend.")
+                Text(tr("Rate brews in 3 different weeks to see a trend."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Chart {
                 ForEach(weeks.filter { $0.averageRating != nil }, id: \.start) { week in
-                    LineMark(x: .value("Week", week.start, unit: .weekOfYear), y: .value("Rating", week.averageRating ?? 0))
+                    LineMark(x: .value(tr("Week"), week.start, unit: .weekOfYear), y: .value(tr("Rating"), week.averageRating ?? 0))
                         .lineStyle(StrokeStyle(lineWidth: 2))
                         .interpolationMethod(.monotone)
-                    PointMark(x: .value("Week", week.start, unit: .weekOfYear), y: .value("Rating", week.averageRating ?? 0))
+                    PointMark(x: .value(tr("Week"), week.start, unit: .weekOfYear), y: .value(tr("Rating"), week.averageRating ?? 0))
                         .symbolSize(40)
                 }
                 .foregroundStyle(Palette.honey)
                 if let week = selectedWeek, let rating = week.averageRating {
-                    RuleMark(x: .value("Week", week.start, unit: .weekOfYear))
+                    RuleMark(x: .value(tr("Week"), week.start, unit: .weekOfYear))
                         .foregroundStyle(.secondary.opacity(0.4))
                         .lineStyle(StrokeStyle(lineWidth: 1))
                         .annotation(position: .top, overflowResolution: .init(x: .fit, y: .disabled)) {
-                            ChartCallout(title: week.start.formatted(.dateTime.day().month()),
-                                         value: String(format: "%.1f ★", rating))
+                            ChartCallout(title: week.start.formatted(.dateTime.day().month().locale(Lang.locale)),
+                                         value: num1(rating) + " ★")
                         }
                 }
             }
@@ -78,9 +78,9 @@ struct RatingTrendChart: View {
             .chartYAxis { AxisMarks(position: .leading, values: [1, 3, 5]) { _ in AxisGridLine().foregroundStyle(.quaternary); AxisValueLabel() } }
             // Through the end of this week, so the newest point (centred in its week) isn't cut off.
             .chartXScale(domain: (weeks.first?.start ?? .now)...(weeks.last?.start ?? .now).addingTimeInterval(7 * 86_400))
-            .chartXAxis { AxisMarks(values: .stride(by: .weekOfYear, count: 3)) { _ in AxisValueLabel(format: .dateTime.day().month()) } }
+            .chartXAxis { AxisMarks(values: .stride(by: .weekOfYear, count: 3)) { _ in AxisValueLabel(format: .dateTime.day().month().locale(Lang.locale)) } }
             .frame(height: 140)
-            .accessibilityLabel("Average rating per week")
+            .accessibilityLabel(tr("Average rating per week"))
         }
     }
 
@@ -98,26 +98,26 @@ struct ShotScatterChart: View {
     var body: some View {
         Chart {
             ForEach(Array(points.enumerated()), id: \.offset) { _, point in
-                PointMark(x: .value("Shot time", point.time), y: .value("Ratio", point.ratio))
+                PointMark(x: .value(tr("Shot time"), point.time), y: .value(tr("Ratio"), point.ratio))
                     .symbolSize(70)
                     .foregroundStyle(Self.color(rating: point.rating))
             }
             if let point = selectedPoint {
-                PointMark(x: .value("Shot time", point.time), y: .value("Ratio", point.ratio))
+                PointMark(x: .value(tr("Shot time"), point.time), y: .value(tr("Ratio"), point.ratio))
                     .symbolSize(160)
                     .foregroundStyle(.clear)
                     .annotation(position: .top, overflowResolution: .init(x: .fit, y: .fit)) {
-                        ChartCallout(title: String(format: "%.0f s · 1:%.1f", point.time, point.ratio),
-                                     value: point.rating > 0 ? "\(StarScore.text(point.rating)) ★" : "Not rated")
+                        ChartCallout(title: num(String(format: "%.0f s · 1:%.1f", point.time, point.ratio)),
+                                     value: point.rating > 0 ? "\(StarScore.text(point.rating)) ★" : tr("Not rated"))
                     }
             }
         }
         .chartXSelection(value: $selectedTime)
-        .chartXAxisLabel("Shot time (s)")
-        .chartYAxisLabel("Ratio 1:x")
+        .chartXAxisLabel(tr("Shot time (s)"))
+        .chartYAxisLabel(tr("Ratio 1:x"))
         .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine().foregroundStyle(.quaternary); AxisValueLabel() } }
         .frame(height: 180)
-        .accessibilityLabel("Shot time against ratio")
+        .accessibilityLabel(tr("Shot time against ratio"))
     }
 
     private var selectedPoint: BrewStats.Point? {

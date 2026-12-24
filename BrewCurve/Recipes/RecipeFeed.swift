@@ -15,6 +15,8 @@ final class RecipeFeed {
     private(set) var isSyncing = false
     /// What the last check found ("No new recipes", "1 new recipe found: DAK Coffee"); nil before the first check.
     private(set) var lastResult: String?
+    /// Whether that check added recipes.
+    private(set) var foundNew = false
 
     @ObservationIgnored private let bundled: [Recipe]
     @ObservationIgnored private let cacheURL: URL
@@ -66,11 +68,12 @@ final class RecipeFeed {
         let updated = after.filter { recipe in old[recipe.id].map { $0 != recipe } ?? false }.count
         var text: String
         switch added.count {
-        case 0: text = "No new recipes"
-        case 1: text = "1 new recipe found: \(added[0].name)"
-        default: text = "\(added.count) new recipes found: " + added.map(\.name).joined(separator: ", ")
+        case 0: text = tr("No new recipes")
+        case 1: text = tr("1 new recipe found: {name}", ["name": added[0].name])
+        default:
+            text = tr("{n} new recipes found: {names}", ["n": added.count, "names": added.map(\.name).joined(separator: ", ")])
         }
-        if updated > 0 { text += updated == 1 ? " · 1 recipe updated" : " · \(updated) recipes updated" }
+        if updated > 0 { text += " · " + tr(updated == 1 ? "{n} recipe updated" : "{n} recipes updated", ["n": updated]) }
         return text
     }
 
@@ -92,6 +95,7 @@ final class RecipeFeed {
             try? RecipeFile.encode(remote).write(to: cacheURL, options: .atomic)
             let merged = Self.merge(bundled: bundled, remote: remote)
             lastResult = Self.checkSummary(before: presets, after: merged)
+            foundNew = !Set(merged.map(\.id)).isSubset(of: presets.map(\.id))
             presets = merged
             lastError = nil
             lastSync = Date()

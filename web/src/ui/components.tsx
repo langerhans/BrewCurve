@@ -7,8 +7,9 @@ import { type MouseEvent, type PointerEvent, type ReactNode, useEffect, useRef, 
 import { createPortal } from 'react-dom'
 import type { FindingLevel } from '../analysis/analyzer'
 import { formatNumber, parseNumber } from '../domain/format'
+import { num, tr } from '../domain/lang'
 import {
-  BEAN_VERDICTS, BUY_AGAIN, BUY_AGAIN_NAMES, VERDICT_NAMES, type Bean, type BeanVerdict, type BuyAgain, type TasteFeedback, scoreWord, snappedStars,
+  ASPECT_NAMES, BEAN_VERDICTS, BUY_AGAIN, BUY_AGAIN_NAMES, VERDICT_NAMES, type Bean, type BeanVerdict, type BuyAgain, type TasteFeedback, scoreWord, snappedStars,
 } from '../domain/models'
 import type { StepKind, TasteProfile } from '../domain/recipe'
 import { clamped } from '../domain/validation'
@@ -36,7 +37,7 @@ export function SectionHeader({ title, trailing, icon: Icon, tint }: { title: st
 export function TopBar({ title, onBack, actions, center }: { title: ReactNode; onBack?: () => void; actions?: ReactNode; center?: boolean }) {
   return (
     <header className={`topbar ${center ? 'center' : ''}`}>
-      {onBack && <button className="icon-btn" onClick={onBack} aria-label="Back"><ChevronLeft size={26} /></button>}
+      {onBack && <button className="icon-btn" onClick={onBack} aria-label={tr('Back')}><ChevronLeft size={26} /></button>}
       <div className="topbar-title">{typeof title === 'string' ? <h1>{title}</h1> : title}</div>
       {actions && <div className="topbar-actions">{actions}</div>}
     </header>
@@ -55,7 +56,9 @@ export function Stat({ value, label, icon: Icon, tint }: { value: string; label:
 const TASTE_COLORS = { acidity: 'var(--honey)', sweetness: 'var(--rose)', body: 'var(--mocha)', clarity: 'var(--sky)' }
 
 export function TasteBars({ profile }: { profile: TasteProfile }) {
-  const rows: [string, keyof TasteProfile][] = [['Acidity', 'acidity'], ['Sweetness', 'sweetness'], ['Body', 'body'], ['Clarity', 'clarity']]
+  const rows: [string, keyof TasteProfile][] = [
+    [ASPECT_NAMES.acidity, 'acidity'], [ASPECT_NAMES.sweetness, 'sweetness'], [ASPECT_NAMES.body, 'body'], [tr('Clarity'), 'clarity'],
+  ]
   return (
     <div className="row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
       {rows.map(([label, key]) => (
@@ -151,13 +154,13 @@ export function StarRating({ rating, onChange }: { rating: number; onChange: (ra
         <div key={i} className="star-slot">
           <span key={i - 0.5 <= rating ? rating : 0} className={i - 0.5 <= rating ? 'pop' : ''} style={{ lineHeight: 0 }}><StarIcon index={i} score={shown} size={36} /></span>
           {[i - 0.5, i].map((value) => (
-            <button key={value} aria-label={`${value} stars`} aria-pressed={rating === value} onClick={() => choose(rating === value ? 0 : value)} />
+            <button key={value} aria-label={tr(value === 1 ? '{n} star' : '{n} stars', { n: num(String(value)) })} aria-pressed={rating === value} onClick={() => choose(rating === value ? 0 : value)} />
           ))}
         </div>
       ))}
     </div>
     <div className={`small tnum ${shown ? '' : 'muted'}`} style={{ textAlign: 'center', fontWeight: 600 }}>
-      {shown ? `${shown} · ${scoreWord(shown)}` : scoreWord(0)}
+      {shown ? `${num(String(shown))} · ${scoreWord(shown)}` : scoreWord(0)}
     </div>
     </>
   )
@@ -165,7 +168,7 @@ export function StarRating({ rating, onChange }: { rating: number; onChange: (ra
 
 export function Stars({ rating }: { rating: number }) {
   return (
-    <span className="row" style={{ gap: 1 }} role="img" aria-label={`${rating} of 5 stars`}>
+    <span className="row" style={{ gap: 1 }} role="img" aria-label={tr('{n} of 5 stars', { n: num(String(rating)) })}>
       {[1, 2, 3, 4, 5].map((i) => <StarIcon key={i} index={i} score={rating} size={11} />)}
     </span>
   )
@@ -185,12 +188,12 @@ export function AspectRow({ name, value, onChange }: { name: string; value: numb
       <span className="name">{name}</span>
       <div className="steps slide" {...slide}>
         {[1, 2, 3, 4, 5].map((step) => (
-          <button key={step} aria-label={`${name} ${step} of 5`} aria-pressed={value === step} onClick={() => onChange(value === step ? 0 : step)}>
+          <button key={step} aria-label={tr('{name} {n} of 5', { name, n: step })} aria-pressed={value === step} onClick={() => onChange(value === step ? 0 : step)}>
             <span><i style={{ width: `${Math.min(Math.max(shown - (step - 1), 0), 1) * 100}%` }} /></span>
           </button>
         ))}
       </div>
-      <span className="value tnum">{shown || '–'}</span>
+      <span className="value tnum">{shown ? num(String(shown)) : '–'}</span>
     </div>
   )
 }
@@ -207,7 +210,7 @@ export function Chip({ title, selected, onClick, icon: Icon, green, tint }: { ti
 export interface Option { id: string; name: string }
 
 /** "Label ……… Selection ⌃⌄" using a native select (accessible, native picker on phones). */
-export function SelectRow({ label, icon, options, value, onChange, noneLabel = 'None' }:
+export function SelectRow({ label, icon, options, value, onChange, noneLabel = tr('None') }:
   { label: string; icon: LucideIcon; options: Option[]; value: string | null; onChange: (id: string | null) => void; noneLabel?: string }) {
   return (
     <div className="select-row">
@@ -222,13 +225,13 @@ export function SelectRow({ label, icon, options, value, onChange, noneLabel = '
 
 export function Stepper({ label, value, onMinus, onPlus, icon: Icon }: { label: string; value: string; onMinus: () => void; onPlus: () => void; icon?: LucideIcon }) {
   return (
-    <div className="row">
+    <div className="row stepper-row">
       {Icon && <IconTile icon={Icon} tint={iconTint(Icon)} />}
       <span className="grow">{label}</span>
       <div className="stepper">
-        <button className="round" onClick={onMinus} aria-label={`Less ${label}`}><Minus size={18} /></button>
+        <button className="round" onClick={onMinus} aria-label={tr('Less {label}', { label })}><Minus size={18} /></button>
         <span className="value tnum">{value}</span>
-        <button className="round" onClick={onPlus} aria-label={`More ${label}`}><Plus size={18} /></button>
+        <button className="round" onClick={onPlus} aria-label={tr('More {label}', { label })}><Plus size={18} /></button>
       </div>
     </div>
   )
@@ -440,12 +443,12 @@ export function CapsuleSwitch<T extends string>({
 export function BeanVerdictChips({ bean, onChange }: { bean: Pick<Bean, 'verdict' | 'buyAgain'>; onChange: (patch: Pick<Bean, 'verdict' | 'buyAgain'>) => void }) {
   return (
     <>
-      <div className="small muted">Overall</div>
+      <div className="small muted">{tr('Overall')}</div>
       <div className="chips">
         {BEAN_VERDICTS.map((v) => <Chip key={v} title={VERDICT_NAMES[v]} icon={VERDICT_ICONS[v]} selected={bean.verdict === v}
           onClick={() => onChange({ verdict: bean.verdict === v ? null : v })} />)}
       </div>
-      <div className="small muted">Would you buy it again?</div>
+      <div className="small muted">{tr('Would you buy it again?')}</div>
       <div className="chips">
         {BUY_AGAIN.map((v) => <Chip key={v} title={BUY_AGAIN_NAMES[v]} icon={BUY_AGAIN_ICONS[v]} green={v === 'yes'} selected={bean.buyAgain === v}
           onClick={() => onChange({ buyAgain: bean.buyAgain === v ? null : v })} />)}

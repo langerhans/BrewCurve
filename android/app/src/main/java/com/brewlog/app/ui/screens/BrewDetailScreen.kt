@@ -65,13 +65,14 @@ import com.brewlog.app.domain.StarScore
 import com.brewlog.app.domain.StepKind
 import com.brewlog.app.domain.TasteAspect
 import com.brewlog.app.domain.TasteFeedback
-import com.brewlog.app.domain.fmt1
 import com.brewlog.app.domain.formatDate
 import com.brewlog.app.domain.grams
 import com.brewlog.app.domain.grams1
 import com.brewlog.app.domain.mmss
+import com.brewlog.app.domain.num1
 import com.brewlog.app.domain.roundHalfAway
 import com.brewlog.app.domain.sanitized
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.Routes
 import com.brewlog.app.ui.components.BeanBurst
 import com.brewlog.app.ui.components.AspectRow
@@ -158,16 +159,16 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean, inP
     if (confirmDiscard) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text("Discard this brew?") },
-            text = { Text("The beans are put back. You can restore the brew from the journal for ${com.brewlog.app.domain.Trash.DAYS} days.") },
+            title = { Text(tr("Discard this brew?")) },
+            text = { Text(tr("The beans are put back. You can restore the brew from the journal for {n} days.", "n" to com.brewlog.app.domain.Trash.DAYS)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDiscard = false
                     // The screen closes by itself: the brew is gone from the data.
                     repo.deleteBrew(brewId, putBack = true)
-                }) { Text("Discard brew", color = Color(0xFFD32F2F)) }
+                }) { Text(tr("Discard brew"), color = Color(0xFFD32F2F)) }
             },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep it") } },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(tr("Keep it")) } },
         )
     }
 
@@ -175,14 +176,14 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean, inP
     val wide = !inPane && rememberWindowShape(null) == WindowShape.WIDE
     BrewScreen(
         maxWidth = if (wide) Dp.Infinity else 640.dp,
-        title = if (isNew) "How was it?" else brew.recipeName,
+        title = if (isNew) tr("How was it?") else brew.recipeName,
         onBack = if (isNew || inPane) null else ({ nav.popBackStack() }),
         actions = {
             if (isNew) {
-                TextButton(onClick = { nav.popBackStack() }) { Text("Save", fontWeight = FontWeight.SemiBold) }
+                TextButton(onClick = { nav.popBackStack() }) { Text(tr("Save"), fontWeight = FontWeight.SemiBold) }
             } else {
                 TextButton(onClick = { nav.navigate(Routes.brewEditor(brew.id)) }) {
-                    Text("Edit", fontWeight = FontWeight.SemiBold)
+                    Text(tr("Edit"), fontWeight = FontWeight.SemiBold)
                 }
             }
         },
@@ -199,7 +200,7 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean, inP
         val curveAndTips: LazyListScope.() -> Unit = {
             if (hasCurve && brew.recipe != null) {
                 item {
-                    SectionHeader("Pour curve", icon = Icons.AutoMirrored.Filled.ShowChart)
+                    SectionHeader(tr("Pour curve"), icon = Icons.AutoMirrored.Filled.ShowChart)
                     Spacer(Modifier.height(8.dp))
                     BrewCard { BrewChart(samples, brew.recipe, height = 230.dp, showFlowRange = true, pressureSamples = machineSamples.map { PressureSample(it.t, it.p) }, reference = bestCurve) }
                 }
@@ -224,7 +225,7 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean, inP
                     TextButton(onClick = { confirmDiscard = true }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Filled.Delete, null, tint = Color(0xFFD32F2F))
                         Spacer(Modifier.width(6.dp))
-                        Text("Discard brew", fontWeight = FontWeight.SemiBold, color = Color(0xFFD32F2F))
+                        Text(tr("Discard brew"), fontWeight = FontWeight.SemiBold, color = Color(0xFFD32F2F))
                     }
                 }
             }
@@ -235,7 +236,7 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean, inP
                     TextButton(onClick = { brewAgain(container, brew, hotter); nav.switchTab(Routes.BREW) }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Filled.Refresh, null)
                         Spacer(Modifier.width(6.dp))
-                        Text(if (brew.suggestedGrind != null && brew.suggestedGrind != brew.grindValue || hotter != null) "Brew again with suggestions" else "Brew again",
+                        Text(tr(if (brew.suggestedGrind != null && brew.suggestedGrind != brew.grindValue || hotter != null) "Brew again with suggestions" else "Brew again"),
                             fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -254,10 +255,11 @@ private fun MistakeCard(mistake: BrewMistake, brew: Brew, onDiscard: () -> Unit)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Warning, null, tint = red)
             Spacer(Modifier.width(8.dp))
-            Text("This looks like a mistake", fontWeight = FontWeight.SemiBold, color = red)
+            Text(tr("This looks like a mistake"), fontWeight = FontWeight.SemiBold, color = red)
         }
         Text(
-            if (mistake == BrewMistake.TOO_SHORT) "The brew ran only ${brew.totalTime.mmss()}." else "Only ${brew.finalWeight.grams()} in the cup.",
+            if (mistake == BrewMistake.TOO_SHORT) tr("The brew ran only {time}.", "time" to brew.totalTime.mmss())
+            else tr("Only {weight} in the cup.", "weight" to brew.finalWeight.grams()),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
@@ -267,7 +269,7 @@ private fun MistakeCard(mistake: BrewMistake, brew: Brew, onDiscard: () -> Unit)
         ) {
             Icon(Icons.Filled.Delete, null)
             Spacer(Modifier.width(8.dp))
-            Text("Discard brew", fontWeight = FontWeight.SemiBold)
+            Text(tr("Discard brew"), fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -303,10 +305,10 @@ private fun SummaryCard(brew: Brew) {
         }
         Spacer(Modifier.height(12.dp))
         Row {
-            StatView(brew.totalTime.mmss(), "Time", Icons.Filled.Timer)
-            StatView(brew.finalWeight.grams(), "Water", Icons.Filled.WaterDrop)
-            StatView("1:${fmt1(brew.ratio)}", "Ratio")
-            StatView(brew.grindDisplay.ifEmpty { "–" }, "Grind", Icons.Filled.Tune)
+            StatView(brew.totalTime.mmss(), tr("Time"), Icons.Filled.Timer)
+            StatView(brew.finalWeight.grams(), tr("Water"), Icons.Filled.WaterDrop)
+            StatView("1:${num1(brew.ratio)}", tr("Ratio"))
+            StatView(brew.grindDisplay.ifEmpty { "–" }, tr("Grind"), Icons.Filled.Tune)
         }
     }
 }
@@ -321,8 +323,8 @@ private fun RecirculationCard(brew: Brew) {
             Icon(Icons.Filled.Autorenew, null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Recirculated", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("Coffee poured back into the Switch and drawn through the bed again",
+                Text(tr("Recirculated"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(tr("Coffee poured back into the Switch and drawn through the bed again"),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             androidx.compose.material3.Switch(
@@ -344,7 +346,7 @@ private fun CupRatingCard(brew: Brew) {
         repo.updateBrew(brew.id) { current -> toggleFeedback(current, item) }
         haptics.tap()
     }
-    SectionHeader("This cup", icon = Icons.Filled.Star)
+    SectionHeader(tr("This cup"), icon = Icons.Filled.Star)
     Spacer(Modifier.height(8.dp))
     BrewCard {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -373,7 +375,7 @@ private fun CupRatingCard(brew: Brew) {
         }
         HorizontalDivider(Modifier.padding(top = 14.dp))
         TextButton(onClick = { details = !details }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (details) "Hide details" else "Rate in detail", fontWeight = FontWeight.SemiBold)
+            Text(tr(if (details) "Hide details" else "Rate in detail"), fontWeight = FontWeight.SemiBold)
         }
         if (details) {
             TasteAspect.entries.forEach { aspect ->
@@ -384,7 +386,7 @@ private fun CupRatingCard(brew: Brew) {
                     haptics.tap()
                 }
             }
-            Text("1 = barely there, 5 = very strong. Slide for the values in between. Tap the same value again to clear it.",
+            Text(tr("1 = barely there, 5 = very strong. Slide for the values in between. Tap the same value again to clear it."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -399,7 +401,7 @@ private fun CoffeeVerdictCard(bean: com.brewlog.app.domain.Bean) {
         repo.data.value.beans.firstOrNull { it.id == bean.id }?.let { repo.upsertBean(change(it)) }
         haptics.tap()
     }
-    SectionHeader("The coffee", icon = Icons.Filled.Eco)
+    SectionHeader(tr("The coffee"), icon = Icons.Filled.Eco)
     Spacer(Modifier.height(8.dp))
     BrewCard {
         Text(bean.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -429,13 +431,13 @@ private fun toggleFeedback(brew: Brew, item: TasteFeedback): Brew {
 @Composable
 private fun SuggestionsCard(brew: Brew, analysis: BrewAnalysis) {
     var showAll by remember { mutableStateOf(false) }
-    SectionHeader(if (brew.feedback.isEmpty()) "Analysis" else "What to try next", analysis.lean.title, Icons.Filled.AutoAwesome)
+    SectionHeader(tr(if (brew.feedback.isEmpty()) "Analysis" else "What to try next"), analysis.lean.title, Icons.Filled.AutoAwesome)
     Spacer(Modifier.height(8.dp))
     BrewCard {
         Text(analysis.headline, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         if (brew.feedback.isEmpty()) {
             Spacer(Modifier.height(6.dp))
-            Text("Choose how it tasted. BrewCurve compares your taste with the pour data and suggests what to change.",
+            Text(tr("Choose how it tasted. BrewCurve compares your taste with the pour data and suggests what to change."),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val visible = if (showAll) analysis.suggestions else analysis.suggestions.take(3)
@@ -447,7 +449,7 @@ private fun SuggestionsCard(brew: Brew, analysis: BrewAnalysis) {
                 Spacer(Modifier.width(12.dp))
                 Column {
                     if (index == 0 && analysis.suggestions.size > 1) {
-                        Text("Change this first", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                        Text(tr("Change this first"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                     }
                     Text(suggestion.title, fontWeight = FontWeight.SemiBold)
                     Text(suggestion.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -463,11 +465,11 @@ private fun SuggestionsCard(brew: Brew, analysis: BrewAnalysis) {
         }
         if (analysis.suggestions.size > 3) {
             TextButton(onClick = { showAll = !showAll }) {
-                Text(if (showAll) "Show less" else "Show ${analysis.suggestions.size - 3} more", fontWeight = FontWeight.SemiBold)
+                Text(if (showAll) tr("Show less") else tr("Show {n} more", "n" to analysis.suggestions.size - 3), fontWeight = FontWeight.SemiBold)
             }
         }
         if (analysis.suggestions.size > 1) {
-            Text("One change at a time shows you what helped. The others can wait for the next cup.", Modifier.padding(top = 8.dp),
+            Text(tr("One change at a time shows you what helped. The others can wait for the next cup."), Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val next = analysis.suggestedGrind
@@ -477,7 +479,8 @@ private fun SuggestionsCard(brew: Brew, analysis: BrewAnalysis) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.AutoAwesome, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(6.dp))
-                Text("Next time BrewCurve will pre-fill ${spec.format(next)} for ${if (brew.beanId == null) "this recipe" else "this bean"}.",
+                Text(tr(if (brew.beanId == null) "Next time BrewCurve will pre-fill {grind} for this recipe."
+                    else "Next time BrewCurve will pre-fill {grind} for this bean.", "grind" to spec.format(next)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
         }
@@ -487,7 +490,7 @@ private fun SuggestionsCard(brew: Brew, analysis: BrewAnalysis) {
 @Composable
 private fun FindingsCard(analysis: BrewAnalysis) {
     var showAll by remember { mutableStateOf(false) }
-    SectionHeader("Brew data")
+    SectionHeader(tr("Brew data"))
     Spacer(Modifier.height(8.dp))
     BrewCard {
         val visible = if (showAll) analysis.findings else analysis.findings.take(5)
@@ -503,7 +506,7 @@ private fun FindingsCard(analysis: BrewAnalysis) {
         }
         if (analysis.findings.size > 5) {
             TextButton(onClick = { showAll = !showAll }) {
-                Text(if (showAll) "Show less" else "Show all ${analysis.findings.size}", fontWeight = FontWeight.SemiBold)
+                Text(if (showAll) tr("Show less") else tr("Show all {n}", "n" to analysis.findings.size), fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -511,11 +514,11 @@ private fun FindingsCard(analysis: BrewAnalysis) {
 
 @Composable
 private fun PoursCard(analysis: BrewAnalysis) {
-    SectionHeader("Pours")
+    SectionHeader(tr("Pours"))
     Spacer(Modifier.height(8.dp))
     BrewCard {
         Row {
-            listOf("#" to 0.4f, "Plan" to 1.4f, "Actual" to 1.4f, "Flow" to 0.6f).forEach { (title, weight) ->
+            listOf("#" to 0.4f, tr("Plan") to 1.4f, tr("Actual") to 1.4f, tr("Flow") to 0.6f).forEach { (title, weight) ->
                 Text(title, Modifier.weight(weight), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -529,9 +532,9 @@ private fun PoursCard(analysis: BrewAnalysis) {
                     Text("${(pour.actualStart ?: 0.0).mmss()} → ${roundHalfAway(pour.reached ?: 0.0).toInt()} g", Modifier.weight(1.4f),
                         color = if (off) WarnOrange else MaterialTheme.colorScheme.onSurface)
                 } else {
-                    Text("not detected", Modifier.weight(1.4f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("not detected"), Modifier.weight(1.4f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(pour.averageFlow?.let { fmt1(it) } ?: "–", Modifier.weight(0.6f))
+                Text(pour.averageFlow?.let { num1(it) } ?: "–", Modifier.weight(0.6f))
             }
         }
     }
@@ -544,7 +547,7 @@ private fun DetailsCard(nav: NavHostController, brew: Brew) {
     val data by repo.data.collectAsStateWithLifecycle()
     val beans = data.beans.filter { !it.isArchived || it.id == brew.beanId }.sortedByDescending { it.createdAt }
     var notes by remember(brew.id) { mutableStateOf(brew.notes) }
-    SectionHeader("Details")
+    SectionHeader(tr("Details"))
     Spacer(Modifier.height(8.dp))
     BrewCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -552,7 +555,7 @@ private fun DetailsCard(nav: NavHostController, brew: Brew) {
                 com.brewlog.app.ui.components.BeanPickerRow(beans, brew.beanId) { repo.assignBean(brew.id, it) }
             }
             IconButton(onClick = { nav.navigate(Routes.bean(Routes.NEW)) }) {
-                Icon(Icons.Filled.AddCircle, contentDescription = "Add beans", tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Filled.AddCircle, contentDescription = tr("Add beans"), tint = MaterialTheme.colorScheme.primary)
             }
         }
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -562,18 +565,18 @@ private fun DetailsCard(nav: NavHostController, brew: Brew) {
                 Icon(Icons.Filled.Build, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(8.dp))
                 Text(brew.grinderName, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                NumberField("Grind", brew.grindValue, { value -> repo.updateBrew(brew.id) { it.copy(grindValue = value) } },
+                NumberField(tr("Grind"), brew.grindValue, { value -> repo.updateBrew(brew.id) { it.copy(grindValue = value) } },
                     Modifier.width(120.dp), decimals = if (spec.step < 1) 2 else 0)
             }
         } else {
             OutlinedTextField(brew.grindSetting, { value -> repo.updateBrew(brew.id) { it.copy(grindSetting = value.take(80)) } },
-                label = { Text("Grind") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                label = { Text(tr("Grind")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         }
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        DetailRow("Brewer", brew.brewerName, Icons.Filled.Coffee)
-        DetailRow("Filter", brew.filterName, FilterIcon)
-        DetailRow("Dose", brew.dose.grams1(), Icons.Filled.WaterDrop)
-        DetailRow("Water temp", "${brew.waterTemp.toInt()} °C", Icons.Filled.Thermostat)
+        DetailRow(tr("Brewer"), brew.brewerName, Icons.Filled.Coffee)
+        DetailRow(tr("Filter"), brew.filterName, FilterIcon)
+        DetailRow(tr("Dose"), brew.dose.grams1(), Icons.Filled.WaterDrop)
+        DetailRow(tr("Water temp"), "${brew.waterTemp.toInt()} °C", Icons.Filled.Thermostat)
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = notes,
@@ -581,7 +584,7 @@ private fun DetailsCard(nav: NavHostController, brew: Brew) {
                 notes = value.take(2_000)
                 repo.updateBrew(brew.id) { it.copy(notes = notes.sanitized(2_000)) }
             },
-            label = { Text("Notes: aroma, flavours, what you changed…") },
+            label = { Text(tr("Notes: aroma, flavours, what you changed…")) },
             minLines = 3,
             modifier = Modifier.fillMaxWidth(),
         )

@@ -12,8 +12,8 @@ struct WhatsNewView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(spacing: 6) {
                         Image(systemName: "sparkles").font(.system(size: 40)).foregroundStyle(.tint)
-                        Text("What's new").font(.largeTitle.bold())
-                        Text("Version \(notes.version)").foregroundStyle(.secondary)
+                        Text(tr("What's new")).font(.largeTitle.bold())
+                        Text(tr("Version {version}", ["version": notes.version])).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.top, 32)
@@ -28,7 +28,7 @@ struct WhatsNewView: View {
             }
             if let onDone {
                 Button(action: onDone) {
-                    Text("Continue").frame(maxWidth: .infinity)
+                    Text(tr("Continue")).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)

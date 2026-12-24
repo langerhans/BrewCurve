@@ -37,10 +37,10 @@ struct PrepareCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack(spacing: 8) {
-                fact("Coffee", session.dose.grams1)
-                if let grind { fact("Grind", grind) }
-                fact("Water", "\(Int(config.waterTemp)) °C")
-                if session.isEspresso { fact("Yield", session.recipe.water.grams) }
+                fact(tr("Coffee"), session.dose.grams1)
+                if let grind { fact(tr("Grind"), grind) }
+                fact(tr("Water"), "\(Int(config.waterTemp)) °C")
+                if session.isEspresso { fact(tr("Yield|short"), session.recipe.water.grams) }
             }
         }
         .padding(16)
@@ -54,7 +54,7 @@ struct PrepareCard: View {
 
     private func fact(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
             Text(value).font(.headline).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
         }
         .padding(.horizontal, 12)
@@ -71,17 +71,19 @@ struct PrepareCard: View {
 
     private var hint: String {
         if session.phase == .rinsing {
-            let paper = config.filter.map { "the \($0.name)" } ?? "the paper"
-            return "Pour hot water through \(paper), then discard it."
+            guard let paper = config.filter?.name else { return tr("Pour hot water through the paper, then discard it.") }
+            return tr("Pour hot water through the {paper}, then discard it.", ["paper": paper])
         }
         if session.isEspresso {
-            if session.appStopsShot { return "Ready tares. BrewCurve follows the machine and stops the shot at \(session.recipe.water.grams)." }
-            if session.followsMachine { return "Ready tares. The timer starts and stops with the pump." }
-            return session.hasScale ? "Ready tares, then start the shot. The timer starts with the first drops or when you tap Start."
-                                    : "No scale connected: tap Ready, then Start when you start the shot."
+            if session.appStopsShot {
+                return tr("Ready tares. BrewCurve follows the machine and stops the shot at {amount}.", ["amount": session.recipe.water.grams])
+            }
+            if session.followsMachine { return tr("Ready tares. The timer starts and stops with the pump.") }
+            return tr(session.hasScale ? "Ready tares, then start the shot. The timer starts with the first drops or when you tap Start."
+                                       : "No scale connected: tap Ready, then Start when you start the shot.")
         }
-        return session.hasScale ? "With the coffee in, shaken level. Ready tares, and the timer starts with your pour."
-                                : "Shake it level. No scale connected: tap Ready, then start the timer when you pour."
+        return tr(session.hasScale ? "With the coffee in, shaken level. Ready tares, and the timer starts with your pour."
+                                   : "Shake it level. No scale connected: tap Ready, then start the timer when you pour.")
     }
 }
 
@@ -107,7 +109,8 @@ private struct StageBar: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Step \(current + 1) of \(stages.count): \(stages[min(current, stages.count - 1)])")
+        .accessibilityLabel(tr("Step {step} of {steps}: {name}", ["step": current + 1, "steps": stages.count,
+                                                                  "name": stages[min(current, stages.count - 1)]]))
     }
 }
 
@@ -151,15 +154,16 @@ private struct DoseReadout: View {
 
     private var hint: String {
         switch status {
-        case .empty: return intoBrewer ? "The scale is at zero with the brewer on it." : "Cup on the scale, tare, then add the beans."
-        case .under: return "\(String(format: "%.1f", dose - weight)) g to go." + rescaleNote
-        case .onTarget: return "On target. Tap Ready."
-        case .over: return "\(String(format: "%.1f", weight - dose)) g more than planned." + rescaleNote
+        case .empty: return tr(intoBrewer ? "The scale is at zero with the brewer on it." : "Cup on the scale, tare, then add the beans.")
+        case .under: return tr("{grams} g to go.", ["grams": num1(dose - weight)]) + rescaleNote
+        case .onTarget: return tr("On target. Tap Ready.")
+        case .over: return tr("{grams} g more than planned.", ["grams": num1(weight - dose)]) + rescaleNote
         }
     }
 
     /// From 0.5 g off the plan the recipe follows what was weighed. Not said while the first beans fall in.
     private var rescaleNote: String {
-        weight >= dose * 0.8 && abs(weight - dose) >= BeanDosing.rescaleThreshold ? " Ready scales the recipe to \(weight.grams1)." : ""
+        weight >= dose * 0.8 && abs(weight - dose) >= BeanDosing.rescaleThreshold
+            ? " " + tr("Ready scales the recipe to {dose}.", ["dose": weight.grams1]) : ""
     }
 }

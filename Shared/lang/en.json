@@ -1,0 +1,478 @@
+{
+  "format": {
+    "decimal": "."
+  },
+  "tips": {
+    "grind-finer": {
+      "title": "Grind finer: {to}",
+      "title-no-number": "Grind finer",
+      "detail": "Go from {from} to {to} on your {grinder}. {why}",
+      "detail-no-grinder": "Make a small step finer. {why} Add your grinder in Gear to get exact numbers.",
+      "detail-not-logged": "Move your {grinder} about {step} finer. Log the setting next time for exact numbers. {why}",
+      "why": "Finer coffee gives more away and slows the water: sweeter, less sour."
+    },
+    "grind-coarser": {
+      "title": "Grind coarser: {to}",
+      "title-no-number": "Grind coarser",
+      "detail": "Go from {from} to {to} on your {grinder}. {why}",
+      "detail-no-grinder": "Make a small step coarser. {why} Add your grinder in Gear to get exact numbers.",
+      "detail-not-logged": "Move your {grinder} about {step} coarser. Log the setting next time for exact numbers. {why}",
+      "why": "Coarser coffee gives less away and drains faster: less bitter, less harsh."
+    },
+    "temp-up": {
+      "title": "Use hotter water: {temp} °C",
+      "detail": "Heat dissolves more sweetness and aroma, without changing the flow."
+    },
+    "temp-down": {
+      "title": "Use cooler water: {temp} °C",
+      "detail": "Cooler water leaves more of the bitter part behind.",
+      "detail-dark": "Dark roasts dissolve easily and turn harsh when the water is too hot."
+    },
+    "evenness": {
+      "title": "Even out the extraction",
+      "detail": "Quick but still bitter: usually a channel, or water too hot for this roast. Pour gently in the centre.",
+      "detail-slow": "Slow but still sour: the water found a channel or the paper clogged, so a finer grind won't help. Pour gently in the centre and swirl so the bed is flat.",
+      "detail-uneven": "Sour and bitter together: water rushes past some of the coffee and stays too long in the rest. Pour gently in the centre, and swirl after the bloom and the last pour so the bed is flat."
+    },
+    "fines": {
+      "title": "Reduce fines",
+      "detail": "Coffee dust clogs the paper and over-extracts. Go a little coarser, or sift the dust out."
+    },
+    "bloom": {
+      "title": "Bloom longer and bigger",
+      "detail": "Use 2–3× the dose in water for 40–45 s, and swirl so nothing stays dry."
+    },
+    "ratio-more": {
+      "title": "Use all of the water",
+      "detail": "You stopped short of {water} g. Less water makes the cup stronger and extracts less."
+    },
+    "ratio-less": {
+      "title": "Stop at {water} g",
+      "detail": "More water than planned dilutes the cup and keeps pulling out the late, bitter part."
+    },
+    "dose-up": {
+      "title": "Use a bit more coffee",
+      "detail": "Strength is mostly the ratio. Try 1 g more (about 1:{ratio}) with the same water."
+    },
+    "ratio-longer": {
+      "title": "Use a longer ratio",
+      "detail": "Try about 1:{ratio}: the same coffee with more water, or 1 g less coffee."
+    },
+    "steep-longer": {
+      "title": "Steep longer",
+      "detail": "Open the valve 20–30 s later: stronger, and more extracted."
+    },
+    "steep-shorter": {
+      "title": "Steep shorter",
+      "detail": "Open the valve 20–30 s earlier: lighter, and less bitter."
+    },
+    "46-sweet": {
+      "title": "Shift the 4:6 balance toward sweetness",
+      "detail": "The first 40 % set the balance. Make the first pour smaller and the second larger (e.g. 50 g, then 70 g)."
+    },
+    "46-more": {
+      "title": "Split the last 60 % into more pours",
+      "detail": "In 4:6 the number of pours after the first two sets the strength. One more makes it stronger."
+    },
+    "46-fewer": {
+      "title": "Use fewer pours for the last 60 %",
+      "detail": "In 4:6 two larger pours instead of three give a lighter cup."
+    },
+    "agitation-up": {
+      "title": "Add a little agitation",
+      "detail": "Pour a bit faster, or swirl gently after the bloom and the last pour."
+    },
+    "gentle": {
+      "title": "Pour more gently",
+      "detail": "Lower the kettle and keep a thin, steady stream. Hard pours stir up the bed and pull out bitter, drying compounds."
+    },
+    "drawdown": {
+      "title": "Speed up the drawdown",
+      "detail": "Swirl gently instead of stirring at the end, and stay off the paper walls.",
+      "detail-slow-paper": "Swirl gently instead of stirring at the end, and stay off the paper walls. A faster paper (CAFEC Abaca+, T-92, Hario tabbed or Sibarist FAST) helps too."
+    },
+    "walls": {
+      "title": "Pour in the centre and flatten the bed",
+      "detail": "Water poured onto the paper runs past the coffee. Finish with a gentle swirl."
+    },
+    "rinse": {
+      "title": "Rinse the paper well",
+      "detail": "Plenty of hot water takes the paper taste away and heats the brewer."
+    },
+    "timing": {
+      "title": "Stay closer to the pour times",
+      "detail": "Early or late pours change the contact time, so cups differ even at the same grind. Let the sounds call out the next pour."
+    },
+    "filter-slower": {
+      "title": "Try a slower paper",
+      "detail": "CAFEC T-90 or the Hario standard paper keep the water in contact longer."
+    },
+    "paper-dark": {
+      "title": "Use a dark-roast paper",
+      "detail": "CAFEC T-83 (or T-90) gives dark roasts more body and less harshness."
+    },
+    "paper-light": {
+      "title": "Use a light-roast paper",
+      "detail": "{paper} is made for dark roasts. CAFEC T-92 or T-90 gets more out of light ones."
+    },
+    "fresh": {
+      "title": "Use fresher beans",
+      "detail": "Aroma and sweetness fade with time, so cups turn flat and bitterness stands out."
+    },
+    "rest": {
+      "title": "Let the beans rest",
+      "detail": "Fresh beans release gas that pushes the water away. They taste best from two weeks after roasting."
+    },
+    "water": {
+      "title": "Check your water",
+      "detail": "Very soft water tastes flat or sour, very hard water dulls the acidity. Aim for about 50–100 ppm hardness."
+    },
+    "clean": {
+      "title": "Clean grinder and brewer",
+      "detail": "Old coffee oils taste bitter and dry, whatever the bean."
+    },
+    "clarity": {
+      "title": "Try {recipe} for more clarity",
+      "title-paper": "Try a faster paper",
+      "detail": "{recipe} is cleaner and brighter than {brewed}.",
+      "detail-author": "{recipe} by {author} is cleaner and brighter than {brewed}.",
+      "paper": "A fast paper like CAFEC T-92 or Abaca+ brings out brighter, more defined flavours."
+    },
+    "history": {
+      "title": "Your best brew of this bean: {grind}",
+      "detail": "On {date} it got {stars}★ at {grind} ({time})."
+    },
+    "repeat": {
+      "title": "Repeat it",
+      "detail": "This brew is saved as your reference. BrewCurve will suggest the same settings next time you use this bean.",
+      "detail-grind": "This brew is saved as your reference at {grind}. BrewCurve will suggest the same settings next time you use this bean."
+    }
+  },
+  "espresso-tips": {
+    "puck": {
+      "title": "Improve the puck prep",
+      "detail": "Break up clumps with a WDT tool, level the bed and tamp straight. Through a channel the water rushes past: one part turns bitter and dry while the rest stays sour."
+    },
+    "grind-finer": {
+      "why": "Finer coffee slows the shot down: sweeter, less sour."
+    },
+    "grind-coarser": {
+      "why": "Coarser coffee lets the water through faster: a quicker, less bitter shot."
+    },
+    "ratio-longer": {
+      "title": "Longer ratio: {yield}",
+      "title-stopped": "Let it run to {target}",
+      "detail": "A few more grams make the shot sweeter and less intense, without touching the grind.",
+      "detail-stopped": "You stopped at {actual}. A longer shot is less intense and sweeter."
+    },
+    "ratio-shorter": {
+      "title": "Shorter ratio: {yield}",
+      "title-overrun": "Stop at {target}",
+      "detail": "Stop a few grams earlier: the last ones are the most bitter. The grind can stay.",
+      "detail-overrun": "You let it run to {actual}. The last grams are the thinnest and most bitter."
+    },
+    "dose-up": {
+      "title": "Dose 1 g more ({dose} g)",
+      "detail": "Keep the ratio with a little more coffee for a heavier shot. Go a touch coarser if it then runs slow."
+    },
+    "temp-up": {
+      "title": "Brew hotter: {temp} °C",
+      "detail": "Hotter water brings out more sweetness and aroma.",
+      "detail-light": "Light roasts need the heat to turn sweet."
+    },
+    "temp-down": {
+      "title": "Brew cooler: {temp} °C",
+      "detail": "Cooler water leaves more of the harsh part behind.",
+      "detail-dark": "Dark roasts give everything away easily and turn bitter when hot."
+    },
+    "preinfusion": {
+      "title": "Pre-infuse longer",
+      "detail": "Start with 5–8 s at 2–4 bar, so the whole puck is wet before the full pressure."
+    },
+    "heat": {
+      "title": "Let the machine heat up fully",
+      "detail": "Wait a few minutes longer and flush through the portafilter before the shot."
+    },
+    "fresh": {
+      "title": "Use fresher beans",
+      "detail": "Espresso shows it first when the aroma fades. It is best two to six weeks off roast."
+    },
+    "rest": {
+      "title": "Let the beans rest",
+      "detail": "Fresh beans are full of gas: shots gush and channel. Give them two weeks after roasting."
+    },
+    "water": {
+      "title": "Check your water",
+      "detail": "Very soft water tastes flat or sour, very hard water dulls everything and scales up the machine. Aim for about 50–100 ppm hardness."
+    },
+    "clean": {
+      "title": "Clean machine and grinder",
+      "detail": "Old coffee oils taste bitter and dry, whatever the bean. Backflush and brush out the grinder."
+    },
+    "history": {
+      "title": "Your best shot of this bean: {grind}",
+      "detail": "On {date} it got {stars}★ at {grind} ({time})."
+    },
+    "repeat": {
+      "title": "Repeat it",
+      "detail": "This shot is saved as your reference. BrewCurve will suggest the same settings next time you use this bean.",
+      "detail-grind": "This shot is saved as your reference at {grind}. BrewCurve will suggest the same settings next time you use this bean."
+    }
+  },
+  "why": {
+    "best-cup": "Your best cup of this bean was there",
+    "between": "Between two of your brews that were off in opposite ways",
+    "timed": "{step} make about {seconds} s with this bean",
+    "days": "{days} days off roast",
+    "extraction": "Extraction {value} %",
+    "strength": "Strength {value} %",
+    "helpedFiner": "Finer got this bean more stars before",
+    "helpedCoarser": "Coarser got this bean more stars before",
+    "helpedHotter": "Hotter water got this bean more stars before",
+    "helpedCooler": "Cooler water got this bean more stars before",
+    "helpedLonger": "More water got this bean more stars before",
+    "helpedShorter": "Less water got this bean more stars before",
+    "sameElsewhere": "Your other beans tasted like this lately",
+    "brew-longer": "Brew took {time}, {seconds} s longer than planned",
+    "brew-faster": "Brew took {time}, {seconds} s faster than planned",
+    "shot-longer": "Shot took {time}, {seconds} s longer than planned",
+    "shot-faster": "Shot took {time}, {seconds} s faster than planned",
+    "drawdown": "Drawdown {time}, about {expected} expected",
+    "flow": "Average pour rate {flow} g/s",
+    "pourTiming": "Pours started {seconds} s off the plan on average",
+    "bloom-ratio": "Bloom was {ratio}× dose",
+    "bloom-time": "Bloom lasted {seconds} s",
+    "water-temp": "Water was {temp} °C",
+    "ratio": "Brewed at 1:{ratio}",
+    "filterFast": "{paper} drains fast",
+    "low-pressure": "Peak pressure only {bar} bar",
+    "pressure-fell": "Pressure fell {bar} bar at {time}",
+    "first-drops": "First drops after {time}",
+    "heatOff": "Machine at {actual} °C, {planned} °C planned",
+    "shot-temp": "Brewed at {temp} °C",
+    "shot-ratio": "Ratio 1:{ratio}"
+  },
+  "findings": {
+    "drawdown-missing": {
+      "title": "Drawdown not recorded",
+      "detail": "Finish was tapped right after the last pour. Tap Finish when the bed is dry so total time and drawdown can be analysed."
+    },
+    "time-good": {
+      "title": "Brew time on target",
+      "detail": "{time} vs {planned} planned."
+    },
+    "time-long": {
+      "title": "Brew ran long (+{seconds} s)",
+      "detail": "{time} vs {planned} planned. Contact time is one of the biggest extraction levers."
+    },
+    "time-short": {
+      "title": "Brew finished fast (−{seconds} s)",
+      "detail": "{time} vs {planned} planned. Contact time is one of the biggest extraction levers."
+    },
+    "drawdown-slow": {
+      "title": "Slow drawdown",
+      "detail": "{time} after the last pour (expected about {expected}). Usually caused by a fine grind, lots of fines, a slow paper or too much agitation at the end."
+    },
+    "drawdown-fast": {
+      "title": "Fast drawdown",
+      "detail": "{time} after the last pour (expected about {expected}). The water passed through quickly, so there was less contact time."
+    },
+    "bloom-small": {
+      "title": "Small bloom ({ratio}× dose)",
+      "detail": "Aim for 2–3× the coffee weight so that all grounds are wet and degas evenly."
+    },
+    "bloom-good": {
+      "title": "Bloom {ratio}× dose",
+      "detail": "Enough water to saturate the bed."
+    },
+    "bloom-short": {
+      "title": "Short bloom ({seconds} s)",
+      "detail": "30–45 s gives CO₂ time to escape so water can extract evenly."
+    },
+    "pour-name": "Pour {number}",
+    "bloom-name": "Bloom",
+    "pour-missing": {
+      "title": "{pour} not detected",
+      "detail": "No clear pour around {time}."
+    },
+    "pour-late": {
+      "title": "{pour} started {seconds} s late",
+      "detail": "Planned at {planned}, started at {time}."
+    },
+    "pour-early": {
+      "title": "{pour} started {seconds} s early",
+      "detail": "Planned at {planned}, started at {time}."
+    },
+    "pour-over": {
+      "title": "{pour} overpoured by {grams} g",
+      "detail": "Reached {reached} g, target {target} g. Try a bigger ping buffer in Settings."
+    },
+    "pour-under": {
+      "title": "{pour} underpoured by {grams} g",
+      "detail": "Reached {reached} g, target {target} g."
+    },
+    "flow-fast": {
+      "title": "Fast pours ({flow} g/s)",
+      "detail": "The recipe suggests {range}. Fast, high pours add agitation and can dig channels."
+    },
+    "flow-slow": {
+      "title": "Slow pours ({flow} g/s)",
+      "detail": "The recipe suggests {range}. Very gentle pours add little agitation and the slurry cools down."
+    },
+    "flow-good": {
+      "title": "Pour rate on point ({flow} g/s)",
+      "detail": "Within the recipe's {range}."
+    },
+    "water-over": {
+      "title": "Total water over by {grams} g",
+      "detail": "Brewed at 1:{ratio} instead of {planned}. More water = weaker but more extracted. Less water = stronger."
+    },
+    "water-under": {
+      "title": "Total water under by {grams} g",
+      "detail": "Brewed at 1:{ratio} instead of {planned}. More water = weaker but more extracted. Less water = stronger."
+    },
+    "ratio-good": {
+      "title": "Ratio 1:{ratio}",
+      "detail": "Right on the recipe's {planned}."
+    },
+    "temp-cool-light": {
+      "title": "Cool water for a light roast",
+      "detail": "Light roasts are dense and extract best at 93–100 °C. You used {temp} °C."
+    },
+    "temp-hot-dark": {
+      "title": "Hot water for a dark roast",
+      "detail": "Dark roasts extract easily. 83–90 °C keeps bitterness down. You used {temp} °C."
+    },
+    "temp-off": {
+      "title": "Water {temp} °C (recipe {planned} °C)",
+      "detail": "Hotter water extracts more. Cooler water extracts less."
+    },
+    "beans-resting": {
+      "title": "Beans still resting ({days} days off roast)",
+      "detail": "Trapped CO₂ pushes water away and causes uneven extraction. Beans taste best from two weeks after roasting."
+    },
+    "beans-old": {
+      "title": "Beans are {days} days off roast",
+      "detail": "Aromatics fade over time, so cups get flatter and more papery."
+    },
+    "paper-for-dark": {
+      "title": "Dark-roast paper with a light roast",
+      "detail": "{paper} is tuned for dark roasts at about 83 °C. With light roasts, a T-92 or T-90 usually extracts better."
+    },
+    "paper-for-light": {
+      "title": "Light-roast paper with a dark roast",
+      "detail": "{paper} is tuned for light roasts. A T-83 or T-90 brings more body and less harshness to darker roasts."
+    },
+    "no-grinder": {
+      "title": "No grinder selected",
+      "detail": "Add your grinder in Gear and log the setting so suggestions can say exactly how many clicks to change."
+    },
+    "grind-not-logged": {
+      "title": "Grind setting not logged",
+      "detail": "Log the grind setting so suggestions can give you an exact number."
+    }
+  },
+  "espresso-findings": {
+    "time-good": {
+      "title": "Shot time {time}",
+      "detail": "Right on the {planned} target (±{tolerance} s)."
+    },
+    "time-short": {
+      "title": "Fast shot: {time}",
+      "detail": "{seconds} s faster than the {planned} target. Usually the grind is too coarse or the dose too low."
+    },
+    "time-long": {
+      "title": "Slow shot: {time}",
+      "detail": "{seconds} s slower than the {planned} target. Usually the grind is too fine or the dose too high."
+    },
+    "ratio-off": {
+      "title": "Ratio 1:{ratio}, planned {planned}",
+      "detail": "{actual} in the cup instead of {target}."
+    },
+    "ratio-good": {
+      "title": "Ratio 1:{ratio}",
+      "detail": "{actual} from {dose} g, as planned."
+    },
+    "drops-early": {
+      "title": "Early first drops ({time})",
+      "detail": "Coffee came through almost at once. That points to a coarse grind or a channel through the puck."
+    },
+    "drops-late": {
+      "title": "Late first drops ({time})",
+      "detail": "A fine grind or a long pre-infusion. Fine if the taste is right."
+    },
+    "drops-good": {
+      "title": "First drops at {time}",
+      "detail": "A normal start for a shot."
+    },
+    "flow": {
+      "title": "Flow {flow} g/s",
+      "detail": "Average in the cup after the first drops. Recipe: {min}–{max} g/s."
+    },
+    "pressure-low": {
+      "title": "Low pressure: {bar} bar",
+      "detail": "The recipe expects about {planned} bar. The puck gave little resistance: grind finer or dose a little more."
+    },
+    "pressure-good": {
+      "title": "Peak pressure {bar} bar",
+      "detail": "Recipe: about {planned} bar."
+    },
+    "pressure-fell": {
+      "title": "Pressure fell {bar} bar at {time}",
+      "detail": "A sudden drop during the shot usually means a channel opened in the puck."
+    },
+    "temp-off": {
+      "title": "Brew temperature {temp} °C",
+      "detail": "Planned {planned} °C. Let the machine heat up fully and flush before the shot."
+    },
+    "beans-resting": {
+      "title": "Beans still resting ({days} d)",
+      "detail": "Lots of CO₂ makes shots gush and channel. Beans taste best from two weeks after roasting."
+    },
+    "beans-old": {
+      "title": "Older beans ({days} d)",
+      "detail": "Flavour fades and shots run faster. Grind finer to compensate, or use fresher beans."
+    }
+  },
+  "lean": {
+    "under": "Leaning under-extracted",
+    "balanced": "Balanced extraction",
+    "over": "Leaning over-extracted",
+    "uneven": "Uneven extraction",
+    "unknown": "Mixed signals"
+  },
+  "headline": {
+    "quiet": "Tap what you tasted, then the tips get more exact.",
+    "untasted": "Taste it and tell BrewCurve how it was to get tailored tips.",
+    "untasted-balanced": "Everything went to plan. Now taste it and tell BrewCurve how it was.",
+    "untasted-over": "The data leans over-extracted: watch for bitterness.",
+    "untasted-under": "The data leans under-extracted: watch for sourness.",
+    "perfect": "Nailed it. These settings are your reference for this coffee.",
+    "uneven": "Sour and bitter at the same time points to uneven extraction.",
+    "sour-under": "Under-extracted: the brew data agrees with the sourness.",
+    "bitter-over": "Over-extracted: the brew data agrees with the bitterness.",
+    "change": "Here's what to change next time, most impactful first.",
+    "tweaks": "A few tweaks for next time."
+  },
+  "espresso-headline": {
+    "untasted-balanced": "The shot went to plan. Now taste it and tell BrewCurve how it was.",
+    "untasted-under": "The shot ran fast: watch for sourness.",
+    "untasted-over": "The shot ran slow: watch for bitterness.",
+    "untasted-uneven": "The data hints at channeling. Taste it and tell BrewCurve how it was.",
+    "uneven": "Sour and bitter together points to channeling. Start with the puck prep.",
+    "sour-under": "Under-extracted: the fast shot explains the sourness.",
+    "bitter-over": "Over-extracted: the slow shot explains the bitterness."
+  },
+  "start-grind": {
+    "reference-bean": "Your reference brew of this bean",
+    "reference-recipe": "Your reference brew of this recipe",
+    "suggested-bean": "Suggested after your last review of this bean ({from} → {to})",
+    "suggested-recipe": "Suggested after your last review of this recipe ({from} → {to})",
+    "best-bean": "Your best-rated brew of this bean ({stars}★)",
+    "best-recipe": "Your best-rated brew of this recipe ({stars}★)",
+    "last-bean": "Your last brew of this bean",
+    "last-recipe": "Your last brew of this recipe",
+    "last-grinder": "Your last brew on this grinder"
+  },
+  "app": {}
+}

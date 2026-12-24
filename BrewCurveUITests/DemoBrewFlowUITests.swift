@@ -329,6 +329,32 @@ final class DemoBrewFlowUITests: XCTestCase {
         }
     }
 
+    /// German is picked on the first page of the settings, changes the app at once and is still there after a restart.
+    func testGermanInSettings() throws {
+        launch(onboardingDone: true, prepare: false)
+        XCTAssertTrue(app.tabBars.buttons["Gear"].waitForExistence(timeout: 15))
+        app.tabBars.buttons["Gear"].tap()
+        button(containing: "Settings").tap()
+        let german = app.buttons["Deutsch"]
+        XCTAssertTrue(german.waitForExistence(timeout: 5))
+        snapshot("l01-settings-english")
+        german.tap()
+        // Back to English even if a check fails: the choice outlives this test.
+        addTeardownBlock { [app] in
+            guard let app, app.tabBars.buttons["Ausrüstung"].exists else { return }
+            app.tabBars.buttons["Ausrüstung"].tap()
+            let settings = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Einstellungen")).firstMatch
+            if settings.waitForExistence(timeout: 5) { settings.tap() }
+            app.buttons["English"].tap()
+        }
+        XCTAssertTrue(app.tabBars.buttons["Rezepte"].waitForExistence(timeout: 10))
+        snapshot("l02-german")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Rezepte"].waitForExistence(timeout: 15))
+        snapshot("l03-german-after-restart")
+    }
+
     func testSkipSetupToQuickWeigh() throws {
         launch(onboardingDone: false, prepare: false)
         let justWeigh = app.buttons["onboarding.justWeigh"]

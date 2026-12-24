@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.brewlog.app.ui.theme.RoundedFont
 import com.brewlog.app.ui.theme.WarnOrange
+import com.brewlog.app.domain.tr
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -116,7 +117,7 @@ fun Carafe(level: Float, flow: Double, color: Color, hurry: Boolean, time: Strin
         while (true) seconds = from + withFrameNanos { it - start } / 1e9f
     }
     Box(
-        Modifier.size(104.dp, 118.dp).clearAndSetSemantics { contentDescription = "Next: $label${time?.let { ", $it" } ?: ""}" },
+        Modifier.size(104.dp, 118.dp).clearAndSetSemantics { contentDescription = if (time == null) tr("Next: {step}", "step" to label) else tr("Next: {step}, {time}", "step" to label, "time" to time) },
         contentAlignment = Alignment.TopCenter,
     ) {
         Canvas(Modifier.fillMaxSize()) {

@@ -86,29 +86,29 @@ final class AppTour {
 
     static func steps(espresso: Bool) -> [TourStep] {
         var steps = [
-            TourStep(anchor: "brew.mode", title: "Filter or espresso",
-                     text: "Switch what you brew here. Each side remembers its own brewer, recipe and dose."),
-            TourStep(anchor: "brew.scale", title: "Your scale",
-                     text: "Shows the live weight once a scale is connected. Tap it to weigh something quickly, hold it to tare."),
+            TourStep(anchor: "brew.mode", title: tr("Filter or espresso"),
+                     text: tr("Switch what you brew here. Each side remembers its own brewer, recipe and dose.")),
+            TourStep(anchor: "brew.scale", title: tr("Your scale"),
+                     text: tr("Shows the live weight once a scale is connected. Tap it to weigh something quickly, hold it to tare.")),
         ]
         if espresso {
-            steps.append(TourStep(anchor: "brew.machine", title: "Your machine",
-                                  text: "Temperature, pressure and mode, live from the machine. Flush and nudge the temperature here. Tap the gear to connect it."))
+            steps.append(TourStep(anchor: "brew.machine", title: tr("Your machine"),
+                                  text: tr("Temperature, pressure and mode, live from the machine. Flush and nudge the temperature here. Tap the gear to connect it.")))
         } else {
-            steps.append(TourStep(anchor: "brew.scaleCard", title: "Connect the scale",
-                                  text: "Tap here to connect your Bluetooth scale. Without one, BrewCurve runs as a timer."))
+            steps.append(TourStep(anchor: "brew.scaleCard", title: tr("Connect the scale"),
+                                  text: tr("Tap here to connect your Bluetooth scale. Without one, BrewCurve runs as a timer.")))
         }
         steps += [
-            TourStep(anchor: "brew.recipe", title: "Pick a recipe",
-                     text: "Tap the recipe to see all recipes for your gear, choose one and come back.", tapToContinue: true),
-            TourStep(anchor: "brew.dose", title: espresso ? "Dose and yield" : "Coffee and water",
-                     text: espresso ? "Set the dose; the yield follows the recipe's ratio."
-                                    : "Set the coffee; the water and every pour scale with it."),
-            TourStep(anchor: "brew.start", title: espresso ? "Pull the shot" : "Start brewing",
-                     text: espresso ? "Tap Pull shot and start the machine. BrewCurve weighs the shot and stops it at the yield."
-                                    : "Put the brewer on the scale and tap Start. BrewCurve shows every pour, pings at the target and counts down to the next one."),
-            TourStep(anchor: nil, title: "After every brew",
-                     text: "Rate how it tasted and get a tip for next time, like “grind 2 clicks finer”. Every brew lands in the Journal, your bags in Beans, your gear and backups in Gear."),
+            TourStep(anchor: "brew.recipe", title: tr("Pick a recipe"),
+                     text: tr("Tap the recipe to see all recipes for your gear, choose one and come back."), tapToContinue: true),
+            TourStep(anchor: "brew.dose", title: tr(espresso ? "Dose and yield" : "Coffee and water"),
+                     text: tr(espresso ? "Set the dose; the yield follows the recipe's ratio."
+                                    : "Set the coffee; the water and every pour scale with it.")),
+            TourStep(anchor: "brew.start", title: tr(espresso ? "Pull the shot" : "Start brewing"),
+                     text: tr(espresso ? "Tap Pull shot and start the machine. BrewCurve weighs the shot and stops it at the yield."
+                                    : "Put the brewer on the scale and tap Start. BrewCurve shows every pour, pings at the target and counts down to the next one.")),
+            TourStep(anchor: nil, title: tr("After every brew"),
+                     text: tr("Rate how it tasted and get a tip for next time, like “grind 2 clicks finer”. Every brew lands in the Journal, your bags in Beans, your gear and backups in Gear.")),
         ]
         return steps
     }
@@ -213,12 +213,12 @@ struct AppTourOverlay: View {
         let below = hole.map { $0.maxY + 14 < size.height - 260 } ?? true
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("\(tour.index + 1) of \(tour.steps.count)")
+                Text(tr("{n} of {total}", ["n": tour.index + 1, "total": tour.steps.count]))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                 Spacer()
-                Button("Skip tour") { tour.stop() }
+                Button(tr("Skip tour")) { tour.stop() }
                     .font(.caption.weight(.semibold))
                     .accessibilityIdentifier("tour.skip")
             }
@@ -227,15 +227,15 @@ struct AppTourOverlay: View {
                 .fixedSize(horizontal: false, vertical: true)
             if step.tapToContinue {
                 HStack {
-                    Label("Tap the highlighted card", systemImage: "hand.tap.fill")
+                    Label(tr("Tap the highlighted card"), systemImage: "hand.tap.fill")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Color.accentColor)
                     Spacer()
-                    Button("Next") { tour.next() }.font(.subheadline)
+                    Button(tr("Next")) { tour.next() }.font(.subheadline)
                 }
             } else {
                 Button { tour.next() } label: {
-                    Text(tour.index + 1 == tour.steps.count ? "Let's brew" : "Next")
+                    Text(tr(tour.index + 1 == tour.steps.count ? "Let's brew" : "Next"))
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)

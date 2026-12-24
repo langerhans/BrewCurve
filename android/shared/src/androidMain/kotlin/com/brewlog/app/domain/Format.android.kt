@@ -13,11 +13,14 @@ actual fun fmtDecimals(value: Double, decimals: Int): String = String.format(Loc
 
 actual fun newId(): String = UUID.randomUUID().toString()
 
+/** For dates and the voice: the language of the app, the region of the device. */
+fun appLocale(): Locale = Locale.Builder().setLanguage(Lang.language).setRegion(Locale.getDefault().country).build()
+
 actual fun formatDate(millis: Long, withTime: Boolean): String {
     val format = if (withTime) {
-        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, appLocale())
     } else {
-        DateFormat.getDateInstance(DateFormat.MEDIUM)
+        DateFormat.getDateInstance(DateFormat.MEDIUM, appLocale())
     }
     return format.format(Date(millis))
 }

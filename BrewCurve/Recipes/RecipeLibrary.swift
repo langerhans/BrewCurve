@@ -11,8 +11,8 @@ enum RecipeLibrary {
     static func blankRecipe() -> Recipe {
         Recipe(
             id: "custom-\(UUID().uuidString)",
-            name: "My Recipe",
-            author: "Me",
+            name: tr("My Recipe"),
+            author: tr("Me"),
             method: .v60,
             summary: "",
             tasteNotes: "",
@@ -51,6 +51,9 @@ struct EquipmentPreset: Identifiable, Hashable {
     var notes: String = ""
     /// Paper shape a brewer takes / a filter has (used to show compatible papers first).
     var shape: PaperShape? = nil
+
+    /// The notes as they are shown, translated.
+    var shownNotes: String { shownText(notes) }
 
     func makeEquipment() -> Equipment {
         Equipment(name: name, type: type, method: method, filterFlow: flow, idealRoast: idealRoast,

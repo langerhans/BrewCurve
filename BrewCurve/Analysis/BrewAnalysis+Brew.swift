@@ -11,7 +11,7 @@ extension Brew {
 
     func analysisInput(allBrews: [Brew]) -> AnalysisInput? {
         guard let recipe else { return nil }
-        let grinder = grinderSpec.map { GrinderContext(name: grinderName.isEmpty ? "grinder" : grinderName, spec: $0, currentValue: grindValue) }
+        let grinder = grinderSpec.map { GrinderContext(name: grinderName.isEmpty ? tr("grinder") : grinderName, spec: $0, currentValue: grindValue) }
         let history = relatedHistory(in: allBrews).map {
             PastBrew(date: $0.date, recipeID: $0.recipeID, grindValue: $0.grindValue,
                      rating: $0.score, feedback: $0.feedback, totalTime: $0.totalTime,
@@ -65,34 +65,34 @@ enum GrindRecommender {
             .filter { $0.grinderID == grinder.id && $0.grindValue != nil }
             .sorted { $0.date > $1.date }
 
-        /// Reference brew → its grind. Reviewed with a suggestion → the suggestion. Otherwise → last grind.
+        /// Reference brew → its grind. Reviewed with a suggestion → the suggestion. Otherwise → last grind. `scope`: "bean" or "recipe".
         func recommendation(from pool: [Brew], scope: String) -> GrindRecommendation? {
             guard let last = pool.first, let lastValue = last.grindValue else { return nil }
             if last.feedback.contains(.perfect) || last.rating >= 5 {
-                return GrindRecommendation(value: lastValue, reason: "Your reference brew \(scope)")
+                return GrindRecommendation(value: lastValue, reason: tr("start-grind.reference-\(scope)"))
             }
             if let suggested = last.suggestedGrind, suggested != lastValue {
                 return GrindRecommendation(value: suggested,
-                                           reason: "Suggested after your last review \(scope) (\(spec.format(lastValue)) → \(spec.format(suggested)))")
+                                           reason: tr("start-grind.suggested-\(scope)", ["from": spec.format(lastValue), "to": spec.format(suggested)]))
             }
             if let best = pool.filter({ $0.score >= 4 }).max(by: { $0.score < $1.score }), let bestValue = best.grindValue {
-                return GrindRecommendation(value: bestValue, reason: "Your best-rated brew \(scope) (\(StarScore.text(best.score))★)")
+                return GrindRecommendation(value: bestValue, reason: tr("start-grind.best-\(scope)", ["stars": num(StarScore.text(best.score))]))
             }
-            return GrindRecommendation(value: lastValue, reason: "Your last brew \(scope)")
+            return GrindRecommendation(value: lastValue, reason: tr("start-grind.last-\(scope)"))
         }
 
         if let beanID {
             let sameBean = sameGrinder.filter { $0.bean?.id == beanID }
             let sameRecipe = sameBean.filter { $0.recipeID == recipeID }
-            if let result = recommendation(from: sameRecipe.isEmpty ? sameBean : sameRecipe, scope: "of this bean") {
+            if let result = recommendation(from: sameRecipe.isEmpty ? sameBean : sameRecipe, scope: "bean") {
                 return result
             }
         }
-        if let result = recommendation(from: sameGrinder.filter { $0.recipeID == recipeID }, scope: "of this recipe") {
+        if let result = recommendation(from: sameGrinder.filter { $0.recipeID == recipeID }, scope: "recipe") {
             return result
         }
         if let last = sameGrinder.first, let value = last.grindValue {
-            return GrindRecommendation(value: value, reason: "Your last brew on this grinder")
+            return GrindRecommendation(value: value, reason: tr("start-grind.last-grinder"))
         }
         return nil
     }

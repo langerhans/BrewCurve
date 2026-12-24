@@ -62,7 +62,7 @@ struct NextBrewWidgetView: View {
                     .frame(maxWidth: 104, maxHeight: 104)
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {
-                        Text("Next brew").font(.caption.weight(.semibold)).foregroundStyle(tint)
+                        Text(tr("Next brew")).font(.caption.weight(.semibold)).foregroundStyle(tint)
                         Spacer(minLength: 4)
                         badge
                     }
@@ -82,7 +82,7 @@ struct NextBrewWidgetView: View {
     @ViewBuilder
     private var badge: some View {
         if detail == .beans, let days = snapshot?.bean?.daysOffRoast(now: date) {
-            pill("\(days) d", symbol: "calendar")
+            pill(BeanAge.count(days), symbol: "calendar")
         } else if let today = snapshot?.stats(now: date)?.brewsToday, today > 0, detail != .today {
             pill("\(today)", symbol: "cup.and.saucer.fill")
         }
@@ -153,7 +153,7 @@ struct NextBrewWidgetView: View {
         if let last = snapshot?.lastBrew {
             VStack(alignment: .leading, spacing: 3) {
                 if last.rating > 0 { WidgetStars(score: last.rating) }
-                Text("Last cup \(WidgetSnapshot.ago(last.date, now: date).lowercasedFirst)")
+                Text(tr("Last cup {ago}", ["ago": WidgetSnapshot.ago(last.date, now: date).lowercasedFirst]))
                     .font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
             }
         } else {
@@ -167,7 +167,7 @@ struct NextBrewWidgetView: View {
             ForEach(0..<min(max(today, 1), 5), id: \.self) { _ in
                 BeanGlyph(filled: today > 0).frame(width: 13, height: 16)
             }
-            Text(today == 0 ? "No coffee yet" : (today == 1 ? "1 cup today" : "\(today) cups today"))
+            Text(today == 0 ? tr("No coffee yet") : tr(today == 1 ? "{n} cup today" : "{n} cups today", ["n": today]))
                 .font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
         }
     }
@@ -177,7 +177,7 @@ struct NextBrewWidgetView: View {
     private var inline: some View {
         Group {
             if let bean = snapshot?.bean {
-                Label([bean.name, bean.daysOffRoast(now: date).map { "\($0) d" }, snapshot?.setupGrind].compactMap { $0 }.joined(separator: " · "),
+                Label([bean.name, bean.daysOffRoast(now: date).map(BeanAge.count), snapshot?.setupGrind].compactMap { $0 }.joined(separator: " · "),
                       systemImage: "leaf.fill")
             } else if let brew = snapshot?.lastBrew {
                 Label("\(brew.recipeName) · \(WidgetSnapshot.ago(brew.date, now: date))", systemImage: "drop.fill")
@@ -193,7 +193,7 @@ struct NextBrewWidgetView: View {
                 Gauge(value: bean.fraction) {
                     Image(systemName: "leaf.fill")
                 } currentValueLabel: {
-                    Text(bean.daysOffRoast(now: date).map { "\($0) d" } ?? "\(Int(bean.remaining))")
+                    Text(bean.daysOffRoast(now: date).map(BeanAge.count) ?? "\(Int(bean.remaining))")
                         .font(.system(.body, design: .rounded).weight(.semibold))
                 }
                 .gaugeStyle(.accessoryCircular)
@@ -214,20 +214,20 @@ struct NextBrewWidgetView: View {
                 switch detail {
                 case .beans where snapshot?.bean != nil:
                     if let bean = snapshot?.bean {
-                        Text([bean.name, bean.daysOffRoast(now: date).map { "\($0) d" }].compactMap { $0 }.joined(separator: " · "))
+                        Text([bean.name, bean.daysOffRoast(now: date).map(BeanAge.count)].compactMap { $0 }.joined(separator: " · "))
                             .font(.caption).lineLimit(1)
                     }
                 case .today:
-                    Text("\(snapshot?.stats(now: date)?.brewsToday ?? 0) today").font(.caption)
+                    Text(tr("{n} today", ["n": snapshot?.stats(now: date)?.brewsToday ?? 0])).font(.caption)
                 case .nothing: EmptyView()
                 default:
                     if let last = snapshot?.lastBrew {
-                        Text("Last cup \(WidgetSnapshot.ago(last.date, now: date).lowercasedFirst)").font(.caption).lineLimit(1)
+                        Text(tr("Last cup {ago}", ["ago": WidgetSnapshot.ago(last.date, now: date).lowercasedFirst])).font(.caption).lineLimit(1)
                     }
                 }
             } else {
                 Text("BrewCurve").font(.headline)
-                Text("Open the app once to see your next brew.").font(.caption).lineLimit(2)
+                Text(tr("Open the app once to see your next brew.")).font(.caption).lineLimit(2)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -267,8 +267,8 @@ struct CupWidgetView: View {
     }
 
     private var emptyText: String {
-        if snapshot == nil { return "Open BrewCurve once to see your coffee here." }
-        return choice == .best ? "Rate a brew and your best cup shows up here." : "Your next brew shows up here."
+        if snapshot == nil { return tr("Open BrewCurve once to see your coffee here.") }
+        return tr(choice == .best ? "Rate a brew and your best cup shows up here." : "Your next brew shows up here.")
     }
 
     private func small(_ cup: WidgetSnapshot.LastBrew) -> some View {
@@ -279,7 +279,7 @@ struct CupWidgetView: View {
                 if cup.rating > 0 {
                     HStack(spacing: 2) {
                         Image(systemName: "star.fill").foregroundStyle(Palette.honey)
-                        Text(String(format: "%.1f", cup.rating))
+                        Text(num1(cup.rating))
                     }
                     .font(.caption.weight(.bold))
                 }
@@ -296,7 +296,7 @@ struct CupWidgetView: View {
                 HStack(spacing: 8) {
                     WidgetBrewerTile(shape: cup.shape, size: 34)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(choice == .best ? "Best cup" : "Last cup").font(.caption.weight(.semibold)).foregroundStyle(tint)
+                        Text(tr(choice == .best ? "Best cup" : "Last cup")).font(.caption.weight(.semibold)).foregroundStyle(tint)
                         Text(WidgetSnapshot.ago(cup.date, now: date)).font(.caption2).foregroundStyle(.secondary)
                     }
                 }
@@ -322,7 +322,7 @@ struct CupWidgetView: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(cup.recipeName).font(.headline).lineLimit(1).widgetAccentable()
-                Text([cup.rating > 0 ? String(format: "★ %.1f", cup.rating) : nil, cup.grind.isEmpty ? nil : cup.grind]
+                Text([cup.rating > 0 ? "★ \(num1(cup.rating))" : nil, cup.grind.isEmpty ? nil : cup.grind]
                         .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).lineLimit(1)
                 Text(WidgetSnapshot.ago(cup.date, now: date)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -340,14 +340,14 @@ struct CupWidgetView: View {
         if let points = cup.curve, points.count > 1 {
             WidgetCurve(points: points, tint: tint).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            Text("No curve: brewed without a scale").font(.caption2).foregroundStyle(.secondary)
+            Text(tr("No curve: brewed without a scale")).font(.caption2).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
     }
 
     private func caption(_ cup: WidgetSnapshot.LastBrew) -> String {
         // The best cup is there to be brewed again: its grind says more than its age.
-        if choice == .best, !cup.grind.isEmpty { return "Best cup · \(cup.grind)" }
+        if choice == .best, !cup.grind.isEmpty { return "\(tr("Best cup")) · \(cup.grind)" }
         return WidgetSnapshot.ago(cup.date, now: date)
     }
 
@@ -392,16 +392,16 @@ struct StatsWidgetView: View {
         case .week: return "\(stats.weekTotal)"
         case .today: return "\(stats.brewsToday)"
         case .streak: return "\(stats.streak)"
-        case .rating: return stats.averageRating.map { String(format: "%.1f", $0) } ?? "–"
+        case .rating: return stats.averageRating.map(num1) ?? "–"
         }
     }
 
     private func label(_ number: StatsNumber, _ stats: WidgetSnapshot.Stats) -> String {
         switch number {
-        case .week: return "this week"
-        case .today: return "today"
-        case .streak: return stats.streak == 1 ? "day in a row" : "days in a row"
-        case .rating: return "average"
+        case .week: return tr("this week")
+        case .today: return tr("today")
+        case .streak: return tr(stats.streak == 1 ? "day in a row" : "days in a row")
+        case .rating: return tr("average")
         }
     }
 
@@ -448,9 +448,9 @@ struct StatsWidgetView: View {
 
     /// The numbers that aren't the big one.
     private func others(_ stats: WidgetSnapshot.Stats) -> String {
-        [number == .week ? nil : "\(stats.weekTotal) this week",
-         number == .streak || stats.streak < 2 ? nil : "\(stats.streak) days in a row",
-         number == .rating ? nil : stats.averageRating.map { String(format: "★ %.1f", $0) }]
+        [number == .week ? nil : tr("{n} this week", ["n": stats.weekTotal]),
+         number == .streak || stats.streak < 2 ? nil : tr("{n} days in a row", ["n": stats.streak]),
+         number == .rating ? nil : stats.averageRating.map { "★ \(num1($0))" }]
             .compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -476,7 +476,7 @@ struct StatsWidgetView: View {
                         Image(systemName: Self.symbol(item)).font(.system(size: 10, weight: .bold)).foregroundStyle(color)
                         Text(value(item, stats)).font(.system(.title3, design: .rounded).weight(.bold)).monospacedDigit()
                     }
-                    Text(item == .streak ? "in a row" : label(item, stats)).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                    Text(item == .streak ? tr("in a row") : label(item, stats)).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -514,7 +514,7 @@ struct StatsWidgetView: View {
             WidgetBrewerTile(shape: cup.shape, size: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(cup.recipeName).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text([cup.rating > 0 ? String(format: "★ %.1f", cup.rating) : nil, WidgetSnapshot.ago(cup.date, now: date)]
+                Text([cup.rating > 0 ? "★ \(num1(cup.rating))" : nil, WidgetSnapshot.ago(cup.date, now: date)]
                         .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -542,11 +542,11 @@ struct StatsWidgetView: View {
     private var inline: some View {
         Group {
             if let stats {
-                Label([stats.weekTotal == 1 ? "1 brew this week" : "\(stats.weekTotal) brews this week",
-                       stats.averageRating.map { String(format: "★ %.1f", $0) }].compactMap { $0 }.joined(separator: " · "),
+                Label([tr(stats.weekTotal == 1 ? "{n} brew this week" : "{n} brews this week", ["n": stats.weekTotal]),
+                       stats.averageRating.map { "★ \(num1($0))" }].compactMap { $0 }.joined(separator: " · "),
                       systemImage: "cup.and.saucer.fill")
             } else {
-                Label("Brew a coffee", systemImage: "cup.and.saucer.fill")
+                Label(tr("Brew a coffee"), systemImage: "cup.and.saucer.fill")
             }
         }
     }
@@ -557,7 +557,7 @@ struct StatsWidgetView: View {
             CircleValue(symbol: Self.symbol(number), value: stats.map { value(number, $0) } ?? "–")
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(stats.map { "\(value(number, $0)) \(label(number, $0))" } ?? "Coffee stats")
+        .accessibilityLabel(stats.map { "\(value(number, $0)) \(label(number, $0))" } ?? tr("Coffee stats"))
     }
 
     private var rectangular: some View {
@@ -569,13 +569,13 @@ struct StatsWidgetView: View {
                     if stats.streak > 1, number != .streak { Label("\(stats.streak)", systemImage: "flame.fill").font(.caption.weight(.semibold)) }
                 }
                 DayBars(perDay: stats.perDay, highlightToday: true).frame(height: 16)
-                Text([stats.brewsToday > 0 ? "\(stats.brewsToday) today" : "None yet today",
-                      number == .rating ? nil : stats.averageRating.map { String(format: "★ %.1f avg", $0) }]
+                Text([stats.brewsToday > 0 ? tr("{n} today", ["n": stats.brewsToday]) : tr("None yet today"),
+                      number == .rating ? nil : stats.averageRating.map { tr("★ {stars} avg", ["stars": num1($0)]) }]
                         .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).lineLimit(1)
             } else {
-                Text("Coffee stats").font(.headline)
-                Text("Open BrewCurve once, then brew.").font(.caption).lineLimit(2)
+                Text(tr("Coffee stats")).font(.headline)
+                Text(tr("Open BrewCurve once, then brew.")).font(.caption).lineLimit(2)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -615,7 +615,7 @@ struct BeansWidgetView: View {
     }
 
     private var emptyText: String {
-        snapshot == nil ? "Open BrewCurve once to see your beans here." : "Add beans in BrewCurve and they show up here."
+        tr(snapshot == nil ? "Open BrewCurve once to see your beans here." : "Add beans in BrewCurve and they show up here.")
     }
 
     // Home Screen
@@ -634,7 +634,7 @@ struct BeansWidgetView: View {
                             .foregroundStyle(bean.isLow ? Palette.coral : Color.primary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
-                        Text(bean.cupsLeft == nil ? "g left" : (bean.cupsLeft == 1 ? "cup left" : "cups left"))
+                        Text(tr(bean.cupsLeft == nil ? "g left" : (bean.cupsLeft == 1 ? "cup left" : "cups left")))
                             .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                     }
                 }
@@ -660,7 +660,7 @@ struct BeansWidgetView: View {
                         WidgetBeanPicture(bean: bean, corner: 14)
                             .overlay(alignment: .bottomLeading) {
                                 if let days = bean.daysOffRoast(now: date) {
-                                    Text("\(days) d")
+                                    Text(BeanAge.count(days))
                                         .font(.system(size: 9, weight: .bold, design: .rounded))
                                         .foregroundStyle(.white)
                                         .padding(.horizontal, 5)
@@ -671,7 +671,7 @@ struct BeansWidgetView: View {
                             }
                         Text(bean.name).font(.caption2.weight(.bold)).lineLimit(1)
                         WidgetBar(value: bean.fraction, tint: bean.isLow ? Palette.coral : bean.tint, height: 4)
-                        Text(bean.cupsLeft.map { $0 == 1 ? "1 cup" : "\($0) cups" } ?? "\(Int(bean.remaining)) g")
+                        Text(bean.cupsLeft.map { tr($0 == 1 ? "{n} cup" : "{n} cups", ["n": $0]) } ?? "\(Int(bean.remaining)) g")
                             .font(.system(size: 10, weight: .medium)).foregroundStyle(bean.isLow ? Palette.coral : Color.secondary).lineLimit(1)
                     }
                     .frame(maxWidth: 110)
@@ -690,7 +690,7 @@ struct BeansWidgetView: View {
             if let bean {
                 Label("\(bean.name) · \(bean.amountText)", systemImage: bean.isLow ? "exclamationmark.circle" : "leaf.fill")
             } else {
-                Label("No beans selected", systemImage: "leaf")
+                Label(tr("No beans selected"), systemImage: "leaf")
             }
         }
     }
@@ -704,7 +704,7 @@ struct BeansWidgetView: View {
                     VStack(spacing: -2) {
                         Text(bean.cupsLeft.map(String.init) ?? "\(Int(bean.remaining))")
                             .font(.system(.body, design: .rounded).weight(.bold))
-                        Text(bean.cupsLeft == nil ? "g" : "cups").font(.system(size: 8, weight: .semibold))
+                        Text(bean.cupsLeft == nil ? "g" : tr("cups")).font(.system(size: 8, weight: .semibold))
                     }
                 }
                 .gaugeStyle(.accessoryCircular)
@@ -721,13 +721,13 @@ struct BeansWidgetView: View {
         VStack(alignment: .leading, spacing: 2) {
             if let bean {
                 Label(bean.name, systemImage: "leaf.fill").font(.headline).lineLimit(1).widgetAccentable()
-                Text(bean.isLow ? "Running low: \(bean.amountText)" : bean.amountText)
+                Text(bean.isLow ? tr("Running low: {amount}", ["amount": bean.amountText]) : bean.amountText)
                     .font(.caption.weight(bean.isLow ? .bold : .regular)).lineLimit(1)
                 if let fresh = bean.freshnessText(now: date) {
                     Text(fresh).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             } else {
-                Text("Beans left").font(.headline)
+                Text(tr("Beans left")).font(.headline)
                 Text(emptyText).font(.caption).lineLimit(2)
             }
         }
@@ -767,7 +767,7 @@ struct QuickWidgetView: View {
                 picture(size: 46)
                 Spacer(minLength: 4)
                 if today > 0 {
-                    Text(today == 1 ? "1 cup" : "\(today) cups").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                    Text(tr(today == 1 ? "{n} cup" : "{n} cups", ["n": today])).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
                 }
             }
             if brews, let setup {
@@ -803,7 +803,7 @@ struct QuickWidgetView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(setup?.recipeName ?? "BrewCurve").font(.headline).lineLimit(1).minimumScaleFactor(0.8)
                     Text([setup.map { "\(Int($0.dose.rounded())) g" }, snapshot?.setupGrind,
-                          today == 0 ? "no coffee yet today" : (today == 1 ? "1 cup today" : "\(today) cups today")]
+                          today == 0 ? tr("no coffee yet today") : tr(today == 1 ? "{n} cup today" : "{n} cups today", ["n": today])]
                             .compactMap { $0 }.joined(separator: " · "))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                 }
@@ -824,7 +824,7 @@ struct QuickWidgetView: View {
             CircleValue(symbol: first.symbol, value: "\(today)")
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(first.title). \(today) today")
+        .accessibilityLabel("\(first.title). \(tr("{n} today", ["n": today]))")
     }
 
     private var rectangular: some View {
@@ -833,7 +833,7 @@ struct QuickWidgetView: View {
             if let setup {
                 Text("\(setup.recipeName) · \(Int(setup.dose.rounded())) g").font(.caption).lineLimit(1)
             }
-            Text(snapshot?.setupGrind ?? (today == 0 ? "No coffee yet today" : "\(today) today"))
+            Text(snapshot?.setupGrind ?? (today == 0 ? tr("No coffee yet today") : tr("{n} today", ["n": today])))
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

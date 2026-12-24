@@ -63,8 +63,8 @@ struct BeanconquerorBackup {
 
         var errorDescription: String? {
             switch self {
-            case .notABackup: return "This file isn't a Beanconqueror backup."
-            case .missingMainFile: return "The ZIP file doesn't contain a Beanconqueror.json."
+            case .notABackup: return tr("This file isn't a Beanconqueror backup.")
+            case .missingMainFile: return tr("The ZIP file doesn't contain a Beanconqueror.json.")
             }
         }
     }

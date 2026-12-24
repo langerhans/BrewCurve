@@ -168,23 +168,23 @@ final class BrewSession {
     var prepareTitle: String {
         switch phase {
         case .rinsing:
-            return "Rinse the paper"
+            return tr("Rinse the paper")
         case .dosing:
-            return isEspresso ? "Weigh the beans" : "Pour in the beans"
+            return tr(isEspresso ? "Weigh the beans" : "Pour in the beans")
         case .preparing:
-            if isEspresso { return "Lock in the portafilter, cup on the scale" }
-            return hasScale ? "Put it on the scale" : "Add the coffee"
+            if isEspresso { return tr("Lock in the portafilter, cup on the scale") }
+            return tr(hasScale ? "Put it on the scale" : "Add the coffee")
         case .armed, .brewing, .finished:
-            if isEspresso { return followsMachine ? "Start the shot" : "Ready for the shot" }
-            return usesScale ? "Start pouring" : "Ready when you are"
+            if isEspresso { return tr(followsMachine ? "Start the shot" : "Ready for the shot") }
+            return tr(usesScale ? "Start pouring" : "Ready when you are")
         }
     }
 
     /// The stations up to the pour, each in a word or two.
     var stages: [String] {
         let beans = phase == .dosing || (phase == .rinsing && AppSettings.weighBeansFirst && scale.isReady)
-        let rinse = AppSettings.rinsePaper && !isEspresso ? ["Rinse"] : []
-        return rinse + [beans ? "Beans" : "Set up", isEspresso ? "Shot" : "Pour"]
+        let rinse = AppSettings.rinsePaper && !isEspresso ? [tr("Rinse")] : []
+        return rinse + [tr(beans ? "Beans" : "Set up"), tr(isEspresso ? "Shot" : "Pour")]
     }
 
     /// Which of the `stages` is on.
@@ -644,13 +644,13 @@ final class BrewSession {
             nextLabel = next.headline
             nextDate = start.addingTimeInterval(next.time)
         } else if elapsed < recipe.targetTime {
-            nextLabel = "Target time"
+            nextLabel = tr("Target time")
             nextDate = start.addingTimeInterval(recipe.targetTime)
         }
         return BrewLiveActivity.State(
             startDate: start,
             finishedAt: finished ? start.addingTimeInterval(elapsed) : nil,
-            stepTitle: finished ? "Brew finished" : (current?.headline ?? "Brewing"),
+            stepTitle: finished ? tr("Brew finished") : (current?.headline ?? tr("Brewing")),
             stepSymbol: finished ? "checkmark.circle.fill" : (current?.kind.symbol ?? "drop.fill"),
             nextLabel: finished ? nil : nextLabel,
             nextDate: finished ? nil : nextDate,
@@ -674,8 +674,8 @@ final class BrewSession {
         state.nextLabel = "\(dose.grams1) : \(recipe.water.grams)"
         state.shortTitle = stages[stage]
         if milkComesFirst {
-            state.stepTitle = "Weigh the milk"
-            state.shortTitle = "Milk"
+            state.stepTitle = tr("Weigh the milk")
+            state.shortTitle = tr("Milk")
         } else if phase == .dosing {
             state.isDosing = true
             state.weight = (max(weight, 0) * 10).rounded() / 10

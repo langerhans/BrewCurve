@@ -53,9 +53,9 @@ struct WidgetSnapshot: Codable, Equatable {
             case resting, peak, pastPeak
             var title: String {
                 switch self {
-                case .resting: return "Resting"
-                case .peak: return "In its prime"
-                case .pastPeak: return "Past its peak"
+                case .resting: return tr("Resting")
+                case .peak: return tr("In its prime")
+                case .pastPeak: return tr("Past its peak")
                 }
             }
         }
@@ -148,6 +148,8 @@ struct WidgetSnapshot: Codable, Equatable {
     /// The open bags, the one on the Brew tab first.
     var shelf: [BeanInfo]? = nil
     var accent: Accent? = nil
+    /// The language of the app: the widgets are drawn again when another one is picked.
+    var language: String? = nil
 
     struct Activity: Codable, Equatable {
         var date: Date
@@ -163,12 +165,12 @@ struct WidgetSnapshot: Codable, Equatable {
     /// "Just now", "25 min ago", "3 h ago", "Yesterday", "4 days ago".
     static func ago(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
         let seconds = now.timeIntervalSince(date)
-        if seconds < 60 { return "Just now" }
-        if seconds < 3600 { return "\(Int(seconds / 60)) min ago" }
-        if seconds < 86_400 { return "\(Int(seconds / 3600)) h ago" }
+        if seconds < 60 { return tr("Just now") }
+        if seconds < 3600 { return tr("{n} min ago", ["n": Int(seconds / 60)]) }
+        if seconds < 86_400 { return tr("{n} h ago", ["n": Int(seconds / 3600)]) }
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 1
-        if days <= 1 { return "Yesterday" }
-        return days < 14 ? "\(days) days ago" : "\(days / 7) weeks ago"
+        if days <= 1 { return tr("Yesterday") }
+        return days < 14 ? tr("{n} days ago", ["n": days]) : tr("{n} weeks ago", ["n": days / 7])
     }
 
     /// The grind for the recipe that's set up, when the bean was last brewed with it.
@@ -177,19 +179,19 @@ struct WidgetSnapshot: Codable, Equatable {
         return next.grind
     }
 
-    static let placeholder = WidgetSnapshot(
+    static var placeholder: WidgetSnapshot { WidgetSnapshot(
         lastBrew: LastBrew(recipeName: "Ultimate V60", date: Date().addingTimeInterval(-3 * 3600), rating: 4,
-                           grind: "24 clicks", ratio: 16.7, method: "v60", dose: 15, water: 250, time: 182,
+                           grind: tr("{n} clicks", ["n": 24]), ratio: 16.7, method: "v60", dose: 15, water: 250, time: 182,
                            beanName: "Ethiopia Guji", curve: sampleCurve),
         bean: sampleShelf[0],
-        next: NextBrew(recipeName: "Ultimate V60", grind: "23 clicks"),
+        next: NextBrew(recipeName: "Ultimate V60", grind: tr("{n} clicks", ["n": 23])),
         brewsThisWeek: 5,
         activity: [0, 0.01, 1, 2, 2.01, 4, 6].map { Activity(date: Date().addingTimeInterval(-$0 * 86_400), rating: 4) },
         setup: Setup(recipeName: "Ultimate V60", dose: 15, method: "v60", water: 250, temperature: 94),
         best: LastBrew(recipeName: "Coffee Chronicler Switch", date: Date().addingTimeInterval(-6 * 86_400), rating: 5,
-                       grind: "26 clicks", ratio: 16, method: "switch", dose: 20, water: 320, time: 205,
+                       grind: tr("{n} clicks", ["n": 26]), ratio: 16, method: "switch", dose: 20, water: 320, time: 205,
                        beanName: "Honey Cake", curve: sampleCurve),
-        shelf: sampleShelf)
+        shelf: sampleShelf) }
 
     private static let sampleShelf = [
         BeanInfo(name: "Ethiopia Guji", roaster: "Roaster", roastDate: Date().addingTimeInterval(-9 * 86_400),

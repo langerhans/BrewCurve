@@ -10,7 +10,8 @@ struct BrewUndoBanner: View {
         ZStack {
             if let first = trash.justDeleted.first {
                 UndoBanner(symbol: "trash.fill", tint: .red,
-                           text: trash.justDeleted.count > 1 ? "\(trash.justDeleted.count) brews deleted" : "\(first.recipeName) deleted") {
+                           text: trash.justDeleted.count > 1 ? tr("{n} brews deleted", ["n": trash.justDeleted.count])
+                               : tr("{name} deleted", ["name": first.recipeName])) {
                     Haptics.tap()
                     trash.undo(into: context)
                 }
@@ -32,7 +33,7 @@ struct UndoBanner: View {
             Image(systemName: symbol).foregroundStyle(tint)
             Text(text).font(.subheadline.weight(.semibold)).lineLimit(1)
             Spacer(minLength: 8)
-            Button("Undo", action: undo)
+            Button(tr("Undo"), action: undo)
                 .font(.subheadline.weight(.bold))
                 .accessibilityIdentifier("undo")
         }
@@ -61,37 +62,38 @@ struct RecentlyDeletedView: View {
                             if !entry.beanName.isEmpty {
                                 Text(entry.beanName).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                             }
-                            Text("\(entry.date.formatted(date: .abbreviated, time: .shortened)) · \(entry.daysLeft()) days left")
+                            Text(entry.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Lang.locale)) + " · "
+                                 + tr(entry.daysLeft() == 1 ? "{n} day left" : "{n} days left", ["n": entry.daysLeft()]))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 4)
-                        Button("Restore") {
+                        Button(tr("Restore")) {
                             Haptics.tap()
                             withAnimation { trash.restore([entry], into: context) }
                         }
                         .buttonStyle(.bordered)
                     }
                     .swipeActions {
-                        Button("Delete", systemImage: "trash", role: .destructive) { trash.remove(entry) }
+                        Button(tr("Delete"), systemImage: "trash", role: .destructive) { trash.remove(entry) }
                     }
                 }
             } footer: {
                 if !trash.entries.isEmpty {
-                    Text("Deleted brews stay here for \(BrewTrash.days) days. Swipe left to delete one for good.")
+                    Text(tr("Deleted brews stay here for {n} days. Swipe left to delete one for good.", ["n": BrewTrash.days]))
                 }
             }
         }
         .overlay {
             if trash.entries.isEmpty {
-                ContentUnavailableView("Nothing deleted", systemImage: "trash",
-                                       description: Text("Brews you delete stay here for \(BrewTrash.days) days."))
+                ContentUnavailableView(tr("Nothing deleted"), systemImage: "trash",
+                                       description: Text(tr("Brews you delete stay here for {n} days.", ["n": BrewTrash.days])))
             }
         }
-        .navigationTitle("Recently deleted")
+        .navigationTitle(tr("Recently deleted"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } }
         }
     }
 }

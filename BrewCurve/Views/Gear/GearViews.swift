@@ -13,14 +13,14 @@ struct GearListView: View {
             List {
                 Section {
                     Button { router.present(.onboarding) } label: {
-                        TileLabel(title: "Setup assistant", symbol: "wand.and.stars")
+                        TileLabel(title: tr("Setup assistant"), symbol: "wand.and.stars")
                     }
                     .accessibilityIdentifier("gear.setupAssistant")
                     Button { router.startTour() } label: {
-                        TileLabel(title: "Tour of the Brew tab", symbol: "hand.point.up.left.fill")
+                        TileLabel(title: tr("Tour of the Brew tab"), symbol: "hand.point.up.left.fill")
                     }
                     .accessibilityIdentifier("gear.tour")
-                    NavigationLink { SettingsView() } label: { TileLabel(title: "Settings", symbol: "gearshape") }
+                    NavigationLink { SettingsView() } label: { TileLabel(title: tr("Settings"), symbol: "gearshape") }
                 }
                 ToolsSection()
                 ForEach(GearGroup.all) { group in
@@ -38,18 +38,18 @@ struct GearListView: View {
                     }
                 }
                 Section {
-                    Button { showPresets = true } label: { Label("Add from presets", systemImage: "square.grid.2x2") }
-                    Button { showCustom = true } label: { Label("Add custom gear", systemImage: "plus") }
+                    Button { showPresets = true } label: { Label(tr("Add from presets"), systemImage: "square.grid.2x2") }
+                    Button { showCustom = true } label: { Label(tr("Add custom gear"), systemImage: "plus") }
                 } footer: {
-                    Text("Your grinder's scale (clicks, numbers, dial) lets BrewCurve suggest exact grind changes. Filter flow speed and roast suitability are used in the analysis.")
+                    Text(tr("Your grinder's scale (clicks, numbers, dial) lets BrewCurve suggest exact grind changes. Filter flow speed and roast suitability are used in the analysis."))
                 }
             }
-            .seasonTitle("Gear")
+            .seasonTitle(tr("Gear"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Button { showPresets = true } label: { Label("From presets", systemImage: "square.grid.2x2") }
-                        Button { showCustom = true } label: { Label("Custom", systemImage: "pencil") }
+                        Button { showPresets = true } label: { Label(tr("From presets"), systemImage: "square.grid.2x2") }
+                        Button { showCustom = true } label: { Label(tr("Custom"), systemImage: "pencil") }
                     } label: { Image(systemName: "plus") }
                 }
             }
@@ -65,13 +65,13 @@ struct GearGroup: Identifiable {
     let title: String
     let contains: (Equipment) -> Bool
 
-    static let all: [GearGroup] = EquipmentType.allCases.flatMap { type -> [GearGroup] in
+    static var all: [GearGroup] { EquipmentType.allCases.flatMap { type -> [GearGroup] in
         guard type == .brewer else {
             return [GearGroup(id: type.rawValue, title: type.displayName) { $0.type == type }]
         }
         return [GearGroup(id: "brewer", title: type.displayName) { $0.type == .brewer && !$0.isEspressoMachine },
-                GearGroup(id: "espresso", title: "Espresso machines") { $0.isEspressoMachine }]
-    }
+                GearGroup(id: "espresso", title: tr("Espresso machines")) { $0.isEspressoMachine }]
+    } }
 }
 
 private struct EquipmentRow: View {
@@ -107,7 +107,7 @@ struct PresetPickerView: View {
         order.flatMap { type -> [(title: String, contains: (EquipmentPreset) -> Bool)] in
             guard type == .brewer else { return [(type.displayName, { $0.type == type })] }
             return [(type.displayName, { $0.type == .brewer && $0.method != .espresso }),
-                    ("Espresso machines", { $0.type == .brewer && $0.method == .espresso })]
+                    (tr("Espresso machines"), { $0.type == .brewer && $0.method == .espresso })]
         }
     }
 
@@ -130,10 +130,11 @@ struct PresetPickerView: View {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(preset.name).foregroundStyle(.primary)
-                                        if !preset.notes.isEmpty {
-                                            Text(preset.notes).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                        if !preset.shownNotes.isEmpty {
+                                            Text(preset.shownNotes).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                                         } else if let grinder = preset.grinder {
-                                            Text("Steps of \(grinder.formatDelta(grinder.adjustStep))\(grinder.rangeNote.isEmpty ? "" : " · \(grinder.rangeNote)")")
+                                            Text(tr("Steps of {step}", ["step": grinder.formatDelta(grinder.adjustStep)])
+                                                 + (grinder.rangeNote.isEmpty ? "" : " · \(grinder.shownRange)"))
                                                 .font(.caption).foregroundStyle(.secondary)
                                         }
                                     }
@@ -148,10 +149,10 @@ struct PresetPickerView: View {
             }
         }
         .searchable(text: $search)
-        .navigationTitle("Add gear")
+        .navigationTitle(tr("Add gear"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } }
         }
     }
 }
@@ -177,9 +178,9 @@ struct EquipmentEditorView: View {
     var body: some View {
         Form {
             Section {
-                TextField("Name", text: $name)
+                TextField(tr("Name"), text: $name)
                 if item == nil {
-                    Picker("Type", selection: $type) {
+                    Picker(tr("Type"), selection: $type) {
                         ForEach(EquipmentType.allCases) { Label($0.displayName, systemImage: $0.symbol).tag($0) }
                     }
                 }
@@ -191,74 +192,74 @@ struct EquipmentEditorView: View {
                     // An espresso machine has no pour-over method to pick; what matters is how BrewCurve reaches it.
                     EspressoMachineConnectionSection(machineName: name)
                 } else {
-                    Section("Brewer") {
-                        Picker("Method", selection: $method) {
+                    Section(tr("Brewer")) {
+                        Picker(tr("Method"), selection: $method) {
                             ForEach(BrewMethod.allCases) { Text($0.displayName).tag($0) }
                         }
                     }
                 }
             case .filter:
                 Section {
-                    Picker("Flow speed", selection: $flow) {
+                    Picker(tr("Flow speed"), selection: $flow) {
                         ForEach(FilterFlow.allCases) { Text($0.displayName).tag($0) }
                     }
-                    Picker("Designed for", selection: $idealRoast) {
-                        Text("Any roast").tag(RoastLevel?.none)
+                    Picker(tr("Designed for"), selection: $idealRoast) {
+                        Text(tr("Any roast")).tag(RoastLevel?.none)
                         ForEach(RoastLevel.allCases) { Text($0.displayName).tag(Optional($0)) }
                     }
                 } header: {
-                    Text("Filter paper")
+                    Text(tr("Filter paper"))
                 } footer: {
-                    Text("Faster papers shorten drawdown (less extraction). Slower papers lengthen it. Used in the brew analysis.")
+                    Text(tr("Faster papers shorten drawdown (less extraction). Slower papers lengthen it. Used in the brew analysis."))
                 }
             case .grinder:
                 Section {
-                    Picker("Setting unit", selection: $spec.unit) {
+                    Picker(tr("Setting unit"), selection: $spec.unit) {
                         ForEach(GrindUnit.allCases) { Text($0.displayName).tag($0) }
                     }
-                    decimalRow("Smallest step", value: $spec.step)
-                    decimalRow("Typical adjustment", value: $spec.adjustStep)
-                    Toggle("Lower number = finer", isOn: $spec.finerIsLower)
-                    TextField("Pour-over range (e.g. 20–30 clicks)", text: $spec.rangeNote)
+                    decimalRow(tr("Smallest step"), value: $spec.step)
+                    decimalRow(tr("Typical adjustment"), value: $spec.adjustStep)
+                    Toggle(tr("Lower number = finer"), isOn: $spec.finerIsLower)
+                    TextField(tr("Pour-over range (e.g. 20–30 clicks)"), text: $spec.rangeNote)
                 } header: {
-                    Text("Grind scale")
+                    Text(tr("Grind scale"))
                 } footer: {
-                    Text("Example: with a typical adjustment of 2, BrewCurve suggests going from 24 to 22 clicks when your brew tastes sour and ran fast.")
+                    Text(tr("Example: with a typical adjustment of 2, BrewCurve suggests going from 24 to 22 clicks when your brew tastes sour and ran fast."))
                 }
                 Section {
-                    optionalRow("Filter starting point", value: $spec.defaultGrind)
-                    optionalRow("µm per step", value: $spec.micronsPerStep)
+                    optionalRow(tr("Filter starting point"), value: $spec.defaultGrind)
+                    optionalRow(tr("µm per step"), value: $spec.micronsPerStep)
                 } header: {
-                    Text("Calibration")
+                    Text(tr("Calibration"))
                 } footer: {
-                    Text("Your setting for a medium-fine pour-over and how far one smallest step moves the burrs (from the manufacturer). With both, BrewCurve translates recipe grind sizes and other grinders' settings to this grinder.")
+                    Text(tr("Your setting for a medium-fine pour-over and how far one smallest step moves the burrs (from the manufacturer). With both, BrewCurve translates recipe grind sizes and other grinders' settings to this grinder."))
                 }
             case .water:
                 Section {
-                    optionalRow("Hardness (GH, ppm)", value: $waterHardness)
-                    optionalRow("Alkalinity (KH, ppm)", value: $waterAlkalinity)
-                    NavigationLink { WaterCalculatorView() } label: { Label("Water recipes", systemImage: "drop.triangle") }
+                    optionalRow(tr("Hardness (GH, ppm)"), value: $waterHardness)
+                    optionalRow(tr("Alkalinity (KH, ppm)"), value: $waterAlkalinity)
+                    NavigationLink { WaterCalculatorView() } label: { Label(tr("Water recipes"), systemImage: "drop.triangle") }
                 } header: {
-                    Text("Minerals")
+                    Text(tr("Minerals"))
                 } footer: {
-                    Text("In mg/L as CaCO3, from your recipe or the water report. Optional.")
+                    Text(tr("In mg/L as CaCO3, from your recipe or the water report. Optional."))
                 }
             default:
                 EmptyView()
             }
 
-            Section("Notes") {
-                TextField("Notes", text: $notes, axis: .vertical).lineLimit(2...5)
+            Section(tr("Notes")) {
+                TextField(tr("Notes"), text: $notes, axis: .vertical).lineLimit(2...5)
             }
         }
-        .navigationTitle(item == nil ? "New gear" : "Edit gear")
+        .navigationTitle(tr(item == nil ? "New gear" : "Edit gear"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if item == nil {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { save() }
+                Button(tr("Save")) { save() }
                     .fontWeight(.semibold)
                     .disabled(name.sanitized(maxLength: InputLimits.maxNameLength).isEmpty)
             }
@@ -274,6 +275,7 @@ struct EquipmentEditorView: View {
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 80)
+                // The decimal pad types the device's separator, whatever the language of the app.
         }
     }
 
@@ -285,6 +287,7 @@ struct EquipmentEditorView: View {
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 80)
+                // The decimal pad types the device's separator, whatever the language of the app.
         }
     }
 
@@ -346,7 +349,7 @@ struct MachineProfileImportRow: View {
     var body: some View {
         Button(action: importProfiles) {
             HStack {
-                Label("Import profiles as recipes", systemImage: "square.and.arrow.down.on.square")
+                Label(tr("Import profiles as recipes"), systemImage: "square.and.arrow.down.on.square")
                 Spacer()
                 if loading { ProgressView() }
             }
@@ -365,18 +368,18 @@ struct MachineProfileImportRow: View {
         machine.fetchProfiles { recipes in
             loading = false
             guard let recipes else {
-                message = "The machine didn't send its profiles. Check the connection and try again."
+                message = tr("The machine didn't send its profiles. Check the connection and try again.")
                 return
             }
             guard !recipes.isEmpty else {
-                message = "No brew profiles on the machine besides the ones BrewCurve sent."
+                message = tr("No brew profiles on the machine besides the ones BrewCurve sent.")
                 return
             }
             do {
                 let summary = try DataImporter.importRecipes(recipes, into: context)
-                message = summary.message + " They're with the espresso recipes."
+                message = tr("{summary} They're with the espresso recipes.", ["summary": summary.message])
             } catch {
-                message = "Import failed: \(error.localizedDescription)"
+                message = tr("Import failed: {error}", ["error": error.localizedDescription])
             }
         }
     }
@@ -391,13 +394,13 @@ private struct EspressoMachineConnectionSection: View {
         @Bindable var machine = machine
         let suggested = MachineKind.suggested(forBrewerNamed: machineName)
         Section {
-            Picker("Connection", selection: $machine.kind) {
+            Picker(tr("Connection"), selection: $machine.kind) {
                 ForEach(MachineKind.allCases) { kind in
-                    Text(kind == .none ? "Not connected" : kind.displayName).tag(kind)
+                    Text(kind == .none ? tr("Not connected") : kind.displayName).tag(kind)
                 }
             }
             if let suggested, machine.kind != suggested {
-                Button("Connect as \(suggested.displayName)") { machine.kind = suggested }
+                Button(tr("Connect as {machine}", ["machine": suggested.displayName])) { machine.kind = suggested }
             }
             switch machine.kind {
             case .decent: DecentMachineRow()
@@ -405,24 +408,24 @@ private struct EspressoMachineConnectionSection: View {
             default: EmptyView()
             }
             if machine.kind != .none {
-                LabeledContent("Status", value: statusText)
+                LabeledContent(tr("Status"), value: statusText)
             }
-            NavigationLink("Machine settings") { SettingsMachineView() }
+            NavigationLink(tr("Machine settings")) { SettingsMachineView() }
         } header: {
-            Text("Espresso machine")
+            Text(tr("Espresso machine"))
         } footer: {
-            Text("BrewCurve connects one machine at a time. GaggiMate's address, the DE1 pairing and the La Marzocco account are under Machine settings.")
+            Text(tr("BrewCurve connects one machine at a time. GaggiMate's address, the DE1 pairing and the La Marzocco account are under Machine settings."))
         }
     }
 
     private var statusText: String {
         switch machine.state {
-        case .off: return "Off"
-        case .connecting: return "Connecting…"
+        case .off: return tr("Off")
+        case .connecting: return tr("Connecting…")
         case .connected:
-            if let temperature = machine.status.temperature { return String(format: "Connected · %.1f °C", temperature) }
-            return "Connected"
-        case .unreachable: return "Not reachable"
+            if let temperature = machine.status.temperature { return tr("Connected · {temp} °C", ["temp": num1(temperature)]) }
+            return tr("Connected")
+        case .unreachable: return tr("Not reachable")
         }
     }
 }

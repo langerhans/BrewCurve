@@ -70,7 +70,7 @@ enum BeanAdvisor {
                 if brew.temperature > 0 { parts.append("\(Int(brew.temperature)) °C") }
                 if brew.time > 0 { parts.append("\(Int(brew.time)) s") }
                 if !brew.grind.isEmpty { parts.append("grind \(brew.grind)") }
-                if brew.rating > 0 { parts.append("rated \(StarScore.text(brew.rating))/5") }
+                if brew.rating > 0 { parts.append("rated \(StarScore.plain(brew.rating))/5") }
                 if !brew.feedback.isEmpty { parts.append("taste: " + brew.feedback.joined(separator: ", ")) }
                 let notes = String(brew.notes.prefix(Limits.maxNotes))
                 if !notes.isEmpty { parts.append("notes: \(notes)") }
@@ -137,13 +137,14 @@ enum BeanAdvisor {
         case noKey, unauthorized, rateLimited, overloaded, refused, server(Int, String?), empty
         var errorDescription: String? {
             switch self {
-            case .noKey: return "Add your Anthropic API key in Settings → AI first."
-            case .unauthorized: return "The API key was refused. Check it in Settings → AI."
-            case .rateLimited: return "Too many requests right now. Try again in a minute."
-            case .overloaded: return "The service is busy. Try again in a moment."
-            case .refused: return "Claude declined to answer this request."
-            case .server(let code, let message): return "Error \(code)" + (message.map { ": \($0)" } ?? ".")
-            case .empty: return "No answer came back. Try again."
+            case .noKey: return tr("Add your Anthropic API key in Settings → AI first.")
+            case .unauthorized: return tr("The API key was refused. Check it in Settings → AI.")
+            case .rateLimited: return tr("Too many requests right now. Try again in a minute.")
+            case .overloaded: return tr("The service is busy. Try again in a moment.")
+            case .refused: return tr("Claude declined to answer this request.")
+            case .server(let code, let message):
+                return message.map { tr("Error {code}: {message}", ["code": code, "message": $0]) } ?? tr("Error {code}.", ["code": code])
+            case .empty: return tr("No answer came back. Try again.")
             }
         }
     }

@@ -8,6 +8,7 @@ import com.brewlog.app.analysis.PastBrew
 import com.brewlog.app.domain.FilterFlow
 import com.brewlog.app.domain.GrindUnit
 import com.brewlog.app.domain.GrinderSpec
+import com.brewlog.app.domain.Lang
 import com.brewlog.app.domain.MachineSample
 import com.brewlog.app.domain.ProcessMethod
 import com.brewlog.app.domain.RecipeLibrary
@@ -22,8 +23,13 @@ import org.junit.Test
 import java.io.File
 import kotlin.math.roundToInt
 
-/** The weights of the brew tips, as the app loads them when it starts. */
-fun loadAdvice() = AdviceNet.load(File("../../Shared/advice.json").readText())
+/** The weights and the English words of the brew tips, as the app loads them when it starts. */
+fun loadAdvice() {
+    AdviceNet.load(File("../../Shared/advice.json").readText())
+    loadLanguage("en")
+}
+
+fun loadLanguage(language: String) = Lang.load(language) { File("../../Shared/lang/$it.json").readText() }
 
 /** scripts/advice-cases.json: brews with the tips they get, word for word the same as on iOS and web (web/tests/advice.test.ts writes them). */
 class AdviceTest {

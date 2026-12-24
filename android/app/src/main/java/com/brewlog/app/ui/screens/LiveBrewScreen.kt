@@ -111,6 +111,8 @@ import com.brewlog.app.brewing.isPreparing
 import com.brewlog.app.analysis.PressureFocus
 import com.brewlog.app.analysis.PressureZone
 import com.brewlog.app.domain.PressureSample
+import com.brewlog.app.domain.num1
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.components.icon
 import com.brewlog.app.ui.theme.GoodGreen
 import com.brewlog.app.ui.theme.WarnOrange
@@ -349,7 +351,7 @@ fun LiveBrewScreen(nav: NavHostController) {
                     LiveCharts(snapshot, session, height = maxHeight, bestCup = bestCurve)
                     if (landscapeChart) {
                         IconButton(onClick = { showLandscape = true }, modifier = Modifier.align(Alignment.TopEnd).size(32.dp)) {
-                            Icon(Icons.Filled.Fullscreen, contentDescription = "Chart full screen")
+                            Icon(Icons.Filled.Fullscreen, contentDescription = tr("Chart full screen"))
                         }
                     }
                 }
@@ -409,9 +411,9 @@ fun LiveBrewScreen(nav: NavHostController) {
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text("Discard this brew?") },
-            confirmButton = { TextButton(onClick = { confirmDiscard = false; close() }) { Text("Discard", color = Color(0xFFFF3B30)) } },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep brewing") } },
+            title = { Text(tr("Discard this brew?")) },
+            confirmButton = { TextButton(onClick = { confirmDiscard = false; close() }) { Text(tr("Discard"), color = Color(0xFFFF3B30)) } },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(tr("Keep brewing")) } },
         )
     }
 }
@@ -420,7 +422,7 @@ fun LiveBrewScreen(nav: NavHostController) {
 private fun Header(config: BrewConfig, recipe: com.brewlog.app.domain.Recipe, dose: Double, scaleLive: Boolean, pressureLive: Boolean = false, weight: Double? = null, onClose: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onClose, modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            Icon(Icons.Filled.Close, contentDescription = "Close")
+            Icon(Icons.Filled.Close, contentDescription = tr("Close"))
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(recipe.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -432,7 +434,7 @@ private fun Header(config: BrewConfig, recipe: com.brewlog.app.domain.Recipe, do
             if (pressureLive) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFFF9800)))
                 Spacer(Modifier.width(4.dp))
-                Icon(Icons.Filled.Speed, contentDescription = "Pressure monitor connected", modifier = Modifier.size(16.dp), tint = Color(0xFFFF9800))
+                Icon(Icons.Filled.Speed, contentDescription = tr("Pressure monitor connected"), modifier = Modifier.size(16.dp), tint = Color(0xFFFF9800))
                 Spacer(Modifier.width(8.dp))
             }
             Box(Modifier.size(8.dp).clip(CircleShape).background(if (scaleLive) GoodGreen else MaterialTheme.colorScheme.onSurfaceVariant))
@@ -458,35 +460,35 @@ private fun Readouts(
     if (large && !pressureReady) {
         val late = snapshot.phase == BrewPhase.BREWING && snapshot.elapsed >= recipe.targetTime
         val target = snapshot.activeTarget
-        HugeNumber("TIME", snapshot.elapsed.mmss(), "target ${recipe.targetTime.mmss()}", if (late) WarnOrange else MaterialTheme.colorScheme.onSurfaceVariant)
-        if (snapshot.usesScale) HugeNumber("WEIGHT", maxOf(snapshot.weight, 0.0).scaleReadout(), "${fmt1(maxOf(snapshot.flowRate, 0.0))} g/s")
-        else HugeNumber("WEIGHT", target?.let { "→${it.toInt()}" } ?: "–", "no scale")
+        HugeNumber(tr("TIME"), snapshot.elapsed.mmss(), tr("target {time}", "time" to recipe.targetTime.mmss()), if (late) WarnOrange else MaterialTheme.colorScheme.onSurfaceVariant)
+        if (snapshot.usesScale) HugeNumber(tr("WEIGHT"), maxOf(snapshot.weight, 0.0).scaleReadout(), "${num1(maxOf(snapshot.flowRate, 0.0))} g/s")
+        else HugeNumber(tr("WEIGHT"), target?.let { "→${it.toInt()}" } ?: "–", tr("no scale"))
         return
     }
     val fontSize = if (pressureReady) 38.sp else 54.sp
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
-            Text("TIME", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("TIME"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(snapshot.elapsed.mmss(), fontSize = fontSize, fontWeight = FontWeight.SemiBold, style = tabular, maxLines = 1)
             val late = snapshot.phase == BrewPhase.BREWING && snapshot.elapsed >= recipe.targetTime
-            Text("target ${recipe.targetTime.mmss()}", style = MaterialTheme.typography.bodySmall,
+            Text(tr("target {time}", "time" to recipe.targetTime.mmss()), style = MaterialTheme.typography.bodySmall,
                 color = if (late) WarnOrange else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (pressureReady) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("PRESSURE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFFFF9800))
-                Text(String.format(java.util.Locale.US, "%.1f", pressureBar), fontSize = fontSize, fontWeight = FontWeight.SemiBold, style = tabular, color = Color(0xFFFF9800), maxLines = 1)
+                Text(tr("PRESSURE"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFFFF9800))
+                Text(num1(pressureBar), fontSize = fontSize, fontWeight = FontWeight.SemiBold, style = tabular, color = Color(0xFFFF9800), maxLines = 1)
                 Text("bar", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFF9800))
             }
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            Text("WEIGHT", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("WEIGHT"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (snapshot.usesScale) {
                 Text(maxOf(snapshot.weight, 0.0).scaleReadout(), fontSize = fontSize, fontWeight = FontWeight.SemiBold, style = tabular, maxLines = 1)
-                Text("${fmt1(maxOf(snapshot.flowRate, 0.0))} g/s", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${num1(maxOf(snapshot.flowRate, 0.0))} g/s", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 Text(snapshot.activeTarget?.let { "→${it.toInt()}" } ?: "–", fontSize = fontSize, fontWeight = FontWeight.SemiBold, style = tabular)
-                Text("no scale", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("no scale"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -539,8 +541,8 @@ private fun ShotReadouts(
             focus && fromSensor -> {
                 // Pressure set by hand (sensor): the pressure is what matters, big in the middle.
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                    Compact("TIME", snapshot.elapsed.mmss(), timeColor, Modifier.weight(1f))
-                    Compact("WEIGHT", if (snapshot.usesScale) "$weightText g" else "–", MaterialTheme.colorScheme.onSurface,
+                    Compact(tr("TIME"), snapshot.elapsed.mmss(), timeColor, Modifier.weight(1f))
+                    Compact(tr("WEIGHT"), if (snapshot.usesScale) "$weightText g" else "–", MaterialTheme.colorScheme.onSurface,
                         Modifier.weight(1f), end = true)
                 }
                 androidx.compose.material3.Surface(
@@ -550,7 +552,7 @@ private fun ShotReadouts(
                 ) {
                     Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(verticalAlignment = Alignment.Bottom) {
-                            Text(livePressure?.let { fmt1(maxOf(it, 0.0)) } ?: "–", fontSize = 76.sp, fontWeight = FontWeight.Bold,
+                            Text(livePressure?.let { num1(maxOf(it, 0.0)) } ?: "–", fontSize = 76.sp, fontWeight = FontWeight.Bold,
                                 style = tabular, color = zone.color(), maxLines = 1)
                             Text(" bar", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
                                 color = zone.color(), modifier = Modifier.padding(bottom = 12.dp))
@@ -564,14 +566,14 @@ private fun ShotReadouts(
             focus -> {
                 // The machine measures (and controls) the pressure: weight and pressure side by side.
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                    Compact("TIME", snapshot.elapsed.mmss(), timeColor, Modifier.weight(1f))
-                    Text("target ${recipe.targetTime.mmss()}", style = MaterialTheme.typography.bodySmall,
+                    Compact(tr("TIME"), snapshot.elapsed.mmss(), timeColor, Modifier.weight(1f))
+                    Text(tr("target {time}", "time" to recipe.targetTime.mmss()), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HalfCard("WEIGHT", weightText, "g", if (snapshot.usesScale) "of ${recipe.water.grams()}" else "no scale",
+                    HalfCard(tr("WEIGHT"), weightText, "g", if (snapshot.usesScale) tr("of {amount}", "amount" to recipe.water.grams()) else tr("no scale"),
                         null, Modifier.weight(1f))
-                    HalfCard("PRESSURE", livePressure?.let { fmt1(maxOf(it, 0.0)) } ?: "–", "bar",
+                    HalfCard(tr("PRESSURE"), livePressure?.let { num1(maxOf(it, 0.0)) } ?: "–", "bar",
                         pressureCaption(livePressure, recipe.pressure, zone, snapshot.peakPressure, short = true),
                         zone.color(), Modifier.weight(1f))
                 }
@@ -579,15 +581,15 @@ private fun ShotReadouts(
             else -> {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f)) {
-                        Text("TIME", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("TIME"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(snapshot.elapsed.mmss(), fontSize = 54.sp, fontWeight = FontWeight.SemiBold, style = tabular, maxLines = 1)
-                        Text("target ${recipe.targetTime.mmss()}", style = MaterialTheme.typography.bodySmall,
+                        Text(tr("target {time}", "time" to recipe.targetTime.mmss()), style = MaterialTheme.typography.bodySmall,
                             color = if (late) WarnOrange else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                        Text("WEIGHT", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("WEIGHT"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(weightText, fontSize = 54.sp, fontWeight = FontWeight.SemiBold, style = tabular, maxLines = 1)
-                        Text(if (snapshot.usesScale) "of ${recipe.water.grams()}" else "no scale", style = MaterialTheme.typography.bodySmall,
+                        Text(if (snapshot.usesScale) tr("of {amount}", "amount" to recipe.water.grams()) else tr("no scale"), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -595,13 +597,14 @@ private fun ShotReadouts(
                     // The flow big and in the flow colour of the charts, with the recipe's target range.
                     androidx.compose.material3.Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.1f), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.Bottom) {
-                            Text("FLOW ", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
+                            Text(tr("FLOW") + " ", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
-                            Text(fmt1(maxOf(snapshot.flowRate, 0.0)), fontSize = 34.sp, fontWeight = FontWeight.SemiBold, style = tabular, color = MaterialTheme.colorScheme.secondary)
+                            Text(num1(maxOf(snapshot.flowRate, 0.0)), fontSize = 34.sp, fontWeight = FontWeight.SemiBold, style = tabular, color = MaterialTheme.colorScheme.secondary)
                             Text(" g/s", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(bottom = 6.dp))
                             Spacer(Modifier.weight(1f))
                             if (recipe.flowMax > 0) {
-                                Text("target ${com.brewlog.app.ui.components.flowLabel(recipe.flowMin)}–${com.brewlog.app.ui.components.flowLabel(recipe.flowMax)} g/s",
+                                Text(tr("target {from}–{to} g/s", "from" to com.brewlog.app.ui.components.flowLabel(recipe.flowMin),
+                                    "to" to com.brewlog.app.ui.components.flowLabel(recipe.flowMax)),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(bottom = 8.dp))
                             }
@@ -613,31 +616,31 @@ private fun ShotReadouts(
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (focus && fromSensor && snapshot.usesScale) {
-                ReadoutTile(title = "Flow", value = "${fmt1(maxOf(snapshot.flowRate, 0.0))} g/s", color = MaterialTheme.colorScheme.secondary, modifier = Modifier.weight(1f))
+                ReadoutTile(title = tr("Flow"), value = "${num1(maxOf(snapshot.flowRate, 0.0))} g/s", color = MaterialTheme.colorScheme.secondary, modifier = Modifier.weight(1f))
             }
             ReadoutTile(
-                title = "Ratio",
-                value = snapshot.liveRatio?.let { "1:${fmt1(it)}" } ?: "–",
+                title = tr("Ratio|short"),
+                value = snapshot.liveRatio?.let { "1:${num1(it)}" } ?: "–",
                 modifier = Modifier.weight(1f),
             )
             if (!focus && (monitorReady || (isMachineConnected && machineState.status.hasPressure != false))) {
                 ReadoutTile(
-                    title = "Pressure",
-                    value = livePressure?.let { String.format(java.util.Locale.US, "%.1f bar", it) } ?: "–",
-                    detail = if (snapshot.peakPressure > 0) "peak ${String.format(java.util.Locale.US, "%.1f", snapshot.peakPressure)}" else null,
+                    title = tr("Pressure"),
+                    value = livePressure?.let { "${num1(it)} bar" } ?: "–",
+                    detail = if (snapshot.peakPressure > 0) tr("peak {pressure}", "pressure" to num1(snapshot.peakPressure)) else null,
                     color = zone.color(),
                     modifier = Modifier.weight(1f),
                 )
             }
             if (isMachineConnected) {
                 ReadoutTile(
-                    title = "Temp",
+                    title = tr("Temp"),
                     value = liveTemperature?.let { "${it.toInt()} °C" } ?: "–",
                     modifier = Modifier.weight(1f),
                 )
             }
             ReadoutTile(
-                title = "First drops",
+                title = tr("First drops|short"),
                 value = snapshot.firstDropsTime?.let { "${it.toInt()} s" } ?: "–",
                 modifier = Modifier.weight(1f),
             )
@@ -647,14 +650,15 @@ private fun ShotReadouts(
 
 /** "target 9.0 bar · 0.4 low" / "· on target" / "· 0.6 high", or the peak without a target. */
 private fun pressureCaption(pressure: Double?, target: Double?, zone: PressureZone, peak: Double, short: Boolean = false): String {
+    val unit = if (short) "" else " bar"
     if (pressure == null || target == null || zone == PressureZone.NO_TARGET) {
-        return if (peak > 0) "peak ${fmt1(peak)}${if (short) "" else " bar"}" else " "
+        return if (peak > 0) tr("peak {pressure}", "pressure" to num1(peak) + unit) else " "
     }
-    val head = "target ${fmt1(target)}${if (short) "" else " bar"}"
+    val goal = num1(target) + unit
     return when (zone) {
-        PressureZone.LOW -> "$head · ${fmt1(target - pressure)} low"
-        PressureZone.HIGH -> "$head · ${fmt1(pressure - target)} high"
-        else -> "$head · on target"
+        PressureZone.LOW -> tr("target {pressure} · {difference} low", "pressure" to goal, "difference" to num1(target - pressure))
+        PressureZone.HIGH -> tr("target {pressure} · {difference} high", "pressure" to goal, "difference" to num1(pressure - target))
+        else -> tr("target {pressure} · on target", "pressure" to goal)
     }
 }
 
@@ -750,7 +754,7 @@ private fun LandscapeChart(
                 StartLights(session.recipe.startLights(snapshot.elapsed), Modifier.align(Alignment.TopCenter).fillMaxWidth(0.5f))
             }
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd)) {
-                Icon(Icons.Filled.FullscreenExit, contentDescription = "Close full screen chart")
+                Icon(Icons.Filled.FullscreenExit, contentDescription = tr("Close full screen chart"))
             }
         }
     }
@@ -780,12 +784,12 @@ private fun NumbersAndCharts(
         val h = maxHeight
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.width(minOf(totalWidth * 0.28f, 220.dp)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BigNumber("TIME", snapshot.elapsed.mmss(), MaterialTheme.colorScheme.onSurface, fontSize)
+                BigNumber(tr("TIME"), snapshot.elapsed.mmss(), MaterialTheme.colorScheme.onSurface, fontSize)
                 if (snapshot.usesScale) {
-                    BigNumber("WEIGHT", "${maxOf(snapshot.weight, 0.0).scaleReadout()} g", MaterialTheme.colorScheme.onSurface, fontSize)
-                    BigNumber("FLOW", "${fmt1(maxOf(snapshot.flowRate, 0.0))} g/s", MaterialTheme.colorScheme.secondary, fontSize)
+                    BigNumber(tr("WEIGHT"), "${maxOf(snapshot.weight, 0.0).scaleReadout()} g", MaterialTheme.colorScheme.onSurface, fontSize)
+                    BigNumber(tr("FLOW"), "${num1(maxOf(snapshot.flowRate, 0.0))} g/s", MaterialTheme.colorScheme.secondary, fontSize)
                 }
-                if (session.hasPressure) BigNumber("PRESSURE", pressure?.let { "${fmt1(maxOf(it, 0.0))} bar" } ?: "–", zone.color(), fontSize)
+                if (session.hasPressure) BigNumber(tr("PRESSURE"), pressure?.let { "${num1(maxOf(it, 0.0))} bar" } ?: "–", zone.color(), fontSize)
             }
             Box(Modifier.weight(1f).fillMaxSize()) {
                 val samples = snapshot.machineSamples.map { PressureSample(it.t, it.p) }
@@ -849,7 +853,7 @@ private fun StopNowBanner(modifier: Modifier = Modifier) {
             Icon(Icons.Filled.Warning, contentDescription = null, tint = Color.White)
             Spacer(Modifier.width(8.dp))
             Text(
-                "Stop now — target yield reached",
+                tr("Stop now — target yield reached"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
@@ -872,21 +876,21 @@ private fun ArmedCard(snapshot: BrewSnapshot, first: RecipeStep?, session: BrewS
             Spacer(Modifier.width(14.dp))
             Column {
                 val title = when {
-                    session.isEspresso -> if (session.followsMachine) "Start the shot" else "Ready for the shot"
-                    snapshot.usesScale -> "Start pouring"
-                    else -> "Ready when you are"
+                    session.isEspresso -> if (session.followsMachine) tr("Start the shot") else tr("Ready for the shot")
+                    snapshot.usesScale -> tr("Start pouring")
+                    else -> tr("Ready when you are")
                 }
                 Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 if (first != null) {
-                    val how = if (first.kind.isPour && !session.isEspresso) " · ${first.pourStyle.label.lowercase()}" else ""
+                    val how = if (first.kind.isPour && !session.isEspresso) " · ${first.pourStyle.label.inSentence()}" else ""
                     Text(first.headline + how, style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (snapshot.usesScale) {
                     val status = when {
-                        !snapshot.zeroConfirmed -> "Taring…"
-                        session.followsMachine -> "Timer starts with the pump"
-                        else -> "Timer starts automatically"
+                        !snapshot.zeroConfirmed -> tr("Taring…")
+                        session.followsMachine -> tr("Timer starts with the pump")
+                        else -> tr("Timer starts automatically")
                     }
                     Text(status, style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
@@ -925,7 +929,7 @@ private fun ActiveStepCard(snapshot: BrewSnapshot, session: BrewSession, recipeD
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val upcomingIn = snapshot.timeToNextStep
                     if (upcomingIndex != null && upcomingIn != null) {
-                        Text("UP NEXT · IN ${maxOf(kotlin.math.ceil(upcomingIn).toInt(), 0)} S",
+                        Text(tr("UP NEXT · IN {seconds} S", "seconds" to maxOf(kotlin.math.ceil(upcomingIn).toInt(), 0)),
                             style = MaterialTheme.typography.labelMedium.merge(tabular), fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary)
                     }
@@ -937,12 +941,12 @@ private fun ActiveStepCard(snapshot: BrewSnapshot, session: BrewSession, recipeD
                         }
                         current.valve?.let { valve ->
                             val open = valve == ValveState.OPEN
-                            Text(if (open) "Valve open" else "Valve closed", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                            Text(if (open) tr("Valve open") else tr("Valve closed"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.clip(RoundedCornerShape(50)).background((if (open) GoodGreen else WarnOrange).copy(alpha = 0.18f))
                                     .padding(horizontal = 8.dp, vertical = 3.dp))
                         }
                         if (isAdjusted(session.recipe.dose, recipeDose) && current.kind.isPour) AdjustedBadge(session.recipe.dose)
-                        current.note?.let { RecipeNote(it, session.recipe.dose, recipeDose) }
+                        current.note?.let { RecipeNote(current.shownNote ?: it, session.recipe.dose, recipeDose) }
                     }
                     val target = snapshot.activeTarget
                     if (pouring && current != null) {
@@ -952,7 +956,7 @@ private fun ActiveStepCard(snapshot: BrewSnapshot, session: BrewSession, recipeD
                             Column {
                                 Text(current.pourStyle.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                 if (snapshot.usesScale && target != null) {
-                                    Text("${(target - snapshot.weight).toInt()} g to go", color = MaterialTheme.colorScheme.onSurfaceVariant, style = tabular)
+                                    Text(tr("{grams} g to go", "grams" to (target - snapshot.weight).toInt()), color = MaterialTheme.colorScheme.onSurfaceVariant, style = tabular)
                                 }
                             }
                         }
@@ -962,14 +966,14 @@ private fun ActiveStepCard(snapshot: BrewSnapshot, session: BrewSession, recipeD
                             over != null -> Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Filled.Warning, null, Modifier.size(16.dp), tint = WarnOrange)
                                 Spacer(Modifier.width(4.dp))
-                                Text("Over by ${over.toInt()} g", color = WarnOrange, fontWeight = FontWeight.SemiBold)
+                                Text(tr("Over by {grams} g", "grams" to over.toInt()), color = WarnOrange, fontWeight = FontWeight.SemiBold)
                             }
                             snapshot.weight >= target - snapshot.pingLead -> Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Filled.CheckCircle, null, Modifier.size(16.dp), tint = GoodGreen)
                                 Spacer(Modifier.width(4.dp))
-                                Text("Target reached, stop pouring", color = GoodGreen, fontWeight = FontWeight.SemiBold)
+                                Text(tr("Target reached, stop pouring"), color = GoodGreen, fontWeight = FontWeight.SemiBold)
                             }
-                            else -> Text("${(target - snapshot.weight).toInt()} g to go", color = MaterialTheme.colorScheme.onSurfaceVariant, style = tabular)
+                            else -> Text(tr("{grams} g to go", "grams" to (target - snapshot.weight).toInt()), color = MaterialTheme.colorScheme.onSurfaceVariant, style = tabular)
                         }
                     }
                 }
@@ -994,7 +998,7 @@ private fun ActiveStepCard(snapshot: BrewSnapshot, session: BrewSession, recipeD
                         else -> ceil(-overtime).mmss()
                     },
                     timeIsOver = remaining == null && overtime != null && overtime >= 0,
-                    label = next?.let { step -> val t = step.target; if (step.kind.isPour && t != null) "→ ${t.toInt()} g" else step.kind.title } ?: if (session.isEspresso) "Yield" else "Drawdown",
+                    label = next?.let { step -> val t = step.target; if (step.kind.isPour && t != null) "→ ${t.toInt()} g" else step.kind.title } ?: if (session.isEspresso) tr("Yield|short") else tr("Drawdown"),
                     splash = splashes,
                 )
             }
@@ -1017,7 +1021,7 @@ private fun carafeLevel(snapshot: BrewSnapshot, recipe: com.brewlog.app.domain.R
 @Composable
 private fun ShotPreparation() {
     BrewCard {
-        listOf("Distribute (WDT) and tamp level", "Flush the group head, lock in the portafilter").forEachIndexed { index, text ->
+        listOf(tr("Distribute (WDT) and tamp level"), tr("Flush the group head, lock in the portafilter")).forEachIndexed { index, text ->
             Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                     Text("${index + 1}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -1041,7 +1045,8 @@ private fun RecipePlan(steps: List<RecipeStep>, dose: Double, recipeDose: Double
         val explain = isAdjusted(dose, recipeDose) && maxHeight >= 110.dp
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (explain) {
-                Text("Amounts adjusted to your ${dose.grams1()}. The small text under a step was written for ${recipeDose.grams1()}.",
+                Text(tr("Amounts adjusted to your {dose}. The small text under a step was written for {recipeDose}.",
+                    "dose" to dose.grams1(), "recipeDose" to recipeDose.grams1()),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp))
             }
@@ -1056,7 +1061,7 @@ private fun isAdjusted(dose: Double, recipeDose: Double) = recipeDose > 0 && kot
 /** Under the instruction: its amount follows today's dose. */
 @Composable
 private fun AdjustedBadge(dose: Double) {
-    Text("Adjusted to your ${dose.grams1()}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+    Text(tr("Adjusted to your {dose}", "dose" to dose.grams1()), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.primary, maxLines = 1,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
             .padding(horizontal = 8.dp, vertical = 3.dp))
@@ -1072,7 +1077,7 @@ private fun RecipeNote(text: String, dose: Double, recipeDose: Double) {
                 strokeWidth = 2.dp.toPx())
         }.padding(start = 10.dp),
     ) {
-        Text(if (isAdjusted(dose, recipeDose)) "Recipe text, for ${recipeDose.grams1()}" else "Recipe text",
+        Text(if (isAdjusted(dose, recipeDose)) tr("Recipe text, for {dose}", "dose" to recipeDose.grams1()) else tr("Recipe text"),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
         Text(text, style = MaterialTheme.typography.bodySmall, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
@@ -1118,7 +1123,7 @@ private fun PlanRows(steps: List<RecipeStep>, modifier: Modifier = Modifier,
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(step.headline, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        val note = step.effectiveNote
+                        val note = step.shownNote
                         if (note != null && row >= 62.dp) {
                             Text(note, style = MaterialTheme.typography.bodySmall, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -1186,39 +1191,39 @@ private fun Controls(
         BrewPhase.RINSING -> {
             TileRow {
                 if (canTare) TareTile(onTare)
-                ActionTile("Skip rinsing", Icons.Filled.SkipNext, Modifier.weight(1f), onClick = onRinseDone)
+                ActionTile(tr("Skip rinsing"), Icons.Filled.SkipNext, Modifier.weight(1f), onClick = onRinseDone)
             }
-            PrimaryButton("Rinsed", Icons.Filled.CheckCircle, onClick = onRinseDone)
+            PrimaryButton(tr("Rinsed"), Icons.Filled.CheckCircle, onClick = onRinseDone)
         }
         BrewPhase.DOSING -> {
             TileRow {
                 TareTile(onTare)
-                ActionTile("Skip weighing", Icons.Filled.SkipNext, Modifier.weight(1f), onClick = onSkipDosing)
+                ActionTile(tr("Skip weighing"), Icons.Filled.SkipNext, Modifier.weight(1f), onClick = onSkipDosing)
             }
-            PrimaryButton("Ready", Icons.Filled.CheckCircle, onClick = onReady)
+            PrimaryButton(tr("Ready"), Icons.Filled.CheckCircle, onClick = onReady)
         }
         BrewPhase.PREPARING -> {
             if (canTare || canWeighBeans) {
                 TileRow {
                     if (canTare) TareTile(onTare)
-                    if (canWeighBeans) ActionTile("Weigh the beans", Icons.Filled.Scale, Modifier.weight(1f), onClick = onWeighBeans)
+                    if (canWeighBeans) ActionTile(tr("Weigh the beans"), Icons.Filled.Scale, Modifier.weight(1f), onClick = onWeighBeans)
                 }
             }
-            PrimaryButton("Ready", Icons.Filled.CheckCircle, onClick = onReady)
+            PrimaryButton(tr("Ready"), Icons.Filled.CheckCircle, onClick = onReady)
         }
         BrewPhase.ARMED -> {
             TileRow {
-                ActionTile("Back", Icons.AutoMirrored.Filled.KeyboardArrowLeft, Modifier.weight(1f), onClick = onBack)
+                ActionTile(tr("Back"), Icons.AutoMirrored.Filled.KeyboardArrowLeft, Modifier.weight(1f), onClick = onBack)
                 if (canTare) TareTile(onTare)
                 if (!espresso && snapshot.usesScale) {
-                    ActionTile("Start timer", Icons.Filled.PlayArrow, Modifier.weight(1f), onClick = onStart)
+                    ActionTile(tr("Start timer"), Icons.Filled.PlayArrow, Modifier.weight(1f), onClick = onStart)
                 }
             }
-            if (espresso) PrimaryButton("Start shot", Icons.Filled.PlayArrow, onClick = onStart)
-            else if (!snapshot.usesScale) PrimaryButton("Start timer", Icons.Filled.PlayArrow, onClick = onStart)
+            if (espresso) PrimaryButton(tr("Start shot"), Icons.Filled.PlayArrow, onClick = onStart)
+            else if (!snapshot.usesScale) PrimaryButton(tr("Start timer"), Icons.Filled.PlayArrow, onClick = onStart)
         }
         BrewPhase.BREWING -> StopButton(
-            title = if (espresso) "Hold to stop · shot done" else "Hold to finish · drawdown done",
+            title = if (espresso) tr("Hold to stop · shot done") else tr("Hold to finish · drawdown done"),
             onFinish = onFinish,
         )
         BrewPhase.FINISHED -> Unit
@@ -1233,11 +1238,11 @@ private fun TileRow(content: @Composable RowScope.() -> Unit) =
 /** Zeroes the scale before the pour (the cup, the brewer, the portafilter); see `BrewSession.tare()`. */
 @Composable
 private fun RowScope.TareTile(onClick: () -> Unit) =
-    ActionTile("Tare", Icons.Filled.VerticalAlignBottom, Modifier.weight(1f), tinted = true, onClick = onClick)
+    ActionTile(tr("Tare"), Icons.Filled.VerticalAlignBottom, Modifier.weight(1f), tinted = true, onClick = onClick)
 
 /** From 0.5 g off the plan the recipe follows what was weighed. */
 internal fun rescaleNote(weight: Double, dose: Double): String =
-    if (kotlin.math.abs(weight - dose) >= BeanDosing.RESCALE_THRESHOLD) " Ready scales the recipe to ${weight.grams1()}." else ""
+    if (kotlin.math.abs(weight - dose) >= BeanDosing.RESCALE_THRESHOLD) " " + tr("Ready scales the recipe to {weight}.", "weight" to weight.grams1()) else ""
 
 
 /** Ends the brew when held for [STOP_HOLD_MS]: a red fill runs across while it is held, letting go early cancels. */
@@ -1253,8 +1258,8 @@ private fun StopButton(title: String, onFinish: () -> Unit) {
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val shape = RoundedCornerShape(18.dp)
     val text = when {
-        ending -> "Ending…"
-        holding -> "Keep holding…"
+        ending -> tr("Ending…")
+        holding -> tr("Keep holding…")
         else -> title
     }
     Box(

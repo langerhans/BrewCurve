@@ -79,7 +79,7 @@ enum SettingsKey {
 enum PingLeadMode: String, CaseIterable, Identifiable {
     case auto, fixed
     var id: String { rawValue }
-    var title: String { self == .auto ? "Automatic (flow based)" : "Fixed grams" }
+    var title: String { tr(self == .auto ? "Automatic (flow based)" : "Fixed grams") }
 }
 
 /// Typed access to user settings with sensible defaults.
@@ -156,7 +156,7 @@ enum AppSettings {
 enum BrewMode: String, CaseIterable, Identifiable {
     case filter, espresso
     var id: String { rawValue }
-    var title: String { self == .filter ? "Filter" : "Espresso" }
+    var title: String { tr(self == .filter ? "Filter" : "Espresso") }
 
     /// The mode a recipe belongs to.
     static func of(_ recipe: Recipe) -> BrewMode { recipe.method.isEspresso ? .espresso : .filter }
@@ -175,9 +175,9 @@ enum SteamAfterShot: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .ask: return "Ask to switch off"
-        case .switchOff: return "Switch off"
-        case .off: return "Nothing"
+        case .ask: return tr("Ask to switch off")
+        case .switchOff: return tr("Switch off")
+        case .off: return tr("Nothing")
         }
     }
 
@@ -197,8 +197,8 @@ enum MilkTiming: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .after: return "After the shot"
-        case .before: return "Before the shot"
+        case .after: return tr("After the shot")
+        case .before: return tr("Before the shot")
         }
     }
 

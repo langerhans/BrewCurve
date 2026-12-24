@@ -1,4 +1,5 @@
 import { Store } from '../data/store'
+import { tr } from '../domain/lang'
 import type { Recipe } from '../domain/recipe'
 import { sanitized } from '../domain/validation'
 import { bluetoothSupported, monotonicMillis, type ConnectionState } from './scaleManager'
@@ -65,7 +66,7 @@ export class PressureMonitor {
 
   get displayName(): string {
     const s = this.state.get()
-    return s.isDemo ? 'Demo sensor' : s.name ?? 'Pressure sensor'
+    return s.isDemo ? tr('Demo sensor') : s.name ?? tr('Pressure sensor')
   }
 
   onPressure(listener: PressureListener): () => void {

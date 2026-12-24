@@ -48,9 +48,11 @@ import androidx.navigation.NavHostController
 import com.brewlog.app.LocalContainer
 import com.brewlog.app.analysis.analyze
 import com.brewlog.app.domain.EquipmentType
+import com.brewlog.app.domain.GrindUnit
 import com.brewlog.app.domain.InputLimits
 import com.brewlog.app.domain.Recipe
 import com.brewlog.app.domain.formatDate
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.FilterIcon
 import com.brewlog.app.ui.components.MenuPickerRow
@@ -104,8 +106,8 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
     if (confirmDelete) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this brew?") },
-            text = { Text("You can restore it from the journal for ${com.brewlog.app.domain.Trash.DAYS} days.") },
+            title = { Text(tr("Delete this brew?")) },
+            text = { Text(tr("You can restore it from the journal for {n} days.", "n" to com.brewlog.app.domain.Trash.DAYS)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -113,18 +115,18 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
                     if (!nav.popBackStack("brewDetail/{id}?isNew={isNew}", inclusive = true)) nav.popBackStack()
                     repo.deleteBrew(brew.id)
                     com.brewlog.app.brewing.ReviewReminder.cancel(context, brew.id)
-                }) { Text("Delete", color = androidx.compose.ui.graphics.Color(0xFFD32F2F)) }
+                }) { Text(tr("Delete"), color = androidx.compose.ui.graphics.Color(0xFFD32F2F)) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Keep it") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Keep it")) } },
         )
     }
 
     BrewScreen(
-        title = "Edit brew",
+        title = tr("Edit brew"),
         onBack = { nav.popBackStack() },
         actions = {
             IconButton(onClick = { confirmDelete = true }) {
-                Icon(androidx.compose.material.icons.Icons.Filled.Delete, "Delete brew", tint = androidx.compose.ui.graphics.Color(0xFFD32F2F))
+                Icon(androidx.compose.material.icons.Icons.Filled.Delete, tr("Delete brew"), tint = androidx.compose.ui.graphics.Color(0xFFD32F2F))
             }
             TextButton(onClick = {
                 val newDose = dose.coerceIn(0.0, InputLimits.MAX_DOSE)
@@ -210,31 +212,31 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
 
                 nav.popBackStack()
             }) {
-                Text("Save", fontWeight = FontWeight.SemiBold)
+                Text(tr("Save"), fontWeight = FontWeight.SemiBold)
             }
         },
     ) { padding ->
         CardList(padding) {
             item {
-                SectionHeader("Date & Recipe")
+                SectionHeader(tr("Date & Recipe"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Date", Modifier.weight(1f))
+                        Text(tr("Date"), Modifier.weight(1f))
                         TextButton(onClick = { showDatePicker = true }) {
                             Text(formatDate(dateMillis, withTime = false), fontWeight = FontWeight.Medium)
                         }
                     }
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
 
-                    val recipeOptions = listOf(PickerOption("", if (brew.recipe == null) "None" else brew.recipeName)) +
+                    val recipeOptions = listOf(PickerOption("", if (brew.recipe == null) tr("None") else brew.recipeName)) +
                         recipes.map { PickerOption(it.id, it.name) }
 
                     MenuPickerRow(
-                        title = "Recipe",
+                        title = tr("Recipe"),
                         icon = Icons.AutoMirrored.Filled.MenuBook,
                         options = recipeOptions,
                         selectedId = selectedRecipeId,
@@ -244,20 +246,20 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
             }
 
             item {
-                SectionHeader("Amounts & Time")
+                SectionHeader(tr("Amounts & Time"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
-                    NumberRow("Coffee dose", dose, "g", Icons.Filled.Coffee) { dose = it }
+                    NumberRow(tr("Coffee dose"), dose, "g", Icons.Filled.Coffee) { dose = it }
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                    NumberRow("Water in the cup", finalWeight, "g", Icons.Filled.WaterDrop) { finalWeight = it }
+                    NumberRow(tr("Water in the cup"), finalWeight, "g", Icons.Filled.WaterDrop) { finalWeight = it }
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                    NumberRow("Water temp", waterTemp, "°C", Icons.Filled.Thermostat) { waterTemp = it }
+                    NumberRow(tr("Water temp"), waterTemp, "°C", Icons.Filled.Thermostat) { waterTemp = it }
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Total time", Modifier.weight(1f))
+                        Text(tr("Total time"), Modifier.weight(1f))
                         OutlinedTextField(
                             value = if (minutes == 0) "" else minutes.toString(),
                             onValueChange = { minutes = it.filter { c -> c.isDigit() }.take(2).toIntOrNull() ?: 0 },
@@ -282,23 +284,23 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
             }
 
             item {
-                SectionHeader("Grind")
+                SectionHeader(tr("Grind"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     val grinders = data.equipment.filter { it.type == EquipmentType.GRINDER }
-                    val grinderOptions = listOf(PickerOption("", "None")) + grinders.map { PickerOption(it.id, it.name) }
-                    MenuPickerRow("Grinder", Icons.Filled.Build, grinderOptions, grinderId) { grinderId = it }
+                    val grinderOptions = listOf(PickerOption("", tr("None"))) + grinders.map { PickerOption(it.id, it.name) }
+                    MenuPickerRow(tr("Grinder"), Icons.Filled.Build, grinderOptions, grinderId) { grinderId = it }
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                     if (grinderSpec != null) {
-                        NumberRow("Grind size", grindValue ?: 0.0,
-                            grinderSpec.unit.suffix.ifEmpty { grinderSpec.unit.displayName.lowercase() },
+                        NumberRow(tr("Grind size"), grindValue ?: 0.0,
+                            grinderSpec.unit.suffix.ifEmpty { tr(if (grinderSpec.unit == GrindUnit.DIAL) "dial" else "numbers") },
                             Icons.Filled.Tune) { grindValue = it }
                     } else {
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.Icon(Icons.Filled.Tune, null, Modifier.padding(end = 8.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             OutlinedTextField(
                                 value = grindText, onValueChange = { grindText = it.take(120) },
-                                label = { Text("Grind size (e.g. medium-fine)") }, singleLine = true, modifier = Modifier.weight(1f),
+                                label = { Text(tr("Grind size (e.g. medium-fine)")) }, singleLine = true, modifier = Modifier.weight(1f),
                             )
                         }
                     }
@@ -306,17 +308,17 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
             }
 
             item {
-                SectionHeader("Gear")
+                SectionHeader(tr("Gear"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     val brewers = data.equipment.filter { it.type == EquipmentType.BREWER }
-                    val brewerOptions = listOf(PickerOption("", "None")) + brewers.map { PickerOption(it.id, it.name) }
-                    MenuPickerRow("Brewer", Icons.Filled.Coffee, brewerOptions, brewerId) { brewerId = it }
+                    val brewerOptions = listOf(PickerOption("", tr("None"))) + brewers.map { PickerOption(it.id, it.name) }
+                    MenuPickerRow(tr("Brewer"), Icons.Filled.Coffee, brewerOptions, brewerId) { brewerId = it }
 
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                     val filters = data.equipment.filter { it.type == EquipmentType.FILTER }
-                    val filterOptions = listOf(PickerOption("", "None")) + filters.map { PickerOption(it.id, it.name) }
-                    MenuPickerRow("Filter", FilterIcon, filterOptions, filterId) { filterId = it }
+                    val filterOptions = listOf(PickerOption("", tr("None"))) + filters.map { PickerOption(it.id, it.name) }
+                    MenuPickerRow(tr("Filter"), FilterIcon, filterOptions, filterId) { filterId = it }
                 }
             }
         }
@@ -330,12 +332,12 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
                     datePickerState.selectedDateMillis?.let { dateMillis = it }
                     showDatePicker = false
                 }) {
-                    Text("OK")
+                    Text(tr("OK"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel")
+                    Text(tr("Cancel"))
                 }
             },
         ) {

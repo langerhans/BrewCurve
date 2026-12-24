@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import WidgetKit
 
 @main
 struct BrewCurveApp: App {
@@ -10,6 +11,8 @@ struct BrewCurveApp: App {
     @State private var router = AppRouter()
     @AppStorage(SettingsKey.accentColor) private var accent = AccentChoice.copper
     @AppStorage(SettingsKey.appearance) private var appearance = AppearanceMode.system
+    /// Written by `Lang.pick`. The texts aren't observed, so a new language builds every screen again.
+    @AppStorage("language") private var language = "en"
 
     init() {
         AppSettings.registerDefaults()
@@ -25,6 +28,7 @@ struct BrewCurveApp: App {
     var body: some Scene {
         WindowGroup {
             root
+                .id(language)
                 .environment(setup)
                 .environment(\.espressoSetup, espressoSetup)
                 .environment(router)
@@ -37,6 +41,8 @@ struct BrewCurveApp: App {
                 .onAppear { AppearanceApplier.apply(accent: accent, mode: appearance) }
                 .onChange(of: accent) { _, new in AppearanceApplier.apply(accent: new, mode: appearance) }
                 .onChange(of: appearance) { _, new in AppearanceApplier.apply(accent: accent, mode: new) }
+                // Only the texts changed, not the snapshot, so WidgetSync would see nothing to do.
+                .onChange(of: language) { WidgetCenter.shared.reloadAllTimelines() }
         }
         .modelContainer(container)
     }
@@ -71,6 +77,8 @@ final class AppRouter {
     var tab: AppTab = .brew {
         didSet { if tab != oldValue { TabSlide.run(forward: tab.rawValue > oldValue.rawValue) } }
     }
+    /// The start-up work is done. A new language builds the root view again, which must not repeat it.
+    var started = false
     var cover: RootCover?
     /// Set by the widgets' brewlog://start: the Brew tab starts the brew as soon as it's shown.
     var startBrewRequested = false

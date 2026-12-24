@@ -1,3 +1,4 @@
+import { num as shownNumber, tr } from '../domain/lang'
 import { blankRecipe } from '../domain/library'
 import type { MachineProfileSummary } from '../domain/models'
 import type { Recipe, RecipeStep } from '../domain/recipe'
@@ -36,7 +37,7 @@ function slug(text: string): string {
 }
 
 function formatNum(value: number): string {
-  return Number.isInteger(value) ? value.toString() : value.toFixed(1)
+  return shownNumber(Number.isInteger(value) ? value.toString() : value.toFixed(1))
 }
 
 class Phase {
@@ -94,22 +95,23 @@ class Phase {
   }
 
   get summary(): string {
-    const parts = [this.name.length > 0 ? this.name : this.isPreinfusion ? 'Pre-infusion' : 'Brew']
+    const parts = [this.name.length > 0 ? this.name : tr(this.isPreinfusion ? 'Pre-infusion' : 'Brew')]
     if (this.duration > 0) parts.push(`${formatNum(this.duration)} s`)
     if (this.holds != null) {
-      parts.push(`hold ${this.holds}`)
+      parts.push(tr(this.holds === 'flow' ? 'hold flow' : 'hold pressure'))
     } else if (this.flow != null) {
-      parts.push(`${formatNum(this.flow)} ml/s` + (this.pressure != null ? `, max ${formatNum(this.pressure)} bar` : ''))
+      parts.push(this.pressure == null ? `${formatNum(this.flow)} ml/s`
+        : tr('{flow} ml/s, max {pressure} bar', { flow: formatNum(this.flow), pressure: formatNum(this.pressure) }))
     } else if (this.pressure != null) {
       parts.push(`${formatNum(this.pressure)} bar`)
     } else if (this.power != null) {
-      parts.push(`pump ${formatNum(this.power)} %`)
+      parts.push(tr('pump {n} %', { n: formatNum(this.power) }))
     }
 
     if (this.volumetricTarget != null) {
-      parts.push(`to ${formatNum(this.volumetricTarget)} g`)
+      parts.push(tr('to {n} g', { n: formatNum(this.volumetricTarget) }))
     } else if (this.ratioTarget != null) {
-      parts.push(`to 1:${formatNum(this.ratioTarget)}`)
+      parts.push(tr('to 1:{n}', { n: formatNum(this.ratioTarget) }))
     }
     return parts.join(' · ')
   }
@@ -251,7 +253,7 @@ export const GaggiMateProfileImport = {
       name: label,
       author: 'GaggiMate',
       method: 'espresso',
-      summary: description || 'Imported from a GaggiMate profile.',
+      summary: description || tr('Imported from a GaggiMate profile.'),
       tasteNotes: '',
       taste: blank.taste,
       dose,
@@ -262,7 +264,7 @@ export const GaggiMateProfileImport = {
       flowMin: 1.0,
       flowMax: 2.5,
       steps,
-      tips: phases.map((p, idx) => `Phase ${idx + 1}: ${p.summary}`),
+      tips: phases.map((p, idx) => tr('Phase {n}: {text}', { n: idx + 1, text: p.summary })),
       isCustom: true,
       pressure: clamp(pressure, 1.0, 12.0),
     }

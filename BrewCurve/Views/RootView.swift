@@ -17,19 +17,19 @@ struct RootView: View {
         @Bindable var router = router
         TabView(selection: $router.tab) {
             BrewSetupView()
-                .tabItem { Label("Brew", systemImage: "drop.circle.fill") }
+                .tabItem { Label(tr("Brew"), systemImage: "drop.circle.fill") }
                 .tag(AppTab.brew)
             RecipeListView()
-                .tabItem { Label("Recipes", systemImage: "book.closed.fill") }
+                .tabItem { Label(tr("Recipes"), systemImage: "book.closed.fill") }
                 .tag(AppTab.recipes)
             HistoryListView()
-                .tabItem { Label("Journal", systemImage: "list.bullet.rectangle.portrait.fill") }
+                .tabItem { Label(tr("Journal"), systemImage: "list.bullet.rectangle.portrait.fill") }
                 .tag(AppTab.history)
             BeanListView()
-                .tabItem { Label("Beans", systemImage: "leaf.fill") }
+                .tabItem { Label(tr("Beans"), systemImage: "leaf.fill") }
                 .tag(AppTab.beans)
             GearListView()
-                .tabItem { Label("Gear", systemImage: "wrench.and.screwdriver.fill") }
+                .tabItem { Label(tr("Gear"), systemImage: "wrench.and.screwdriver.fill") }
                 .tag(AppTab.gear)
         }
         .overlay(alignment: .top) { PowerBanner(power: power).allowsHitTesting(power.secondsLeft != nil) }
@@ -42,22 +42,22 @@ struct RootView: View {
             NavigationStack {
                 BrewDetailView(brew: brew)
                     .toolbar {
-                        ToolbarItem(placement: .confirmationAction) { Button("Done") { reviewBrew = nil } }
+                        ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { reviewBrew = nil } }
                     }
             }
             .appTint()
         }
-        .alert("Smart plug", isPresented: Binding(get: { power.shortcutError != nil },
+        .alert(tr("Smart plug"), isPresented: Binding(get: { power.shortcutError != nil },
                                                   set: { if !$0 { power.shortcutError = nil } })) {
-            Button("OK", role: .cancel) {}
+            Button(tr("OK"), role: .cancel) {}
         } message: {
             Text(power.shortcutError ?? "")
         }
-        .alert("Done steaming?", isPresented: Bindable(power).askSwitchOff) {
-            Button("Switch off") { power.switchOff() }
-            Button("Not now", role: .cancel) {}
+        .alert(tr("Done steaming?"), isPresented: Bindable(power).askSwitchOff) {
+            Button(tr("Switch off")) { power.switchOff() }
+            Button(tr("Not now"), role: .cancel) {}
         } message: {
-            Text("Switch the machine off: standby, and the smart plug if you set one up.")
+            Text(tr("Switch the machine off: standby, and the smart plug if you set one up."))
         }
         .fullScreenCover(item: $router.cover) { cover in
             Group {
@@ -81,6 +81,8 @@ struct RootView: View {
         .task {
             // Unit tests run inside the app: don't touch Bluetooth or show onboarding.
             guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+            guard !router.started else { return }
+            router.started = true
             restoreCustomRecipe()
             GearMigrations.apply(context: context)
             showRefractometerIfUsed()

@@ -24,17 +24,17 @@ struct StatsView: View {
             VStack(spacing: 18) {
                 filters
                 headline(summary)
-                section("Activity", "chart.bar.fill", 1) {
+                section(tr("Activity"), "chart.bar.fill", 1) {
                     if summary.brews == 0 { empty } else { WeeklyBrewsChart(weeks: summary.weeks) }
                 }
-                section("Rating", "star.fill", 2) {
+                section(tr("Rating"), "star.fill", 2) {
                     if summary.brews == 0 { empty } else { RatingTrendChart(weeks: summary.weeks, trend: summary.trend) }
                 }
-                section(espresso ? "Shots" : "Brewing", espresso ? "cup.and.saucer.fill" : "drop.fill", 3) {
+                section(tr(espresso ? "Shots" : "Brewing|stats"), espresso ? "cup.and.saucer.fill" : "drop.fill", 3) {
                     if summary.brews == 0 { empty } else if espresso { shots(summary) } else { pourOver(summary) }
                 }
-                section("Beans", "leaf.fill", 4) { groups(summary.beans, showsBest: true) }
-                section("Recipes", "book.closed.fill", 5) { groups(summary.recipes, showsBest: false) }
+                section(tr("Beans"), "leaf.fill", 4) { groups(summary.beans, showsBest: true) }
+                section(tr("Recipes"), "book.closed.fill", 5) { groups(summary.recipes, showsBest: false) }
             }
             .padding(.horizontal)
             .padding(.vertical, 8)
@@ -46,13 +46,13 @@ struct StatsView: View {
 
     private var filters: some View {
         VStack(spacing: 10) {
-            SegmentBar(options: [SegmentOption(value: "pourOver", title: "Pour-over", symbol: "drop.fill", tint: Palette.sky),
-                                 SegmentOption(value: "espresso", title: "Espresso", symbol: "cup.and.saucer.fill", tint: Palette.mocha)],
+            SegmentBar(options: [SegmentOption(value: "pourOver", title: tr("Pour-over"), symbol: "drop.fill", tint: Palette.sky),
+                                 SegmentOption(value: "espresso", title: tr("Espresso"), symbol: "cup.and.saucer.fill", tint: Palette.mocha)],
                        selection: kind) { kind = $0 }
-            Picker("Range", selection: $rangeDays) {
-                Text("30 days").tag(30)
-                Text("90 days").tag(90)
-                Text("All").tag(0)
+            Picker(tr("Range"), selection: $rangeDays) {
+                Text(tr("30 days")).tag(30)
+                Text(tr("90 days")).tag(90)
+                Text(tr("All")).tag(0)
             }
         }
         .pickerStyle(.segmented)
@@ -61,35 +61,35 @@ struct StatsView: View {
     private func headline(_ summary: BrewStats.Summary) -> some View {
         Card {
             HStack {
-                StatView(value: "\(summary.brews)", label: espresso ? "Shots" : "Brews", symbol: "cup.and.saucer.fill")
-                StatView(value: summary.averageRating.map { String(format: "%.1f", $0) } ?? "–", label: "Avg rating", symbol: "star.fill")
-                StatView(value: summary.trend?.title ?? "–", label: "Trend", symbol: summary.trend?.symbol)
+                StatView(value: "\(summary.brews)", label: tr(espresso ? "Shots" : "Brews"), symbol: "cup.and.saucer.fill")
+                StatView(value: summary.averageRating.map(num1) ?? "–", label: tr("Avg rating"), symbol: "star.fill")
+                StatView(value: summary.trend?.title ?? "–", label: tr("Trend"), symbol: summary.trend?.symbol)
             }
         }
     }
 
     private func pourOver(_ summary: BrewStats.Summary) -> some View {
         VStack(spacing: 10) {
-            row("Average time", summary.averageTime.map { $0.mmss } ?? "–")
-            row("Against the recipe", summary.averageTimeDelta.map(Self.signedSeconds) ?? "–")
-            row("Average ratio", summary.averageRatio.map { String(format: "1:%.1f", $0) } ?? "–")
+            row(tr("Average time"), summary.averageTime.map { $0.mmss } ?? "–")
+            row(tr("Against the recipe"), summary.averageTimeDelta.map(Self.signedSeconds) ?? "–")
+            row(tr("Average ratio"), summary.averageRatio.map { "1:\(num1($0))" } ?? "–")
             if refractometer || summary.extractionCount > 0 {
-                row("Extraction", summary.averageExtraction.map { String(format: "%.1f %%", $0) } ?? "–",
-                    detail: summary.extractionCount > 0 ? "\(summary.extractionCount) with TDS" : "Log TDS to see it")
+                row(tr("Extraction"), summary.averageExtraction.map { "\(num1($0)) %" } ?? "–",
+                    detail: summary.extractionCount > 0 ? tr("{n} with TDS", ["n": summary.extractionCount]) : tr("Log TDS to see it"))
             }
         }
     }
 
     private func shots(_ summary: BrewStats.Summary) -> some View {
         VStack(spacing: 10) {
-            row("Shot time", summary.averageTime.map { String(format: "%.0f s", $0) } ?? "–")
-            row("Ratio", summary.averageRatio.map { String(format: "1:%.1f", $0) } ?? "–")
-            row("First drops", summary.averageFirstDrops.map { String(format: "%.0f s", $0) } ?? "–",
-                detail: "\(summary.firstDropsCount) of \(summary.brews) shots")
-            row("Peak pressure", summary.averagePeakPressure.map { String(format: "%.1f bar", $0) } ?? "–",
-                detail: "\(summary.pressureCount) of \(summary.brews) shots")
-            row("Signs of channeling", "\(summary.channelingShots) shot\(summary.channelingShots == 1 ? "" : "s")",
-                detail: "Sudden pressure drop or first drops under 3 s")
+            row(tr("Shot time"), summary.averageTime.map { String(format: "%.0f s", $0) } ?? "–")
+            row(tr("Ratio"), summary.averageRatio.map { "1:\(num1($0))" } ?? "–")
+            row(tr("First drops"), summary.averageFirstDrops.map { String(format: "%.0f s", $0) } ?? "–",
+                detail: tr("{n} of {total} shots", ["n": summary.firstDropsCount, "total": summary.brews]))
+            row(tr("Peak pressure"), summary.averagePeakPressure.map { "\(num1($0)) bar" } ?? "–",
+                detail: tr("{n} of {total} shots", ["n": summary.pressureCount, "total": summary.brews]))
+            row(tr("Signs of channeling"), tr(summary.channelingShots == 1 ? "{n} shot" : "{n} shots", ["n": summary.channelingShots]),
+                detail: tr("Sudden pressure drop or first drops under 3 s"))
             if !summary.points.isEmpty {
                 Divider()
                 ShotScatterChart(points: summary.points)
@@ -116,7 +116,7 @@ struct StatsView: View {
                             Spacer()
                             if let rating = group.averageRating {
                                 Image(systemName: "star.fill").font(.caption).foregroundStyle(Palette.honey)
-                                Text(String(format: "%.1f", rating)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                                Text(num1(rating)).font(.subheadline.weight(.semibold)).monospacedDigit()
                             }
                         }
                         ShareBar(share: Double(group.brews) / max(most, 1), tint: Self.rankTint(index))
@@ -131,12 +131,12 @@ struct StatsView: View {
     }
 
     private func groupDetail(_ group: BrewStats.Group, showsBest: Bool) -> String {
-        var parts = ["\(group.brews) brew\(group.brews == 1 ? "" : "s")"]
+        var parts = [tr(group.brews == 1 ? "{n} brew" : "{n} brews", ["n": group.brews])]
         if showsBest {
-            if let recipe = group.bestRecipe { parts.append("best: \(recipe)") }
-            if let grind = group.bestGrind { parts.append("grind \(grind)") }
+            if let recipe = group.bestRecipe { parts.append(tr("best: {recipe}", ["recipe": recipe])) }
+            if let grind = group.bestGrind { parts.append(tr("grind {grind}", ["grind": grind])) }
         }
-        parts.append("last \(group.lastBrewed.formatted(.dateTime.day().month()))")
+        parts.append(tr("last {date}", ["date": group.lastBrewed.formatted(.dateTime.day().month().locale(Lang.locale))]))
         return parts.joined(separator: " · ")
     }
 
@@ -165,7 +165,7 @@ struct StatsView: View {
     }
 
     private var empty: some View {
-        Text("No brews in this range yet.")
+        Text(tr("No brews in this range yet."))
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -174,7 +174,7 @@ struct StatsView: View {
     /// "+12 s" / "−5 s" against the recipe's target time.
     static func signedSeconds(_ delta: Double) -> String {
         let seconds = Int(delta.rounded())
-        if seconds == 0 { return "on time" }
+        if seconds == 0 { return tr("on time") }
         return seconds > 0 ? "+\(seconds) s" : "−\(-seconds) s"
     }
 }

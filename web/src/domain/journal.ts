@@ -1,3 +1,5 @@
+import { locale, tr } from './lang'
+
 /** The journal by time: Today, Yesterday, Last 7 days, then month by month. Port of JournalSections.swift. */
 export function journalSections<T extends { date: number }>(brews: T[], now = Date.now()): { title: string; brews: T[] }[] {
   const sections = new Map<string, T[]>()
@@ -17,11 +19,11 @@ const startOfDay = (time: number): Date => {
 function sectionTitle(date: number, now: number): string {
   // Rounded, because a day with a clock change has 23 or 25 hours.
   const days = Math.round((startOfDay(now).getTime() - startOfDay(date).getTime()) / 86_400_000)
-  if (days <= 0) return 'Today'
-  if (days === 1) return 'Yesterday'
-  if (days < 7) return 'Last 7 days'
+  if (days <= 0) return tr('Today')
+  if (days === 1) return tr('Yesterday')
+  if (days < 7) return tr('Last 7 days')
   const sameYear = new Date(date).getFullYear() === new Date(now).getFullYear()
-  return new Date(date).toLocaleDateString('en-US', sameYear ? { month: 'long' } : { month: 'long', year: 'numeric' })
+  return new Date(date).toLocaleDateString(locale(), sameYear ? { month: 'long' } : { month: 'long', year: 'numeric' })
 }
 
 /** Cups per day over the last seven days, oldest first, today last. */

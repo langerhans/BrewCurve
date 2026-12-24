@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { goBack, scale, settings, wakeLock } from '../app'
 import { MAX_RECENT_READINGS, slope } from '../brewing/brewSession'
 import { useStore } from '../data/store'
-import { fmt1, mmss, scaleReadout } from '../domain/format'
+import { mmss, scaleReadout } from '../domain/format'
+import { num1, tr } from '../domain/lang'
 import type { WeightSample } from '../domain/models'
 import { monotonicMillis } from '../scale/scaleManager'
 import { BrewChart } from '../ui/chart'
@@ -112,16 +113,16 @@ export function QuickWeigh() {
     return () => wakeLock.release()
   }, [appSettings.keepAwake])
 
-  const hint = model.isRunning ? 'Timer running'
-    : model.isArmed ? 'Start pouring, the timer starts automatically'
-      : model.autoStart ? 'Tare, then pour. The timer starts by itself' : 'Press Start when you pour'
+  const hint = model.isRunning ? tr('Timer running')
+    : model.isArmed ? tr('Start pouring, the timer starts automatically')
+      : model.autoStart ? tr('Tare, then pour. The timer starts by itself') : tr('Press Start when you pour')
 
   return (
     <div className="live" style={{ alignItems: 'center' }}>
       <div className="row" style={{ width: '100%' }}>
-        <button className="icon-btn filled" aria-label="Close" onClick={() => goBack()}><X size={22} /></button>
-        <div className="grow title" style={{ textAlign: 'center' }}>Quick weigh</div>
-        <button className="row" style={{ width: 40, justifyContent: 'center', gap: 4 }} aria-label="Scale connection" onClick={() => setShowScale(true)}>
+        <button className="icon-btn filled" aria-label={tr('Close')} onClick={() => goBack()}><X size={22} /></button>
+        <div className="grow title" style={{ textAlign: 'center' }}>{tr('Quick weigh')}</div>
+        <button className="row" style={{ width: 40, justifyContent: 'center', gap: 4 }} aria-label={tr('Scale connection')} onClick={() => setShowScale(true)}>
           <span style={{ width: 8, height: 8, borderRadius: 4, background: ready ? 'var(--good)' : 'var(--muted)' }} />
           <Scale size={16} />
         </button>
@@ -130,26 +131,26 @@ export function QuickWeigh() {
         <Card style={{ width: '100%' }}>
           <div className="row">
             <Scale className="muted" />
-            <div className="grow"><div className="title">No scale connected</div><div className="small muted">Connect your scale (BOOKOO, Timemore Dot, Decent) or turn on the demo scale.</div></div>
-            <button className="btn tinted" onClick={() => setShowScale(true)}>Connect</button>
+            <div className="grow"><div className="title">{tr('No scale connected')}</div><div className="small muted">{tr('Connect your scale (BOOKOO, Timemore Dot, Decent) or turn on the demo scale.')}</div></div>
+            <button className="btn tinted" onClick={() => setShowScale(true)}>{tr('Connect')}</button>
           </div>
         </Card>
       )}
       <div style={{ textAlign: 'center' }}>
         <div className="tnum" style={{ fontSize: 88, fontWeight: 600, lineHeight: 1 }}>{scaleReadout(model.weight)}</div>
-        <div className="muted">grams · {fmt1(Math.max(model.flow, 0))} g/s</div>
+        <div className="muted">{tr('grams · {flow} g/s', { flow: num1(Math.max(model.flow, 0)) })}</div>
       </div>
       <div style={{ textAlign: 'center' }}>
         <div className="tnum" style={{ fontSize: 44, fontWeight: 500 }}>{mmss(model.elapsed)}</div>
         <div className="small" style={{ fontWeight: 600, color: model.isArmed ? 'var(--accent)' : 'var(--muted)' }}>{hint}</div>
       </div>
       <div className="row" style={{ gap: 18 }}>
-        <RoundButton label="Tare" icon={ArrowDownToLine} onClick={() => model.tare()} />
-        <RoundButton label={model.isRunning ? 'Pause' : 'Start'} icon={model.isRunning ? Pause : Play} prominent onClick={() => model.toggle()} />
-        <RoundButton label="Reset" icon={RotateCcw} onClick={() => model.reset()} />
+        <RoundButton label={tr('Tare')} icon={ArrowDownToLine} onClick={() => model.tare()} />
+        <RoundButton label={model.isRunning ? tr('Pause') : tr('Start')} icon={model.isRunning ? Pause : Play} prominent onClick={() => model.toggle()} />
+        <RoundButton label={tr('Reset')} icon={RotateCcw} onClick={() => model.reset()} />
       </div>
       <div style={{ width: '100%' }}>
-        <Toggle label="Start the timer when I start pouring" checked={appSettings.quickWeighAutoStart}
+        <Toggle label={tr('Start the timer when I start pouring')} checked={appSettings.quickWeighAutoStart}
           onChange={(v) => settings.change((s) => ({ ...s, quickWeighAutoStart: v }))} />
       </div>
       {model.samples.length > 2 && (

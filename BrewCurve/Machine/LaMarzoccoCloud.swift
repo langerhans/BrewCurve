@@ -14,11 +14,11 @@ final class LaMarzoccoCloud {
 
         var errorDescription: String? {
             switch self {
-            case .notSignedIn: return "Sign in to your La Marzocco account first."
-            case .wrongLogin: return "Wrong La Marzocco login."
-            case .policy: return "Accept La Marzocco's privacy policy in their app, then try again."
-            case .offline: return "No internet connection."
-            case .unexpected: return "La Marzocco's service didn't answer as expected. They may have changed it."
+            case .notSignedIn: return tr("Sign in to your La Marzocco account first.")
+            case .wrongLogin: return tr("Wrong La Marzocco login.")
+            case .policy: return tr("Accept La Marzocco's privacy policy in their app, then try again.")
+            case .offline: return tr("No internet connection.")
+            case .unexpected: return tr("La Marzocco's service didn't answer as expected. They may have changed it.")
             }
         }
 
@@ -57,7 +57,7 @@ final class LaMarzoccoCloud {
     @ObservationIgnored private var online = false
     @ObservationIgnored private var haveDashboard = false
     /// Commands sent and waiting for their result in the dashboard (id → what it was, for the message).
-    @ObservationIgnored private var pendingCommands: [String: String] = [:]
+    @ObservationIgnored private var pendingCommands: [String: Command] = [:]
     /// The dashboard should be followed (connect() called, not disconnected since).
     @ObservationIgnored private var wanted = false
     @ObservationIgnored private var status = MachineStatus()
@@ -159,20 +159,33 @@ final class LaMarzoccoCloud {
 
     // MARK: Commands
 
+    private enum Command {
+        case switchOn, standby, temperature
+
+        /// `outcome` is the service's word for it, e.g. "timeout".
+        func failed(_ outcome: String) -> String {
+            switch self {
+            case .switchOn: return tr("The machine didn't switch on ({reason}).", ["reason": outcome])
+            case .standby: return tr("The machine didn't go to standby ({reason}).", ["reason": outcome])
+            case .temperature: return tr("The machine didn't change the temperature ({reason}).", ["reason": outcome])
+            }
+        }
+    }
+
     /// Switches the machine on (brewing mode) or to standby.
     func setPower(_ on: Bool) async -> Bool {
         await command("CoffeeMachineChangeMode", ["mode": on ? "BrewingMode" : "StandBy"],
-                      what: on ? "switch on" : "go to standby")
+                      what: on ? .switchOn : .standby)
     }
 
     /// Sets the coffee boiler's target temperature (rounded to 0.1 °C).
     func setTargetTemperature(_ value: Double) async -> Bool {
         let rounded = (min(max(value, 80), 100) * 10).rounded() / 10
         return await command("CoffeeMachineSettingCoffeeBoilerTargetTemperature",
-                             ["boilerIndex": 1, "targetTemperature": rounded], what: "change the temperature")
+                             ["boilerIndex": 1, "targetTemperature": rounded], what: .temperature)
     }
 
-    private func command(_ name: String, _ body: [String: Any], what: String) async -> Bool {
+    private func command(_ name: String, _ body: [String: Any], what: Command) async -> Bool {
         guard let machine, wanted else { return false }
         do {
             let answer = try await request("/things/\(Self.pathSafe(machine.id))/command/\(name)", method: "POST", body: body)
@@ -299,11 +312,11 @@ final class LaMarzoccoCloud {
         haveDashboard = true
         for (id, outcome) in result.commandResults {
             guard let what = pendingCommands.removeValue(forKey: id), outcome != "Success" else { continue }
-            onNotice?("The machine didn't \(what) (\(outcome.lowercased())).")
+            onNotice?(what.failed(outcome.lowercased()))
         }
         switch result.connected {
         case false?:
-            if online || !haveReportedOffline { onNotice?("The machine is offline in La Marzocco's app.") }
+            if online || !haveReportedOffline { onNotice?(tr("The machine is offline in La Marzocco's app.")) }
             haveReportedOffline = true
             online = false
             onOnline?(false)
@@ -354,7 +367,7 @@ final class LaMarzoccoCloud {
         guard wanted, shouldRetry else { return }
         failures += 1
         guard failures < Self.maxAttempts else {
-            onNotice?("Couldn't reach your machine through La Marzocco. Open the machine settings to try again.")
+            onNotice?(tr("Couldn't reach your machine through La Marzocco. Open the machine settings to try again."))
             return
         }
         let delay = min(5 * pow(2, Double(failures - 1)), 300)

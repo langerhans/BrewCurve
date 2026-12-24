@@ -78,12 +78,12 @@ struct BrewDetailView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Color(.systemGroupedBackground))
-        .navigationTitle(isNew ? "How was it?" : brew.recipeName)
+        .navigationTitle(isNew ? tr("How was it?") : brew.recipeName)
         .navigationBarTitleDisplayMode(isNew ? .large : .inline)
         .toolbar {
             if isNew {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    Button(tr("Save")) {
                         storeSuggestion(analysis)
                         try? context.save()
                         WidgetSync.update(context: context, pourOver: pourOverSetup, espresso: espressoSetup)
@@ -95,13 +95,13 @@ struct BrewDetailView: View {
             }
             if !isNew {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Edit") { showEditor = true }
+                    Button(tr("Edit")) { showEditor = true }
                         .accessibilityIdentifier("brew.edit")
                 }
             }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") { focused = false }
+                Button(tr("Done")) { focused = false }
             }
         }
         .onChange(of: brew.feedbackRaw) { storeSuggestion(brew.analyze(allBrews: allBrews)) }
@@ -142,14 +142,15 @@ struct BrewDetailView: View {
     private func mistakeBanner(_ mistake: BrewMistake) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 10) {
-                Label("This looks like a mistake", systemImage: "exclamationmark.triangle.fill")
+                Label(tr("This looks like a mistake"), systemImage: "exclamationmark.triangle.fill")
                     .font(.headline)
                     .foregroundStyle(.red)
-                Text(mistake == .tooShort ? "The brew ran only \(brew.totalTime.mmss)." : "Only \(brew.finalWeight.grams) in the cup.")
+                Text(mistake == .tooShort ? tr("The brew ran only {time}.", ["time": brew.totalTime.mmss])
+                     : tr("Only {amount} in the cup.", ["amount": brew.finalWeight.grams]))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Button(role: .destructive) { confirmDiscard = true } label: {
-                    Label("Discard brew", systemImage: "trash").frame(maxWidth: .infinity)
+                    Label(tr("Discard brew"), systemImage: "trash").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
@@ -164,7 +165,7 @@ struct BrewDetailView: View {
     /// The plain version at the bottom of the rating screen.
     private var discardButton: some View {
         Button(role: .destructive) { confirmDiscard = true } label: {
-            Label("Discard brew", systemImage: "trash").frame(maxWidth: .infinity)
+            Label(tr("Discard brew"), systemImage: "trash").frame(maxWidth: .infinity)
         }
         .padding(.top, 4)
         .accessibilityIdentifier("brew.discard")
@@ -198,7 +199,7 @@ struct BrewDetailView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(brew.recipeName).font(.title3.bold())
-                        Text(brew.date.formatted(date: .abbreviated, time: .shortened))
+                        Text(brew.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Lang.locale)))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -208,18 +209,20 @@ struct BrewDetailView: View {
                     if let method = brew.recipe?.method { MethodBadge(method: method) }
                 }
                 HStack {
-                    StatView(value: brew.totalTime.mmss, label: "Time", symbol: "timer")
-                    StatView(value: brew.finalWeight.grams, label: isEspresso ? "Yield" : "Water", symbol: "drop.fill")
-                    StatView(value: String(format: "1:%.1f", brew.ratio), label: "Ratio")
+                    StatView(value: brew.totalTime.mmss, label: tr("Time"), symbol: "timer")
+                    StatView(value: brew.finalWeight.grams, label: tr(isEspresso ? "Yield|short" : "Water"), symbol: "drop.fill")
+                    StatView(value: "1:\(num1(brew.ratio))", label: tr("Ratio"))
                     if let milk = brew.milkWeight ?? brew.recipe?.milk {
-                        StatView(value: milk.grams, label: "Milk", symbol: "drop.halffull")
+                        StatView(value: milk.grams, label: tr("Milk"), symbol: "drop.halffull")
                     }
-                    StatView(value: brew.grindDisplay.isEmpty ? "–" : brew.grindDisplay, label: "Grind", symbol: "dial.medium")
+                    StatView(value: brew.grindDisplay.isEmpty ? "–" : brew.grindDisplay, label: tr("Grind"), symbol: "dial.medium")
                 }
                 if isEspresso, brew.usedScale, brew.targetWater > 0 {
                     // How close the stop came: the stop lead learns from the difference.
                     let diff = brew.finalWeight - brew.targetWater
-                    Text(String(format: "Target %.0f g · %.1f g in the cup (%+.1f g)", brew.targetWater, brew.finalWeight, diff))
+                    Text(tr("Target {target} g · {weight} g in the cup ({diff} g)",
+                            ["target": String(format: "%.0f", brew.targetWater), "weight": num1(brew.finalWeight),
+                             "diff": num(String(format: "%+.1f", diff))]))
                         .font(.caption)
                         .foregroundStyle(abs(diff) <= 1 ? .green : .secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -230,7 +233,7 @@ struct BrewDetailView: View {
 
     private func chartCard(_ recipe: Recipe) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Pour curve", symbol: "chart.xyaxis.line")
+            SectionHeader(title: tr("Pour curve"), symbol: "chart.xyaxis.line")
             Card {
                 BrewChart(samples: brew.samples, recipe: recipe, height: 230, showFlowRange: true, reference: bestCup)
             }
@@ -244,9 +247,9 @@ struct BrewDetailView: View {
         Card {
             Toggle(isOn: $brew.recirculated) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Label("Recirculated", systemImage: "arrow.triangle.2.circlepath")
+                    Label(tr("Recirculated"), systemImage: "arrow.triangle.2.circlepath")
                         .font(.headline)
-                    Text("Coffee poured back into the Switch and drawn through the bed again")
+                    Text(tr("Coffee poured back into the Switch and drawn through the bed again"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -259,7 +262,7 @@ struct BrewDetailView: View {
 
     private var machineCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Pressure & flow", symbol: "gauge.with.needle")
+            SectionHeader(title: tr("Pressure & flow"), symbol: "gauge.with.needle")
             Card {
                 MachineChart(samples: brew.machineSamples, targetPressure: brew.recipe?.pressure, height: 160)
             }
@@ -270,12 +273,12 @@ struct BrewDetailView: View {
 
     private func suggestionsSection(_ analysis: BrewAnalysis) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: brew.feedback.isEmpty ? "Analysis" : "What to try next", trailing: analysis.lean.title, symbol: "wand.and.stars")
+            SectionHeader(title: tr(brew.feedback.isEmpty ? "Analysis" : "What to try next"), trailing: analysis.lean.title, symbol: "wand.and.stars")
             Card {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(analysis.headline).font(.headline)
                     if brew.feedback.isEmpty {
-                        Text("Choose how it tasted above. BrewCurve compares your taste with the pour data and suggests what to change.")
+                        Text(tr("Choose how it tasted above. BrewCurve compares your taste with the pour data and suggests what to change."))
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                     let visible = showAllSuggestions ? analysis.suggestions : Array(analysis.suggestions.prefix(3))
@@ -284,17 +287,18 @@ struct BrewDetailView: View {
                         SuggestionRow(suggestion: suggestion, rank: index + 1, only: analysis.suggestions.count == 1)
                     }
                     if analysis.suggestions.count > 1 {
-                        Text("One change at a time shows you what helped. The others can wait for the next cup.")
+                        Text(tr("One change at a time shows you what helped. The others can wait for the next cup."))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     if analysis.suggestions.count > 3 {
-                        Button(showAllSuggestions ? "Show less" : "Show \(analysis.suggestions.count - 3) more") {
+                        Button(showAllSuggestions ? tr("Show less") : tr("Show {n} more", ["n": analysis.suggestions.count - 3])) {
                             withAnimation { showAllSuggestions.toggle() }
                         }
                         .font(.subheadline.weight(.semibold))
                     }
                     if let next = analysis.suggestedGrind, let spec = brew.grinderSpec, !brew.feedback.isEmpty {
-                        Label("Next time BrewCurve will pre-fill \(spec.format(next)) for \(brew.bean == nil ? "this recipe" : "this bean").",
+                        Label(tr(brew.bean == nil ? "Next time BrewCurve will pre-fill {grind} for this recipe."
+                                    : "Next time BrewCurve will pre-fill {grind} for this bean.", ["grind": spec.format(next)]),
                               systemImage: "wand.and.stars")
                             .font(.caption)
                             .foregroundStyle(Color.accentColor)
@@ -306,7 +310,7 @@ struct BrewDetailView: View {
 
     private func findingsSection(_ analysis: BrewAnalysis) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Brew data", symbol: "chart.bar.fill")
+            SectionHeader(title: tr("Brew data"), symbol: "chart.bar.fill")
             Card {
                 VStack(alignment: .leading, spacing: 12) {
                     let visible = showAllFindings ? analysis.findings : Array(analysis.findings.prefix(5))
@@ -320,7 +324,7 @@ struct BrewDetailView: View {
                         }
                     }
                     if analysis.findings.count > 5 {
-                        Button(showAllFindings ? "Show less" : "Show all \(analysis.findings.count)") {
+                        Button(showAllFindings ? tr("Show less") : tr("Show all {n}", ["n": analysis.findings.count])) {
                             withAnimation { showAllFindings.toggle() }
                         }
                         .font(.subheadline.weight(.semibold))
@@ -332,14 +336,14 @@ struct BrewDetailView: View {
 
     private func poursSection(_ analysis: BrewAnalysis) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Pours", symbol: "drop.fill")
+            SectionHeader(title: tr("Pours"), symbol: "drop.fill")
             Card {
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
                     GridRow {
                         Text("#")
-                        Text("Plan")
-                        Text("Actual")
-                        Text("Flow").gridColumnAlignment(.trailing)
+                        Text(tr("Plan"))
+                        Text(tr("Actual"))
+                        Text(tr("Flow")).gridColumnAlignment(.trailing)
                     }
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
@@ -353,9 +357,9 @@ struct BrewDetailView: View {
                                     .monospacedDigit()
                                     .foregroundStyle(abs(pour.weightDelta ?? 0) > max(3, pour.target * 0.04) ? Color.orange : Color.primary)
                             } else {
-                                Text("not detected").font(.subheadline).foregroundStyle(.secondary)
+                                Text(tr("not detected")).font(.subheadline).foregroundStyle(.secondary)
                             }
-                            Text(pour.averageFlow.map { String(format: "%.1f", $0) } ?? "–")
+                            Text(pour.averageFlow.map(num1) ?? "–")
                                 .font(.subheadline).monospacedDigit()
                         }
                     }
@@ -368,7 +372,7 @@ struct BrewDetailView: View {
 
     private var detailsCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Details", symbol: "list.bullet")
+            SectionHeader(title: tr("Details"), symbol: "list.bullet")
             Card {
                 VStack(spacing: 12) {
                     HStack(spacing: 10) {
@@ -377,7 +381,7 @@ struct BrewDetailView: View {
                                           assignBean((beans + [brew.bean].compactMap { $0 }).first { $0.id == id })
                                       }))
                         Button { showNewBean = true } label: { Image(systemName: "plus.circle.fill") }
-                            .accessibilityLabel("Add beans")
+                            .accessibilityLabel(tr("Add beans"))
                     }
                     Divider()
                     if let spec = brew.grinderSpec {
@@ -395,21 +399,21 @@ struct BrewDetailView: View {
                     } else {
                         HStack {
                             IconTile(symbol: "dial.medium")
-                            Text("Grind")
+                            Text(tr("Grind"))
                             Spacer()
-                            TextField("e.g. medium-fine", text: $brew.grindSetting)
+                            TextField(tr("e.g. medium-fine"), text: $brew.grindSetting)
                                 .multilineTextAlignment(.trailing)
                                 .focused($focused)
                         }
                     }
                     Divider()
-                    row("Brewer", brew.brewerName, "cup.and.saucer.fill")
-                    if !isEspresso || !brew.filterName.isEmpty { row("Filter", brew.filterName, "doc.fill") }
-                    row("Dose", brew.dose.grams1, "scalemass")
-                    row(isEspresso ? "Brew temp" : "Water temp", "\(Int(brew.waterTemp)) °C", "thermometer.medium")
-                    if !brew.waterName.isEmpty { row("Water", brew.waterName, "drop.triangle.fill") }
+                    row(tr(isEspresso ? "Brewer|machine" : "Brewer"), brew.brewerName, "cup.and.saucer.fill")
+                    if !isEspresso || !brew.filterName.isEmpty { row(tr("Filter"), brew.filterName, "doc.fill") }
+                    row(tr("Dose"), brew.dose.grams1, "scalemass")
+                    row(tr(isEspresso ? "Brew temp" : "Water temp"), "\(Int(brew.waterTemp)) °C", "thermometer.medium")
+                    if !brew.waterName.isEmpty { row(tr("Water"), brew.waterName, "drop.triangle.fill") }
                     Divider()
-                    TextField("Notes: aroma, flavours, what you changed…", text: $brew.notes, axis: .vertical)
+                    TextField(tr("Notes: aroma, flavours, what you changed…"), text: $brew.notes, axis: .vertical)
                         .lineLimit(3...8)
                         .focused($focused)
                 }
@@ -464,7 +468,7 @@ struct BrewDetailView: View {
             router.tab = .brew
             dismiss()
         } label: {
-            Label(changes ? "Brew again with suggestions" : "Brew again",
+            Label(tr(changes ? "Brew again with suggestions" : "Brew again"),
                   systemImage: "arrow.counterclockwise")
                 .font(.headline)
                 .frame(maxWidth: .infinity)
@@ -489,7 +493,7 @@ private struct SuggestionRow: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 if rank == 1 && !only {
-                    Text("Change this first").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
+                    Text(tr("Change this first")).font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
                 }
                 Text(suggestion.title).font(.subheadline.weight(.semibold))
                 Text(suggestion.detail).font(.caption).foregroundStyle(.secondary)
@@ -509,11 +513,11 @@ private struct DiscardQuestion: ViewModifier {
     let discard: () -> Void
 
     func body(content: Content) -> some View {
-        content.confirmationDialog("Discard this brew?", isPresented: $isPresented, titleVisibility: .visible) {
-            Button("Discard brew", role: .destructive, action: discard)
-            Button("Keep it", role: .cancel) {}
+        content.confirmationDialog(tr("Discard this brew?"), isPresented: $isPresented, titleVisibility: .visible) {
+            Button(tr("Discard brew"), role: .destructive, action: discard)
+            Button(tr("Keep it"), role: .cancel) {}
         } message: {
-            Text("The beans are put back. You can restore the brew from the journal for \(BrewTrash.days) days.")
+            Text(tr("The beans are put back. You can restore the brew from the journal for {n} days.", ["n": BrewTrash.days]))
         }
     }
 }

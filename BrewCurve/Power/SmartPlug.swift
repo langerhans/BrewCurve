@@ -11,8 +11,8 @@ enum PlugKind: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .none: return "None"
-        case .shortcuts: return "Shortcuts"
+        case .none: return tr("None")
+        case .shortcuts: return tr("Shortcuts")
         }
     }
 

@@ -7,7 +7,16 @@ enum AccentChoice: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var title: String { rawValue.capitalized }
+    var title: String {
+        switch self {
+        case .copper: return tr("Copper")
+        case .blue: return tr("Blue")
+        case .green: return tr("Green")
+        case .purple: return tr("Purple")
+        case .red: return tr("Red")
+        case .graphite: return tr("Graphite")
+        }
+    }
 
     /// sRGB hex for light and dark mode.
     var hex: (light: UInt32, dark: UInt32) {
@@ -60,7 +69,13 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var title: String { rawValue.capitalized }
+    var title: String {
+        switch self {
+        case .system: return tr("System")
+        case .light: return tr("Light|mode")
+        case .dark: return tr("Dark|mode")
+        }
+    }
 
     var interfaceStyle: UIUserInterfaceStyle {
         switch self {

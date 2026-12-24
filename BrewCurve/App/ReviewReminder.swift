@@ -21,10 +21,10 @@ final class ReviewReminder: NSObject, UNUserNotificationCenterDelegate {
 
     static func title(minutes: Int) -> String {
         switch minutes {
-        case 0: return "Off"
-        case 60: return "After 1 hour"
-        case let m where m % 60 == 0: return "After \(m / 60) hours"
-        default: return "After \(minutes) min"
+        case 0: return tr("Off")
+        case 60: return tr("After 1 hour")
+        case let m where m % 60 == 0: return tr("After {n} hours", ["n": m / 60])
+        default: return tr("After {n} min", ["n": minutes])
         }
     }
 
@@ -35,10 +35,10 @@ final class ReviewReminder: NSObject, UNUserNotificationCenterDelegate {
         center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
             guard granted else { return }
             let content = UNMutableNotificationContent()
-            content.title = "How was it?"
+            content.title = tr("How was it?")
             content.body = name.isEmpty
-                ? "Rate your brew while you still taste it. BrewCurve turns it into a tip for next time."
-                : "Rate your \(name) while you still taste it. BrewCurve turns it into a tip for next time."
+                ? tr("Rate your brew while you still taste it. BrewCurve turns it into a tip for next time.")
+                : tr("Rate your {name} while you still taste it. BrewCurve turns it into a tip for next time.", ["name": name])
             content.sound = .default
             content.userInfo = [Self.brewKey: brewID.uuidString]
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(minutes * 60), repeats: false)

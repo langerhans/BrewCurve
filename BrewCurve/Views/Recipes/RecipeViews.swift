@@ -35,25 +35,25 @@ struct RecipeListView: View {
                 }
             }
             .animation(.spring(response: 0.4, dampingFraction: 0.8), value: filterRaw)
-            .seasonTitle("Recipes")
+            .seasonTitle(tr("Recipes"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button { newRecipe = RecipeLibrary.blankRecipe() } label: {
-                            Label("New recipe", systemImage: "square.and.pencil")
+                            Label(tr("New recipe"), systemImage: "square.and.pencil")
                         }
                         Button { showImport = true } label: {
-                            Label("Import from file…", systemImage: "square.and.arrow.down")
+                            Label(tr("Import from file…"), systemImage: "square.and.arrow.down")
                         }
                         let custom = saved.compactMap(\.recipe)
                         if !custom.isEmpty {
                             ShareLink(item: RecipeExport(recipes: custom),
-                                      preview: SharePreview("My BrewCurve recipes")) {
-                                Label("Share my recipes", systemImage: "square.and.arrow.up")
+                                      preview: SharePreview(tr("My BrewCurve recipes"))) {
+                                Label(tr("Share my recipes"), systemImage: "square.and.arrow.up")
                             }
                         }
                     } label: { Image(systemName: "plus") }
-                    .accessibilityLabel("Add recipe")
+                    .accessibilityLabel(tr("Add recipe"))
                 }
             }
             .sheet(item: $newRecipe) { recipe in
@@ -74,7 +74,7 @@ struct RecipeRow: View {
                 Text(recipe.name).font(.headline).lineLimit(2)
                 if !recipe.author.isEmpty { Text(recipe.author).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 if !recipe.tasteNotes.isEmpty {
-                    Text(recipe.tasteNotes).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                    Text(recipe.shownTasteNotes).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                 }
                 HStack(spacing: 10) {
                     fact(recipe.dose.grams, "circle.grid.3x3.fill")
@@ -163,7 +163,7 @@ struct RecipePickerView: View {
                         if machine.profilesLoading {
                             HStack { Spacer(); ProgressView(); Spacer() }
                         } else {
-                            Text("No profiles on the machine.").foregroundStyle(.secondary)
+                            Text(tr("No profiles on the machine.")).foregroundStyle(.secondary)
                         }
                     }
                     ForEach(machine.profiles) { profile in
@@ -173,18 +173,18 @@ struct RecipePickerView: View {
                         .buttonStyle(.plain)
                         .confirmsProfileDeletion(of: profile, asking: $deletingProfile)
                         .swipeActions {
-                            Button("Delete", systemImage: "trash") { deletingProfile = profile }.tint(.red)
+                            Button(tr("Delete"), systemImage: "trash") { deletingProfile = profile }.tint(.red)
                         }
                         .contextMenu {
-                            Button("Delete from \(machine.displayName)", systemImage: "trash", role: .destructive) {
+                            Button(tr("Delete from {machine}", ["machine": machine.displayName]), systemImage: "trash", role: .destructive) {
                                 deletingProfile = profile
                             }
                         }
                     }
                 } header: {
-                    Text("On \(machine.displayName)")
+                    Text(tr("On {machine}", ["machine": machine.displayName]))
                 } footer: {
-                    Text("Tap a profile to brew with it: it is selected on the machine and here. Swipe left to delete it from the machine. A recipe below is sent to the machine when you pick it.")
+                    Text(tr("Tap a profile to brew with it: it is selected on the machine and here. Swipe left to delete it from the machine. A recipe below is sent to the machine when you pick it."))
                 }
             }
             ForEach(RecipeFilter.sections(custom: custom, presets: presets, method: method), id: \.title) { section in
@@ -197,7 +197,7 @@ struct RecipePickerView: View {
         }
         .task { if showsMachineProfiles { machine.refreshProfiles() } }
         .navigationDestination(item: $detailRecipe) { RecipeDetailView(recipe: $0) }
-        .navigationTitle("Choose recipe")
+        .navigationTitle(tr("Choose recipe"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             // Start with the recipes for the brewer you've selected.
@@ -234,7 +234,7 @@ struct RecipePickerView: View {
                 Image(systemName: "info.circle").foregroundStyle(Color.accentColor)
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel("Details of \(recipe.name)")
+            .accessibilityLabel(tr("Details of {name}", ["name": recipe.name]))
         }
     }
 
@@ -267,7 +267,7 @@ struct MethodFilterBar: View {
     }
 
     private var options: [SegmentOption<BrewMethod?>] {
-        let all = SegmentOption<BrewMethod?>(value: nil, title: "All", symbol: "square.grid.2x2", identifier: "recipes.filter.all")
+        let all = SegmentOption<BrewMethod?>(value: nil, title: tr("All"), symbol: "square.grid.2x2", identifier: "recipes.filter.all")
         return [all] + RecipeFilter.methods(in: recipes).map { method in
             SegmentOption<BrewMethod?>(value: method, title: method.shortName, symbol: method.symbol, tint: method.tint,
                                        marked: method == brewerMethod, identifier: "recipes.filter.\(method.rawValue)")
@@ -306,7 +306,7 @@ struct RecipeDetailView: View {
             VStack(alignment: .leading, spacing: 8) {
                 MethodBadge(method: recipe.method)
                 if !recipe.author.isEmpty { Text(recipe.author).font(.subheadline.weight(.semibold)) }
-                if !recipe.summary.isEmpty { Text(recipe.summary).font(.subheadline).foregroundStyle(.secondary) }
+                if !recipe.summary.isEmpty { Text(recipe.shownSummary).font(.subheadline).foregroundStyle(.secondary) }
             }
             Spacer(minLength: 0)
         }
@@ -324,7 +324,7 @@ struct RecipeDetailView: View {
             IconTile(symbol: step.kind.symbol, tint: step.kind.tint, size: 34)
             VStack(alignment: .leading, spacing: 2) {
                 Text(step.headline).font(.subheadline.weight(.semibold))
-                if let note = step.note { Text(note).font(.caption).foregroundStyle(.secondary) }
+                if let note = step.shownNote { Text(note).font(.caption).foregroundStyle(.secondary) }
             }
             .padding(.top, step.note == nil ? 8 : 0)
             Spacer(minLength: 8)
@@ -348,34 +348,34 @@ struct RecipeDetailView: View {
                 hero
 
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: "How it should taste", symbol: "heart.fill")
+                    SectionHeader(title: tr("How it should taste"), symbol: "heart.fill")
                     Card {
                         VStack(alignment: .leading, spacing: 14) {
-                            if !recipe.tasteNotes.isEmpty { Text(recipe.tasteNotes).font(.subheadline) }
+                            if !recipe.tasteNotes.isEmpty { Text(recipe.shownTasteNotes).font(.subheadline) }
                             TasteProfileView(profile: recipe.taste)
                         }
                     }
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: "Parameters", symbol: "scalemass.fill")
+                    SectionHeader(title: tr("Parameters"), symbol: "scalemass.fill")
                     Card {
                         VStack(spacing: 12) {
                             HStack {
-                                StatView(value: recipe.dose.grams, label: "Coffee", symbol: "circle.grid.3x3.fill")
-                                StatView(value: recipe.water.grams, label: "Water", symbol: "drop.fill")
-                                StatView(value: recipe.ratioText, label: "Ratio")
+                                StatView(value: recipe.dose.grams, label: tr("Coffee"), symbol: "circle.grid.3x3.fill")
+                                StatView(value: recipe.water.grams, label: tr("Water"), symbol: "drop.fill")
+                                StatView(value: recipe.ratioText, label: tr("Ratio"))
                             }
                             HStack {
-                                StatView(value: "\(Int(recipe.temperature)) °C", label: "Temp", symbol: "thermometer.medium")
+                                StatView(value: "\(Int(recipe.temperature)) °C", label: tr("Temp"), symbol: "thermometer.medium")
                                 if let milk = recipe.milk, milk > 0 {
-                                    StatView(value: milk.grams, label: "Milk")
+                                    StatView(value: milk.grams, label: tr("Milk"))
                                 }
-                                StatView(value: recipe.targetTime.mmss, label: "Total time", symbol: "timer")
-                                StatView(value: "\(Int(recipe.flowMin))–\(Int(recipe.flowMax))", label: "Pour g/s")
+                                StatView(value: recipe.targetTime.mmss, label: tr("Total time"), symbol: "timer")
+                                StatView(value: "\(Int(recipe.flowMin))–\(Int(recipe.flowMax))", label: tr("Pour g/s"))
                             }
                             Divider()
-                            Label(recipe.grind, systemImage: "dial.medium")
+                            Label(shownText(recipe.grind), systemImage: "dial.medium")
                                 .font(.subheadline)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -383,7 +383,7 @@ struct RecipeDetailView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: "Steps", symbol: "list.number")
+                    SectionHeader(title: tr("Steps"), symbol: "list.number")
                     Card {
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(Array(recipe.steps.enumerated()), id: \.offset) { index, step in
@@ -395,11 +395,11 @@ struct RecipeDetailView: View {
 
                 if !recipe.tips.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        SectionHeader(title: "Tips", symbol: "lightbulb.fill")
+                        SectionHeader(title: tr("Tips"), symbol: "lightbulb.fill")
                         Card {
                             VStack(alignment: .leading, spacing: 10) {
                                 ForEach(recipe.tips, id: \.self) { tip in
-                                    Label(tip, systemImage: "lightbulb").font(.subheadline)
+                                    Label(shownText(tip), systemImage: "lightbulb").font(.subheadline)
                                 }
                             }
                         }
@@ -419,7 +419,7 @@ struct RecipeDetailView: View {
                     // Straight into the brew screen with this recipe (the Brew tab starts it when it shows).
                     router.brewNow()
                 } label: {
-                    Label("Brew this", systemImage: "drop.fill")
+                    Label(tr("Brew this"), systemImage: "drop.fill")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
@@ -436,24 +436,24 @@ struct RecipeDetailView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     if isCustom {
-                        Button { editing = recipe } label: { Label("Edit", systemImage: "pencil") }
+                        Button { editing = recipe } label: { Label(tr("Edit"), systemImage: "pencil") }
                     }
                     Button {
                         var copy = recipe
                         copy.id = "custom-\(UUID().uuidString)"
-                        copy.name = isCustom ? "\(recipe.name) copy" : "My \(recipe.name)"
+                        copy.name = tr(isCustom ? "{name} copy" : "My {name}", ["name": recipe.name])
                         copy.isCustom = true
                         editing = copy
-                    } label: { Label("Duplicate & edit", systemImage: "plus.square.on.square") }
+                    } label: { Label(tr("Duplicate & edit"), systemImage: "plus.square.on.square") }
                     ShareLink(item: RecipeExport(recipes: [recipe]), preview: SharePreview(recipe.name)) {
-                        Label("Share as file", systemImage: "square.and.arrow.up")
+                        Label(tr("Share as file"), systemImage: "square.and.arrow.up")
                     }
                     if isCustom {
-                        Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
+                        Button(role: .destructive) { confirmDelete = true } label: { Label(tr("Delete"), systemImage: "trash") }
                     }
                 } label: { Image(systemName: "ellipsis.circle") }
-                .confirmationDialog("Delete this recipe?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                    Button("Delete", role: .destructive) {
+                .confirmationDialog(tr("Delete this recipe?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+                    Button(tr("Delete"), role: .destructive) {
                         if let item = saved.first(where: { $0.id == recipe.id }) { context.delete(item) }
                         try? context.save()
                         dismiss()
@@ -491,25 +491,25 @@ struct RecipeEditorView: View {
 
     var body: some View {
         Form {
-            Section("Recipe") {
-                TextField("Name", text: $draft.name)
-                TextField("Author", text: $draft.author)
-                Picker("Method", selection: $draft.method) {
+            Section(tr("Recipe")) {
+                TextField(tr("Name"), text: $draft.name)
+                TextField(tr("Author"), text: $draft.author)
+                Picker(tr("Method"), selection: $draft.method) {
                     ForEach(BrewMethod.allCases) { Text($0.displayName).tag($0) }
                 }
             }
-            Section("Parameters") {
-                numberRow("Coffee (g)", value: $draft.dose)
-                numberRow("Water (g)", value: $draft.water)
-                numberRow("Temperature (°C)", value: $draft.temperature)
+            Section(tr("Parameters")) {
+                numberRow(tr("Coffee (g)"), value: $draft.dose)
+                numberRow(tr("Water (g)"), value: $draft.water)
+                numberRow(tr("Temperature (°C)"), value: $draft.temperature)
                 if draft.method.isEspresso {
-                    numberRow("Milk (g, 0 = espresso only)",
+                    numberRow(tr("Milk (g, 0 = espresso only)"),
                               value: Binding { draft.milk ?? 0 } set: { draft.milk = $0 > 0 ? $0 : nil })
                 }
-                Stepper("Total time \(draft.targetTime.mmss)", value: $draft.targetTime, in: 30...1200, step: 5)
-                numberRow("Min pour rate (g/s)", value: $draft.flowMin)
-                numberRow("Max pour rate (g/s)", value: $draft.flowMax)
-                TextField("Grind description", text: $draft.grind)
+                Stepper(tr("Total time {time}", ["time": draft.targetTime.mmss]), value: $draft.targetTime, in: 30...1200, step: 5)
+                numberRow(tr("Min pour rate (g/s)"), value: $draft.flowMin)
+                numberRow(tr("Max pour rate (g/s)"), value: $draft.flowMax)
+                TextField(tr("Grind description"), text: $draft.grind)
             }
             Section {
                 ForEach($steps) { $item in
@@ -521,29 +521,29 @@ struct RecipeEditorView: View {
                     let lastTarget = steps.last(where: { $0.step.kind.isPour })?.step.target ?? 0
                     steps.append(EditableStep(step: RecipeStep(kind: .pour, time: lastTime + 30,
                                                                target: min(lastTarget + 50, draft.water), note: nil)))
-                } label: { Label("Add step", systemImage: "plus.circle.fill") }
+                } label: { Label(tr("Add step"), systemImage: "plus.circle.fill") }
                 .disabled(steps.count >= InputLimits.maxSteps)
             } header: {
-                Text("Steps")
+                Text(tr("Steps"))
             } footer: {
-                Text("Pour targets are cumulative scale weights. BrewCurve pings a little before each target and chimes when each step starts.")
+                Text(tr("Pour targets are cumulative scale weights. BrewCurve pings a little before each target and chimes when each step starts."))
             }
-            Section("How it should taste") {
-                TextField("Taste description", text: $draft.tasteNotes, axis: .vertical).lineLimit(2...5)
-                Stepper("Acidity \(draft.taste.acidity)", value: $draft.taste.acidity, in: 1...5)
-                Stepper("Sweetness \(draft.taste.sweetness)", value: $draft.taste.sweetness, in: 1...5)
-                Stepper("Body \(draft.taste.body)", value: $draft.taste.body, in: 1...5)
-                Stepper("Clarity \(draft.taste.clarity)", value: $draft.taste.clarity, in: 1...5)
+            Section(tr("How it should taste")) {
+                TextField(tr("Taste description"), text: $draft.tasteNotes, axis: .vertical).lineLimit(2...5)
+                Stepper(tr("Acidity {n}", ["n": draft.taste.acidity]), value: $draft.taste.acidity, in: 1...5)
+                Stepper(tr("Sweetness {n}", ["n": draft.taste.sweetness]), value: $draft.taste.sweetness, in: 1...5)
+                Stepper(tr("Body {n}", ["n": draft.taste.body]), value: $draft.taste.body, in: 1...5)
+                Stepper(tr("Clarity {n}", ["n": draft.taste.clarity]), value: $draft.taste.clarity, in: 1...5)
             }
-            Section("Description") {
-                TextField("Summary", text: $draft.summary, axis: .vertical).lineLimit(2...6)
+            Section(tr("Description")) {
+                TextField(tr("Summary"), text: $draft.summary, axis: .vertical).lineLimit(2...6)
             }
         }
-        .navigationTitle(isNew ? "New recipe" : "Edit recipe")
+        .navigationTitle(tr(isNew ? "New recipe" : "Edit recipe"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.fontWeight(.semibold) }
+            ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) { Button(tr("Save")) { save() }.fontWeight(.semibold) }
         }
     }
 
@@ -580,7 +580,7 @@ private struct StepEditorRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Picker("Action", selection: $step.kind) {
+                Picker(tr("Action"), selection: $step.kind) {
                     ForEach(StepKind.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
                 }
                 .labelsHidden()
@@ -591,19 +591,19 @@ private struct StepEditorRow: View {
             }
             if step.kind.isPour {
                 HStack {
-                    Text("Pour to")
+                    Text(tr("Pour to"))
                     TextField("g", value: Binding(get: { step.target ?? 0 }, set: { step.target = $0 }),
                               format: .number.precision(.fractionLength(0)))
                         .keyboardType(.numberPad)
                         .frame(width: 70)
                         .textFieldStyle(.roundedBorder)
-                    Text("g total")
+                    Text(tr("g total"))
                     if showsValve {
                         Spacer()
-                        Picker("Valve", selection: $step.valve) {
+                        Picker(tr("Valve"), selection: $step.valve) {
                             Text("–").tag(ValveState?.none)
-                            Text("Open").tag(Optional(ValveState.open))
-                            Text("Closed").tag(Optional(ValveState.closed))
+                            Text(tr("Open|valve")).tag(Optional(ValveState.open))
+                            Text(tr("Closed|valve")).tag(Optional(ValveState.closed))
                         }
                         .labelsHidden()
                     }
@@ -611,14 +611,14 @@ private struct StepEditorRow: View {
                 .font(.subheadline)
             }
             if step.kind == .bloom || step.kind == .pour {
-                Picker("Pour", selection: $step.pour) {
-                    Text(RecipeStep.pourStyle(note: step.note) == .circular ? "Auto (circles)" : "Auto (straight)").tag(PourStyle?.none)
-                    Text("In circles").tag(Optional(PourStyle.circular))
-                    Text("Straight").tag(Optional(PourStyle.straight))
+                Picker(tr("Pour"), selection: $step.pour) {
+                    Text(tr(RecipeStep.pourStyle(note: step.note) == .circular ? "Auto (circles)" : "Auto (straight)")).tag(PourStyle?.none)
+                    Text(tr("In circles")).tag(Optional(PourStyle.circular))
+                    Text(tr("Straight")).tag(Optional(PourStyle.straight))
                 }
                 .font(.subheadline)
             }
-            TextField("Note (optional)", text: Binding(get: { step.note ?? "" }, set: { step.note = $0.isEmpty ? nil : $0 }))
+            TextField(tr("Note (optional)"), text: Binding(get: { step.note ?? "" }, set: { step.note = $0.isEmpty ? nil : $0 }))
                 .font(.subheadline)
         }
         .padding(.vertical, 4)

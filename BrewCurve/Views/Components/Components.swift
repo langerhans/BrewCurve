@@ -68,10 +68,10 @@ struct TasteProfileView: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            row("Acidity", profile.acidity, Palette.honey)
-            row("Sweetness", profile.sweetness, Palette.rose)
-            row("Body", profile.body, Palette.mocha)
-            row("Clarity", profile.clarity, Palette.lagoon)
+            row(tr("Acidity"), profile.acidity, Palette.honey)
+            row(tr("Sweetness"), profile.sweetness, Palette.rose)
+            row(tr("Body"), profile.body, Palette.mocha)
+            row(tr("Clarity"), profile.clarity, Palette.lagoon)
         }
         .onAppear { shown = true }
     }
@@ -129,8 +129,8 @@ struct StarRating: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Rating")
-            .accessibilityValue(shown > 0 ? "\(StarScore.text(shown)) of 5 stars" : "Not rated")
+            .accessibilityLabel(tr("Rating"))
+            .accessibilityValue(shown > 0 ? tr("{stars} of 5 stars", ["stars": num(StarScore.text(shown))]) : tr("Not rated"))
             .accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment: score = min(score + 0.5, 5)
@@ -139,7 +139,7 @@ struct StarRating: View {
                 }
             }
             .accessibilityIdentifier("rating.stars")
-            Text(shown > 0 ? "\(StarScore.text(shown)) · \(StarScore.word(shown))" : StarScore.word(0))
+            Text(shown > 0 ? "\(num(StarScore.text(shown))) · \(StarScore.word(shown))" : StarScore.word(0))
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(shown > 0 ? .primary : .secondary)
                 .monospacedDigit()
@@ -179,7 +179,7 @@ struct StarsLabel: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(StarScore.text(score)) of 5 stars")
+        .accessibilityLabel(tr("{stars} of 5 stars", ["stars": num(StarScore.text(score))]))
     }
 
     static func symbol(_ index: Int, score: Double) -> String {
@@ -265,7 +265,7 @@ struct MenuPickerRow: View {
     let symbol: String
     let options: [PickerOption]
     @Binding var selection: UUID?
-    var noneLabel = "None"
+    var noneLabel = tr("None")
 
     private var selectedName: String {
         options.first { $0.id == selection }?.name ?? noneLabel
@@ -316,7 +316,7 @@ struct TareChip: View {
             taps += 1
             Haptics.tap()
         } label: {
-            Label("Tare", systemImage: "arrow.down.to.line")
+            Label(tr("Tare"), systemImage: "arrow.down.to.line")
                 .symbolEffect(.bounce, value: taps)
                 .font(.subheadline.weight(.semibold))
                 .fixedSize()
@@ -327,7 +327,7 @@ struct TareChip: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(PressableButtonStyle())
-        .accessibilityLabel("Tare the scale")
+        .accessibilityLabel(tr("Tare the scale"))
         .accessibilityIdentifier("scale.tare")
     }
 }
@@ -421,9 +421,9 @@ extension Double {
     /// Avoids a flickering "-0.0" from scale noise around zero.
     var noiseFree: Double { abs(self) < 0.05 ? 0 : self }
     var grams: String { String(format: "%.0f g", noiseFree) }
-    var grams1: String { String(format: "%.1f g", noiseFree) }
+    var grams1: String { "\(num1(noiseFree)) g" }
     /// Live scale readout without unit, e.g. "123.4".
-    var scaleReadout: String { String(format: "%.1f", noiseFree) }
+    var scaleReadout: String { num1(noiseFree) }
 }
 
 /// A small capsule switch with a thumb that slides (tap or drag), e.g. Filter | Espresso, Journal | Stats.

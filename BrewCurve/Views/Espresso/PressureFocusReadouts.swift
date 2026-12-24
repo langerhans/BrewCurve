@@ -34,14 +34,14 @@ struct PressureFocusReadouts: View {
             if session.pressureFromSensor {
                 // Pressure set by hand (sensor): the pressure is what matters, big in the middle.
                 HStack(alignment: .firstTextBaseline) {
-                    compact("TIME", session.elapsed.mmss,
+                    compact(tr("TIME"), session.elapsed.mmss,
                             color: session.isPastTargetTime && session.phase == .brewing ? .orange : .primary)
                     Spacer()
-                    compact("WEIGHT", session.usesScale ? max(session.weight, 0).scaleReadout + " g" : "–", alignment: .trailing)
+                    compact(tr("WEIGHT"), session.usesScale ? max(session.weight, 0).scaleReadout + " g" : "–", alignment: .trailing)
                 }
                 VStack(spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(pressure.map { String(format: "%.1f", max($0, 0)) } ?? "–")
+                        Text(pressure.map { num1(max($0, 0)) } ?? "–")
                             .font(.system(size: 76, weight: .bold, design: .rounded))
                             .minimumScaleFactor(0.5)
                             .lineLimit(1)
@@ -63,15 +63,15 @@ struct PressureFocusReadouts: View {
             } else {
                 // The machine measures (and controls) the pressure: weight and pressure side by side.
                 HStack(alignment: .firstTextBaseline) {
-                    compact("TIME", session.elapsed.mmss,
+                    compact(tr("TIME"), session.elapsed.mmss,
                             color: session.isPastTargetTime && session.phase == .brewing ? .orange : .primary)
                     Spacer()
-                    Text("target \(session.recipe.targetTime.mmss)").font(.caption).foregroundStyle(.secondary)
+                    Text(tr("target {time}", ["time": session.recipe.targetTime.mmss])).font(.caption).foregroundStyle(.secondary)
                 }
                 HStack(spacing: 8) {
-                    half("WEIGHT", session.usesScale ? max(session.weight, 0).scaleReadout : "–", unit: "g",
-                         detail: session.usesScale ? "of \(session.recipe.water.grams)" : "no scale", color: .primary)
-                    half("PRESSURE", pressure.map { String(format: "%.1f", max($0, 0)) } ?? "–", unit: "bar",
+                    half(tr("WEIGHT"), session.usesScale ? max(session.weight, 0).scaleReadout : "–", unit: "g",
+                         detail: session.usesScale ? tr("of {amount}", ["amount": session.recipe.water.grams]) : tr("no scale"), color: .primary)
+                    half(tr("PRESSURE"), pressure.map { num1(max($0, 0)) } ?? "–", unit: "bar",
                          detail: shortCaption(pressure: pressure, target: target, zone: zone), color: zone.color)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(accessibility(pressure: pressure, zone: zone))
@@ -79,37 +79,38 @@ struct PressureFocusReadouts: View {
             }
             HStack(spacing: 8) {
                 if session.usesScale {
-                    tile("Flow", String(format: "%.1f g/s", max(session.flowRate, 0)), color: AccentChoice.flowColor)
+                    tile(tr("Flow"), num1(max(session.flowRate, 0)) + " g/s", color: AccentChoice.flowColor)
                 }
-                tile("Ratio", session.liveRatio.map { String(format: "1:%.1f", $0) } ?? "–")
+                tile(tr("Ratio"), session.liveRatio.map { "1:" + num1($0) } ?? "–")
                 if machine.isConnected, let temperature = session.currentTemperature ?? machine.status.temperature {
-                    tile("Temp", String(format: "%.1f °C", temperature))
+                    tile(tr("Temp"), num1(temperature) + " °C")
                 }
-                tile("First drops", session.firstDropsTime.map { "\(Int($0.rounded())) s" } ?? "–")
+                tile(tr("First drops"), session.firstDropsTime.map { "\(Int($0.rounded())) s" } ?? "–")
             }
         }
     }
 
     private func caption(pressure: Double?, target: Double?, zone: PressureZone) -> String {
         guard let target, let pressure else {
-            return session.peakPressure > 0 ? String(format: "peak %.1f bar", session.peakPressure) : " "
+            return session.peakPressure > 0 ? tr("peak {pressure} bar", ["pressure": num1(session.peakPressure)]) : " "
         }
-        let delta = abs(pressure - target)
+        let values = ["target": num1(target), "delta": num1(abs(pressure - target))]
         switch zone {
-        case .low: return String(format: "target %.1f bar · %.1f low", target, delta)
-        case .high: return String(format: "target %.1f bar · %.1f high", target, delta)
-        case .onTarget, .noTarget: return String(format: "target %.1f bar · on target", target)
+        case .low: return tr("target {target} bar · {delta} low", values)
+        case .high: return tr("target {target} bar · {delta} high", values)
+        case .onTarget, .noTarget: return tr("target {target} bar · on target", values)
         }
     }
 
     private func shortCaption(pressure: Double?, target: Double?, zone: PressureZone) -> String {
         guard let target, let pressure else {
-            return session.peakPressure > 0 ? String(format: "peak %.1f", session.peakPressure) : " "
+            return session.peakPressure > 0 ? tr("peak {pressure}", ["pressure": num1(session.peakPressure)]) : " "
         }
+        let values = ["target": num1(target), "delta": num1(abs(pressure - target))]
         switch zone {
-        case .low: return String(format: "target %.1f · %.1f low", target, target - pressure)
-        case .high: return String(format: "target %.1f · %.1f high", target, pressure - target)
-        case .onTarget, .noTarget: return String(format: "target %.1f · on target", target)
+        case .low: return tr("target {target} · {delta} low", values)
+        case .high: return tr("target {target} · {delta} high", values)
+        case .onTarget, .noTarget: return tr("target {target} · on target", values)
         }
     }
 
@@ -138,15 +139,14 @@ struct PressureFocusReadouts: View {
     }
 
     private func accessibility(pressure: Double?, zone: PressureZone) -> String {
-        guard let pressure else { return "Pressure unknown" }
-        let state: String
+        guard let pressure else { return tr("Pressure unknown") }
+        let value = ["pressure": num1(pressure)]
         switch zone {
-        case .low: state = ", below target"
-        case .onTarget: state = ", on target"
-        case .high: state = ", above target"
-        case .noTarget: state = ""
+        case .low: return tr("Pressure {pressure} bar, below target", value)
+        case .onTarget: return tr("Pressure {pressure} bar, on target", value)
+        case .high: return tr("Pressure {pressure} bar, above target", value)
+        case .noTarget: return tr("Pressure {pressure} bar", value)
         }
-        return String(format: "Pressure %.1f bar", pressure) + state
     }
 
     private func compact(_ title: String, _ value: String, color: Color = .primary,
@@ -163,7 +163,7 @@ struct PressureFocusReadouts: View {
 
     private func tile(_ title: String, _ value: String, color: Color = .primary) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            Text(title).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
             Text(value).font(.subheadline.weight(.semibold)).foregroundStyle(color).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

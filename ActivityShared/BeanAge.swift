@@ -16,21 +16,24 @@ enum BeanAge {
 
     /// "Ready in 9 days" while the beans rest, then "16 d off roast".
     static func text(_ days: Int) -> String {
-        guard phase(days) == .resting else { return "\(days) d off roast" }
-        return days == restDays - 1 ? "Ready tomorrow" : "Ready in \(restDays - days) days"
+        guard phase(days) == .resting else { return tr("{n} d off roast", ["n": days]) }
+        return days == restDays - 1 ? tr("Ready tomorrow") : tr("Ready in {n} days", ["n": restDays - days])
     }
 
     /// For a small label: "Ready in 9 d", then "16 d".
     static func short(_ days: Int) -> String {
-        phase(days) == .resting ? "Ready in \(restDays - days) d" : "\(days) d"
+        phase(days) == .resting ? tr("Ready in {n} d", ["n": restDays - days]) : count(days)
     }
+
+    /// "16 d", for the smallest labels.
+    static func count(_ days: Int) -> String { tr("{n} d", ["n": days]) }
 
     /// One line on where the beans stand. `ready` = the day they have rested for two weeks, written out.
     static func rest(_ days: Int, ready: String) -> String {
         switch phase(days) {
-        case .resting: return "Best from \(ready), two weeks after roasting"
-        case .prime: return "Rested and in its prime"
-        case .old: return "Past its prime, drink it soon"
+        case .resting: return tr("Best from {date}, two weeks after roasting", ["date": ready])
+        case .prime: return tr("Rested and in its prime")
+        case .old: return tr("Past its prime, drink it soon")
         }
     }
 

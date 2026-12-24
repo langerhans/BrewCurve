@@ -56,6 +56,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -66,7 +67,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,6 +91,9 @@ import com.brewlog.app.domain.formatDate
 import com.brewlog.app.domain.grams
 import com.brewlog.app.domain.mmss
 import com.brewlog.app.domain.sanitized
+import com.brewlog.app.domain.num
+import com.brewlog.app.domain.tr
+import com.brewlog.app.domain.appLocale
 import com.brewlog.app.ui.Routes
 import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.PillChip
@@ -124,7 +127,7 @@ fun BeanListScreen(nav: NavHostController, tab: NavBackStackEntry) {
     fun frame(bean: Bean) = opened.wide && bean.id == shownId
     ListDetail(opened, shownId, detail = { BeanDetailScreen(nav, it, inPane = true) }) {
     BrewScreen(
-        title = "Beans",
+        title = tr("Beans"),
         seasonal = true,
         actions = {
             IconButton(onClick = {
@@ -132,15 +135,15 @@ fun BeanListScreen(nav: NavHostController, tab: NavBackStackEntry) {
                 prefs.edit().putBoolean("beansAsTiles", asTiles).apply()
             }) {
                 Icon(if (asTiles) Icons.AutoMirrored.Filled.List else Icons.Filled.GridView,
-                    contentDescription = if (asTiles) "Show as list" else "Show as tiles")
+                    contentDescription = if (asTiles) tr("Show as list") else tr("Show as tiles"))
             }
-            IconButton(onClick = { nav.navigate(Routes.bean(Routes.NEW)) }) { Icon(Icons.Filled.Add, contentDescription = "Add beans") }
+            IconButton(onClick = { nav.navigate(Routes.bean(Routes.NEW)) }) { Icon(Icons.Filled.Add, contentDescription = tr("Add beans")) }
         },
     ) { padding ->
         if (beans.isEmpty()) {
             Box(Modifier.padding(padding)) {
-                EmptyState("The shelf is empty", "Add the coffees you're brewing to track freshness, remaining weight and the best grind for each.",
-                    Icons.Filled.Eco) { Button(onClick = { nav.navigate(Routes.bean(Routes.NEW)) }) { Text("Add beans") } }
+                EmptyState(tr("The shelf is empty"), tr("Add the coffees you're brewing to track freshness, remaining weight and the best grind for each."),
+                    Icons.Filled.Eco) { Button(onClick = { nav.navigate(Routes.bean(Routes.NEW)) }) { Text(tr("Add beans")) } }
             }
             return@BrewScreen
         }
@@ -169,9 +172,9 @@ fun BeanListScreen(nav: NavHostController, tab: NavBackStackEntry) {
         Box(Modifier.fillMaxSize()) {
             CardList(padding) {
                 if (asTiles) {
-                    listOf("On the shelf" to active, "Finished" to archived).filter { it.second.isNotEmpty() }.forEach { (title, list) ->
-                        item(key = "h-$title") { ShelfHeader(title, list.size, folded.takeIf { title == "Finished" }, fold) }
-                        if (title == "Finished" && folded) return@forEach
+                    listOf(false to active, true to archived).filter { it.second.isNotEmpty() }.forEach { (finished, list) ->
+                        item(key = "h-$finished") { ShelfHeader(tr(if (finished) "Finished" else "On the shelf"), list.size, folded.takeIf { finished }, fold) }
+                        if (finished && folded) return@forEach
                         items(list.chunked(2), key = { row -> "t-" + row.first().id }) { row ->
                             Row(Modifier.animateItem(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 row.forEach { bean ->
@@ -186,24 +189,24 @@ fun BeanListScreen(nav: NavHostController, tab: NavBackStackEntry) {
                     return@CardList
                 }
                 if (active.isNotEmpty()) {
-                    item { ShelfHeader("On the shelf", active.size, null, fold) }
+                    item { ShelfHeader(tr("On the shelf"), active.size, null, fold) }
                     items(active, key = { it.id }) { bean ->
-                        SwipeRight("Finished", Icons.Filled.CheckCircleOutline, com.brewlog.app.ui.theme.GoodGreen, onSwipe = { finish(bean) }) {
+                        SwipeRight(tr("Finished"), Icons.Filled.CheckCircleOutline, com.brewlog.app.ui.theme.GoodGreen, onSwipe = { finish(bean) }) {
                             BeanRow(bean, data.brews.filter { it.beanId == bean.id }.map { it.score }, Modifier.openedFrame(frame(bean))) { opened.open(bean.id) }
                         }
                     }
                 }
                 if (archived.isNotEmpty()) {
-                    item { ShelfHeader("Finished", archived.size, folded, fold) }
+                    item { ShelfHeader(tr("Finished"), archived.size, folded, fold) }
                     if (!folded) items(archived, key = { it.id }) { bean ->
-                        SwipeRight("Restore", Icons.AutoMirrored.Filled.Undo, MaterialTheme.colorScheme.primary, onSwipe = { restore(bean) }) {
+                        SwipeRight(tr("Restore"), Icons.AutoMirrored.Filled.Undo, MaterialTheme.colorScheme.primary, onSwipe = { restore(bean) }) {
                             BeanRow(bean, data.brews.filter { it.beanId == bean.id }.map { it.score }, Modifier.openedFrame(frame(bean))) { opened.open(bean.id) }
                         }
                     }
                 }
             }
             undo?.let { (bean, remaining) ->
-                UndoBanner(Icons.Filled.CheckCircleOutline, com.brewlog.app.ui.theme.GoodGreen, "${bean.name} finished",
+                UndoBanner(Icons.Filled.CheckCircleOutline, com.brewlog.app.ui.theme.GoodGreen, tr("{name} finished", "name" to bean.name),
                     Modifier.align(Alignment.BottomCenter).padding(padding)) {
                     val current = container.repository.data.value.beans.firstOrNull { it.id == bean.id } ?: bean
                     container.repository.upsertBean(current.copy(remaining = remaining, isArchived = false))
@@ -222,7 +225,7 @@ private fun ShelfHeader(title: String, count: Int, folded: Boolean?, onFold: () 
     val turn by androidx.compose.animation.core.animateFloatAsState(if (folded == true) -90f else 0f, label = "fold")
     Row(
         if (folded == null) Modifier else Modifier.clip(RoundedCornerShape(12.dp))
-            .clickable(onClickLabel = if (folded) "Show finished beans" else "Hide finished beans", onClick = onFold).padding(vertical = 6.dp),
+            .clickable(onClickLabel = if (folded) tr("Show finished beans") else tr("Hide finished beans"), onClick = onFold).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.weight(1f)) {
@@ -264,15 +267,15 @@ internal fun BeanRatingLine(ratings: List<Double>) {
     val count = ratings.size
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (rated.isEmpty()) {
-            Text("Not rated", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("Not rated"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             val average = rated.average()
             StarsLabel(com.brewlog.app.domain.StarScore.snapped(average))
             Spacer(Modifier.width(6.dp))
-            Text(String.format(java.util.Locale.US, "%.1f", average), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            Text(num(String.format(java.util.Locale.US, "%.1f", average)), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.width(6.dp))
-        Text("· $count ${if (count == 1) "brew" else "brews"}", style = MaterialTheme.typography.labelMedium,
+        Text("· " + tr(if (count == 1) "{n} brew" else "{n} brews", "n" to count), style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
@@ -305,7 +308,7 @@ private fun BeanTile(bean: Bean, ratings: List<Double>, modifier: Modifier, onCl
                             Icon(Icons.Filled.HourglassBottom, null, Modifier.padding(end = 4.dp).size(13.dp), tint = Palette.honey)
                         }
                         if (bean.isFrozen) Icon(Icons.Filled.AcUnit, null, Modifier.padding(end = 4.dp).size(13.dp), tint = Palette.sky)
-                        Text(days?.let(BeanAge::short) ?: "Frozen", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                        Text(days?.let(BeanAge::short) ?: tr("Frozen"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
                             color = if (phase == BeanAge.Phase.OLD) WarnOrange else MaterialTheme.colorScheme.onSurface)
                     }
                 }
@@ -319,7 +322,7 @@ private fun BeanTile(bean: Bean, ratings: List<Double>, modifier: Modifier, onCl
                     BeanRatingLine(ratings)
                 } else {
                     Row {
-                        Text(bean.remaining.grams() + " left", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        Text(tr("{amount} left", "amount" to bean.remaining.grams()), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
                         Text(bean.roastLevel.displayName, style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
@@ -329,7 +332,7 @@ private fun BeanTile(bean: Bean, ratings: List<Double>, modifier: Modifier, onCl
         }
         androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             androidx.compose.material3.DropdownMenuItem(
-                text = { Text(if (bean.isArchived) "Restore" else "Finished") },
+                text = { Text(if (bean.isArchived) tr("Restore") else tr("Finished")) },
                 leadingIcon = { Icon(if (bean.isArchived) Icons.AutoMirrored.Filled.Undo else Icons.Filled.CheckCircleOutline, null) },
                 onClick = { menu = false; onToggleFinished() },
             )
@@ -353,7 +356,7 @@ private fun BeanRow(bean: Bean, ratings: List<Double>, modifier: Modifier = Modi
         if (origin.isNotEmpty()) Text(origin, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val days = bean.daysOffRoast()
         if (bean.isArchived) BeanRatingLine(ratings) else Text(
-            listOfNotNull(bean.ageText, bean.remaining.grams() + " left", "$brewCount brews").joinToString(" · "),
+            listOfNotNull(bean.ageText, tr("{amount} left", "amount" to bean.remaining.grams()), tr(if (brewCount == 1) "{n} brew" else "{n} brews", "n" to brewCount)).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = if (days != null && BeanAge.phase(days) == BeanAge.Phase.OLD) WarnOrange else MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -419,11 +422,11 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
     }
 
     BrewScreen(
-        title = if (isNew) "New beans" else "Edit beans",
+        title = if (isNew) tr("New beans") else tr("Edit beans"),
         onBack = { nav.popBackStack() },
         actions = {
-            if (!isNew && Features.askAi) IconButton(onClick = { nav.navigate(Routes.beanAdvice(beanId)) }) { Icon(Icons.Filled.AutoAwesome, contentDescription = "Ask Claude how to brew it") }
-            if (!isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = "Delete") }
+            if (!isNew && Features.askAi) IconButton(onClick = { nav.navigate(Routes.beanAdvice(beanId)) }) { Icon(Icons.Filled.AutoAwesome, contentDescription = tr("Ask Claude how to brew it")) }
+            if (!isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = tr("Delete")) }
             // One tap when the bag is empty: remaining 0, archived, saved. On a finished bean it brings it back.
             if (!isNew) IconButton(
                 onClick = {
@@ -435,10 +438,10 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
             ) {
                 Icon(
                     if (archived) Icons.AutoMirrored.Filled.Undo else Icons.Filled.CheckCircleOutline,
-                    contentDescription = if (archived) "Restore beans" else "Finished: bag empty, archive",
+                    contentDescription = if (archived) tr("Restore beans") else tr("Finished: bag empty, archive"),
                 )
             }
-            TextButton(onClick = ::save, enabled = name.sanitized(InputLimits.MAX_NAME_LENGTH).isNotEmpty()) { Text("Save", fontWeight = FontWeight.SemiBold) }
+            TextButton(onClick = ::save, enabled = name.sanitized(InputLimits.MAX_NAME_LENGTH).isNotEmpty()) { Text(tr("Save"), fontWeight = FontWeight.SemiBold) }
         },
     ) { padding ->
         CardList(padding) {
@@ -457,15 +460,15 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
                 }
             }
             item {
-                SectionHeader("Coffee")
+                SectionHeader(tr("Coffee"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
-                    OutlinedTextField(name, { name = it.take(80) }, label = { Text("Name (e.g. Ethiopia Guji)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(name, { name = it.take(80) }, label = { Text(tr("Name (e.g. Ethiopia Guji)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     RoasterField(roaster, RoasterSuggestions.all(data.beans.map { it.roaster })) { roaster = it.take(80) }
-                    OutlinedTextField(origin, { origin = it.take(80) }, label = { Text("Origin") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(varietal, { varietal = it.take(80) }, label = { Text("Varietal") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(origin, { origin = it.take(80) }, label = { Text(tr("Origin")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(varietal, { varietal = it.take(80) }, label = { Text(tr("Varietal")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(10.dp))
-                    Text("Process", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Process"), style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(6.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ProcessMethod.entries.forEach { p -> PillChip(p.displayName, process == p) { process = p } }
@@ -473,7 +476,7 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
                 }
             }
             item {
-                SectionHeader("Roast")
+                SectionHeader(tr("Roast"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -481,59 +484,59 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Roasted on", Modifier.weight(1f))
-                        OutlinedButton(onClick = { showDatePicker = true }) { Text(roastDate?.let { formatDate(it) } ?: "Set date") }
-                        if (roastDate != null) TextButton(onClick = { roastDate = null }) { Text("Clear") }
+                        Text(tr("Roasted on"), Modifier.weight(1f))
+                        OutlinedButton(onClick = { showDatePicker = true }) { Text(roastDate?.let { formatDate(it) } ?: tr("Set date")) }
+                        if (roastDate != null) TextButton(onClick = { roastDate = null }) { Text(tr("Clear")) }
                     }
                     roastDate?.takeIf { !archived && !frozen }?.let { RestLine(it, Modifier.padding(vertical = 8.dp)) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.AcUnit, null, Modifier.size(18.dp), tint = Palette.sky)
                         Spacer(Modifier.width(8.dp))
-                        Text("Frozen", Modifier.weight(1f))
+                        Text(tr("Frozen"), Modifier.weight(1f))
                         Switch(checked = frozen, onCheckedChange = { frozen = it })
                     }
                     if (frozen) {
-                        Text("Frozen beans hardly age, so the roast date doesn't count.", Modifier.padding(bottom = 8.dp),
+                        Text(tr("Frozen beans hardly age, so the roast date doesn't count."), Modifier.padding(bottom = 8.dp),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text("Roast level and age are used in the analysis. Light roasts need hotter water, beans that haven't rested extract unevenly, and old beans taste flat.",
+                    Text(tr("Roast level and age are used in the analysis. Light roasts need hotter water, beans that haven't rested extract unevenly, and old beans taste flat."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             item {
-                SectionHeader("Bag")
+                SectionHeader(tr("Bag"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumberField("Bag weight g", bagWeight, { bagWeight = it }, Modifier.weight(1f), 0.0..10_000.0, decimals = 0)
-                        NumberField("Remaining g", remaining, { remaining = it }, Modifier.weight(1f), 0.0..10_000.0, decimals = 0)
+                        NumberField(tr("Bag weight g"), bagWeight, { bagWeight = it }, Modifier.weight(1f), 0.0..10_000.0, decimals = 0)
+                        NumberField(tr("Remaining g"), remaining, { remaining = it }, Modifier.weight(1f), 0.0..10_000.0, decimals = 0)
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Finished / archived", Modifier.weight(1f))
+                        Text(tr("Finished / archived"), Modifier.weight(1f))
                         Switch(checked = archived, onCheckedChange = { archived = it })
                     }
                 }
             }
             if (!isNew) {
                 item {
-                    SectionHeader("Your verdict")
+                    SectionHeader(tr("Your verdict"))
                     Spacer(Modifier.height(8.dp))
                     BrewCard { BeanVerdictChips(verdict, buyAgain, onVerdict = { verdict = it }, onBuyAgain = { buyAgain = it }) }
                 }
             }
             item {
-                SectionHeader("Notes")
+                SectionHeader(tr("Notes"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
-                    OutlinedTextField(tastingNotes, { tastingNotes = it.take(2000) }, label = { Text("Tasting notes from the roaster") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(notes, { notes = it.take(2000) }, label = { Text("Your notes") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(tastingNotes, { tastingNotes = it.take(2000) }, label = { Text(tr("Tasting notes from the roaster")) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(notes, { notes = it.take(2000) }, label = { Text(tr("Your notes")) }, minLines = 2, modifier = Modifier.fillMaxWidth())
                 }
             }
             val brews = data.brews.filter { it.beanId == beanId }.sortedByDescending { it.date }
             if (!isNew && brews.isNotEmpty()) {
                 item {
-                    SectionHeader("Grind log")
+                    SectionHeader(tr("Grind log"))
                     Spacer(Modifier.height(8.dp))
                     BrewCard {
                         brews.forEachIndexed { index, brew ->
@@ -550,7 +553,7 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
                                 }
                             }
                         }
-                        Text("Your brews of this bean, so you can see which grind worked best.", style = MaterialTheme.typography.bodySmall,
+                        Text(tr("Your brews of this bean, so you can see which grind worked best."), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
                     }
                 }
@@ -559,26 +562,26 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
     }
 
     if (showDatePicker) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = roastDate ?: System.currentTimeMillis())
+        val state = remember { DatePickerState(appLocale(), initialSelectedDateMillis = roastDate ?: System.currentTimeMillis()) }
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
-                TextButton(onClick = { roastDate = state.selectedDateMillis?.coerceAtMost(System.currentTimeMillis()); showDatePicker = false }) { Text("OK") }
+                TextButton(onClick = { roastDate = state.selectedDateMillis?.coerceAtMost(System.currentTimeMillis()); showDatePicker = false }) { Text(tr("OK")) }
             },
-            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text(tr("Cancel")) } },
         ) { DatePicker(state = state) }
     }
     if (confirmDelete && existing != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete these beans?") },
-            text = { Text("Brews keep their data but lose the link to these beans.") },
+            title = { Text(tr("Delete these beans?")) },
+            text = { Text(tr("Brews keep their data but lose the link to these beans.")) },
             confirmButton = {
                 TextButton(onClick = { container.repository.deleteBean(existing.id); confirmDelete = false; nav.popBackStack() }) {
-                    Text("Delete", color = Color(0xFFFF3B30))
+                    Text(tr("Delete"), color = Color(0xFFFF3B30))
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel")) } },
         )
     }
 }
@@ -618,7 +621,7 @@ private fun BeanPhotoCard(
             }
             if (bitmap == null) {
                 scanning = false
-                message = "The photo couldn't be opened."
+                message = tr("The photo couldn't be opened.")
                 return@launch
             }
             val result = com.brewlog.app.tools.LabelScanner.scan(context, bitmap)
@@ -626,9 +629,9 @@ private fun BeanPhotoCard(
             if (photo == null) onChange(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.brewlog.app.tools.BeanPhoto.jpeg(bitmap) })
             scanning = false
             if (result.isEmpty) {
-                message = "No details found. Try a sharper photo, straight on and in good light."
+                message = tr("No details found. Try a sharper photo, straight on and in good light.")
             } else {
-                message = "Found " + result.foundFields.joinToString(", ") + ". Check the fields."
+                message = tr("Found {fields}. Check the fields.", "fields" to result.foundFields.joinToString(", "))
                 onScan(result)
             }
         }
@@ -647,7 +650,7 @@ private fun BeanPhotoCard(
         val file = java.io.File(dir, "bag.jpg")
         val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
         cameraUri = uri.toString()
-        runCatching { take.launch(uri) }.onFailure { message = "No camera app found. Choose a photo instead." }
+        runCatching { take.launch(uri) }.onFailure { message = tr("No camera app found. Choose a photo instead.") }
     }
 
     fun library(scan: Boolean) {
@@ -661,29 +664,29 @@ private fun BeanPhotoCard(
             com.brewlog.app.ui.components.BeanThumbnail(null, roast, size = 76.dp, photo = photo)
             Spacer(Modifier.width(14.dp))
             Column {
-                Text("Photo", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Photo"), style = MaterialTheme.typography.labelLarge)
                 Row {
-                    TextButton(onClick = { camera(false) }) { Text("Take") }
-                    TextButton(onClick = { library(false) }) { Text("Choose") }
-                    if (photo != null) TextButton(onClick = { onChange(null) }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { camera(false) }) { Text(tr("Take|photo")) }
+                    TextButton(onClick = { library(false) }) { Text(tr("Choose|photo")) }
+                    if (photo != null) TextButton(onClick = { onChange(null) }) { Text(tr("Remove|photo"), color = MaterialTheme.colorScheme.error) }
                 }
-                Text("Scan label", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Scan label"), style = MaterialTheme.typography.labelLarge)
                 if (scanning) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("Reading label…", style = MaterialTheme.typography.bodySmall)
+                        Text(tr("Reading label…"), style = MaterialTheme.typography.bodySmall)
                     }
                 } else {
                     Row {
-                        TextButton(onClick = { camera(true) }) { Text("Photograph") }
-                        TextButton(onClick = { library(true) }) { Text("From photo") }
+                        TextButton(onClick = { camera(true) }) { Text(tr("Photograph")) }
+                        TextButton(onClick = { library(true) }) { Text(tr("From photo")) }
                     }
                 }
             }
         }
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        Text("Scan label reads name, origin, process, varietal, roast date and weight from the bag. The text is recognized on this phone, nothing is uploaded.",
+        Text(tr("Scan label reads name, origin, process, varietal, roast date and weight from the bag. The text is recognized on this phone, nothing is uploaded."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -696,11 +699,11 @@ private fun RoasterField(value: String, known: List<String>, onChange: (String) 
     val suggestions = if (expanded) RoasterSuggestions.matching(known, value, limit = 20) else emptyList()
     Box {
         OutlinedTextField(
-            value, { onChange(it); expanded = true }, label = { Text("Roaster") }, singleLine = true,
+            value, { onChange(it); expanded = true }, label = { Text(tr("Roaster")) }, singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             trailingIcon = if (known.isEmpty()) null else ({
                 IconButton(onClick = { expanded = !expanded }) {
-                    Icon(Icons.Filled.ArrowDropDown, contentDescription = "Roasters")
+                    Icon(Icons.Filled.ArrowDropDown, contentDescription = tr("Roasters"))
                 }
             }),
         )

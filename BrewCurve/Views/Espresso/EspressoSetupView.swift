@@ -16,11 +16,11 @@ struct EspressoSetupView: View {
         @Bindable var setup = setup
         let recipe = setup.scaledRecipe
         return VStack(spacing: 12) {
-            AmountStepper(title: "Dose", symbol: "circle.grid.3x3.fill", text: setup.dose.grams1, value: $setup.dose,
+            AmountStepper(title: tr("Dose"), symbol: "circle.grid.3x3.fill", text: setup.dose.grams1, value: $setup.dose,
                           range: 5...30, step: 0.5)
-            ValueLabel(title: "Yield", value: "\(recipe.water.grams) · \(recipe.ratioText)", symbol: "drop.fill")
+            ValueLabel(title: tr("Yield"), value: "\(recipe.water.grams) · \(recipe.ratioText)", symbol: "drop.fill")
             if !machine.isConnected {
-                AmountStepper(title: "Temperature", symbol: "thermometer.medium", text: "\(Int(setup.waterTemp)) °C",
+                AmountStepper(title: tr("Temperature"), symbol: "thermometer.medium", text: "\(Int(setup.waterTemp)) °C",
                               value: $setup.waterTemp, range: 70...100, step: 1)
             }
         }
@@ -40,11 +40,11 @@ struct MilkDrinkRow: View {
                                  set: { setup.milk = $0 ? (setup.recipe.milk ?? MilkStep.defaultMilk) : 0 })) {
                 HStack(spacing: 10) {
                     IconTile(symbol: "drop.halffull")
-                    Text("Milk drink")
+                    Text(tr("Milk drink"))
                 }
             }
             if setup.milk > 0 {
-                AmountStepper(title: "Milk", symbol: "scalemass", text: setup.milk.grams, value: $setup.milk,
+                AmountStepper(title: tr("Milk"), symbol: "scalemass", text: setup.milk.grams, value: $setup.milk,
                               range: 20...500, step: 10)
             }
         }

@@ -34,11 +34,11 @@ struct HistoryListView: View {
                     StatsView().transition(.move(edge: .trailing).combined(with: .opacity))
                 } else if brews.isEmpty {
                     ContentUnavailableView {
-                        Label("No coffee here yet", systemImage: "cup.and.saucer")
+                        Label(tr("No coffee here yet"), systemImage: "cup.and.saucer")
                     } description: {
-                        Text("Time for the first one. Every brew you finish is saved here with its pour curve, rating and suggestions.")
+                        Text(tr("Time for the first one. Every brew you finish is saved here with its pour curve, rating and suggestions."))
                     } actions: {
-                        Button("Import from Beanconqueror") { showImport = true }
+                        Button(tr("Import from Beanconqueror")) { showImport = true }
                     }
                 } else {
                     List {
@@ -54,9 +54,9 @@ struct HistoryListView: View {
                         .listRowBackground(Color.clear)
                         if filtered.isEmpty {
                             ContentUnavailableView {
-                                Label("No matching brews", systemImage: "line.3.horizontal.decrease.circle")
+                                Label(tr("No matching brews"), systemImage: "line.3.horizontal.decrease.circle")
                             } actions: {
-                                Button("Show all") {
+                                Button(tr("Show all")) {
                                     filter = JournalFilter()
                                     search = ""
                                 }
@@ -90,17 +90,17 @@ struct HistoryListView: View {
                     }
                     .listSectionSpacing(.compact)
                     .animation(.spring(response: 0.4, dampingFraction: 0.8), value: filter)
-                    .searchable(text: $search, prompt: "Recipe, bean, roaster, notes")
+                    .searchable(text: $search, prompt: tr("Recipe, bean, roaster, notes"))
                     .transition(.move(edge: .leading).combined(with: .opacity))
                 }
             }
             .animation(.spring(response: 0.4, dampingFraction: 0.85), value: view)
-            .seasonTitle("Journal")
+            .seasonTitle(tr("Journal"))
             .toolbar {
                 if !brews.isEmpty {
                     ToolbarItem(placement: .principal) {
-                        CapsuleSwitch(options: [CapsuleOption(value: "journal", title: "Journal", symbol: "list.bullet"),
-                                                CapsuleOption(value: "stats", title: "Stats", symbol: "chart.bar.fill")],
+                        CapsuleSwitch(options: [CapsuleOption(value: "journal", title: tr("Journal"), symbol: "list.bullet"),
+                                                CapsuleOption(value: "stats", title: tr("Stats"), symbol: "chart.bar.fill")],
                                       selection: $view)
                             .accessibilityIdentifier("journal.view")
                     }
@@ -108,11 +108,11 @@ struct HistoryListView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button { showImport = true } label: {
-                            Label("Import Beanconqueror backup…", systemImage: "square.and.arrow.down")
+                            Label(tr("Import Beanconqueror backup…"), systemImage: "square.and.arrow.down")
                         }
-                        Button { showDeleted = true } label: { Label("Recently deleted", systemImage: "trash") }
+                        Button { showDeleted = true } label: { Label(tr("Recently deleted"), systemImage: "trash") }
                     } label: { Image(systemName: "ellipsis.circle") }
-                    .accessibilityLabel("More")
+                    .accessibilityLabel(tr("More"))
                 }
             }
             .fileImport(isPresented: $showImport)
@@ -142,13 +142,13 @@ private struct JournalFilterBar: View {
                     beanMenu.accessibilityIdentifier("journal.filter.bean")
                 }
                 if recipes.count > 1 {
-                    menu(title: "Recipe", symbol: "book.closed", options: recipes, selection: $filter.recipe)
+                    menu(title: tr("Recipe"), anyTitle: tr("Any recipe"), symbol: "book.closed", options: recipes, selection: $filter.recipe)
                 }
                 Button {
                     filter.toReview.toggle()
                     Haptics.tap()
                 } label: {
-                    FilterField(title: "To review", symbol: filter.toReview ? "star.fill" : "star",
+                    FilterField(title: tr("To review"), symbol: filter.toReview ? "star.fill" : "star",
                                 isActive: filter.toReview, showsChevron: false)
                 }
             }
@@ -172,9 +172,9 @@ private struct JournalFilterBar: View {
         let groups = JournalFilter.beansByRoaster(beans)
         let chosen = beans.first { $0.display == filter.bean }
         return Menu {
-            Button("Any bean") { filter.bean = nil }
+            Button(tr("Any bean")) { filter.bean = nil }
             ForEach(groups, id: \.roaster) { group in
-                Section(group.roaster.isEmpty ? "No roaster" : group.roaster) {
+                Section(group.roaster.isEmpty ? tr("No roaster") : group.roaster) {
                     ForEach(group.beans, id: \.display) { bean in
                         Button {
                             filter.bean = bean.display
@@ -185,13 +185,14 @@ private struct JournalFilterBar: View {
                 }
             }
         } label: {
-            FilterField(title: chosen?.name ?? "Bean", symbol: "leaf", isActive: filter.bean != nil)
+            FilterField(title: chosen?.name ?? tr("Bean"), symbol: "leaf", isActive: filter.bean != nil)
         }
     }
 
-    private func menu(title: String, symbol: String, options: [String], selection: Binding<String?>) -> some View {
+    private func menu(title: String, anyTitle: String, symbol: String, options: [String],
+                      selection: Binding<String?>) -> some View {
         Menu {
-            Button("Any \(title.lowercased())") { selection.wrappedValue = nil }
+            Button(anyTitle) { selection.wrappedValue = nil }
             Divider()
             ForEach(options, id: \.self) { option in
                 Button {
@@ -249,11 +250,11 @@ private struct LastWeekCard: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(cups)").font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit()
-                Text(cups == 1 ? "cup in 7 days" : "cups in 7 days").font(.subheadline).foregroundStyle(.secondary)
+                Text(tr(cups == 1 ? "cup in 7 days" : "cups in 7 days")).font(.subheadline).foregroundStyle(.secondary)
                 Spacer()
                 if let average = averageRating(since: days.first?.date) {
                     Image(systemName: "star.fill").foregroundStyle(Palette.honey)
-                    Text(String(format: "%.1f", average)).font(.headline).monospacedDigit()
+                    Text(num1(average)).font(.headline).monospacedDigit()
                 }
             }
             HStack(spacing: 0) {
@@ -264,7 +265,7 @@ private struct LastWeekCard: View {
         }
         .padding(.vertical, 8)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(cups) cups in the last 7 days")
+        .accessibilityLabel(tr(cups == 1 ? "{n} cup in the last 7 days" : "{n} cups in the last 7 days", ["n": cups]))
         .onAppear { shown = true }
     }
 
@@ -286,7 +287,7 @@ private struct LastWeekCard: View {
                 .scaleEffect(visible ? 1 : 0.2)
                 .rotationEffect(.degrees(visible ? 0 : -80))
                 .animation(.spring(response: 0.45, dampingFraction: 0.55).delay(Double(index) * 0.05), value: shown)
-            Text(day.date.formatted(.dateTime.weekday(.narrow)))
+            Text(day.date.formatted(.dateTime.weekday(.narrow).locale(Lang.locale)))
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(index == 6 ? Color.accentColor : Color.secondary)
         }
@@ -315,7 +316,7 @@ private struct BrewRow: View {
                         Text(bean.name).foregroundStyle(.secondary)
                             + Text(bean.roaster.isEmpty ? "" : "  ·  \(bean.roaster)").foregroundStyle(.tertiary)
                     } else {
-                        Text("No beans").foregroundStyle(.secondary)
+                        Text(tr("No beans")).foregroundStyle(.secondary)
                     }
                 }
                 .font(.subheadline)
@@ -334,7 +335,7 @@ private struct BrewRow: View {
                 if brew.score > 0 {
                     StarsLabel(score: brew.score)
                 } else if !brew.isReviewed {
-                    Text("Review")
+                    Text(tr("Review|verb"))
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(Color.accentColor)
                         .padding(.horizontal, 8)
@@ -350,7 +351,7 @@ private struct BrewRow: View {
 
     private func facts(withClock: Bool) -> some View {
         HStack(spacing: 8) {
-            if withClock { Text(brew.date.formatted(date: .omitted, time: .shortened)) }
+            if withClock { Text(brew.date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: Lang.locale))) }
             HStack(spacing: 3) {
                 Image(systemName: "timer").foregroundStyle(Palette.plum)
                 Text(brew.totalTime.mmss)

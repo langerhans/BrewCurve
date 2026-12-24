@@ -13,7 +13,7 @@ struct ScaleStatusCard: View {
                         Image(systemName: "scalemass.fill").foregroundStyle(statusColor)
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(scale.isReady ? scale.displayName : "No scale connected")
+                        Text(scale.isReady ? scale.displayName : tr("No scale connected"))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                         Text(subtitle)
@@ -27,7 +27,7 @@ struct ScaleStatusCard: View {
                             .monospacedDigit()
                             .foregroundStyle(.primary)
                     } else {
-                        Text("Connect").font(.subheadline.weight(.semibold))
+                        Text(tr("Connect")).font(.subheadline.weight(.semibold))
                     }
                 }
                 .contentShape(Rectangle())
@@ -50,10 +50,12 @@ struct ScaleStatusCard: View {
     }
 
     private var subtitle: String {
-        if scale.isDemo { return "Simulated pours. Turn off in Settings." }
+        if scale.isDemo { return tr("Simulated pours. Turn off in Settings.") }
         var text = scale.state.label
-        if scale.state == .connected, let battery = scale.batteryLevel { text += " · \(battery)% battery" }
-        if scale.state == .idle { text = "Not connected · brews with the timer only" }
+        if scale.state == .connected, let battery = scale.batteryLevel {
+            text = tr("{state} · {percent}% battery", ["state": text, "percent": battery])
+        }
+        if scale.state == .idle { text = tr("Not connected · brews with the timer only") }
         return text
     }
 }
@@ -73,27 +75,27 @@ struct ScaleConnectSheet: View {
                         if scale.state == .scanning || scale.state == .connecting { ProgressView() }
                     }
                     if scale.state == .connected, !scale.isDemo {
-                        LabeledContent("Scale", value: scale.displayName)
-                        if let battery = scale.batteryLevel { LabeledContent("Battery", value: "\(battery)%") }
-                        LabeledContent("Weight", value: scale.weight.grams1)
+                        LabeledContent(tr("Scale"), value: scale.displayName)
+                        if let battery = scale.batteryLevel { LabeledContent(tr("Battery"), value: tr("{percent}%", ["percent": battery])) }
+                        LabeledContent(tr("Weight"), value: scale.weight.grams1)
                         if scale.rejectedPackets > 0 {
-                            LabeledContent("Ignored invalid packets", value: "\(scale.rejectedPackets)")
+                            LabeledContent(tr("Ignored invalid packets"), value: "\(scale.rejectedPackets)")
                         }
-                        Button("Tare") { scale.tare() }
-                        Button("Disconnect & forget", role: .destructive) { scale.disconnect(forget: true) }
+                        Button(tr("Tare")) { scale.tare() }
+                        Button(tr("Disconnect & forget"), role: .destructive) { scale.disconnect(forget: true) }
                     }
                     if scale.isDemo && scale.isReady {
-                        LabeledContent("Weight", value: scale.weight.grams1)
-                        Button("Tare") { scale.tare() }
+                        LabeledContent(tr("Weight"), value: scale.weight.grams1)
+                        Button(tr("Tare")) { scale.tare() }
                     }
                 } footer: {
-                    Text("Turn on your scale (BOOKOO Themis Mini, Timemore Dot; Dot: long-press the button until the white light flashes). BrewCurve reconnects to it automatically next time.")
+                    Text(tr("Turn on your scale (BOOKOO Themis Mini, Timemore Dot; Dot: long-press the button until the white light flashes). BrewCurve reconnects to it automatically next time."))
                 }
 
                 if !scale.isDemo && scale.state != .connected {
-                    Section("Nearby scales") {
+                    Section(tr("Nearby scales")) {
                         if scale.discovered.isEmpty {
-                            Text(scale.state == .scanning ? "Searching…" : "Tap Search to find your scale")
+                            Text(tr(scale.state == .scanning ? "Searching…" : "Tap Search to find your scale"))
                                 .foregroundStyle(.secondary)
                         }
                         ForEach(scale.discovered) { device in
@@ -108,22 +110,22 @@ struct ScaleConnectSheet: View {
                                 }
                             }
                         }
-                        Button(scale.state == .scanning ? "Stop searching" : "Search") {
+                        Button(tr(scale.state == .scanning ? "Stop searching" : "Search")) {
                             scale.state == .scanning ? scale.stopScan() : scale.startScan()
                         }
                     }
                 }
 
                 Section {
-                    Toggle("Demo scale", isOn: $scale.isDemo)
+                    Toggle(tr("Demo scale"), isOn: $scale.isDemo)
                 } footer: {
-                    Text("Simulates pours that follow the recipe. Use it to try BrewCurve without a scale or in the Simulator.")
+                    Text(tr("Simulates pours that follow the recipe. Use it to try BrewCurve without a scale or in the Simulator."))
                 }
             }
-            .navigationTitle("Scale")
+            .navigationTitle(tr("Scale"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } }
             }
             .onAppear {
                 if !scale.isDemo && scale.state != .connected { scale.startScan() }
@@ -146,7 +148,7 @@ struct ScaleCard: View {
                 HStack(spacing: 10) {
                     IconTile(symbol: "scalemass.fill", size: 40)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(scale.isReady ? scale.displayName : "Scale")
+                        Text(scale.isReady ? scale.displayName : tr("Scale"))
                             .font(.headline)
                             .lineLimit(1)
                         HStack(spacing: 5) {
@@ -158,7 +160,7 @@ struct ScaleCard: View {
                     }
                     Spacer(minLength: 8)
                     if !scale.isReady {
-                        Button("Connect") { showConnect = true }
+                        Button(tr("Connect")) { showConnect = true }
                             .font(.subheadline.weight(.semibold))
                             .buttonStyle(.bordered)
                             .buttonBorderShape(.capsule)
@@ -176,7 +178,7 @@ struct ScaleCard: View {
                                 Text("g").font(.title3).foregroundStyle(.secondary)
                             }
                             .monospacedDigit()
-                            Text("Weight").font(.caption).foregroundStyle(.secondary)
+                            Text(tr("Weight")).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 8)
                         TareChip { scale.tare() }
@@ -198,10 +200,12 @@ struct ScaleCard: View {
     }
 
     private var subtitle: String {
-        if scale.isDemo { return "Simulated pours" }
+        if scale.isDemo { return tr("Simulated pours") }
         var text = scale.state.label
-        if scale.state == .connected, let battery = scale.batteryLevel { text += " · \(battery)% battery" }
-        if scale.state == .idle { text = "Not connected · timer only" }
+        if scale.state == .connected, let battery = scale.batteryLevel {
+            text = tr("{state} · {percent}% battery", ["state": text, "percent": battery])
+        }
+        if scale.state == .idle { text = tr("Not connected · timer only") }
         return text
     }
 }

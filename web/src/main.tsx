@@ -1,8 +1,18 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { espressoSetup, repository, scale, settings, setup, sound } from './app'
+import { setLanguage } from './domain/lang'
 import { Shell } from './Shell'
 import './styles.css'
+
+/** Subscribed before the screens, so they already read the new language when they render. */
+function applyLanguage() {
+  const { language } = settings.get()
+  setLanguage(language)
+  document.documentElement.lang = language
+}
+applyLanguage()
+settings.subscribe(applyLanguage)
 
 // Expose singletons for automated screenshot capturing and E2E tests
 if (typeof window !== 'undefined') {

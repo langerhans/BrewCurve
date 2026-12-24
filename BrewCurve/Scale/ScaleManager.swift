@@ -32,14 +32,14 @@ enum ScaleConnectionState: Equatable {
 
     var label: String {
         switch self {
-        case .unknown: return "Starting Bluetooth…"
-        case .bluetoothOff: return "Bluetooth is off"
-        case .unauthorized: return "Bluetooth permission needed"
-        case .unsupported: return "Bluetooth not supported"
-        case .idle: return "Not connected"
-        case .scanning: return "Searching…"
-        case .connecting: return "Connecting…"
-        case .connected: return "Connected"
+        case .unknown: return tr("Starting Bluetooth…")
+        case .bluetoothOff: return tr("Bluetooth is off")
+        case .unauthorized: return tr("Bluetooth permission needed")
+        case .unsupported: return tr("Bluetooth not supported")
+        case .idle: return tr("Not connected")
+        case .scanning: return tr("Searching…")
+        case .connecting: return tr("Connecting…")
+        case .connected: return tr("Connected")
         }
     }
 }
@@ -68,8 +68,8 @@ final class ScaleManager: NSObject {
     var isReady: Bool { isDemo || state == .connected }
 
     var displayName: String {
-        if isDemo { return "Demo scale" }
-        return connectedName ?? "Scale"
+        if isDemo { return tr("Demo scale") }
+        return connectedName ?? tr("Scale")
     }
 
     /// Receives every weight reading (grams). Used by the brew engine.

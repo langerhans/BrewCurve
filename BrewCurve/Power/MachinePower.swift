@@ -151,8 +151,9 @@ final class MachinePower {
 
     /// Shortcuts came back through x-error.
     func shortcutFailed(name: String, message: String?) {
-        let reason = message.map { " Shortcuts says: \($0)" } ?? ""
-        shortcutError = "The shortcut \"\(name)\" didn't run.\(reason) Create a shortcut with exactly this name in the Shortcuts app, or enter the name of yours in Settings → Power & smart plug."
+        let failed = tr("The shortcut \"{name}\" didn't run.", ["name": name])
+        let reason = message.map { " " + tr("Shortcuts says: {message}", ["message": $0]) } ?? ""
+        shortcutError = "\(failed)\(reason) " + tr("Create a shortcut with exactly this name in the Shortcuts app, or enter the name of yours in Settings → Power & smart plug.")
         // Nothing was switched: the button goes back from "Starting" to Off.
         rules.cancelSwitchOn()
         starting = false
@@ -182,7 +183,7 @@ final class MachinePower {
     }
 
     private func announceReady() {
-        let message = "\(machine.displayName) is ready"
+        let message = tr("{machine} is ready", ["machine": machine.displayName])
         readyMessage = message
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         readyClear?.cancel()
@@ -192,7 +193,7 @@ final class MachinePower {
         guard UIApplication.shared.applicationState != .active else { return }
         let content = UNMutableNotificationContent()
         content.title = message
-        content.body = "Heated up to brew temperature."
+        content.body = tr("Heated up to brew temperature.")
         content.sound = .default
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "machine.ready", content: content,
                                                                      trigger: nil))

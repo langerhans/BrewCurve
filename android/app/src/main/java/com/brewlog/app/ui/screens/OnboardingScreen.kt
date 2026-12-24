@@ -101,8 +101,9 @@ import com.brewlog.app.domain.FilterFlow
 import com.brewlog.app.domain.GrindUnit
 import com.brewlog.app.domain.InputLimits
 import com.brewlog.app.domain.RoastLevel
-import com.brewlog.app.domain.fmt1
+import com.brewlog.app.domain.num1
 import com.brewlog.app.domain.sanitized
+import com.brewlog.app.domain.tr
 import com.brewlog.app.machine.MachineKind
 import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.FilterIcon
@@ -232,7 +233,7 @@ fun OnboardingScreen(onFinish: (showTour: Boolean) -> Unit, onJustWeigh: () -> U
         .wrapContentWidth().widthIn(max = 640.dp)) {
         if (step != Step.WELCOME) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = ::goBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                IconButton(onClick = ::goBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back")) }
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center) {
                     questionSteps.forEach { q ->
                         Box(
@@ -241,7 +242,7 @@ fun OnboardingScreen(onFinish: (showTour: Boolean) -> Unit, onJustWeigh: () -> U
                         )
                     }
                 }
-                TextButton(onClick = { finish(false) }, enabled = step != Step.DONE) { Text(if (step == Step.DONE) "" else "Skip") }
+                TextButton(onClick = { finish(false) }, enabled = step != Step.DONE) { Text(if (step == Step.DONE) "" else tr("Skip")) }
             }
         }
         AnimatedContent(
@@ -266,14 +267,14 @@ fun OnboardingScreen(onFinish: (showTour: Boolean) -> Unit, onJustWeigh: () -> U
                     val espresso = if (both || brewsEspresso) EquipmentPreset.brewers.filter { it.method == BrewMethod.ESPRESSO } else emptyList()
                     val all = pourOver + espresso
                     TileStep(
-                        title = "What do you brew with?",
-                        subtitle = "Pick one or more. The first one becomes your default.",
+                        title = tr("What do you brew with?"),
+                        subtitle = tr("Pick one or more. The first one becomes your default."),
                         presets = all,
                         selection = brewers,
                         sectionTitle = { idx ->
                             when {
-                                idx == 0 && pourOver.isNotEmpty() -> "Pour-over"
-                                idx == pourOver.size -> "Espresso machines"
+                                idx == 0 && pourOver.isNotEmpty() -> tr("Pour-over")
+                                idx == pourOver.size -> tr("Espresso machines")
                                 else -> null
                             }
                         },
@@ -299,7 +300,7 @@ fun OnboardingScreen(onFinish: (showTour: Boolean) -> Unit, onJustWeigh: () -> U
         }
         if (step == Step.GRINDER && grinderSpec != null) {
             BrewCard(Modifier.padding(horizontal = 16.dp)) {
-                Text("Your usual pour-over setting (optional)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                Text(tr("Your usual pour-over setting (optional)"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 GrindInput(grinderSpec, grindValue, { grindValue = it }, "", {}, null)
             }
@@ -314,12 +315,12 @@ fun OnboardingScreen(onFinish: (showTour: Boolean) -> Unit, onJustWeigh: () -> U
             ) {
                 Text(
                     when {
-                        step == Step.DONE -> "Start brewing"
-                        step == Step.SCALE -> "Continue"
-                        step == Step.MACHINE -> "Continue"
-                        step == Step.BEANS -> if (hasChoice) "Continue" else "Add beans later"
-                        hasChoice -> "Continue"
-                        else -> "Skip this step"
+                        step == Step.DONE -> tr("Start brewing")
+                        step == Step.SCALE -> tr("Continue")
+                        step == Step.MACHINE -> tr("Continue")
+                        step == Step.BEANS -> if (hasChoice) tr("Continue") else tr("Add beans later")
+                        hasChoice -> tr("Continue")
+                        else -> tr("Skip this step")
                     },
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -340,27 +341,27 @@ private fun Welcome(onStart: () -> Unit, onJustWeigh: () -> Unit) {
             // The launcher picture keeps a wide margin for round icons, so it is scaled up here.
             Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize().scale(1.5f))
         }
-        Text("Welcome to BrewCurve", fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Text("Brew better pour-overs with live guidance from your scale and simple tips after every cup.",
+        Text(tr("Welcome to BrewCurve"), fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(tr("Brew better pour-overs with live guidance from your scale and simple tips after every cup."),
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Feature(Icons.Filled.WaterDrop, "Guided pours", "Soft pings tell you when to stop and when the next pour starts.")
-            Feature(Icons.AutoMirrored.Filled.ShowChart, "Every brew logged", "Pour curve, grind, beans and how it tasted.")
-            Feature(Icons.Filled.AutoAwesome, "Tips for your gear", "“Grind 2 clicks finer” instead of guesswork.")
+            Feature(Icons.Filled.WaterDrop, tr("Guided pours"), tr("Soft pings tell you when to stop and when the next pour starts."))
+            Feature(Icons.AutoMirrored.Filled.ShowChart, tr("Every brew logged"), tr("Pour curve, grind, beans and how it tasted."))
+            Feature(Icons.Filled.AutoAwesome, tr("Tips for your gear"), tr("“Grind 2 clicks finer” instead of guesswork."))
         }
         Spacer(Modifier.height(8.dp))
         Button(onClick = onStart, modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp), shape = RoundedCornerShape(18.dp)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Set up my gear", fontWeight = FontWeight.SemiBold)
-                Text("About 1 minute", style = MaterialTheme.typography.labelSmall)
+                Text(tr("Set up my gear"), fontWeight = FontWeight.SemiBold)
+                Text(tr("About 1 minute"), style = MaterialTheme.typography.labelSmall)
             }
         }
         TextButton(onClick = onJustWeigh) {
             Icon(Icons.Filled.Scale, null)
             Spacer(Modifier.width(6.dp))
-            Text("Skip, just use the scale", fontWeight = FontWeight.SemiBold)
+            Text(tr("Skip, just use the scale"), fontWeight = FontWeight.SemiBold)
         }
-        Text("You can run the setup any time from the Gear tab.", style = MaterialTheme.typography.bodySmall,
+        Text(tr("You can run the setup any time from the Gear tab."), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -408,7 +409,7 @@ private fun TileStep(
             item(key = preset.name) {
                 val (detail, icon, _) = describe(preset)
                 val position = selection.indexOf(preset.name)
-                Tile(preset.name, detail, icon, position >= 0, if (position == 0 && selection.size > 1) "Default" else null) {
+                Tile(preset.name, detail, icon, position >= 0, if (position == 0 && selection.size > 1) tr("Default") else null) {
                     if (position >= 0) selection.removeAt(position) else selection.add(preset.name)
                 }
             }
@@ -427,7 +428,7 @@ private fun Tile(title: String, subtitle: String, icon: ImageVector, selected: B
         Row {
             Icon(icon, null, tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
-            Icon(if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, contentDescription = if (selected) "Selected" else null,
+            Icon(if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, contentDescription = if (selected) tr("Selected") else null,
                 tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
         }
         Spacer(Modifier.weight(1f, fill = false).height(18.dp))
@@ -454,23 +455,32 @@ private fun FilterStep(brewers: List<String>, filters: MutableList<String>) {
     val others = if (shapes.isEmpty()) emptyList() else EquipmentPreset.filters.filter { it !in matching }
     val ordered = matching + others
     TileStep(
-        "Which filter papers do you use?",
-        "Paper flow speed changes drawdown time, so BrewCurve uses it in your tips.",
+        tr("Which filter papers do you use?"),
+        tr("Paper flow speed changes drawdown time, so BrewCurve uses it in your tips."),
         ordered, filters,
         sectionTitle = { index ->
             when {
                 shapes.isEmpty() -> null
-                index == 0 -> "Fits your brewer"
-                index == matching.size && others.isNotEmpty() -> "Other papers"
+                index == 0 -> tr("Fits your brewer")
+                index == matching.size && others.isNotEmpty() -> tr("Other papers")
                 else -> null
             }
         },
     ) { preset ->
-        val detail = listOfNotNull(preset.flow?.let { "${it.displayName} flow" }, preset.idealRoast?.let { "${it.displayName.lowercase()} roasts" })
+        val detail = listOfNotNull(preset.flow?.flowText, preset.idealRoast?.roastsText)
             .joinToString(" · ")
         Triple(detail, if (preset.flow == FilterFlow.FAST) Icons.Filled.Speed else FilterIcon, null)
     }
 }
+
+private val RoastLevel.roastsText: String
+    get() = when (this) {
+        RoastLevel.LIGHT -> tr("light roasts")
+        RoastLevel.MEDIUM_LIGHT -> tr("medium-light roasts")
+        RoastLevel.MEDIUM -> tr("medium roasts")
+        RoastLevel.MEDIUM_DARK -> tr("medium-dark roasts")
+        RoastLevel.DARK -> tr("dark roasts")
+    }
 
 @Composable
 private fun GrinderStep(
@@ -479,26 +489,26 @@ private fun GrinderStep(
     customUnit: GrindUnit, onCustomUnit: (GrindUnit) -> Unit,
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
-        item { StepHeader("Which grinder do you use?", "BrewCurve learns your grinder's scale, so tips can say exactly how many clicks to change.") }
+        item { StepHeader(tr("Which grinder do you use?"), tr("BrewCurve learns your grinder's scale, so tips can say exactly how many clicks to change.")) }
         items(EquipmentPreset.grinders, key = { it.name }) { preset ->
             val spec = preset.grinder
-            val detail = spec?.let { if (it.rangeNote.isEmpty()) it.unit.displayName else "${it.unit.displayName} · pour-over ${it.rangeNote}" } ?: ""
+            val detail = spec?.let { if (it.rangeNote.isEmpty()) it.unit.displayName else tr("{unit} · pour-over {range}", "unit" to it.unit.displayName, "range" to it.shownRange) } ?: ""
             GrinderRow(preset.name, detail, selected == preset.name) { onSelect(if (selected == preset.name) null else preset.name) }
         }
         item {
-            GrinderRow("Other grinder", "Type its name and how its setting works", selected == CUSTOM_GRINDER) {
+            GrinderRow(tr("Other grinder"), tr("Type its name and how its setting works"), selected == CUSTOM_GRINDER) {
                 onSelect(if (selected == CUSTOM_GRINDER) null else CUSTOM_GRINDER)
             }
         }
         if (selected == CUSTOM_GRINDER) {
             item {
                 BrewCard(Modifier.padding(top = 8.dp)) {
-                    OutlinedTextField(customName, { onCustomName(it.take(80)) }, label = { Text("Grinder name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(customName, { onCustomName(it.take(80)) }, label = { Text(tr("Grinder name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(GrindUnit.CLICKS, GrindUnit.NUMBERS, GrindUnit.DIAL).forEach { u -> PillChip(u.displayName, customUnit == u) { onCustomUnit(u) } }
                     }
-                    Text("You can fine-tune step sizes later in Gear.", style = MaterialTheme.typography.bodySmall,
+                    Text(tr("You can fine-tune step sizes later in Gear."), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                 }
             }
@@ -530,12 +540,12 @@ private fun BeansStep(
     roastLevel: RoastLevel, onRoastLevel: (RoastLevel) -> Unit,
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        StepHeader("Got a bag of beans open?", "Optional. Roast level and age help BrewCurve explain sour or flat cups. You can also add beans after a brew.")
+        StepHeader(tr("Got a bag of beans open?"), tr("Optional. Roast level and age help BrewCurve explain sour or flat cups. You can also add beans after a brew."))
         BrewCard {
-            OutlinedTextField(name, { onName(it.take(80)) }, label = { Text("Coffee name, e.g. Ethiopia Guji") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(roaster, { onRoaster(it.take(80)) }, label = { Text("Roaster (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(name, { onName(it.take(80)) }, label = { Text(tr("Coffee name, e.g. Ethiopia Guji")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(roaster, { onRoaster(it.take(80)) }, label = { Text(tr("Roaster (optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(10.dp))
-            Text("Roast level", fontWeight = FontWeight.SemiBold)
+            Text(tr("Roast level"), fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 RoastLevel.entries.forEach { level -> PillChip(level.displayName, roastLevel == level) { onRoastLevel(level) } }
@@ -550,20 +560,20 @@ private fun ScaleStep() {
     val isDemo by scale.isDemo.collectAsStateWithLifecycle()
     var showSheet by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        StepHeader("Connect your scale",
-            "BrewCurve works with Bluetooth scales (BOOKOO Themis Mini, Timemore Black Mirror Dot). Switch it on and tap below. No scale? The timer works on its own.")
+        StepHeader(tr("Connect your scale"),
+            tr("BrewCurve works with Bluetooth scales (BOOKOO Themis Mini, Timemore Black Mirror Dot). Switch it on and tap below. No scale? The timer works on its own."))
         ScaleStatusCard { showSheet = true }
         BrewCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Demo scale", fontWeight = FontWeight.Medium)
-                    Text("Simulated pours to try BrewCurve without a scale", style = MaterialTheme.typography.bodySmall,
+                    Text(tr("Demo scale"), fontWeight = FontWeight.Medium)
+                    Text(tr("Simulated pours to try BrewCurve without a scale"), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = isDemo, onCheckedChange = { scale.setDemo(it) })
             }
         }
-        Text("You can connect any time from the Brew tab.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(tr("You can connect any time from the Brew tab."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (showSheet) ScaleSheet { showSheet = false }
 }
@@ -599,8 +609,8 @@ private fun MachineStep(
     ) {
         item(span = { GridItemSpan(2) }) {
             StepHeader(
-                "Connect your espresso machine",
-                "BrewCurve can record pressure, temperature and the shot from these machines. Yours isn't listed? Skip: the scale times the shot.",
+                tr("Connect your espresso machine"),
+                tr("BrewCurve can record pressure, temperature and the shot from these machines. Yours isn't listed? Skip: the scale times the shot."),
             )
         }
         items(kinds, key = { it.raw }) { kind ->
@@ -614,11 +624,11 @@ private fun MachineStep(
                 MachineKind.DEMO -> Icons.Filled.PlayCircle
             }
             Tile(
-                title = if (kind == MachineKind.NONE) "Not connected" else kind.title,
+                title = if (kind == MachineKind.NONE) tr("Not connected") else kind.title,
                 subtitle = kind.connectionNote,
                 icon = icon,
                 selected = isSelected,
-                badge = if (isYours) "Yours" else null,
+                badge = if (isYours) tr("Yours") else null,
             ) {
                 machine.configure(kind, machineHost)
             }
@@ -628,7 +638,7 @@ private fun MachineStep(
             when (state.kind) {
                 MachineKind.GAGGIMATE -> {
                     BrewCard {
-                        Text("Address of your GaggiMate", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(tr("Address of your GaggiMate"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(
                             value = machineHost,
@@ -642,14 +652,14 @@ private fun MachineStep(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Use the address from GaggiMate's web interface. Phone and machine need the same Wi-Fi.",
+                            tr("Use the address from GaggiMate's web interface. Phone and machine need the same Wi-Fi."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "Status: ${state.connection.label}" + (state.status.temperature?.let { " · ${fmt1(it)} °C" } ?: ""),
+                                tr("Status: {status}", "status" to state.connection.label) + (state.status.temperature?.let { " · ${num1(it)} °C" } ?: ""),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (state.isConnected) GoodGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -666,18 +676,18 @@ private fun MachineStep(
                         ) {
                             Icon(Icons.Filled.Bluetooth, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text(if (decent.hasSavedMachine) "Paired: ${connectedName ?: "DE1"}" else "Find my DE1")
+                            Text(if (decent.hasSavedMachine) tr("Paired: {name}", "name" to (connectedName ?: "DE1")) else tr("Find my DE1"))
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Switch the DE1 on and close the Decent tablet app: the DE1 talks to one app at a time.",
+                            tr("Switch the DE1 on and close the Decent tablet app: the DE1 talks to one app at a time."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "Status: ${state.connection.label}" + (state.status.temperature?.let { " · ${fmt1(it)} °C" } ?: ""),
+                                tr("Status: {status}", "status" to state.connection.label) + (state.status.temperature?.let { " · ${num1(it)} °C" } ?: ""),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (state.isConnected) GoodGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -695,18 +705,18 @@ private fun MachineStep(
                         ) {
                             Icon(Icons.Filled.Cloud, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text(if (signedInAs == null) "Sign in to La Marzocco" else (lmMachine?.name ?: "Choose your machine"))
+                            Text(if (signedInAs == null) tr("Sign in to La Marzocco") else (lmMachine?.name ?: tr("Choose your machine")))
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Uses your La Marzocco account through their servers. Your login stays in this phone's Keystore.",
+                            tr("Uses your La Marzocco account through their servers. Your login stays in this phone's Keystore."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "Status: ${state.connection.label}" + (state.status.temperature?.let { " · ${fmt1(it)} °C" } ?: ""),
+                                tr("Status: {status}", "status" to state.connection.label) + (state.status.temperature?.let { " · ${num1(it)} °C" } ?: ""),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (state.isConnected) GoodGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -715,14 +725,14 @@ private fun MachineStep(
                 }
                 MachineKind.DEMO -> {
                     Text(
-                        "The demo machine simulates shots so you can try everything.",
+                        tr("The demo machine simulates shots so you can try everything."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 MachineKind.NONE -> {
                     Text(
-                        "You can connect a machine any time in Settings → Espresso machine.",
+                        tr("You can connect a machine any time in Settings → Espresso machine."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -756,25 +766,25 @@ private fun DoneStep(
         Box(Modifier.size(96.dp).clip(CircleShape).background(GoodGreen), contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.Check, null, Modifier.size(48.dp), tint = Color.White)
         }
-        Text("You're all set", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Text("Change anything later in the Gear and Beans tabs.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(tr("You're all set"), fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text(tr("Change anything later in the Gear and Beans tabs."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         BrewCard {
-            SummaryRow("Brewer", Icons.Filled.Coffee, brewer)
+            SummaryRow(tr("Brewer"), Icons.Filled.Coffee, brewer)
             if (hasEspresso && machineState.kind != MachineKind.NONE) {
-                SummaryRow("Machine", Icons.Filled.Coffee, machine.displayName + (if (machineState.isConnected) " · connected" else ""))
+                SummaryRow(tr("Machine"), Icons.Filled.Coffee, if (machineState.isConnected) tr("{machine} · connected", "machine" to machine.displayName) else machine.displayName)
             }
             if (filter != null) {
-                SummaryRow("Filter", FilterIcon, filter)
+                SummaryRow(tr("Filter"), FilterIcon, filter)
             }
-            SummaryRow("Grinder", Icons.Filled.Tune, grinder)
-            SummaryRow("Beans", Icons.Filled.Eco, bean)
-            SummaryRow("Scale", Icons.Filled.Scale, if (ready) scale.displayName else "Timer only for now")
+            SummaryRow(tr("Grinder"), Icons.Filled.Tune, grinder)
+            SummaryRow(tr("Beans"), Icons.Filled.Eco, bean)
+            SummaryRow(tr("Scale"), Icons.Filled.Scale, if (ready) scale.displayName else tr("Timer only for now"))
         }
         BrewCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Show me around", fontWeight = FontWeight.SemiBold)
-                    Text("A short tour of the Brew tab: what each part does, step by step.", style = MaterialTheme.typography.bodySmall,
+                    Text(tr("Show me around"), fontWeight = FontWeight.SemiBold)
+                    Text(tr("A short tour of the Brew tab: what each part does, step by step."), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 androidx.compose.material3.Switch(checked = showTour, onCheckedChange = onShowTour)
@@ -788,15 +798,15 @@ private fun DoneStep(
 private fun GoalsStep(pourOver: Boolean, onPourOver: (Boolean) -> Unit, espresso: Boolean, onEspresso: (Boolean) -> Unit) {
     val haptics = LocalContainer.current.haptics
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        StepHeader("What do you want to brew?", "Pick one or both. BrewCurve sets up the Brew tab and the next questions for it.")
+        StepHeader(tr("What do you want to brew?"), tr("Pick one or both. BrewCurve sets up the Brew tab and the next questions for it."))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f)) {
-                Tile("Pour-over", "V60, Switch, flat bottom: guided pours with the scale", Icons.Filled.WaterDrop, pourOver, null) {
+                Tile(tr("Pour-over"), tr("V60, Switch, flat bottom: guided pours with the scale"), Icons.Filled.WaterDrop, pourOver, null) {
                     onPourOver(!pourOver); haptics.tap()
                 }
             }
             Box(Modifier.weight(1f)) {
-                Tile("Espresso", "Shots with the scale, live pressure from smart machines", Icons.Filled.Coffee, espresso, null) {
+                Tile(tr("Espresso"), tr("Shots with the scale, live pressure from smart machines"), Icons.Filled.Coffee, espresso, null) {
                     onEspresso(!espresso); haptics.tap()
                 }
             }
@@ -808,17 +818,17 @@ private fun GoalsStep(pourOver: Boolean, onPourOver: (Boolean) -> Unit, espresso
                 IconTile(Icons.Filled.Science, size = 38.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("I have a refractometer", fontWeight = FontWeight.SemiBold)
-                    Text("Adds the TDS reading and extraction", style = MaterialTheme.typography.bodySmall,
+                    Text(tr("I have a refractometer"), fontWeight = FontWeight.SemiBold)
+                    Text(tr("Adds the TDS reading and extraction"), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = settings.refractometer == true, onCheckedChange = { on -> store.update { it.copy(refractometer = on) } })
             }
         }
-        Text("Either way you get", fontWeight = FontWeight.SemiBold)
-        Feature(Icons.AutoMirrored.Filled.ShowChart, "A journal", "Every brew with its curve, grind, beans and rating.")
-        Feature(Icons.Filled.Eco, "Your beans", "How much is left, rest days and which brews were best.")
-        Feature(Icons.Filled.AutoAwesome, "Tips after every cup", "Rate the taste, get the next step for your grinder.")
+        Text(tr("Either way you get"), fontWeight = FontWeight.SemiBold)
+        Feature(Icons.AutoMirrored.Filled.ShowChart, tr("A journal"), tr("Every brew with its curve, grind, beans and rating."))
+        Feature(Icons.Filled.Eco, tr("Your beans"), tr("How much is left, rest days and which brews were best."))
+        Feature(Icons.Filled.AutoAwesome, tr("Tips after every cup"), tr("Rate the taste, get the next step for your grinder."))
     }
 }
 
@@ -828,6 +838,6 @@ private fun SummaryRow(title: String, icon: ImageVector, value: String?) {
         Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(8.dp))
         Text(title, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value ?: "Skipped", color = if (value == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+        Text(value ?: tr("Skipped"), color = if (value == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, maxLines = 1)
     }
 }

@@ -3,6 +3,7 @@ package com.brewlog.app.data
 import android.content.SharedPreferences
 import com.brewlog.app.domain.Recipe
 import com.brewlog.app.domain.RecipeFile
+import com.brewlog.app.domain.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,7 +83,7 @@ class RecipeFeed(
                 lastSync = System.currentTimeMillis()
                 _lastError.value = null
             } catch (e: Exception) {
-                _lastError.value = e.localizedMessage ?: "Sync failed"
+                _lastError.value = e.localizedMessage ?: tr("Sync failed")
             } finally {
                 _isSyncing.value = false
             }
@@ -100,11 +101,11 @@ class RecipeFeed(
         try {
             val code = conn.responseCode
             if (code != HttpURLConnection.HTTP_OK) {
-                throw IllegalStateException("Server returned HTTP $code")
+                throw IllegalStateException(tr("Server returned HTTP {code}", "code" to code))
             }
             val bytes = conn.inputStream.use { it.readBytes() }
             if (bytes.size > MAX_DOWNLOAD_SIZE) {
-                throw IllegalStateException("Feed file is too large (${bytes.size} bytes).")
+                throw IllegalStateException(tr("Feed file is too large ({n} bytes).", "n" to bytes.size))
             }
             return RecipeFile.decode(bytes)
         } finally {
@@ -118,12 +119,13 @@ class RecipeFeed(
             val old = before.associateBy { it.id }
             val added = after.filter { it.id !in old }
             val updated = after.count { r -> old[r.id]?.let { it != r } ?: false }
+            val names = added.joinToString(", ") { it.name }
             var text = when (added.size) {
-                0 -> "No new recipes"
-                1 -> "1 new recipe found: ${added[0].name}"
-                else -> "${added.size} new recipes found: " + added.joinToString(", ") { it.name }
+                0 -> tr("No new recipes")
+                1 -> tr("{n} new recipe found: {names}", "n" to 1, "names" to names)
+                else -> tr("{n} new recipes found: {names}", "n" to added.size, "names" to names)
             }
-            if (updated > 0) text += if (updated == 1) " · 1 recipe updated" else " · $updated recipes updated"
+            if (updated > 0) text += " · " + tr(if (updated == 1) "{n} recipe updated" else "{n} recipes updated", "n" to updated)
             return text
         }
 

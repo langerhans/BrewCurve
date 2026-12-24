@@ -109,10 +109,10 @@ enum MachineMode: Int, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .standby: return "Standby"
-        case .brew: return "Brew"
-        case .steam: return "Steam"
-        case .water: return "Water"
+        case .standby: return tr("Standby")
+        case .brew: return tr("Brew")
+        case .steam: return tr("Steam")
+        case .water: return tr("Water")
         }
     }
 }

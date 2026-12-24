@@ -44,6 +44,7 @@ import com.brewlog.app.LocalContainer
 import com.brewlog.app.domain.DeletedBrew
 import com.brewlog.app.domain.Trash
 import com.brewlog.app.domain.formatDate
+import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.components.BrewCard
 import kotlinx.coroutines.delay
 
@@ -55,7 +56,7 @@ fun UndoBanner(icon: ImageVector, tint: Color, text: String, modifier: Modifier 
             Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
             Text(text, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            TextButton(onClick = onUndo) { Text("Undo", fontWeight = FontWeight.Bold) }
+            TextButton(onClick = onUndo) { Text(tr("Undo"), fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -75,7 +76,7 @@ fun BrewUndoBanner(modifier: Modifier = Modifier) {
     var name by remember { mutableStateOf("") }
     repo.data.value.deletedBrews.firstOrNull { it.brew.id == id }?.let { name = it.brew.recipeName }
     AnimatedVisibility(id != null, modifier, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
-        UndoBanner(Icons.Filled.Delete, Color(0xFFFF3B30), "$name deleted") {
+        UndoBanner(Icons.Filled.Delete, Color(0xFFFF3B30), tr("{name} deleted", "name" to name)) {
             id?.let(repo::restoreBrew)
             container.haptics.tap()
         }
@@ -88,9 +89,9 @@ fun RecentlyDeletedScreen(nav: NavHostController) {
     val repo = LocalContainer.current.repository
     val data by repo.data.collectAsStateWithLifecycle()
     var forGood by remember { mutableStateOf<DeletedBrew?>(null) }
-    BrewScreen(title = "Recently deleted", onBack = { nav.popBackStack() }) { padding ->
+    BrewScreen(title = tr("Recently deleted"), onBack = { nav.popBackStack() }) { padding ->
         if (data.deletedBrews.isEmpty()) {
-            Box(Modifier.padding(padding)) { EmptyState("Nothing deleted", "Brews you delete stay here for ${Trash.DAYS} days.", Icons.Filled.Delete) }
+            Box(Modifier.padding(padding)) { EmptyState(tr("Nothing deleted"), tr("Brews you delete stay here for {n} days.", "n" to Trash.DAYS), Icons.Filled.Delete) }
             return@BrewScreen
         }
         CardList(padding) {
@@ -104,12 +105,13 @@ fun RecentlyDeletedScreen(nav: NavHostController) {
                                 Text(it.displayName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            Text("${formatDate(entry.brew.date, withTime = true)} · ${entry.daysLeft(System.currentTimeMillis())} days left",
+                            val left = entry.daysLeft(System.currentTimeMillis())
+                            Text("${formatDate(entry.brew.date, withTime = true)} · " + tr(if (left == 1) "{n} day left" else "{n} days left", "n" to left),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        FilledTonalButton(onClick = { repo.restoreBrew(entry.brew.id) }) { Text("Restore") }
+                        FilledTonalButton(onClick = { repo.restoreBrew(entry.brew.id) }) { Text(tr("Restore")) }
                         IconButton(onClick = { forGood = entry }) {
-                            Icon(Icons.Filled.Delete, "Delete for good", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Icons.Filled.Delete, tr("Delete for good"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -119,10 +121,10 @@ fun RecentlyDeletedScreen(nav: NavHostController) {
     forGood?.let { entry ->
         AlertDialog(
             onDismissRequest = { forGood = null },
-            title = { Text("Delete for good?") },
-            text = { Text("${entry.brew.recipeName} can't be restored after that.") },
-            confirmButton = { TextButton(onClick = { repo.purgeBrews(listOf(entry.brew.id)); forGood = null }) { Text("Delete", color = Color(0xFFFF3B30)) } },
-            dismissButton = { TextButton(onClick = { forGood = null }) { Text("Cancel") } },
+            title = { Text(tr("Delete for good?")) },
+            text = { Text(tr("{name} can't be restored after that.", "name" to entry.brew.recipeName)) },
+            confirmButton = { TextButton(onClick = { repo.purgeBrews(listOf(entry.brew.id)); forGood = null }) { Text(tr("Delete"), color = Color(0xFFFF3B30)) } },
+            dismissButton = { TextButton(onClick = { forGood = null }) { Text(tr("Cancel")) } },
         )
     }
 }

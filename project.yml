@@ -76,6 +76,8 @@ targets:
     sources:
       - path: BrewCurveWidgets
       - path: ActivityShared
+      - path: Shared/lang
+        buildPhase: resources
     configFiles:
       Debug: Config/Base.xcconfig
       Release: Config/Base.xcconfig

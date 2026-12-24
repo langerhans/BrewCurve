@@ -18,7 +18,7 @@ enum RecipeFilter {
     static func sections(custom: [Recipe], presets: [Recipe], method: BrewMethod?) -> [Section] {
         var result: [Section] = []
         let mine = custom.filter { matches($0, method: method) }
-        if !mine.isEmpty { result.append(Section(title: "My recipes", recipes: mine)) }
+        if !mine.isEmpty { result.append(Section(title: tr("My recipes"), recipes: mine)) }
         var order = BrewMethod.allCases
         if let method, let index = order.firstIndex(of: method) { order.insert(order.remove(at: index), at: 0) }
         for group in order {

@@ -84,9 +84,11 @@ enum AdviceNet {
         var grindTarget: Double?
         var waterTemp: Double?
 
-        init(_ title: String, _ detail: String, evidence: [String] = [], grindTarget: Double? = nil, waterTemp: Double? = nil) {
-            self.title = title
-            self.detail = detail
+        /// The words at `path` in Shared/lang. `title` and `detail`: which of them, where a tip has several.
+        init(_ path: String, _ args: [String: CustomStringConvertible] = [:], title: String = "title", detail: String = "detail",
+             evidence: [String] = [], grindTarget: Double? = nil, waterTemp: Double? = nil) {
+            self.title = tr("\(path).\(title)", args)
+            self.detail = tr("\(path).\(detail)", args)
             self.evidence = evidence
             self.grindTarget = grindTarget
             self.waterTemp = waterTemp
@@ -125,8 +127,6 @@ func ageSignals(_ days: Int) -> (fresh: Double, stale: Double) {
     let prime = Double(BeanAge.primeDays)
     return (ramp(toRest, 0, 8), ramp(Double(days), prime - 6, prime + 14))
 }
-
-func fmt1(_ value: Double) -> String { String(format: "%.1f", value) }
 
 extension Bool {
     var signal: Double { self ? 1 : 0 }
@@ -272,23 +272,21 @@ extension AnalysisInput {
 
     /// Reasons that read the same for filter and espresso.
     func commonReasons() -> [String: String] {
-        var reasons = [
-            "helpedFiner": "Finer got this bean more stars before", "helpedCoarser": "Coarser got this bean more stars before",
-            "helpedHotter": "Hotter water got this bean more stars before", "helpedCooler": "Cooler water got this bean more stars before",
-            "helpedLonger": "More water got this bean more stars before", "helpedShorter": "Less water got this bean more stars before",
-            "sameElsewhere": "Your other beans tasted like this lately",
-        ]
-        if let days = daysOffRoast {
-            reasons["fresh"] = "\(days) days off roast"
-            reasons["stale"] = "\(days) days off roast"
+        var reasons: [String: String] = [:]
+        for name in ["helpedFiner", "helpedCoarser", "helpedHotter", "helpedCooler", "helpedLonger", "helpedShorter", "sameElsewhere"] {
+            reasons[name] = tr("why.\(name)")
+        }
+        if let daysOffRoast {
+            reasons["fresh"] = tr("why.days", ["days": daysOffRoast])
+            reasons["stale"] = reasons["fresh"]
         }
         if let extraction {
-            reasons["yieldLow"] = "Extraction \(fmt1(extraction)) %"
-            reasons["yieldHigh"] = "Extraction \(fmt1(extraction)) %"
+            reasons["yieldLow"] = tr("why.extraction", ["value": num1(extraction)])
+            reasons["yieldHigh"] = reasons["yieldLow"]
         }
         if let tds {
-            reasons["strengthLow"] = "Strength \(String(format: "%.2f", tds)) %"
-            reasons["strengthHigh"] = "Strength \(String(format: "%.2f", tds)) %"
+            reasons["strengthLow"] = tr("why.strength", ["value": num(String(format: "%.2f", tds))])
+            reasons["strengthHigh"] = reasons["strengthLow"]
         }
         return reasons
     }
@@ -296,49 +294,45 @@ extension AnalysisInput {
     /// The next grind in numbers: where this bean was best, else between two brews that were off in opposite ways, else as far
     /// as this bean's own times say, else a step (half a step when the cup was good already).
     func grindWords(coarser: Bool, steps: Double, why: String) -> AdviceNet.Words {
-        let direction = coarser ? "coarser" : "finer"
-        guard let grinder else {
-            return .init("Grind \(direction)", "Make a small step \(direction). \(why) Add your grinder in Gear to get exact numbers.")
-        }
+        let path = coarser ? "tips.grind-coarser" : "tips.grind-finer"
+        guard let grinder else { return .init(path, ["why": why], title: "title-no-number", detail: "detail-no-grinder") }
         let spec = grinder.spec
         guard let value = grinder.currentValue else {
-            return .init("Grind \(direction)",
-                         "Move your \(grinder.name) about \(spec.formatDelta(spec.adjustStep * steps)) \(direction). Log the setting next time for exact numbers. \(why)")
+            return .init(path, ["grinder": grinder.name, "step": spec.formatDelta(spec.adjustStep * steps), "why": why],
+                         title: "title-no-number", detail: "detail-not-logged")
         }
         var target: Double
         var evidence: [String] = []
         func isCoarser(_ a: Double) -> Bool { spec.finerIsLower ? a > value : a < value }
         if let known = betterBefore()?.brew.grindValue, known != value, isCoarser(known) == coarser {
             target = known
-            evidence = ["Your best cup of this bean was there"]
+            evidence = [tr("why.best-cup")]
         } else if let between = BrewAnalyzer.bracketed(coarser: coarser, current: value, grinder: grinder,
                                                        history: history.filter { $0.recipeID == recipe.id }) {
             target = between
-            evidence = ["Between two of your brews that were off in opposite ways"]
+            evidence = [tr("why.between")]
         } else if let timed = grindForTime(coarser: coarser) {
             target = timed.target
-            evidence = ["\(spec.formatDelta(spec.adjustStep)) make about \(Int(timed.secondsPerStep.rounded())) s with this bean"]
+            evidence = [tr("why.timed", ["step": spec.formatDelta(spec.adjustStep), "seconds": Int(timed.secondsPerStep.rounded())])]
         } else {
             let good = score >= 4.3 && steps == 1
             target = spec.adjusted(value, coarser: coarser, multiplier: good ? 0.5 : steps)
         }
         if target == value { target = spec.adjusted(value, coarser: coarser) }
-        return .init("Grind \(direction): \(spec.format(target))",
-                     "Go from \(spec.format(value)) to \(spec.format(target)) on your \(grinder.name). \(why)",
+        return .init(path, ["from": spec.format(value), "to": spec.format(target), "grinder": grinder.name, "why": why],
                      evidence: evidence, grindTarget: target)
     }
 
-    func historyWords(_ best: PastBrew, cup: String) -> AdviceNet.Words? {
+    /// `section`: "tips" for a brew, "espresso-tips" for a shot.
+    func historyWords(_ best: PastBrew, section: String) -> AdviceNet.Words? {
         guard let grinder, let value = best.grindValue else { return nil }
-        let grind = grinder.spec.format(value)
-        let day = best.date.formatted(date: .abbreviated, time: .omitted)
-        return .init("Your best \(cup) of this bean: \(grind)", "On \(day) it got \(StarScore.text(best.rating))★ at \(grind) (\(best.totalTime.mmss)).")
+        return .init("\(section).history", ["grind": grinder.spec.format(value), "date": best.date.formatted(.dateTime.day().month().year().locale(Lang.locale)),
+                                            "stars": num(StarScore.text(best.rating)), "time": best.totalTime.mmss])
     }
 
-    func repeatTip(cup: String) -> Suggestion {
-        let at = grinder.flatMap { g in g.currentValue.map { " at \(g.spec.format($0))" } } ?? ""
-        return Suggestion(key: "repeat", title: "Repeat it",
-                          detail: "This \(cup) is saved as your reference\(at). BrewCurve will suggest the same settings next time you use this bean.",
-                          priority: 100, evidence: [])
+    func repeatTip(section: String) -> Suggestion {
+        let grind = grinder.flatMap { g in g.currentValue.map(g.spec.format) }
+        let words = AdviceNet.Words("\(section).repeat", ["grind": grind ?? ""], detail: grind == nil ? "detail" : "detail-grind")
+        return Suggestion(key: "repeat", title: words.title, detail: words.detail, priority: 100, evidence: [])
     }
 }

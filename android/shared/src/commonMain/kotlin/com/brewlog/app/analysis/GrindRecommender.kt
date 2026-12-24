@@ -6,8 +6,11 @@ import com.brewlog.app.domain.Equipment
 import com.brewlog.app.domain.Extraction
 import com.brewlog.app.domain.MachineSample
 import com.brewlog.app.domain.Recipe
+import com.brewlog.app.domain.StarScore
 import com.brewlog.app.domain.TasteFeedback
 import com.brewlog.app.domain.WeightSample
+import com.brewlog.app.domain.num
+import com.brewlog.app.domain.tr
 
 // Port of BrewCurve/Analysis/BrewAnalysis+Brew.swift.
 
@@ -30,7 +33,7 @@ fun Brew.analysisInput(
     machine: List<MachineSample> = emptyList(),
 ): AnalysisInput? {
     val recipe = recipe ?: return null
-    val grinder = grinderSpec?.let { GrinderContext(grinderName.ifEmpty { "grinder" }, it, grindValue) }
+    val grinder = grinderSpec?.let { GrinderContext(grinderName.ifEmpty { tr("grinder") }, it, grindValue) }
     val history = relatedHistory(allBrews).map {
         PastBrew(it.date, it.recipeId, it.grindValue, it.score, it.feedback, it.totalTime, it.waterTemp,
             if (it.dose > 0) it.finalWeight / it.dose else 0.0)
@@ -88,33 +91,34 @@ object GrindRecommender {
         val sameGrinder = brews.filter { it.grinderId == grinder.id && it.grindValue != null }.sortedByDescending { it.date }
 
         // Reference brew → its grind. Reviewed with a suggestion → the suggestion. Otherwise → last grind.
+        // The scope is "bean" or "recipe", as in Shared/lang.
         fun fromPool(pool: List<Brew>, scope: String): GrindRecommendation? {
             val last = pool.firstOrNull() ?: return null
             val lastValue = last.grindValue ?: return null
             if (TasteFeedback.PERFECT in last.feedback || last.rating >= 5) {
-                return GrindRecommendation(lastValue, "Your reference brew $scope")
+                return GrindRecommendation(lastValue, tr("start-grind.reference-$scope"))
             }
             val suggested = last.suggestedGrind
             if (suggested != null && suggested != lastValue) {
                 return GrindRecommendation(suggested,
-                    "Suggested after your last review $scope (${spec.format(lastValue)} → ${spec.format(suggested)})")
+                    tr("start-grind.suggested-$scope", "from" to spec.format(lastValue), "to" to spec.format(suggested)))
             }
             val best = pool.filter { it.score >= 4 }.maxByOrNull { it.score }
             val bestValue = best?.grindValue
             if (best != null && bestValue != null) {
-                return GrindRecommendation(bestValue, "Your best-rated brew $scope (${com.brewlog.app.domain.StarScore.text(best.score)}★)")
+                return GrindRecommendation(bestValue, tr("start-grind.best-$scope", "stars" to num(StarScore.text(best.score))))
             }
-            return GrindRecommendation(lastValue, "Your last brew $scope")
+            return GrindRecommendation(lastValue, tr("start-grind.last-$scope"))
         }
 
         if (beanId != null) {
             val sameBean = sameGrinder.filter { it.beanId == beanId }
             val sameRecipe = sameBean.filter { it.recipeId == recipeId }
-            fromPool(sameRecipe.ifEmpty { sameBean }, "of this bean")?.let { return it }
+            fromPool(sameRecipe.ifEmpty { sameBean }, "bean")?.let { return it }
         }
-        fromPool(sameGrinder.filter { it.recipeId == recipeId }, "of this recipe")?.let { return it }
+        fromPool(sameGrinder.filter { it.recipeId == recipeId }, "recipe")?.let { return it }
         val last = sameGrinder.firstOrNull()
         val value = last?.grindValue ?: return null
-        return GrindRecommendation(value, "Your last brew on this grinder")
+        return GrindRecommendation(value, tr("start-grind.last-grinder"))
     }
 }

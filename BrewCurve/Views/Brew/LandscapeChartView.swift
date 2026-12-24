@@ -86,7 +86,7 @@ struct LandscapeChartView: View {
             .buttonStyle(PressableButtonStyle())
             .padding(.top, 12)
             .padding(.trailing, 14)
-            .accessibilityLabel("Close full screen chart")
+            .accessibilityLabel(tr("Close full screen chart"))
         }
     }
 
@@ -129,13 +129,13 @@ struct LandscapeChartView: View {
         let pressure = liveShotPressure(session: session, machine: machine, monitor: monitor)
         let zone = PressureFocus.zone(pressure: pressure, target: session.recipe.pressure)
         return VStack(alignment: .leading, spacing: 10) {
-            number("TIME", session.elapsed.mmss, color: session.isPastTargetTime && session.phase == .brewing ? .orange : .primary)
+            number(tr("TIME"), session.elapsed.mmss, color: session.isPastTargetTime && session.phase == .brewing ? .orange : .primary)
             if session.usesScale {
-                number("WEIGHT", max(session.weight, 0).scaleReadout + " g")
-                number("FLOW", String(format: "%.1f g/s", max(session.flowRate, 0)), color: AccentChoice.flowColor)
+                number(tr("WEIGHT"), max(session.weight, 0).scaleReadout + " g")
+                number(tr("FLOW"), num1(max(session.flowRate, 0)) + " g/s", color: AccentChoice.flowColor)
             }
             if session.hasPressure {
-                number("PRESSURE", pressure.map { String(format: "%.1f bar", max($0, 0)) } ?? "–",
+                number(tr("PRESSURE"), pressure.map { num1(max($0, 0)) + " bar" } ?? "–",
                        color: zone.color, size: session.pressureFocus ? 56 : 40)
             }
             Spacer(minLength: 0)

@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import com.brewlog.app.MainActivity
 import com.brewlog.app.R
 import com.brewlog.app.domain.Recipe
+import com.brewlog.app.domain.tr
 
 /**
  * Ongoing notification from "Start brew" to the end of the brew: first what to do, then the timer and the step.
@@ -25,10 +26,10 @@ object BrewNotificationManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Brew Assistant",
+                tr("Brew Assistant"),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "Shows live timer, step and weight while brewing"
+                description = tr("Shows live timer, step and weight while brewing")
                 setShowBadge(false)
             }
             manager.createNotificationChannel(channel)

@@ -8,7 +8,11 @@ data class JournalFilter(
     val bean: String? = null,
     val recipe: String? = null,
 ) {
-    enum class Kind(val title: String) { ALL("All"), FILTER("Filter"), ESPRESSO("Espresso") }
+    enum class Kind(private val shown: () -> String) {
+        ALL({ tr("All") }), FILTER({ tr("Filter") }), ESPRESSO({ tr("Espresso") });
+
+        val title: String get() = shown()
+    }
 
     val isActive: Boolean get() = kind != Kind.ALL || toReview || bean != null || recipe != null
 

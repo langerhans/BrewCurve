@@ -9,8 +9,8 @@ struct PowerBanner: View {
             if let seconds = power.secondsLeft {
                 HStack(spacing: 12) {
                     Image(systemName: "powerplug")
-                    Text("Plug off in \(seconds) s").monospacedDigit()
-                    Button("Cancel") { power.cancelCountdown() }
+                    Text(tr("Plug off in {seconds} s", ["seconds": seconds])).monospacedDigit()
+                    Button(tr("Cancel")) { power.cancelCountdown() }
                         .fontWeight(.semibold)
                 }
             } else if let message = power.readyMessage {
@@ -37,20 +37,20 @@ struct MachinePowerButton: View {
 
     var body: some View {
         switch power.buttonState {
-        case .off: button("Off", tint: .secondary, hint: "Switches the machine on")
-        case .starting: button("Starting", tint: .orange, hint: "Switches the machine off")
-        case .heating: button("Heating", tint: .orange, hint: "Switches the machine off")
-        case .on: button("On", tint: .green, hint: "Switches the machine off")
+        case .off: button(tr("Off"), tint: .secondary, label: tr("Machine off"), hint: tr("Switches the machine on"))
+        case .starting: button(tr("Starting"), tint: .orange, label: tr("Machine starting"), hint: tr("Switches the machine off"))
+        case .heating: button(tr("Heating"), tint: .orange, label: tr("Machine heating"), hint: tr("Switches the machine off"))
+        case .on: button(tr("On"), tint: .green, label: tr("Machine on"), hint: tr("Switches the machine off"))
         case nil: EmptyView()
         }
     }
 
-    private func button(_ title: String, tint: Color, hint: String) -> some View {
+    private func button(_ title: String, tint: Color, label: String, hint: String) -> some View {
         Button { power.pressButton() } label: {
             Label(title, systemImage: "power")
         }
         .tint(tint)
-        .accessibilityLabel("Machine \(title.lowercased())")
+        .accessibilityLabel(label)
         .accessibilityHint(hint)
     }
 }
@@ -66,13 +66,13 @@ struct FlushButton: View {
                 machine.toggleFlush()
                 Haptics.tap()
             } label: {
-                Label(machine.isFlushing ? "Flushing… tap to stop" : "Flush",
+                Label(tr(machine.isFlushing ? "Flushing… tap to stop" : "Flush"),
                       systemImage: machine.isFlushing ? "stop.circle" : "drop.triangle")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
             .tint(machine.isFlushing ? .orange : .accentColor)
-            .accessibilityHint("Runs water through the group head")
+            .accessibilityHint(tr("Runs water through the group head"))
         }
     }
 }

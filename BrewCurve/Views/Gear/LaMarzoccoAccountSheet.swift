@@ -9,9 +9,9 @@ struct LaMarzoccoAccountRow: View {
         let cloud = machine.laMarzocco
         Button { showSheet = true } label: {
             HStack {
-                Label("La Marzocco account", systemImage: "person.crop.circle")
+                Label(tr("La Marzocco account"), systemImage: "person.crop.circle")
                 Spacer()
-                Text(cloud.machine?.name ?? (cloud.signedInAs == nil ? "Sign in" : "Choose machine"))
+                Text(cloud.machine?.name ?? tr(cloud.signedInAs == nil ? "Sign in" : "Choose machine"))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -35,15 +35,15 @@ struct LaMarzoccoAccountSheet: View {
             Form {
                 if let account = cloud.signedInAs {
                     Section {
-                        LabeledContent("Signed in as", value: account)
-                        Button("Sign out", role: .destructive) {
+                        LabeledContent(tr("Signed in as"), value: account)
+                        Button(tr("Sign out"), role: .destructive) {
                             cloud.signOut()
                             machine.laMarzoccoChanged()
                         }
                     } footer: {
-                        Text("Signing out deletes your login and BrewCurve's key from this phone. Nothing is sent to La Marzocco afterwards.")
+                        Text(tr("Signing out deletes your login and BrewCurve's key from this phone. Nothing is sent to La Marzocco afterwards."))
                     }
-                    Section("Machine") {
+                    Section(tr("Machine")) {
                         if cloud.machines.isEmpty, let current = cloud.machine {
                             Label(current.name, systemImage: "checkmark")
                         }
@@ -67,7 +67,7 @@ struct LaMarzoccoAccountSheet: View {
                             reload()
                         } label: {
                             HStack {
-                                Label(cloud.machines.isEmpty ? "Show my machines" : "Reload machines",
+                                Label(tr(cloud.machines.isEmpty ? "Show my machines" : "Reload machines"),
                                       systemImage: "arrow.clockwise")
                                 if working { Spacer(); ProgressView() }
                             }
@@ -76,17 +76,17 @@ struct LaMarzoccoAccountSheet: View {
                     }
                 } else {
                     Section {
-                        TextField("Email", text: $username)
+                        TextField(tr("Email"), text: $username)
                             .textContentType(.username)
                             .keyboardType(.emailAddress)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                        SecureField("Password", text: $password)
+                        SecureField(tr("Password"), text: $password)
                             .textContentType(.password)
                     } header: {
-                        Text("Your La Marzocco account")
+                        Text(tr("Your La Marzocco account"))
                     } footer: {
-                        Text("BrewCurve talks to La Marzocco's servers with your La Marzocco account, like their app does. Your login stays in this phone's Keychain. BrewCurve reads whether the machine is on and brewing and its brew temperature, and can switch it on or to standby and change the temperature.")
+                        Text(tr("BrewCurve talks to La Marzocco's servers with your La Marzocco account, like their app does. Your login stays in this phone's Keychain. BrewCurve reads whether the machine is on and brewing and its brew temperature, and can switch it on or to standby and change the temperature."))
                     }
                 }
                 if let error {
@@ -96,13 +96,13 @@ struct LaMarzoccoAccountSheet: View {
             .navigationTitle("La Marzocco")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Done")) { dismiss() } }
                 if cloud.signedInAs == nil {
                     ToolbarItem(placement: .confirmationAction) {
                         if working {
                             ProgressView()
                         } else {
-                            Button("Sign in", action: signIn)
+                            Button(tr("Sign in"), action: signIn)
                                 .disabled(username.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)
                         }
                     }
@@ -118,7 +118,7 @@ struct LaMarzoccoAccountSheet: View {
         Task {
             do {
                 let machines = try await cloud.reloadMachines()
-                if machines.isEmpty { error = "No coffee machine in this La Marzocco account." }
+                if machines.isEmpty { error = tr("No coffee machine in this La Marzocco account.") }
             } catch {
                 self.error = error.localizedDescription
             }
@@ -138,7 +138,7 @@ struct LaMarzoccoAccountSheet: View {
                     cloud.choose(only)
                     machine.laMarzoccoChanged()
                 } else if machines.isEmpty {
-                    error = "No coffee machine in this La Marzocco account."
+                    error = tr("No coffee machine in this La Marzocco account.")
                 }
             } catch {
                 self.error = error.localizedDescription

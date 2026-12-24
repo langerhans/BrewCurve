@@ -1,4 +1,5 @@
 import { PRESET_RECIPES } from '../domain/library'
+import { tr } from '../domain/lang'
 import type { Recipe } from '../domain/recipe'
 import { decodeRecipes } from '../import/recipeFile'
 import { Store } from './store'
@@ -66,9 +67,9 @@ export class RecipeFeed {
     this.status.set({ ...status, syncing: true })
     try {
       const response = await this.fetcher(this.url, { cache: 'no-store', headers: { Accept: 'application/json' } })
-      if (!response.ok) throw new Error(`The recipe list isn't available (HTTP ${response.status}).`)
+      if (!response.ok) throw new Error(tr("The recipe list isn't available (HTTP {status}).", { status: response.status }))
       const text = await response.text()
-      if (text.length > MAX_DOWNLOAD_SIZE) throw new Error('The recipe list is too large.')
+      if (text.length > MAX_DOWNLOAD_SIZE) throw new Error(tr('The recipe list is too large.'))
       const raw = JSON.parse(text) as unknown
       const remote = decodeRecipes(raw)
       const lastSync = Date.now()
@@ -80,7 +81,7 @@ export class RecipeFeed {
       this.presets.set(mergeFeed(PRESET_RECIPES, remote))
       this.status.set({ lastSync, error: null, syncing: false })
     } catch (error) {
-      this.status.set({ ...this.status.get(), error: error instanceof Error ? error.message : 'Sync failed', syncing: false })
+      this.status.set({ ...this.status.get(), error: error instanceof Error ? error.message : tr('Sync failed'), syncing: false })
     }
   }
 }
