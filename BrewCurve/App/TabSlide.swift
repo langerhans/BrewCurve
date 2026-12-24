@@ -1,30 +1,61 @@
 import UIKit
 
-/// The pages glide sideways when the tab changes, in the direction of the chosen tab; iOS itself swaps them at once.
+/// The pages fade into each other when the tab changes, with a small shift towards the chosen tab; iOS itself swaps
+/// them at once.
 ///
-/// The slide runs on the layer that holds the tabs' pages. The new page is laid out at its final place right away and
-/// only its picture moves, so nothing is scaled, dimmed or cut off above the tab bar. Moving or fading the pages in
-/// SwiftUI did that: a page loses its safe area while it's being transformed.
+/// The new page is laid out at its final place right away. Only the layer that holds the tabs' pages moves, and a
+/// picture of the old page fades out above it, so nothing is scaled, dimmed or cut off above the tab bar. Moving or
+/// fading the pages in SwiftUI did that: a page loses its safe area while it's being transformed.
 enum TabSlide {
-    static let duration = 0.34
+    static let duration = 0.2
+    /// How far the pages move, in points.
+    static let shift: CGFloat = 18
 
-    /// Call it in the same pass as the tab change: the slide starts from what's on screen at that moment.
-    /// `forward` is towards a tab further right. With Reduce Motion the pages fade into each other instead.
+    /// The picture of the page that's fading out.
+    private static weak var leaving: UIView?
+
+    /// Call it in the same pass as the tab change: the picture shows what's on screen at that moment.
+    /// `forward` is towards a tab further right. With Reduce Motion the pages only fade.
     static func run(forward: Bool) {
-        let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        let offset = UIAccessibility.isReduceMotionEnabled ? 0 : (forward ? shift : -shift)
         for scene in UIApplication.shared.connectedScenes {
             guard let windowScene = scene as? UIWindowScene else { continue }
             for window in windowScene.windows {
                 guard let tabs = window.rootViewController.flatMap(tabBarController(in:)),
                       let pages = pages(of: tabs) else { continue }
-                let slide = CATransition()
-                slide.type = reduceMotion ? .fade : .push
-                if !reduceMotion { slide.subtype = forward ? .fromRight : .fromLeft }
-                slide.duration = duration
-                slide.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                pages.layer.add(slide, forKey: "tabSlide")
+                fadeOutOldPage(of: pages, by: -offset)
+                slideIn(pages, from: offset)
             }
         }
+    }
+
+    private static func fadeOutOldPage(of pages: UIView, by offset: CGFloat) {
+        // A quick second tap: the first picture makes way for the new one.
+        leaving?.removeFromSuperview()
+        guard let picture = pages.snapshotView(afterScreenUpdates: false) else { return }
+        picture.frame = pages.frame
+        picture.isUserInteractionEnabled = false
+        picture.accessibilityElementsHidden = true
+        // Right above the pages, so it stays below the tab bar.
+        pages.superview?.insertSubview(picture, aboveSubview: pages)
+        leaving = picture
+        let fade = UIViewPropertyAnimator(duration: duration, curve: .easeOut) {
+            picture.alpha = 0
+            picture.transform = CGAffineTransform(translationX: offset, y: 0)
+        }
+        fade.addCompletion { _ in picture.removeFromSuperview() }
+        fade.startAnimation()
+    }
+
+    private static func slideIn(_ pages: UIView, from offset: CGFloat) {
+        pages.layer.removeAnimation(forKey: "tabSlide")
+        guard offset != 0 else { return }
+        let slide = CABasicAnimation(keyPath: "transform.translation.x")
+        slide.fromValue = offset
+        slide.toValue = 0
+        slide.duration = duration
+        slide.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        pages.layer.add(slide, forKey: "tabSlide")
     }
 
     private static func tabBarController(in controller: UIViewController) -> UITabBarController? {
