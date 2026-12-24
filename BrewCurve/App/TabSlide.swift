@@ -9,7 +9,7 @@ import UIKit
 enum TabSlide {
     static let duration = 0.1
     /// How far the pages move, in points.
-    static let shift: CGFloat = 18
+    static let shift: CGFloat = 8
 
     /// The picture of the page that's fading out.
     private static weak var leaving: UIView?
