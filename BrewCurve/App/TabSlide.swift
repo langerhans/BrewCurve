@@ -7,7 +7,7 @@ import UIKit
 /// picture of the old page fades out above it, so nothing is scaled, dimmed or cut off above the tab bar. Moving or
 /// fading the pages in SwiftUI did that: a page loses its safe area while it's being transformed.
 enum TabSlide {
-    static let duration = 0.2
+    static let duration = 0.1
     /// How far the pages move, in points.
     static let shift: CGFloat = 18
 
