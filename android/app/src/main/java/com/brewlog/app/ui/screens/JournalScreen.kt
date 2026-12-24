@@ -4,6 +4,7 @@ import com.brewlog.app.ui.components.ListDetail
 import com.brewlog.app.ui.components.OnPageArrived
 import com.brewlog.app.ui.components.openedFrame
 import com.brewlog.app.ui.components.rememberOpened
+import com.brewlog.app.ui.components.rememberShownId
 import com.brewlog.app.ui.components.BeanGlyph
 import com.brewlog.app.ui.components.BrewSparkline
 import com.brewlog.app.ui.components.BrewerTile
@@ -171,10 +172,11 @@ fun JournalScreen(nav: NavHostController, tab: NavBackStackEntry) {
     val opened = rememberOpened(nav, tab) { Routes.brewDetail(it) }
     // Nothing opened yet: the latest brew. It stays while you rate it, even when the rating takes it out of the filter:
     // the next tap would otherwise land on another brew.
-    val brewIds = brews.map { it.id }.toSet()
-    val latestId = remember(filter, search, brewIds) { (filtered.firstOrNull() ?: brews.firstOrNull())?.id }
+    val latest = rememberShownId(opened, "${brews.firstOrNull()?.id} $filter $search", (filtered.firstOrNull() ?: brews.firstOrNull())?.id) { id ->
+        brews.any { it.id == id }
+    }
     // The statistics take the whole width.
-    val shownId = (opened.id?.takeIf { it in brewIds } ?: latestId).takeIf { journalMode == "journal" }
+    val shownId = latest.takeIf { journalMode == "journal" }
     // The review reminder opens a brew: show it, also when the statistics were open last.
     OnPageArrived(tab) { journalMode = "journal" }
     ListDetail(opened, shownId, detail = { BrewDetailScreen(nav, it, isNew = false, inPane = true) }) {
