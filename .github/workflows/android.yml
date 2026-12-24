@@ -1,18 +1,9 @@
-# Builds BrewCurve for Android on every push to main, runs unit tests and publishes the APK
-# to GitHub Releases so you can update the app via git or directly in-app.
+# Builds BrewCurve for Android and runs the unit tests on pull requests. Releases come from the home server: it builds
+# every merge to main and publishes the APK to GitHub Releases, so you can update the app via git or directly in-app.
+# Started by hand on main, this workflow publishes instead, if the server can't.
 name: Android
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "android/**"
-      - "Shared/**"
-      - "scripts/build-apk.sh"
-      - "scripts/*android-signing.sh"
-      - "scripts/next-version.sh"
-      - "scripts/release-notes.sh"
-      - ".github/workflows/android.yml"
   pull_request:
     paths:
       - "android/**"
@@ -20,6 +11,7 @@ on:
       - "scripts/build-apk.sh"
       - "scripts/*android-signing.sh"
       - "scripts/next-version.sh"
+      - "scripts/*version-code.sh"
       - "scripts/release-notes.sh"
       - ".github/workflows/android.yml"
   workflow_dispatch:
@@ -30,7 +22,7 @@ on:
 
 concurrency:
   group: android-${{ github.ref }}
-  # A new push to a pull request replaces its running check. Release runs on main always finish.
+  # A new push to a pull request replaces its running check. Release runs always finish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -67,11 +59,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # One version for iOS and Android: semantic versioning from the merged commits (scripts/next-version.sh).
-          # The version is shared with iOS; versionCode is this workflow's run number, which only goes up
-          # (Android refuses an update with a lower versionCode).
+          # The version is shared with iOS; versionCode follows from it (scripts/version-code.sh).
           version="${{ inputs.version }}"
           if [ -z "$version" ]; then version=$(scripts/next-version.sh); fi
-          build=$GITHUB_RUN_NUMBER
+          build=$(scripts/version-code.sh "$version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "Version $version ($build)"
@@ -80,7 +71,7 @@ jobs:
         # The notes of this release, bundled into the app for its "What's new" screen after an update.
         run: scripts/whats-new.sh "${{ steps.version.outputs.version }}" > Shared/whats-new.json
 
-      # Tests run on the pull request; the release build after the merge skips them.
+      # Tests run on the pull request; a release started by hand skips them.
       - name: Unit tests
         if: vars.SKIP_TESTS != 'true' && github.event_name == 'pull_request'
         env:
@@ -108,8 +99,10 @@ jobs:
           bash scripts/test-android-signing.sh
           bash scripts/android-signing.sh setup
 
-      - name: Release notes test
-        run: bash scripts/test-release-notes.sh
+      - name: Release notes and version tests
+        run: |
+          bash scripts/test-release-notes.sh
+          bash scripts/test-version-code.sh
 
       - name: Build APK
         env:
