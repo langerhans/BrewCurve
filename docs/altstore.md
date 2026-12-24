@@ -1,15 +1,15 @@
-# Updates via AltStore (GitHub Actions)
+# Updates via AltStore
 
-Every push to `main` that changes the iOS app builds a new unsigned `BrewCurve.ipa` on a GitHub macOS runner,
-publishes it as a GitHub release and updates an AltStore source. AltStore shows the update, you tap **Update**,
-and AltStore signs the app with your own Apple ID. No paid developer account and no Codemagic.
+Every merge to `main` that changes the iOS app is built on the home server: a new unsigned `BrewCurve.ipa` is published
+as a GitHub release once the unit tests pass, and the AltStore source is updated. AltStore shows the update, you tap
+**Update**, and AltStore signs the app with your own Apple ID. No paid developer account and no Codemagic.
 
 Changing only `Shared/recipes.json` doesn't need an app update at all: the **Recipes** workflow publishes the
 list in a few seconds and the app picks it up within a few hours (or right away via
 **Settings → Recipes, backup & data → Check now**).
 
 ```
-push to main ──► .github/workflows/ios.yml ──► GitHub release v<version>  (BrewCurve.ipa, BrewCurve.apk)
+push to main ──► home server (iOS), .github/workflows/android.yml ──► GitHub release v<version>  (BrewCurve.ipa, .apk)
                                           └─► branch "sidestore": source.json, recipes.json, icon-<hash>.png
                 .github/workflows/recipes.yml ─► branch "sidestore": recipes.json
 AltStore ◄── https://raw.githubusercontent.com/proelio57/BrewCurve/sidestore/source.json
@@ -19,13 +19,16 @@ BrewCurve app ◄── https://raw.githubusercontent.com/proelio57/BrewCurve/si
 The icon's file name changes with the picture, because AltStore keeps pictures by their address. If an old icon still
 shows, clear AltStore's cache: AltStore → Settings → Clear Cache.
 
+If the server can't release, start the **iOS** workflow by hand on `main` (Actions → iOS → Run workflow): it builds and
+publishes the same way on a GitHub Mac.
+
 The branch keeps its old name `sidestore`: the source URL and the recipe list URL in the app point to it.
 
 ## Setup
 
 The workflows publish to this repository, `proelio57/BrewCurve` (public on GitHub). They need
-Settings → Actions → General → Workflow permissions: **Read and write permissions**. Then every push to `main`
-builds and publishes.
+Settings → Actions → General → Workflow permissions: **Read and write permissions**. Then the
+Android and recipe updates publish on every push to `main`.
 
 ## On the iPhone
 
@@ -72,8 +75,8 @@ Without a source you can also install a release's `BrewCurve.ipa` directly (GitH
   group is missing: reinstall from the source, then open the app once.
 - **Version numbers**: semantic versioning from the Conventional Commits of the merge (`scripts/next-version.sh`):
   a `fix` raises the patch (2.12.0 → 2.12.1), a `feat` the minor (→ 2.13.0), a breaking change the major. iOS and
-  Android publish the same version into one release, and a re-run of a release keeps its version. The GitHub run
-  number is the build number.
+  Android publish the same version into one release, and a re-run of a release keeps its version. The iOS build
+  number is one above the last published one (`scripts/next-build.sh`).
 - **Changelog**: the notes of the release (`RELEASE_NOTES.md`, grouped by platform, a line that is the same for several platforms appears once under "iOS & Android" or "All platforms"; otherwise the commit subjects)
   are the update description in AltStore.
 - **Free Apple ID**: apps have to be refreshed every 7 days, at most 3 apps are active at once and 10 app IDs
