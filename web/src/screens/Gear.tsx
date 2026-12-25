@@ -20,7 +20,7 @@ import { CONNECTION_LABELS } from '../scale/scaleManager'
 import { SelectRow, Card, Chip, Field, NumberInput, SectionHeader, Stepper, TextInput, Toggle, TopBar } from '../ui/components'
 import { SeasonTitle } from '../ui/season'
 import { SEASONS, SEASON_LOOK, type Season } from '../domain/season'
-import { ImportButton, shareOrDownload } from '../ui/files'
+import { ImportButton, backupFileName, shareOrDownload } from '../ui/files'
 import { ScaleSheet } from './BrewSetup'
 import { EspressoSettings } from './Machine'
 
@@ -156,7 +156,8 @@ export function PresetPicker() {
 export function EquipmentEditor({ itemId }: { itemId: string }) {
   const data = useStore(repository.data)
   const existing = data.equipment.find((e) => e.id === itemId)
-  const [draft, setDraft] = useState<Equipment>(() => existing ?? {
+  const [opened] = useState(existing)
+  const [draft, setDraft] = useState<Equipment>(() => opened ?? {
     id: newId(), name: '', type: 'grinder', notes: '', method: 'v60', filterFlow: 'medium', idealRoast: null, grinder: defaultGrinderSpec(), createdAt: Date.now(),
   })
   const set = (patch: Partial<Equipment>) => setDraft((d) => ({ ...d, ...patch }))
@@ -170,7 +171,7 @@ export function EquipmentEditor({ itemId }: { itemId: string }) {
       name,
       notes: sanitized(draft.notes, LIMITS.maxLongText),
       grinder: { ...draft.grinder, step, adjustStep: Math.max(clamped(draft.grinder.adjustStep, 0.01, 100), step), rangeNote: sanitized(draft.grinder.rangeNote, LIMITS.maxShortText) },
-    })
+    }, opened)
     goBack('/gear')
   }
 
@@ -243,8 +244,12 @@ export function SettingsScreen() {
   const change = (patch: Partial<typeof s>) => settings.change((x) => ({ ...x, ...patch }))
 
   const exportBackup = async () => {
-    await shareOrDownload(`brewcurve-backup-${new Date().toISOString().slice(0, 10)}.json`, await repository.exportBackup())
-    setMessage(tr('Backup saved.'))
+    try {
+      await shareOrDownload(backupFileName(), await repository.exportBackup())
+      setMessage(tr('Backup saved.'))
+    } catch (error) {
+      setMessage(tr('Backup failed: {error}', { error: error instanceof Error ? error.message : String(error) }))
+    }
   }
 
   return (

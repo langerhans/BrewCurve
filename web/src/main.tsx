@@ -29,8 +29,11 @@ window.addEventListener('pointerdown', () => sound.unlock(), { once: true })
 // Write pending changes before the page is hidden, closed or reloaded.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') repository.flush()
+  else void repository.refresh()
 })
 window.addEventListener('pagehide', () => repository.flush())
+// The app can be open twice, e.g. in a tab and installed.
+repository.followOtherCopies()
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {

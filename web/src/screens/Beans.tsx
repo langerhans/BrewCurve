@@ -87,7 +87,8 @@ function RestLine({ bean }: { bean: Bean }) {
 export function BeanEditor({ beanId }: { beanId: string }) {
   const data = useStore(repository.data)
   const existing = data.beans.find((b) => b.id === beanId)
-  const [draft, setDraft] = useState<Bean>(() => existing ?? newBean())
+  const [opened] = useState(existing)
+  const [draft, setDraft] = useState<Bean>(() => opened ?? newBean())
   const set = (patch: Partial<Bean>) => setDraft((d) => ({ ...d, ...patch }))
   const name = sanitized(draft.name, LIMITS.maxNameLength)
   const brews = data.brews.filter((b) => b.beanId === beanId).sort((a, b) => b.date - a.date)
@@ -105,7 +106,7 @@ export function BeanEditor({ beanId }: { beanId: string }) {
       bagWeight: clamped(draft.bagWeight, 0, LIMITS.maxBagWeight),
       remaining: clamped(draft.remaining, 0, LIMITS.maxBagWeight),
     }
-    repository.upsertBean(bean)
+    repository.upsertBean(bean, opened)
     if (!existing) setup.patch({ beanId: bean.id })
     goBack('/beans')
   }

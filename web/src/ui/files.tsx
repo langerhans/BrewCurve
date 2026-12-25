@@ -24,6 +24,8 @@ export async function shareOrDownload(fileName: string, text: string, mime = 'ap
   setTimeout(() => URL.revokeObjectURL(url), 1_000)
 }
 
+export const backupFileName = (): string => `brewcurve-backup-${new Date().toISOString().slice(0, 10)}.json`
+
 /** Import button: recipe files, Beanconqueror backups (.zip/.json) and BrewCurve backups. */
 export function ImportButton({ label = tr('Import from file…'), className = 'link', icon = true }: { label?: string; className?: string; icon?: boolean }) {
   const input = useRef<HTMLInputElement>(null)

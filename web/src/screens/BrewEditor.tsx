@@ -19,16 +19,19 @@ const toLocalInput = (millis: number): string => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+const toTimeInput = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`
+
 export function BrewEditor({ brewId }: { brewId: string }) {
   const data = useStore(repository.data)
   const brew = data.brews.find((b) => b.id === brewId)
+  const [opened] = useState(brew)
   const recipes = allRecipes()
   const [date, setDate] = useState(() => (brew ? toLocalInput(brew.date) : ''))
   const [recipeId, setRecipeId] = useState(brew?.recipe ? brew.recipeId : '')
   const [dose, setDose] = useState<number | null>(brew?.dose ?? null)
   const [finalWeight, setFinalWeight] = useState<number | null>(brew?.finalWeight ?? null)
   const [waterTemp, setWaterTemp] = useState<number | null>(brew?.waterTemp ?? null)
-  const [time, setTime] = useState(() => (brew ? `${Math.floor(brew.totalTime / 60)}:${String(Math.round(brew.totalTime % 60)).padStart(2, '0')}` : ''))
+  const [time, setTime] = useState(() => (brew ? toTimeInput(brew.totalTime) : ''))
   const [tds, setTds] = useState<number | null>(brew?.tds ?? null)
   const [drinkWeight, setDrinkWeight] = useState<number | null>(brew?.beverageWeight ?? null)
   const [brewerId, setBrewerId] = useState(brew?.brewerId ?? null)
@@ -44,6 +47,7 @@ export function BrewEditor({ brewId }: { brewId: string }) {
     return options
   }
 
+  const before = opened ?? brew
   const parseTime = (): number => {
     const [m, s] = time.split(':')
     const minutes = parseNumber(m ?? '') ?? 0
@@ -52,51 +56,45 @@ export function BrewEditor({ brewId }: { brewId: string }) {
   }
 
   const save = () => {
-    const newDose = clamped(dose ?? brew.dose, 0, LIMITS.maxDose)
-    const oldDose = brew.dose
+    const newDose = clamped(dose ?? before.dose, 0, LIMITS.maxDose)
+    const oldDose = before.dose
     let next = {
-      ...brew,
-      date: Math.min(new Date(date).getTime() || brew.date, Date.now()),
-      finalWeight: clamped(finalWeight ?? brew.finalWeight, 0, LIMITS.maxWater),
-      waterTemp: clamped(waterTemp ?? brew.waterTemp, 0, 100),
-      totalTime: parseTime(),
+      ...before,
+      date: date === toLocalInput(before.date) ? before.date : Math.min(new Date(date).getTime() || before.date, Date.now()),
+      finalWeight: clamped(finalWeight ?? before.finalWeight, 0, LIMITS.maxWater),
+      waterTemp: clamped(waterTemp ?? before.waterTemp, 0, 100),
+      totalTime: time === toTimeInput(before.totalTime) ? before.totalTime : parseTime(),
       dose: newDose,
       tds: tds != null && tds > 0 ? clamped(tds, 0, 30) : null,
       beverageWeight: drinkWeight != null && drinkWeight > 0 ? clamped(drinkWeight, 0, LIMITS.maxWater) : null,
     }
     const chosen = recipes.find((r) => r.id === recipeId)
-    if (recipeId !== (brew.recipe ? brew.recipeId : '') && chosen) {
+    if (recipeId !== (before.recipe ? before.recipeId : '') && chosen) {
       const recipe = scaled(chosen, newDose > 0 ? newDose : chosen.dose)
       next = { ...next, recipeId: chosen.id, recipeName: chosen.name, recipe, targetWater: recipe.water }
-    } else if (newDose !== oldDose && newDose > 0 && brew.recipe) {
-      const recipe = scaled(brew.recipe, newDose)
+    } else if (newDose !== oldDose && newDose > 0 && before.recipe) {
+      const recipe = scaled(before.recipe, newDose)
       next = { ...next, recipe, targetWater: recipe.water }
     }
     const find = (id: string | null) => data.equipment.find((e) => e.id === id) ?? null
-    if (brewerId !== brew.brewerId) {
+    if (brewerId !== before.brewerId) {
       const brewer = find(brewerId)
       next = { ...next, brewerId: brewer?.id ?? null, brewerName: brewer?.name ?? '' }
     }
-    if (grinderId !== brew.grinderId) {
+    if (grinderId !== before.grinderId) {
       const grinder = find(grinderId)
       next = { ...next, grinderId: grinder?.id ?? null, grinderName: grinder?.name ?? '', grinderSpec: grinder?.grinder ?? null }
     }
-    if (filterId !== brew.filterId) {
+    if (filterId !== before.filterId) {
       const filter = find(filterId)
       next = { ...next, filterId: filter?.id ?? null, filterName: filter?.name ?? '', filterFlow: filter?.filterFlow ?? null, filterIdealRoast: filter?.idealRoast ?? null }
     }
-    if (waterId !== brew.waterId) {
+    if (waterId !== before.waterId) {
       const water = find(waterId)
       next = { ...next, waterId: water?.id ?? null, waterName: water?.name ?? '' }
     }
-    repository.update((d) => ({
-      ...d,
-      brews: d.brews.map((b) => (b.id === brew.id ? next : b)),
-      beans: newDose !== oldDose && brew.beanId
-        ? d.beans.map((bean) => (bean.id === brew.beanId ? { ...bean, remaining: clamped(bean.remaining - (newDose - oldDose), 0, LIMITS.maxBagWeight) } : bean))
-        : d.beans,
-    }))
-    goBack(`/brews/${brew.id}`)
+    repository.editBrew(before, next)
+    goBack(`/brews/${before.id}`)
   }
 
   const recipeOptions = [
