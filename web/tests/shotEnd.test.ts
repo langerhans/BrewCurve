@@ -194,6 +194,37 @@ describe('the end of a shot', () => {
     expect(saved[0].time).toBeCloseTo(56, 0)
   })
 
+  it('is when the cup stopped filling if the machine comes back idle', () => {
+    const { session, saved, run, weigh, pump, drop, reconnect } = setUp()
+    session.ready()
+    run(1)
+    pump(true)
+    weigh((t) => Math.min(t, 24))
+    run(20)
+    drop()
+    pump(false)
+    run(7)
+    reconnect()
+    run(4)
+    expect(saved).toHaveLength(1)
+    expect(saved[0].time).toBeGreaterThan(22)
+    expect(saved[0].time).toBeLessThan(24.5)
+    expect(saved[0].weight).toBeCloseTo(24, 0)
+  })
+
+  it('ends the pressure curve too: 0 bar afterwards is not channeling', () => {
+    const { session, run, weigh, pump } = setUp()
+    session.ready()
+    run(1)
+    pump(true)
+    weigh((t) => t)
+    run(20)
+    pump(false)
+    run(2)
+    expect(session.recordedMachineSamples().length).toBeGreaterThan(10)
+    expect(session.recordedMachineSamples().filter((s) => s.p === 0)).toEqual([])
+  })
+
   it('without a scale is the time of the loss, after 30 s without the machine', () => {
     const { run, drop, saved } = shot({ scaleReady: false })
     run(20)

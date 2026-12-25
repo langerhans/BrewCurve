@@ -301,8 +301,9 @@ export class BrewSession {
         this.machineLostAt = atMs
         this.shotMonitor?.watchAgain()
       } else {
-        // Stopped while the connection was gone: without a scale, the loss is the last that is known.
-        this.pumpStoppedAt = this.scaleReports ? atMs : this.machineLostAt ?? atMs
+        // Stopped while the connection was gone: the cup says how long coffee still ran, otherwise the loss is the last known.
+        const lost = this.machineLostAt
+        this.pumpStoppedAt = lost == null ? atMs : Math.max(lost, this.cupFilledAt ?? lost)
         this.machineLostAt = null
       }
     }
@@ -311,6 +312,15 @@ export class BrewSession {
   /** BrewCurve's own scale is there, so the weight comes without the machine. */
   private get scaleReports(): boolean {
     return this.usesScale && !this.weighsViaMachine && this.scale.isReady
+  }
+
+  /** When the last gram began to fall into the cup, null without a scale. */
+  private get cupFilledAt(): number | null {
+    if (!this.usesScale || this.startMs == null) return null
+    for (let i = this.samples.length - 1; i >= 0; i--) {
+      if (this.samples[i].w < this.weight - 1) return this.startMs + this.samples[i].t * 1000
+    }
+    return null
   }
 
   /** Seconds since the start; stands still once the pump stopped. */
@@ -334,6 +344,8 @@ export class BrewSession {
 
   private recordPressure(bar: number, temperature: number | null, flow: number | null, atMs: number): void {
     if (this.phase !== 'brewing' || this.startMs == null || this.machineSamples.length >= MAX_SAMPLES) return
+    // The analysis takes the end of the curve for the end of the shot: 0 bar after it would look like channeling.
+    if (this.pumpStoppedAt != null) return
     const t = (atMs - this.startMs) / 1000
     if (t - this.lastMachineSampleT < 0.2) return
     this.lastMachineSampleT = t
