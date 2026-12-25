@@ -2,6 +2,7 @@
 
 package com.brewlog.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import com.brewlog.app.ui.components.ListDetail
 import com.brewlog.app.ui.components.openedFrame
 import com.brewlog.app.ui.components.rememberOpened
@@ -375,7 +376,7 @@ private fun BeanRow(bean: Bean, ratings: List<Double>, modifier: Modifier = Modi
 fun BeanEditorScreen(nav: NavHostController, beanId: String) {
     val container = LocalContainer.current
     val data by container.repository.data.collectAsStateWithLifecycle()
-    val existing = remember(beanId) { container.repository.data.value.beans.firstOrNull { it.id == beanId } }
+    val existing = rememberOpened(beanId) { container.repository.data.value.beans.firstOrNull { it.id == beanId } }
     val isNew = existing == null
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
     var roaster by rememberSaveable { mutableStateOf(existing?.roaster ?: "") }
@@ -412,6 +413,13 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
         photoDraft = drafts.replace(photoDraft, bytes)
     }
 
+    /** Without saving: a picked photo isn't needed any more. */
+    fun leave() {
+        drafts.replace(photoDraft, null)
+        nav.popBackStack()
+    }
+    BackHandler(enabled = photoDraft != null, onBack = ::leave)
+
     fun save() {
         val base = existing ?: Bean()
         val bean = base.copy(
@@ -432,7 +440,9 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
             verdict = verdict,
             buyAgain = buyAgain,
         )
-        container.repository.upsertBean(bean)
+        // A brew may have used some of the beans since the editor was opened.
+        val current = container.repository.data.value.beans.firstOrNull { it.id == bean.id }
+        container.repository.upsertBean(mergeEdits(existing, bean, current))
         if (photoChanged) container.repository.setBeanPhoto(bean.id, photo)
         drafts.replace(photoDraft, null)
         container.updateWidgets()
@@ -442,7 +452,7 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
 
     BrewScreen(
         title = if (isNew) tr("New beans") else tr("Edit beans"),
-        onBack = { nav.popBackStack() },
+        onBack = ::leave,
         actions = {
             if (!isNew && Features.askAi) IconButton(onClick = { nav.navigate(Routes.beanAdvice(beanId)) }) { Icon(Icons.Filled.AutoAwesome, contentDescription = tr("Ask Claude how to brew it")) }
             if (!isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = tr("Delete")) }

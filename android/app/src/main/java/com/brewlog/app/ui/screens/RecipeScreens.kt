@@ -497,9 +497,10 @@ internal class EditableStep(step: RecipeStep) {
 
 /** The steps as they are being edited, half-finished ones included. */
 internal val stepsSaver = listSaver<SnapshotStateList<EditableStep>, List<Any?>>(
-    save = { steps -> steps.map { listOf(it.kind, it.time, it.target, it.valve, it.note, it.pour) } },
+    // The first element is only a marker: listSaver stores nothing for an empty list, and the original steps would be back.
+    save = { steps -> listOf(emptyList<Any?>()) + steps.map { listOf(it.kind, it.time, it.target, it.valve, it.note, it.pour) } },
     restore = { saved ->
-        saved.map {
+        saved.drop(1).map {
             EditableStep(RecipeStep(it[0] as StepKind, it[1] as Double, it[2] as Double?, it[3] as ValveState?, it[4] as String, pour = it[5] as PourStyle?))
         }.toMutableStateList()
     },
@@ -513,7 +514,7 @@ private val tasteSaver = listSaver<TasteProfile, Int>(
 @Composable
 fun RecipeEditorScreen(nav: NavHostController, recipeId: String, duplicate: Boolean) {
     val container = LocalContainer.current
-    val original = remember(recipeId) {
+    val original = rememberOpened(recipeId) {
         val data = container.repository.data.value
         val base = data.customRecipes.firstOrNull { it.id == recipeId } ?: container.presets.firstOrNull { it.id == recipeId }
         when {
@@ -521,7 +522,7 @@ fun RecipeEditorScreen(nav: NavHostController, recipeId: String, duplicate: Bool
             duplicate -> base.copy(id = "custom-" + newId(), name = if (base.isCustom == true) tr("{name} copy", "name" to base.name) else tr("My {name}", "name" to base.name), isCustom = true)
             else -> base
         }
-    }
+    } ?: return
     var name by rememberSaveable { mutableStateOf(original.name) }
     var author by rememberSaveable { mutableStateOf(original.author) }
     var method by rememberSaveable { mutableStateOf(original.method) }
@@ -545,7 +546,8 @@ fun RecipeEditorScreen(nav: NavHostController, recipeId: String, duplicate: Bool
             grind = grind, tasteNotes = tasteNotes, summary = summary, taste = taste,
             steps = steps.map { it.toStep() }, isCustom = true,
         ).validated()
-        container.repository.upsertRecipe(recipe)
+        val current = container.repository.data.value.customRecipes.firstOrNull { it.id == recipe.id }
+        container.repository.upsertRecipe(mergeEdits(original, recipe, current))
         nav.popBackStack()
     }
 

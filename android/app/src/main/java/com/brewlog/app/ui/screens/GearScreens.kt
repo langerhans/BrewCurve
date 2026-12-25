@@ -267,7 +267,7 @@ fun PresetPickerScreen(nav: NavHostController) {
 @Composable
 fun EquipmentEditorScreen(nav: NavHostController, itemId: String) {
     val container = LocalContainer.current
-    val existing = remember(itemId) { container.repository.data.value.equipment.firstOrNull { it.id == itemId } }
+    val existing = rememberOpened(itemId) { container.repository.data.value.equipment.firstOrNull { it.id == itemId } }
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
     var type by rememberSaveable { mutableStateOf(existing?.type ?: EquipmentType.GRINDER) }
     var method by rememberSaveable { mutableStateOf(existing?.method ?: BrewMethod.V60) }
@@ -300,7 +300,8 @@ fun EquipmentEditorScreen(nav: NavHostController, itemId: String) {
             waterHardness = if (type == EquipmentType.WATER) hardness?.clamped(0.0, 500.0) else existing?.waterHardness,
             waterAlkalinity = if (type == EquipmentType.WATER) alkalinity?.clamped(0.0, 500.0) else existing?.waterAlkalinity,
         )
-        container.repository.upsertEquipment(item)
+        val current = container.repository.data.value.equipment.firstOrNull { it.id == item.id }
+        container.repository.upsertEquipment(mergeEdits(existing, item, current))
         nav.popBackStack()
     }
 
