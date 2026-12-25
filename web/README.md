@@ -83,7 +83,7 @@ Switch the scale on. Brew tab → tap the scale card → **Search for scale** �
 ## Your data
 
 - Everything is stored **in this browser on this device** (IndexedDB). There's no server, no account and no analytics.
-- **Settings → Backup → Export backup** saves a JSON file with all brews (including weight curves), beans, gear and your recipes. **Import** replaces all data on the device with a backup.
+- **Settings → Backup → Export backup** saves a JSON file with all brews (including weight curves), beans, gear and your recipes. **Import** adds what a backup has and this device doesn't; nothing is replaced or deleted.
 - Browsers can delete website data, e.g. when you clear browsing data, and Safari after 7 days without a visit. BrewCurve asks the browser to keep its storage, but **export a backup now and then**.
 
 ## Project structure

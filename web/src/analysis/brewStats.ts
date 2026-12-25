@@ -291,7 +291,7 @@ export const BrewStats = {
     const isEsp = brew.recipe?.method === 'espresso'
     const pressure = isEsp && machineSamples && machineSamples.length > 0 ? pressureSummary(machineSamples) : null
     const drops = isEsp && samples && samples.length > 0 ? firstDrops(samples) : null
-    const ey = brew.tds != null && brew.tds > 0 ? Extraction.yield(brew.tds, brew.drinkWeight ?? brew.finalWeight, brew.dose) : null
+    const ey = brew.tds != null && brew.tds > 0 ? Extraction.yield(brew.tds, brew.beverageWeight ?? brew.finalWeight, brew.dose) : null
 
     return {
       date: brew.date,

@@ -21,8 +21,8 @@ describe('journal', () => {
 
 describe('stored data', () => {
   it('keeps the refractometer reading, water and profile of a brew', () => {
-    const brew = parseBrew({ id: 'b', tds: 1.38, drinkWeight: 251, waterId: 'w', waterName: 'Soft', profileId: 'p', profileName: 'Bloom' })
-    expect(brew).toMatchObject({ tds: 1.38, drinkWeight: 251, waterId: 'w', waterName: 'Soft', profileId: 'p', profileName: 'Bloom' })
+    const brew = parseBrew({ id: 'b', tds: 1.38, beverageWeight: 251, waterId: 'w', waterName: 'Soft', profileId: 'p', profileName: 'Bloom' })
+    expect(brew).toMatchObject({ tds: 1.38, beverageWeight: 251, waterId: 'w', waterName: 'Soft', profileId: 'p', profileName: 'Bloom' })
   })
 
   it('keeps the water profile of gear', () => {

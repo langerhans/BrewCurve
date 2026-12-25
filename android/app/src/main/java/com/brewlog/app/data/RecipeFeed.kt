@@ -27,7 +27,8 @@ class RecipeFeed(
     private val scope: CoroutineScope,
     private val feedUrlString: String = DEFAULT_FEED_URL,
 ) {
-    private val cacheFile = File(cacheDirectory, "recipes-feed.json")
+    /** "-2": the first one left out values that were the same as the defaults back then. */
+    private val cacheFile = File(cacheDirectory, "recipes-feed-2.json").also { File(cacheDirectory, "recipes-feed.json").delete() }
 
     private val _presets = MutableStateFlow(loadInitial())
     val presets: StateFlow<List<Recipe>> = _presets.asStateFlow()

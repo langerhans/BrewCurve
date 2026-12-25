@@ -228,8 +228,10 @@ export function mergeAppData(data: AppData, incoming: AppData, presetIds: Set<st
     newBrewIds.add(brew.id)
     summary.brews++
   }
-  const recipes = importRecipes({ ...data, beans, equipment, brews }, incoming.customRecipes, presetIds)
+  // Your own recipes stay as you last saved them; only a recipe file updates them.
+  const recipeIds = has(data.customRecipes)
+  const newRecipes = incoming.customRecipes.filter((r) => !recipeIds.has(r.id))
+  const recipes = importRecipes({ ...data, beans, equipment, brews }, newRecipes, presetIds)
   summary.recipesAdded = recipes.summary.recipesAdded
-  summary.recipesUpdated = recipes.summary.recipesUpdated
   return { data: recipes.data, summary, newBrewIds }
 }

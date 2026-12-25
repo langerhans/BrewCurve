@@ -65,6 +65,14 @@ export const GRINDER_PRESETS: EquipmentPreset[] = [
   grinder('DF64 / DF83', 'dial', 1, 3, '', '', 45),
 ]
 
+/** Up to 3.7 every reload dropped the starting grind of a grinder: gives it back to the ones added from a preset. */
+export function withPresetGrind(item: Equipment): Equipment {
+  if (item.type !== 'grinder' || item.grinder.defaultGrind != null) return item
+  const preset = GRINDER_PRESETS.find((p) => p.name === item.name)?.grinder
+  if (preset?.defaultGrind == null || preset.unit !== item.grinder.unit || preset.step !== item.grinder.step) return item
+  return { ...item, grinder: { ...item.grinder, defaultGrind: preset.defaultGrind } }
+}
+
 /** CAFEC roast-specific papers are named after their recommended brew temperature. */
 export const FILTER_PRESETS: EquipmentPreset[] = [
   { name: 'CAFEC T-90 (Medium-Dark Roast)', type: 'filter', flow: 'medium', idealRoast: 'mediumDark', shape: 'cone',

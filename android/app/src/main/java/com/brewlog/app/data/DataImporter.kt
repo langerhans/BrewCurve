@@ -14,9 +14,10 @@ import com.brewlog.app.domain.RecipeFile
 import com.brewlog.app.domain.newId
 import com.brewlog.app.domain.sanitized
 import com.brewlog.app.domain.tr
+import com.brewlog.app.machine.GaggiMateProfileImport
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.decodeFromJsonElement
 
 /**
  * Imports files picked by the user: BrewCurve recipe files and Beanconqueror backups.
@@ -31,6 +32,8 @@ object DataImporter {
         var grinders: Int = 0,
         var brews: Int = 0,
         var skippedBrews: Int = 0,
+        /** The file has bean photos (iOS can put them into the Git backup). */
+        var hasPhotos: Boolean = false,
     ) {
         val message: String
             get() {
@@ -63,35 +66,23 @@ object DataImporter {
             return importBeanconqueror(backup, repo)
         }
 
-        try {
-            val element = json.parseToJsonElement(data.decodeToString())
-            if (element is JsonObject) {
-                if (BrewCurveBackup.isWrapped(element)) return importBackup(BrewCurveBackup.parse(element), repo, presets)
-                if (BeanconquerorBackup.looksLikeBackup(element)) {
-                    val backup = BeanconquerorBackup.parseJsonObject(element)
-                    return importBeanconqueror(backup, repo)
-                }
-                if (com.brewlog.app.machine.GaggiMateProfileImport.looksLikeProfiles(element)) {
-                    val gaggiRecipes = com.brewlog.app.machine.GaggiMateProfileImport.recipes(element)
-                    return importRecipes(gaggiRecipes, repo, presets)
-                }
-                if (element.containsKey("brews") || element.containsKey("beans") || element.containsKey("equipment")) {
-                    val appData = json.decodeFromJsonElement<AppData>(element)
-                    return importAppData(appData, repo, presets)
-                }
-            } else if (element is kotlinx.serialization.json.JsonArray) {
-                if (com.brewlog.app.machine.GaggiMateProfileImport.looksLikeProfiles(element)) {
-                    val gaggiRecipes = com.brewlog.app.machine.GaggiMateProfileImport.recipes(element)
-                    return importRecipes(gaggiRecipes, repo, presets)
-                }
-            }
-        } catch (_: Exception) {}
-
-        val recipes = RecipeFile.decode(data)
-        return importRecipes(recipes, repo, presets)
+        // A file that is recognised but can't be read is an error, never "some recipe": Git sync writes the file back afterwards.
+        val element = try { json.parseToJsonElement(data.decodeToString()) } catch (_: Exception) { null }
+        if (element is JsonObject) {
+            if (BrewCurveBackup.isWrapped(element)) return importBackup(BrewCurveBackup.parse(element), repo, presets)
+            if (BeanconquerorBackup.looksLikeBackup(element)) return importBeanconqueror(BeanconquerorBackup.parseJsonObject(element), repo)
+        }
+        if (element != null && GaggiMateProfileImport.looksLikeProfiles(element)) {
+            return importRecipes(GaggiMateProfileImport.recipes(element), repo, presets)
+        }
+        if (element is JsonObject && (element["brews"] is JsonArray || element["beans"] is JsonArray || element["equipment"] is JsonArray)) {
+            return importAppData(BrewCurveBackup.readData(element), repo, presets)
+        }
+        return importRecipes(RecipeFile.decode(data), repo, presets)
     }
 
-    fun importRecipes(recipes: List<Recipe>, repo: BrewRepository, presets: List<Recipe>): Summary {
+    /** Adds recipes. One of your own with the same id is updated from a recipe file, but stays as it is when a backup is merged ([replace] false). */
+    fun importRecipes(recipes: List<Recipe>, repo: BrewRepository, presets: List<Recipe>, replace: Boolean = true): Summary {
         val summary = Summary()
         repo.update { current ->
             var custom = current.customRecipes.toMutableList()
@@ -105,6 +96,7 @@ object DataImporter {
 
                 val existingIndex = custom.indexOfFirst { it.id == item.id }
                 if (existingIndex >= 0) {
+                    if (!replace) continue
                     custom[existingIndex] = item
                     summary.recipesUpdated++
                 } else {
@@ -288,6 +280,7 @@ object DataImporter {
             backup.samples[id]?.takeIf { it.isNotEmpty() }?.let { repo.importSamples(id, it) }
             backup.machine[id]?.takeIf { it.isNotEmpty() }?.let { repo.writeMachineSamples(id, it) }
         }
+        summary.hasPhotos = backup.photos.isNotEmpty()
         // Nothing is replaced, but a photo a bean doesn't have yet is added.
         val beanIds = repo.data.value.beans.map { it.id }.toSet()
         for ((id, photo) in backup.photos) {
@@ -346,9 +339,8 @@ object DataImporter {
         }
 
         if (backup.customRecipes.isNotEmpty()) {
-            val recipeSummary = importRecipes(backup.customRecipes, repo, presets)
+            val recipeSummary = importRecipes(backup.customRecipes, repo, presets, replace = false)
             summary.recipesAdded += recipeSummary.recipesAdded
-            summary.recipesUpdated += recipeSummary.recipesUpdated
         }
 
         return summary
