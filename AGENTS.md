@@ -14,7 +14,8 @@ Which file does what on each platform, and which features are missing where: [do
 
 - `feat` is a minor release, `!` a major one, anything else a patch.
 - The `feat`, `fix` and `perf` subjects become the release notes that users read in the app: say what changed for them, without a
-  period at the end. If the platforms differ, write [RELEASE_NOTES.md](RELEASE_NOTES.md) in the same pull request.
+  period at the end. With the scope `ios`, `android` or `web` (`fix(android): …`) a line only shows up there. To write the notes
+  by hand, change [RELEASE_NOTES.md](RELEASE_NOTES.md) in the same pull request.
 
 ## Checks
 
