@@ -1,0 +1,45 @@
+# The quick checks, on every pull request: the web app with its tests (they also check the German texts of all three apps
+# and the shared brew tips) and the tests of the release scripts.
+name: Checks
+
+on:
+  pull_request:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Web tests and build
+        working-directory: web
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Release scripts
+        if: always()
+        run: |
+          status=0
+          for test in scripts/test-*.sh; do
+            # Needs Docker and the files to compile.
+            [ "$test" = scripts/test-pure-swift.sh ] && continue
+            echo "== $test"
+            bash "$test" || { echo "::error::$test failed"; status=1; }
+          done
+          exit $status

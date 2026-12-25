@@ -159,7 +159,7 @@ npm run build      # output in web/dist
 | `project.yml`, `Config/` | XcodeGen spec and build settings |
 | `scripts/`, `.github/workflows/` | Build and release automation |
 
-Before porting a change, read the [parity guide](docs/ai-parity-guide.md). File and backup formats are in [docs/data-formats.md](docs/data-formats.md).
+Working with a coding agent, or as one: [AGENTS.md](AGENTS.md). Before porting a change, read the [parity guide](docs/ai-parity-guide.md). File and backup formats are in [docs/data-formats.md](docs/data-formats.md).
 
 ## Privacy and security
 

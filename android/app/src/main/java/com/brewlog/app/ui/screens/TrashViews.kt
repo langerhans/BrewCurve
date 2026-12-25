@@ -74,7 +74,8 @@ fun BrewUndoBanner(modifier: Modifier = Modifier) {
     }
     // Keeps its text while it slides out.
     var name by remember { mutableStateOf("") }
-    repo.data.value.deletedBrews.firstOrNull { it.brew.id == id }?.let { name = it.brew.recipeName }
+    val data by repo.data.collectAsStateWithLifecycle()
+    data.deletedBrews.firstOrNull { it.brew.id == id }?.let { name = it.brew.recipeName }
     AnimatedVisibility(id != null, modifier, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
         UndoBanner(Icons.Filled.Delete, Color(0xFFFF3B30), tr("{name} deleted", "name" to name)) {
             id?.let(repo::restoreBrew)

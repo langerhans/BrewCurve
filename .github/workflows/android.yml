@@ -8,6 +8,7 @@ on:
     paths:
       - "android/**"
       - "Shared/**"
+      - "scripts/advice-cases.json"
       - "scripts/build-apk.sh"
       - "scripts/*android-signing.sh"
       - "scripts/next-version.sh"
@@ -72,18 +73,18 @@ jobs:
         run: scripts/whats-new.sh "${{ steps.version.outputs.version }}" > Shared/whats-new.json
 
       # Tests run on the pull request; a release started by hand skips them.
-      - name: Unit tests
+      - name: Unit tests and lint
         if: vars.SKIP_TESTS != 'true' && github.event_name == 'pull_request'
         env:
           VERSION_CODE: ${{ steps.version.outputs.build }}
           VERSION_NAME: ${{ steps.version.outputs.version }}
         run: |
           status=0
-          ./android/gradlew -p android testDebugUnitTest > test.log 2>&1 || status=$?
+          ./android/gradlew -p android testDebugUnitTest lintDebug --continue > test.log 2>&1 || status=$?
           tail -n 60 test.log
           # Compile errors and failed tests as annotations, readable on the run's summary page.
           if [ "$status" -ne 0 ]; then
-            grep -E '^e: |FAILED$|AssertionError|ComparisonFailure' test.log | sort -u | head -9 | sed 's/^/::error::/' || true
+            grep -E '^e: |FAILED$|AssertionError|ComparisonFailure|: Error: ' test.log | sort -u | head -9 | sed 's/^/::error::/' || true
           fi
           exit $status
 
