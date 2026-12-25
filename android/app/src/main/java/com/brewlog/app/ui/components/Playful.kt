@@ -81,8 +81,8 @@ private fun carafePath(size: Size) = Path().apply {
     close()
 }
 
-/** Where the coffee stands, from the top (0..1): between the bottom of the carafe and just below its rim. */
-private fun surface(level: Float) = 0.92f - 0.72f * level.coerceIn(0f, 1f)
+/** Where the coffee stands, from the top (0..1): from the bottom of the carafe up to its rim, full at the target. */
+private fun surface(level: Float) = 0.92f - 0.83f * level.coerceIn(0f, 1f)
 
 private fun DrawScope.wave(level: Float, height: Float, phase: Float, up: Float, color: Color) {
     if (level <= 0.005f) return

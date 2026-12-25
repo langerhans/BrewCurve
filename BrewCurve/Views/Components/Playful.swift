@@ -111,8 +111,8 @@ private struct WaveShape: Shape {
     let phase: Double
     let offset: Double
 
-    /// Where the coffee stands, from the top (0...1): between the bottom of the carafe and just below its rim.
-    static func surface(_ level: Double) -> Double { 0.92 - 0.72 * min(max(level, 0), 1) }
+    /// Where the coffee stands, from the top (0...1): from the bottom of the carafe up to its rim, full at the target.
+    static func surface(_ level: Double) -> Double { 0.92 - 0.83 * min(max(level, 0), 1) }
 
     func path(in rect: CGRect) -> Path {
         let surface: Double = Double(rect.height) * Self.surface(level) - offset
