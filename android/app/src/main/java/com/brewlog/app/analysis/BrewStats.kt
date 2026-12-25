@@ -32,6 +32,8 @@ object BrewStats {
         val firstDrops: Double? = null,
         val peakPressure: Double? = null,
         val suddenDrop: Double? = null,
+        /** What the coffee cost; null without a price on the bag. */
+        val cost: Double? = null,
     )
 
     data class Week(
@@ -88,6 +90,10 @@ object BrewStats {
         val averagePeakPressure: Double?,
         val pressureCount: Int,
         val channelingShots: Int,
+        /** Over the brews whose bag has a price. */
+        val averageCost: Double?,
+        val totalCost: Double,
+        val costCount: Int,
         val beans: List<Group>,
         val recipes: List<Group>,
         val points: List<Point>,
@@ -122,6 +128,7 @@ object BrewStats {
         val extractions = selected.mapNotNull { it.extractionYield }
         val firstDrops = selected.mapNotNull { it.firstDrops }
         val peaks = selected.mapNotNull { it.peakPressure }
+        val costs = selected.mapNotNull { it.cost }
         val beans = groups(selected) { entry ->
             val id = entry.beanId ?: "no-bean"
             val name = if (entry.beanName.isEmpty()) NO_BEAN_NAME else entry.beanName
@@ -152,6 +159,9 @@ object BrewStats {
             averagePeakPressure = average(peaks),
             pressureCount = peaks.size,
             channelingShots = channeling,
+            averageCost = average(costs),
+            totalCost = costs.sum(),
+            costCount = costs.size,
             beans = beans,
             recipes = recipes,
             points = points,
@@ -281,6 +291,7 @@ fun Brew.statsEntry(
     beanName: String = "",
     samples: List<WeightSample>? = null,
     machineSamples: List<MachineSample>? = null,
+    cost: Double? = null,
 ): BrewStats.Entry {
     val isEsp = isEspresso
     val pressure = if (isEsp && machineSamples != null) EspressoAnalyzer.pressureSummary(machineSamples) else null
@@ -301,5 +312,6 @@ fun Brew.statsEntry(
         firstDrops = drops,
         peakPressure = pressure?.peak,
         suddenDrop = pressure?.suddenDrop,
+        cost = cost,
     )
 }

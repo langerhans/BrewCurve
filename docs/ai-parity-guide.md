@@ -105,6 +105,9 @@ Use this reference table to find the corresponding implementation files across p
 | **GaggiMate** (live telemetry, send profiles, machine profile picker, import profiles as recipes from machine and files) | Yes | Yes | Yes | Web connects over WebSocket/HTTP when on same LAN or localhost. |
 | **Decent DE1** (Bluetooth telemetry, espresso mode, remote start/stop, group-head alert) | Yes | Yes | Yes | BLE service A000, ShotSample notification, StateInfo decoding, Web Bluetooth. |
 | **La Marzocco** (cloud API, machine status, power & target temperature, live STOMP dashboard) | Yes | Yes | No | Opt-in with user's own La Marzocco account, P-256 installation key, signed headers. Not possible on the web: their server refuses the browser's CORS preflight for sign-in and every signed request (checked 2026-12-23), and a browser WebSocket can't send signed headers. |
+| **Compare Brews** (both curves in one chart, what was different; best cup of the same beans and recipe first) | Yes | Yes | No | `BrewComparison`; from a brew in the journal. |
+| **Best Grind So Far** (on a bean's page, per grinder) | Yes | Yes | No | `BestGrind`: at least 3 rated cups at 2 settings; best average, then more cups, then the last one. |
+| **Cost per Cup** (price of the bag; bean page and Stats) | Yes | Yes | No | `BeanCost`; currency of the device's region. The web app keeps `price` in backups. |
 | **Backup Export** (wrapped format with curves) | Yes | Yes | Yes | Android writes the same wrapped format with `samples`, `machine` and `photos`. Bean photos, TDS and water fields: iOS only so far; Android and web ignore them on import (unknown keys), so they are lost when re-exported there. |
 | **Backup Import** (merge by id) | Yes | Yes | Yes | Android reads the wrapped format (and bare `data` objects from older Android exports). |
 | **Beanconqueror Import** | Yes | Yes | Yes | `.zip` and `.json`, de-duplicated by `externalId`. |

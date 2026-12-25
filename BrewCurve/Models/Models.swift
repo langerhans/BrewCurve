@@ -57,6 +57,8 @@ final class Bean {
     var notes: String = ""
     var bagWeight: Double = 250
     var remaining: Double = 250
+    /// What the bag cost, in your own currency; nil = not entered.
+    var price: Double?
     var isArchived: Bool = false
     /// In the freezer since then: the roast date no longer counts.
     var frozenAt: Date?
@@ -200,9 +202,14 @@ struct GrinderSpec: Hashable, Codable {
     /// `rangeNote` as it is shown: those of the presets are translated.
     var shownRange: String { shownText(rangeNote) }
 
-    func format(_ value: Double) -> String {
+    /// "24" or "7.5", without the unit.
+    func number(_ value: Double) -> String {
         let decimals = step < 1 ? (step < 0.1 ? 2 : 1) : 0
-        let number = num(String(format: "%.\(decimals)f", value))
+        return num(String(format: "%.\(decimals)f", value))
+    }
+
+    func format(_ value: Double) -> String {
+        let number = number(value)
         return unit.suffix.isEmpty ? number : "\(number) \(unit.suffix)"
     }
 

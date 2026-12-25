@@ -33,6 +33,9 @@ struct StatsView: View {
                 section(tr(espresso ? "Shots" : "Brewing|stats"), espresso ? "cup.and.saucer.fill" : "drop.fill", 3) {
                     if summary.brews == 0 { empty } else if espresso { shots(summary) } else { pourOver(summary) }
                 }
+                if let averageCost = summary.averageCost {
+                    section(tr("Cost"), "banknote.fill", 4) { cost(summary, average: averageCost) }
+                }
                 section(tr("Beans"), "leaf.fill", 4) { groups(summary.beans, showsBest: true) }
                 section(tr("Recipes"), "book.closed.fill", 5) { groups(summary.recipes, showsBest: false) }
             }
@@ -77,6 +80,14 @@ struct StatsView: View {
                 row(tr("Extraction"), summary.averageExtraction.map { "\(num1($0)) %" } ?? "–",
                     detail: summary.extractionCount > 0 ? tr("{n} with TDS", ["n": summary.extractionCount]) : tr("Log TDS to see it"))
             }
+        }
+    }
+
+    private func cost(_ summary: BrewStats.Summary, average: Double) -> some View {
+        VStack(spacing: 10) {
+            row(tr("Coffee per cup"), BeanCost.text(average),
+                detail: tr("{n} of {total} brews with a price", ["n": summary.costCount, "total": summary.brews]))
+            row(tr("Coffee in total"), BeanCost.text(summary.totalCost))
         }
     }
 

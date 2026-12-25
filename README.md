@@ -40,18 +40,21 @@ BrewCurve is a pour-over and espresso companion: it guides the brew, records it,
 - Track roast date, weight left and photo, or scan the bag label (iOS, Android).
 - See the two weeks of resting time; mark frozen bags so they stop ageing.
 - "For today" suggests which open bag to brew, and why.
+- Enter the price of a bag to see what a cup costs (iOS, Android).
 - Each bean takes a color from its photo (iOS, Android).
 
 ### Taste feedback
 
 - Rate a cup by tapping or sliding the stars, and tag what was off.
 - Get concrete advice, such as how many clicks finer to grind.
+- See which grind tasted best so far for each bean (iOS, Android).
 - It runs on your device by [fixed rules](docs/brew-tips.md), without AI, and learns from your earlier ratings.
 
 ### Journal and data
 
 - Every brew is saved with its curve; edit it or brew it again.
 - Deleted brews can be restored for 30 days.
+- Compare two brews: both curves in one chart and what was different (iOS, Android).
 - Statistics cover trends, your best beans and recipes, and espresso shots.
 - Back up to one file, or to your own Git repository (iOS, Android).
 - Import your Beanconqueror history.

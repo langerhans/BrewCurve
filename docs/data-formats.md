@@ -74,9 +74,10 @@ twice adds nothing. The same **Import** also reads recipe files and Beanconquero
   2 MB each; anything else is ignored. Added on import to new beans and to existing beans that have no photo.
   Apps without bean photos ignore the key.
 - **Bean:** `id, name, roaster, origin, varietal, process, roastLevel, roastDate (or null), tastingNotes, notes,
-  bagWeight, remaining, isArchived, frozenAt, verdict (standout|solid|ordinary), buyAgain (yes|maybe|no), createdAt,
+  bagWeight, remaining, price, isArchived, frozenAt, verdict (standout|solid|ordinary), buyAgain (yes|maybe|no), createdAt,
   externalId`. `verdict` and `buyAgain` are optional, missing or null = not said. `frozenAt` (optional): in the freezer
-  since then, the roast date no longer counts.
+  since then, the roast date no longer counts. `price` (optional): what the bag cost, without a currency; entered and
+  shown on iOS and Android, kept by the web app.
 - **Equipment:** `id, name, type (brewer|grinder|kettle|filter|scale|water), notes, method, filterFlow, idealRoast,
   grinder {unit, step, adjustStep, finerIsLower, rangeNote, defaultGrind, micronsPerStep}, waterHardness,
   waterAlkalinity, createdAt, externalId`; iOS also writes `isFavorite`, Android only keeps it. `micronsPerStep` (µm one smallest step moves

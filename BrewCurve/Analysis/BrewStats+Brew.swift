@@ -20,7 +20,8 @@ extension Brew {
             extractionYield: extractionYield,
             firstDrops: espresso ? EspressoAnalyzer.firstDrops(samples) : nil,
             peakPressure: pressure?.peak,
-            suddenDrop: pressure?.suddenDrop
+            suddenDrop: pressure?.suddenDrop,
+            cost: coffeeCost
         )
     }
 }

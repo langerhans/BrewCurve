@@ -13,6 +13,7 @@ import com.brewlog.app.LocalContainer
 import com.brewlog.app.domain.PressureSample
 import com.brewlog.app.domain.Recipe
 import com.brewlog.app.domain.WeightSample
+import com.brewlog.app.domain.tr
 
 @Composable
 fun BrewChart(
@@ -24,6 +25,7 @@ fun BrewChart(
     showFlowRange: Boolean = false,
     pressureSamples: List<PressureSample> = emptyList(),
     reference: List<WeightSample> = emptyList(),
+    referenceTitle: String = tr("Best cup"),
 ) {
     val container = LocalContainer.current
     val settings by container.settings.settings.collectAsStateWithLifecycle()
@@ -42,5 +44,6 @@ fun BrewChart(
             container.haptics.tap()
         },
         reference = reference,
+        referenceTitle = referenceTitle,
     )
 }

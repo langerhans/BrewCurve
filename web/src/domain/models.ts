@@ -168,6 +168,8 @@ export interface Bean {
   notes: string
   bagWeight: number
   remaining: number
+  /** What the bag cost; entered and shown on iOS and Android, kept here for the backup. */
+  price?: number | null
   isArchived: boolean
   /** In the freezer since then: the roast date no longer counts. */
   frozenAt?: number | null
