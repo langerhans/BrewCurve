@@ -60,7 +60,7 @@ By hand: `publish-android.py COMMIT --dry-run` and `publish-ios.py COMMIT --dry-
 
 ```sh
 cd scripts/server/auto
-for t in test_config test_auto test_publish_ios test_publish_android; do python3 -m unittest $t; done
+python3 -m unittest
 ```
 
 They use temporary folders and made-up keys. `test_publish_android` starts small containers without network, so it needs Docker.

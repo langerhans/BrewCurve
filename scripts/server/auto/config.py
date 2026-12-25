@@ -9,13 +9,13 @@ import shlex
 import sys
 from pathlib import Path
 
-FILE = Path(os.environ.get("BREWCURVE_SERVER_CONFIG") or Path.home() / ".config/brewcurve-server.json")
 KEYS = {"base": str, "room_mb": dict, "min_free_gb": (int, float), "quiet_hours": list, "wait_for_scripts": list, "wait_for_video": bool, "notify": list,
         "checkouts": dict, "work_dir": str, "token_file": str, "key_dir": str, "signing_tools": str}
 
 
-def load(file=FILE):
+def load(file=None):
     """All keys must be there: a value that was forgotten must not turn into a guess."""
+    file = file or os.environ.get("BREWCURVE_SERVER_CONFIG") or Path.home() / ".config/brewcurve-server.json"
     try:
         values = json.loads(Path(file).read_text(encoding="utf-8"))
     except OSError as e:
