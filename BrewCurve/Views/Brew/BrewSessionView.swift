@@ -230,6 +230,10 @@ struct BrewSessionView: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(Color.accentColor)
                         }
+                        // Why the shot doesn't start, e.g. "Start the shot on the machine."
+                        if session.isEspresso, let notice = machine.notice {
+                            Text(notice).font(.caption).foregroundStyle(.orange)
+                        }
                     }
                 }
             }

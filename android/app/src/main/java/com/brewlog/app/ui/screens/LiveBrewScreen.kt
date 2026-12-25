@@ -324,7 +324,7 @@ fun LiveBrewScreen(nav: NavHostController) {
     val step: @Composable () -> Unit = {
         when (snapshot.phase) {
             BrewPhase.RINSING, BrewPhase.DOSING, BrewPhase.PREPARING -> if (session.isEspresso) ShotPreparation()
-            BrewPhase.ARMED -> ArmedCard(snapshot, session.recipe.steps.firstOrNull(), session)
+            BrewPhase.ARMED -> ArmedCard(snapshot, session.recipe.steps.firstOrNull(), session, container.machine)
             else -> ActiveStepCard(snapshot, session, config.recipeDose)
         }
     }
@@ -432,6 +432,7 @@ fun LiveBrewScreen(nav: NavHostController) {
         }
     }
 
+    if (session.isEspresso) MachineWarningDialog()
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
@@ -890,7 +891,8 @@ private fun StopNowBanner(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ArmedCard(snapshot: BrewSnapshot, first: RecipeStep?, session: BrewSession) {
+private fun ArmedCard(snapshot: BrewSnapshot, first: RecipeStep?, session: BrewSession, machine: com.brewlog.app.machine.MachineManager) {
+    val machineState by machine.state.collectAsStateWithLifecycle()
     val transition = rememberInfiniteTransition(label = "pulse")
     val pulse by transition.animateFloat(0.9f, 1.25f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "pulse")
     BrewCard {
@@ -921,6 +923,10 @@ private fun ArmedCard(snapshot: BrewSnapshot, first: RecipeStep?, session: BrewS
                     }
                     Text(status, style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                }
+                // Why the shot doesn't start, e.g. "Start the shot on the machine."
+                machineState.notice?.takeIf { session.isEspresso }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = WarnOrange)
                 }
             }
         }

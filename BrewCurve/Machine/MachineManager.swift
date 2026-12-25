@@ -196,6 +196,8 @@ final class MachineManager {
 
     /// Demo machine: simulate a shot for this recipe (a real machine is started by hand).
     func prepareForShot(recipe: Recipe) {
+        // From here on the live screen shows it: only what concerns this shot.
+        notice = nil
         if kind == .demo { demo.simulateShot(recipe: recipe) }
     }
 
@@ -232,6 +234,7 @@ final class MachineManager {
     /// Starts the shot with the selected profile (switches to brew mode first if needed).
     func startShot(ignoreWarnings: Bool = false) {
         startBlockedBy = []
+        notice = nil
         if kind == .demo { demo.startShotNow(); return }
         if kind == .laMarzocco {
             notice = tr("Start the shot on the machine.")

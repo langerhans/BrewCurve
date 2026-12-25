@@ -209,6 +209,8 @@ class MachineManager(
 
     /** Demo machine: simulate a shot for this recipe (a real machine is started by hand or with [startShot]). */
     override fun prepareForShot(recipe: Recipe) {
+        // From here on the live screen shows it: only what concerns this shot.
+        _state.update { it.copy(notice = null) }
         if (_state.value.kind == MachineKind.DEMO) demo.simulateShot(recipe)
     }
 
@@ -233,7 +235,7 @@ class MachineManager(
     }
 
     override fun startShot(ignoreWarnings: Boolean) {
-        _state.update { it.copy(startBlockedBy = emptyList()) }
+        _state.update { it.copy(startBlockedBy = emptyList(), notice = null) }
         if (_state.value.kind == MachineKind.DEMO) return demo.startShotNow()
         if (_state.value.kind == MachineKind.LA_MARZOCCO) {
             _state.update { it.copy(notice = tr("Start the shot on the machine.")) }
