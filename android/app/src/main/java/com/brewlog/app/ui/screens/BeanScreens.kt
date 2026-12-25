@@ -84,6 +84,7 @@ import com.brewlog.app.Features
 import com.brewlog.app.LocalContainer
 import com.brewlog.app.domain.Bean
 import com.brewlog.app.domain.InputLimits
+import com.brewlog.app.domain.PickerDate
 import com.brewlog.app.domain.ProcessMethod
 import com.brewlog.app.domain.RoastLevel
 import com.brewlog.app.domain.clamped
@@ -562,11 +563,11 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
     }
 
     if (showDatePicker) {
-        val state = remember { DatePickerState(appLocale(), initialSelectedDateMillis = roastDate ?: System.currentTimeMillis()) }
+        val state = remember { DatePickerState(appLocale(), initialSelectedDateMillis = PickerDate.toPicker(roastDate ?: System.currentTimeMillis())) }
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
-                TextButton(onClick = { roastDate = state.selectedDateMillis?.coerceAtMost(System.currentTimeMillis()); showDatePicker = false }) { Text(tr("OK")) }
+                TextButton(onClick = { roastDate = state.selectedDateMillis?.let { PickerDate.fromPicker(it, keepTimeOf = System.currentTimeMillis()) }?.coerceAtMost(System.currentTimeMillis()); showDatePicker = false }) { Text(tr("OK")) }
             },
             dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text(tr("Cancel")) } },
         ) { DatePicker(state = state) }

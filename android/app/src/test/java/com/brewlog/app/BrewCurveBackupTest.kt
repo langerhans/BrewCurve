@@ -91,4 +91,25 @@ class BrewCurveBackupTest {
         assertEquals(listOf(WeightSample(0.0, 0.0), WeightSample(25.0, 36.0)), target.samples("shot-1"))
         assertEquals(listOf(MachineSample(0.0, 2.0), MachineSample(0.2, 6.5, 93.0)), target.machineSamples("shot-1"))
     }
+
+    /** Set on iPhone only: a sync from Android writes them back instead of dropping them from the shared file. */
+    @Test fun keepsMilkAndFavoritesFromIphone() {
+        val text = """
+            { "app": "BrewLog", "format": 1, "data": {
+              "equipment": [{ "id": "g1", "name": "Niche Zero", "type": "grinder", "isFavorite": true }],
+              "brews": [{ "id": "b1", "date": 1792000000000, "dose": 18, "targetWater": 36, "milkWeight": 140 }] } }
+        """.trimIndent()
+        val backup = BrewCurveBackup.parse(Json.parseToJsonElement(text) as JsonObject)
+        val fresh = BrewRepository(tempFolder.newFolder(), scope)
+        DataImporter.importBackup(backup, fresh, emptyList())
+        // A phone that synced with an older version has both without these fields.
+        val older = BrewRepository(tempFolder.newFolder(), scope)
+        older.update { backup.data.copy(brews = backup.data.brews.map { it.copy(milkWeight = null) }, equipment = backup.data.equipment.map { it.copy(isFavorite = null) }) }
+        DataImporter.importBackup(backup, older, emptyList())
+        for (repo in listOf(fresh, older)) {
+            val written = BrewCurveBackup.parse(Json.parseToJsonElement(DataImporter.exportBackup(repo)) as JsonObject).data
+            assertEquals(140.0, written.brews.single().milkWeight!!, 0.0)
+            assertEquals(true, written.equipment.single().isFavorite)
+        }
+    }
 }

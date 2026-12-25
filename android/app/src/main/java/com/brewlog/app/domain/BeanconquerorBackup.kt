@@ -71,6 +71,8 @@ data class BeanconquerorBackup(
         val beverage: Double,
         val rating: Double,
         val note: String,
+        /** Refractometer reading in %, 0 = none. */
+        val tds: Double = 0.0,
     )
 
     fun stars(rating: Double): Int {
@@ -211,6 +213,7 @@ data class BeanconquerorBackup(
                     beverage = number(item["brew_beverage_quantity"]) ?: 0.0,
                     rating = number(item["rating"]) ?: 0.0,
                     note = string(item["note"]),
+                    tds = number(item["tds"]) ?: 0.0,
                 )
             }
 
@@ -261,6 +264,8 @@ data class BeanconquerorBackup(
                 "HARIO_SWITCH", "CLEVER" -> BrewMethod.HYBRID
                 "KALITA_WAVE", "OREA", "APRIL_BREWER", "DECEMBER_DRIPPER", "BLUE_DRIPPER", "XBLOOM" -> BrewMethod.KALITA
                 "CHEMEX", "DRIPPER", "RATIO_SIX_COFFEE_BREWER", "MOCCA_MASTER" -> BrewMethod.UNIVERSAL
+                "PORTAFILTER", "GAGGIMATE", "GAGGIUINO", "METICULOUS", "XENIA", "SANREMO_YOU", "DECENT_ESPRESSO",
+                "MOVE2", "HAND_LEVER", "FLAIR", "CAFELAT", "ROK" -> BrewMethod.ESPRESSO
                 else -> null
             }
         }

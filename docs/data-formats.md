@@ -79,14 +79,15 @@ twice adds nothing. The same **Import** also reads recipe files and Beanconquero
   since then, the roast date no longer counts.
 - **Equipment:** `id, name, type (brewer|grinder|kettle|filter|scale|water), notes, method, filterFlow, idealRoast,
   grinder {unit, step, adjustStep, finerIsLower, rangeNote, defaultGrind, micronsPerStep}, waterHardness,
-  waterAlkalinity, createdAt, externalId`; iOS also writes `isFavorite`. `micronsPerStep` (µm one smallest step moves
+  waterAlkalinity, createdAt, externalId`; iOS also writes `isFavorite`, Android only keeps it. `micronsPerStep` (µm one smallest step moves
   the burrs) is optional and used by the grind converter (see below). `waterHardness` / `waterAlkalinity`: water
   profiles only, mg/L as CaCO3 (0–500), optional.
 - **Brew:** `id, date, recipeId, recipeName, recipe (snapshot of the scaled recipe or null), dose, targetWater,
   finalWeight, totalTime, waterTemp, grindSetting, grindValue, suggestedGrind, brewerId, brewerName, grinderId,
   grinderName, grinderSpec, filterId, filterName, filterFlow, filterIdealRoast, beanId, usedScale, tds,
-  beverageWeight, recirculated, waterId, waterName, rating (0–5), stars, tasteScores, feedback ([perfect|sour|bitter|weak|strong|astringent|flat]),
-  notes, externalId`. `tds` (refractometer reading in %, 0–25) and `beverageWeight` (drink in grams) are optional;
+  beverageWeight, milkWeight, recirculated, waterId, waterName, rating (0–5), stars, tasteScores, feedback ([perfect|sour|bitter|weak|strong|astringent|flat]),
+  notes, externalId`. `tds` (refractometer reading in %, 0–25) and `beverageWeight` (drink in grams) are optional,
+  as is `milkWeight` (milk weighed after the shot, set on iOS; Android only keeps it);
   `waterId` / `waterName` point to the water profile used (gear of type `water`). `recirculated` (Hario Switch: the
   coffee was poured back and drawn through the bed again) is optional, false when missing. `rating` is whole stars
   (rounded down, 0 = not rated); `stars` (optional) is the exact rating in tenths, 0.5–5, and only counts when it
@@ -264,7 +265,7 @@ for large backups (stored or deflated entries). Mapping:
 | `brew_time` + `brew_time_milliseconds` / 1000 | total time |
 | `brew_temperature`, `note` | water temp, notes |
 | `grind_size` | grind text; numeric (`24`, `7,5`) → grind value on the grinder's scale |
-| `tds`, `brew_beverage_quantity` (iOS) | TDS; drink weight for filter brews when both quantities are set |
+| `tds`, `brew_beverage_quantity` | TDS; drink weight for filter brews when both quantities are set |
 | `rating` on `SETTINGS[0].brew_rating` scale (default 5) | 1–5 stars, 0 = not rated |
 
 Imported items remember their Beanconqueror id (`externalID = "beanconqueror:<uuid>"`), so importing the same

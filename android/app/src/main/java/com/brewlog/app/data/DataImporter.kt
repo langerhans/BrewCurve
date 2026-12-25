@@ -240,7 +240,11 @@ object DataImporter {
                 val grinder = gearByKey[prefix + item.millID]
                 val bean = beansByKey[prefix + item.beanID]
                 val dose = item.dose.coerceIn(0.0, InputLimits.MAX_DOSE)
-                val water = (if (item.water > 0) item.water else item.beverage).coerceIn(0.0, InputLimits.MAX_WATER)
+                // Espresso is measured in the cup (beverage weight), filter coffee by the water poured.
+                val espresso = brewer?.method?.isEspresso == true
+                val primary = if (espresso) item.beverage else item.water
+                val fallback = if (espresso) item.water else item.beverage
+                val water = (if (primary > 0) primary else fallback).coerceIn(0.0, InputLimits.MAX_WATER)
                 val grindValue = grinder?.let { BeanconquerorBackup.grindValue(item.grindSize) }
 
                 val brew = Brew(
@@ -257,6 +261,8 @@ object DataImporter {
                     finalWeight = water,
                     totalTime = item.time.coerceIn(0.0, InputLimits.MAX_BREW_SECONDS),
                     waterTemp = item.temperature.coerceIn(0.0, 100.0),
+                    tds = item.tds.takeIf { it > 0 }?.coerceAtMost(com.brewlog.app.domain.Extraction.MAX_TDS),
+                    beverageWeight = item.beverage.takeIf { !espresso && it > 0 && item.water > 0 }?.coerceAtMost(InputLimits.MAX_WATER),
                     grindSetting = item.grindSize.sanitized(InputLimits.MAX_SHORT_TEXT),
                     grindValue = grindValue,
                     beanId = bean?.id,
@@ -315,7 +321,12 @@ object DataImporter {
                 }
             }
 
-            val newBrews = current.brews.toMutableList()
+            // Older versions of this app dropped these two: take them over, so the next sync writes them back.
+            val favorites = backup.equipment.associate { it.id to it.isFavorite }
+            newGear.replaceAll { if (it.isFavorite == null) it.copy(isFavorite = favorites[it.id]) else it }
+            val milk = backup.brews.associate { it.id to it.milkWeight }
+
+            val newBrews = current.brews.map { if (it.milkWeight == null) it.copy(milkWeight = milk[it.id]) else it }.toMutableList()
             for (brew in backup.brews) {
                 val key = "${brew.date}_${brew.dose}_${brew.targetWater}"
                 if (brew.id in existingBrewIds || key in existingBrewKeys) {

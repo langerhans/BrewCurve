@@ -356,7 +356,7 @@ fun PressureMonitorSheet(onDismiss: () -> Unit) {
                     if (isDemo) {
                         OutlinedButton(onClick = { pressure.startMonitoring() }) { Text(tr("Simulate")) }
                     }
-                    TextButton(onClick = { pressure.disconnect() }) { Text(tr("Disconnect"), color = Color(0xFFFF3B30)) }
+                    TextButton(onClick = { pressure.disconnect(forget = true) }) { Text(tr("Disconnect"), color = Color(0xFFFF3B30)) }
                 }
             }
             if (!isDemo && state != com.brewlog.app.scale.PressureConnectionState.CONNECTED) {

@@ -327,6 +327,8 @@ final class BrewSession {
     func stepBack() {
         guard phase == .armed else { return }
         scale.dosingFinished()
+        // The demo machine would pull its planned shot while the beans are weighed.
+        if isEspresso { machine.cancelShot() }
         phase = .preparing
         zeroConfirmed = false
         retareSent = false
