@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -230,6 +231,15 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean, inP
                         Icon(Icons.Filled.Delete, null, tint = Color(0xFFD32F2F))
                         Spacer(Modifier.width(6.dp))
                         Text(tr("Discard brew"), fontWeight = FontWeight.SemiBold, color = Color(0xFFD32F2F))
+                    }
+                }
+            }
+            if (!isNew && data.brews.any { it.id != brew.id && it.isEspresso == brew.isEspresso }) {
+                item {
+                    TextButton(onClick = { nav.navigate(Routes.compare(brew.id)) }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.AutoMirrored.Filled.CompareArrows, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(tr("Compare with another brew"), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

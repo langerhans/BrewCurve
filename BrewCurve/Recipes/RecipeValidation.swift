@@ -12,6 +12,7 @@ enum InputLimits {
     static let maxDose: Double = 150
     static let maxWater: Double = 3_000
     static let maxBagWeight: Double = 10_000
+    static let maxPrice: Double = 100_000
 }
 
 extension String {

@@ -104,6 +104,7 @@ object Routes {
     const val DELETED = "deleted"
 
     fun brewDetail(id: String, isNew: Boolean = false) = "brewDetail/$id?isNew=$isNew"
+    fun compare(id: String) = "compare/$id"
     fun brewEditor(id: String) = "brewEditor/$id"
     fun recipe(id: String) = "recipe/$id"
     fun recipeEditor(id: String, duplicate: Boolean = false) = "recipeEditor/$id?duplicate=$duplicate"
@@ -280,6 +281,7 @@ fun AppRoot() {
                 val isNew = entry.arguments?.getBoolean("isNew") ?: false
                 if (isNew || !movesNextToList(nav, Routes.JOURNAL, id)) BrewDetailScreen(nav, id, isNew)
             }
+            composable("compare/{id}") { entry -> com.brewlog.app.ui.screens.CompareScreen(nav, entry.arguments?.getString("id").orEmpty()) }
             composable("brewEditor/{id}") { entry ->
                 BrewEditorScreen(nav, entry.arguments?.getString("id").orEmpty())
             }

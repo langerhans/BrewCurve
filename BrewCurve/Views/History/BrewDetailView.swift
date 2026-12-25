@@ -70,7 +70,10 @@ struct BrewDetailView: View {
                 // Only for those with a refractometer (Settings → Brew assistant), or when this brew has a reading.
                 if refractometer || brew.tds != nil { BrewExtractionCard(brew: brew, focus: $focused) }
                 detailsCard
-                if !isNew { brewAgainButton(analysis) }
+                if !isNew {
+                    if allBrews.count > 1 { compareButton }
+                    brewAgainButton(analysis)
+                }
                 if isNew && mistake == nil { discardButton }
             }
             .padding(.horizontal)
@@ -439,6 +442,21 @@ struct BrewDetailView: View {
         brew.bean = bean
         if let bean { bean.remaining = max(0, bean.remaining - brew.dose) }
         storeSuggestion(brew.analyze(allBrews: allBrews))
+    }
+
+    // MARK: Compare
+
+    private var compareButton: some View {
+        NavigationLink { BrewCompareView(brew: brew) } label: {
+            Label(tr("Compare with another brew"), systemImage: "arrow.left.arrow.right")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.accentColor)
+        .accessibilityIdentifier("brew.compare")
     }
 
     // MARK: Brew again
