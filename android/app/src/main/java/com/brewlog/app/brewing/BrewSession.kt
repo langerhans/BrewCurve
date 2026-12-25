@@ -328,6 +328,40 @@ class BrewSession(
         if (hadWeighed) weighBeans()
     }
 
+    /**
+     * Started by accident (a tap, a bumped scale): back to Ready without closing the brew. The timer and everything
+     * recorded are dropped; the weighed dose, the recipe scaled to it and the gear stay.
+     */
+    fun undoStart() {
+        if (phase != BrewPhase.BREWING) return
+        if (usesScale && !weighsViaMachine) scale.brewFinished()
+        if (isEspresso) {
+            if (followsMachine && machine?.status?.isPullingShot == true) machine.stopShot()
+            machine?.cancelShot()
+        }
+        phase = BrewPhase.PREPARING
+        startMs = null
+        elapsed = 0.0
+        samples.clear()
+        machineSamples.clear()
+        maxWeight = 0.0
+        targetPinged.clear()
+        startPinged.clear()
+        previewed.clear()
+        finishPinged = false
+        lastTickSecond = null
+        flash = null
+        shotMonitor = null
+        stopRequested = false
+        stopRequestedAt = null
+        machineStopSentAt = null
+        focusLatched = null
+        zeroConfirmed = false
+        retareSent = false
+        recent.clear()
+        publish()
+    }
+
     /** Optional: brew with the planned dose without weighing. */
     fun skipDosing() {
         if (phase != BrewPhase.DOSING) return
@@ -827,6 +861,8 @@ class BrewSession(
     }
 
     companion object {
+        /** So long after the start the live screen offers "Back", in case it was started by accident. */
+        const val JUST_STARTED_SECONDS = 15.0
         /** Hard limits so a forgotten brew or a misbehaving device can't grow memory without bound. */
         const val MAX_RECENT_READINGS = 120
         /** A shot that started before the scale was zeroed: tare again after this long without a zero reading. */

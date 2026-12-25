@@ -177,6 +177,26 @@ final class RinsingDoseTests: XCTestCase {
         XCTAssertNil(session.rinsingDose)
     }
 
+    func testUndoingTheStartKeepsTheDose() {
+        let (session, _) = rinsing([15.1])
+        defer { session.deactivate() }
+        session.rinseDone()
+        session.ready()
+        session.startManually()
+        XCTAssertEqual(session.phase, .brewing)
+        XCTAssertTrue(session.justStarted)
+        session.undoStart()
+        XCTAssertEqual(session.phase, .preparing)
+        XCTAssertEqual(session.dose, 15.1, accuracy: 0.001)
+        XCTAssertEqual(session.elapsed, 0)
+        XCTAssertFalse(session.justStarted)
+        XCTAssertTrue(session.samples.isEmpty)
+        XCTAssertTrue(session.liveActivityState().isWaiting)
+        session.ready()
+        session.startManually()
+        XCTAssertEqual(session.phase, .brewing)
+    }
+
     func testZeroingTheCupDropsTheDose() {
         let (session, scale) = rinsing([15])
         defer { session.deactivate() }

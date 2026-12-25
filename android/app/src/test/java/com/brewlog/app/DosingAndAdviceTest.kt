@@ -258,6 +258,45 @@ class DosingAndAdviceTest {
         assertEquals(preset("everyday-3-pour").dose, noScale.dose, 0.0)
     }
 
+    // MARK: Started by accident
+
+    @Test fun undoingTheStartKeepsTheDoseAndStartsAgainAtZero() {
+        val scale = FakeScale()
+        val cues = mutableListOf<BrewCue>()
+        var now = 0L
+        val session = BrewSession(preset("everyday-3-pour"), scale, { AppSettings(rinsePaper = false) }, { cues += it }, clock = { now })
+        fun hold(grams: Double) = repeat(12) { now += 100; session.ingest(grams, now); session.tick() }
+        session.prepare()
+        hold(16.0)
+        session.ready()
+        hold(0.0)
+        // The scale is bumped.
+        hold(60.0)
+        assertEquals(BrewPhase.BREWING, session.phase)
+        val pings = cues.size
+        assertTrue(pings > 0)
+        session.undoStart()
+        assertEquals(BrewPhase.PREPARING, session.phase)
+        assertEquals(16.0, session.dose, 0.0)
+        assertEquals(16.0, session.recipe.dose, 0.0)
+        assertEquals(0.0, session.elapsed, 0.0)
+        assertTrue(session.recordedSamples().isEmpty())
+        assertEquals("stop", scale.commands.last())
+        // Nothing starts by itself until Ready.
+        hold(60.0)
+        assertEquals(BrewPhase.PREPARING, session.phase)
+        session.ready()
+        hold(0.0)
+        hold(60.0)
+        assertEquals(BrewPhase.BREWING, session.phase)
+        assertTrue(session.elapsed < 3)
+        assertEquals("the pour target pings again", pings * 2, cues.size)
+        // Only a running brew can be undone.
+        session.finish()
+        session.undoStart()
+        assertEquals(BrewPhase.FINISHED, session.phase)
+    }
+
     // MARK: Recipe advice
 
     @Test fun clearerAlternativeIsNeverTheBrewedRecipe() {

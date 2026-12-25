@@ -349,6 +349,44 @@ final class BrewSession {
         if hadWeighed { weighBeans() }
     }
 
+    /// The first seconds of a brew: the live screen offers "Back", in case it was started by accident.
+    private(set) var justStarted = false
+    static let justStartedSeconds: TimeInterval = 15
+
+    /// Started by accident (a tap, a bumped scale): back to Ready without closing the brew. The timer and everything
+    /// recorded are dropped; the weighed dose, the recipe scaled to it and the gear stay.
+    func undoStart() {
+        guard phase == .brewing else { return }
+        if usesScale && !weighsViaMachine { scale.brewFinished() }
+        if isEspresso {
+            if followsMachine && machine.status.isPullingShot { machine.stopShot() }
+            machine.cancelShot()
+            monitor.shotFinished()
+        }
+        voice.stop()
+        phase = .preparing
+        startDate = nil
+        elapsed = 0
+        justStarted = false
+        samples = []
+        machineSamples = []
+        maxWeight = 0
+        targetPinged = []
+        startPinged = []
+        previewed = []
+        finishPinged = false
+        lastTickSecond = nil
+        flash = nil
+        shotMonitor = nil
+        stopRequested = false
+        focusLatch = PressureFocusLatch()
+        zeroConfirmed = false
+        retareSent = false
+        recent.removeAll()
+        Haptics.tap()
+        showLiveActivity()
+    }
+
     // MARK: Espresso machine
 
     var isEspresso: Bool { recipe.method.isEspresso }
@@ -391,8 +429,9 @@ final class BrewSession {
             }
         } else if phase == .brewing {
             // The pump stopped. Give the last drops a few seconds, then finish.
+            let shot = startDate
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-                guard let self, self.phase == .brewing else { return }
+                guard let self, self.phase == .brewing, self.startDate == shot else { return }
                 self.onAutoFinish?()
             }
         }
@@ -614,6 +653,7 @@ final class BrewSession {
         startDate = date
         elapsed = max(Date().timeIntervalSince(date), 0)
         phase = .brewing
+        justStarted = true
         samples = [WeightSample(t: 0, w: 0)]
         lastSampleT = 0
         if usesScale && !weighsViaMachine { scale.brewStarted() }
@@ -656,6 +696,7 @@ final class BrewSession {
             return
         }
         elapsed = Date().timeIntervalSince(startDate)
+        if justStarted && elapsed >= Self.justStartedSeconds { justStarted = false }
         if elapsed >= InputLimits.maxBrewSeconds {
             onAutoFinish?()
             return

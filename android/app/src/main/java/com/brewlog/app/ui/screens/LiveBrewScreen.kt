@@ -10,6 +10,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +47,7 @@ import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.VerticalAlignBottom
 import androidx.compose.material.icons.filled.WaterDrop
@@ -157,6 +159,14 @@ fun LiveBrewScreen(nav: NavHostController) {
         container.voice.stop()
         container.activeBrew = null
         nav.popBackStack()
+    }
+
+    // Started by accident: back to Ready, with the dose, the recipe and the gear as they were.
+    fun undoStart() {
+        if (pressureReady) container.pressure.brewFinished()
+        session.undoStart()
+        container.voice.stop()
+        container.haptics.tap()
     }
 
     fun finish() {
@@ -341,6 +351,7 @@ fun LiveBrewScreen(nav: NavHostController) {
             },
             espresso = session.isEspresso,
             onStart = { if (session.isEspresso) session.startShot() else session.startManually() },
+            onUndoStart = { undoStart() },
             onFinish = { finish() },
         )
     }
@@ -425,7 +436,10 @@ fun LiveBrewScreen(nav: NavHostController) {
             onDismissRequest = { confirmDiscard = false },
             title = { Text(tr("Discard this brew?")) },
             confirmButton = { TextButton(onClick = { confirmDiscard = false; close() }) { Text(tr("Discard"), color = Color(0xFFFF3B30)) } },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(tr("Keep brewing")) } },
+            dismissButton = {
+                TextButton(onClick = { confirmDiscard = false; undoStart() }) { Text(tr("Back to preparation")) }
+                TextButton(onClick = { confirmDiscard = false }) { Text(tr("Keep brewing")) }
+            },
         )
     }
 }
@@ -1197,6 +1211,7 @@ private fun Controls(
     onReady: () -> Unit,
     espresso: Boolean,
     onStart: () -> Unit,
+    onUndoStart: () -> Unit,
     onFinish: () -> Unit,
 ) {
     when (snapshot.phase) {
@@ -1234,10 +1249,25 @@ private fun Controls(
             if (espresso) PrimaryButton(tr("Start shot"), Icons.Filled.PlayArrow, onClick = onStart)
             else if (!snapshot.usesScale) PrimaryButton(tr("Start timer"), Icons.Filled.PlayArrow, onClick = onStart)
         }
-        BrewPhase.BREWING -> StopButton(
-            title = if (espresso) tr("Hold to stop · shot done") else tr("Hold to finish · drawdown done"),
-            onFinish = onFinish,
-        )
+        BrewPhase.BREWING -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            // For a brew started by accident. Later the same is behind the X.
+            val justStarted = snapshot.elapsed < BrewSession.JUST_STARTED_SECONDS
+            val title = if (espresso) tr("Hold to stop · shot done") else tr("Hold to finish · drawdown done")
+            if (justStarted) {
+                Column(
+                    Modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable(onClickLabel = tr("Back to preparation"), onClick = onUndoStart).size(width = 72.dp, height = 58.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.Undo, null, Modifier.size(20.dp))
+                    Text(tr("Back"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+            Box(Modifier.weight(1f)) {
+                // Next to "Back" there is only room for the first half: "Hold to finish".
+                StopButton(title = if (justStarted) title.substringBefore(" · ") else title, onFinish = onFinish)
+            }
+        }
         BrewPhase.FINISHED -> Unit
     }
 }
