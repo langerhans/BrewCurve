@@ -266,15 +266,13 @@ private fun DayBarsRow(perDay: List<Int>, colors: androidx.glance.color.ColorPro
             val barHeight = if (count == 0) 2.dp else (2 + (count * 16 / maxCount)).coerceIn(2, 18).dp
             val barColor = if (isToday) colors.primary else if (count > 0) colors.primaryContainer else colors.surfaceVariant
             Box(
-                modifier = GlanceModifier.defaultWeight().height(18.dp),
+                // The gap is a padding: with spacers in between, yesterday and today are cut off (Glance shows 10 per row).
+                modifier = GlanceModifier.defaultWeight().height(18.dp).padding(horizontal = 1.dp),
                 contentAlignment = Alignment.BottomCenter,
             ) {
                 Box(
                     modifier = GlanceModifier.fillMaxWidth().height(barHeight).background(barColor).cornerRadius(2.dp),
                 ) {}
-            }
-            if (index < perDay.size - 1) {
-                Spacer(GlanceModifier.width(2.dp))
             }
         }
     }
