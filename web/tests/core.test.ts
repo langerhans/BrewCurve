@@ -4,7 +4,7 @@ import { recommendGrind } from '../src/analysis/recommender'
 import { BrewSession, slope, type BrewCue } from '../src/brewing/brewSession'
 import { BrewSetup } from '../src/data/setup'
 import { mmss, newId } from '../src/domain/format'
-import { PRESET_RECIPES, blankRecipe } from '../src/domain/library'
+import { PRESET_RECIPES, blankRecipe, makeEquipment } from '../src/domain/library'
 import {
   DEFAULT_SETTINGS, adjustGrind, defaultGrinderSpec, formatGrind, formatGrindDelta, grindDisplay, newBean, type Brew, type Equipment, type GrinderSpec,
   type RoastLevel, type TasteFeedback, type WeightSample,
@@ -456,6 +456,18 @@ describe('grind recommender', () => {
     expect(setup.value.grinderId).toBe('g2')
     setup.reconcileGear('grinder', ['g1'])
     expect(setup.value.grinderId).toBeNull()
+  })
+
+  it('does not carry the grind over from a deleted grinder', () => {
+    vi.stubGlobal('localStorage', memoryStorage())
+    const setup = new BrewSetup(() => PRESET_RECIPES)
+    const grinder = makeEquipment({ name: 'New', type: 'grinder', grinder: { unit: 'numbers', step: 0.1, adjustStep: 0.2, finerIsLower: true, rangeNote: '', defaultGrind: 7.5 } })
+    setup.reconcileGear('grinder', ['g1'])
+    setup.patch({ grinderId: 'g1', grindValue: 24 })
+    setup.reconcileGear('grinder', [grinder.id], [grinder])
+    expect(setup.value).toMatchObject({ grinderId: grinder.id, grindValue: 7.5 })
+    setup.reconcileGear('grinder', [])
+    expect(setup.value).toMatchObject({ grinderId: null, grindValue: null })
   })
 })
 

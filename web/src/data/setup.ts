@@ -241,7 +241,7 @@ export class BrewSetup {
   }
 
   /** Clears selections of deleted gear and auto-selects newly added gear when nothing is selected. */
-  reconcileGear(type: EquipmentType, ids: string[]): void {
+  reconcileGear(type: EquipmentType, ids: string[], grinders: Equipment[] = [], brews: AppData['brews'] = []): void {
     const field = type === 'brewer' ? 'brewerId' : type === 'grinder' ? 'grinderId' : type === 'filter' ? 'filterId' : null
     if (!field) return
     const previous = this.knownGear.get(type)
@@ -249,7 +249,10 @@ export class BrewSetup {
     let next = current
     if (next != null && !ids.includes(next)) next = null
     if (next == null && previous) next = ids.find((id) => !previous.has(id)) ?? null
-    if (next !== current) this.patch({ [field]: next } as Partial<SetupState>)
+    if (next !== current) {
+      if (type === 'grinder') this.selectGrinder(next, grinders.find((g) => g.id === next) ?? null, brews)
+      else this.patch({ [field]: next } as Partial<SetupState>)
+    }
     this.knownGear.set(type, new Set(ids))
   }
 }

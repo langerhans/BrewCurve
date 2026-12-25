@@ -56,7 +56,7 @@ export function BrewSetupScreen() {
 
   const ids = (items: Equipment[]) => items.map((e) => e.id).join(',')
   useEffect(() => curSetup.reconcileGear('brewer', brewers.map((e) => e.id)), [ids(brewers)]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => curSetup.reconcileGear('grinder', grinders.map((e) => e.id)), [ids(grinders)]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => curSetup.reconcileGear('grinder', grinders.map((e) => e.id), grinders, data.brews), [ids(grinders)]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => curSetup.reconcileGear('filter', filters.map((e) => e.id)), [ids(filters)]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Apply history-based grind recommendation
@@ -263,8 +263,9 @@ export function BrewSetupScreen() {
             {filter && equipmentSubtitle(filter) && <div className="small muted" style={{ textAlign: 'right' }}>{equipmentSubtitle(filter)}</div>}
             <div className="divider" />
           </>}
-          <GearRow label={tr('Grinder')} addLabel={tr('Add grinder')} icon={Wrench} items={grinders} value={s.grinderId} onChange={(id) => curSetup.patch({ grinderId: id })} />
-          <GrindInput spec={grinder?.grinder ?? null} value={s.grindValue} onValue={(v) => curSetup.patch({ grindValue: v })}
+          <GearRow label={tr('Grinder')} addLabel={tr('Add grinder')} icon={Wrench} items={grinders} value={s.grinderId}
+            onChange={(id) => curSetup.selectGrinder(id, grinders.find((g) => g.id === id) ?? null, data.brews)} />
+          <GrindInput spec={grinder?.grinder ?? null} value={s.grindValue} onValue={(v) => curSetup.setGrind(v)}
             text={s.grindText} onText={(t) => curSetup.patch({ grindText: t })} recommendation={recommendation} />
           {recipeGrindHint && (
             <div className="small muted row" style={{ gap: 6, marginTop: 4 }}>
