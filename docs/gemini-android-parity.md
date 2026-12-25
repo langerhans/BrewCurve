@@ -90,7 +90,9 @@ APK build, parity guide) before starting the next.
 
 - Stop when `weight + max(flow, 0) × stopLag ≥ yield` (fires once). `stopLag` default 1.0 s, range 0.5–2.5, step 0.1.
 - Settled (finish without a machine): ≥ 4 readings within the last 1.5 s, all within ±0.3 g, weight ≥ 90 % of yield.
-- With a machine that reports the pump live (GaggiMate, DE1): the pump stopping finishes 3 s later. With La Marzocco
+- With a machine that reports the pump live (GaggiMate, DE1): the pump stopping ends the shot time; the brew
+  finishes 3 s later, once the last drops are in the cup. A lost connection is not a stopped pump: the settled cup or
+  the user ends the shot, or the machine coming back idle, or 30 s without machine and scale. With La Marzocco
   (cloud, seconds late) the scale/pressure sensor may also start the timer and the settled cup also finishes.
 - Machine controllable → `stopShot()`; otherwise a "Stop now — target yield reached" banner + cue.
 - Settings: `autoStopShot` (default true), `shotStopLag` (default 1.0).

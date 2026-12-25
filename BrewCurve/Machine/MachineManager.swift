@@ -146,6 +146,8 @@ final class MachineManager {
     @ObservationIgnored var onReading: ((MachineStatus, Date) -> Void)?
     /// The machine started (true) or stopped (false) a shot.
     @ObservationIgnored var onShot: ((Bool, Date) -> Void)?
+    /// The connection was lost during a shot: the pump may well be running on.
+    @ObservationIgnored var onConnectionLost: ((Date) -> Void)?
 
     @ObservationIgnored private var session: URLSession?
     @ObservationIgnored private var socket: URLSessionWebSocketTask?
@@ -568,12 +570,12 @@ final class MachineManager {
         return true
     }
 
-    /// The machine (DE1, La Marzocco) went away: end a running shot once; its connection keeps trying in the background.
+    /// The machine (DE1, La Marzocco) went away: tell a running shot once; its connection keeps trying in the background.
     private func machineLost() {
         let wasBrewing = status.isBrewing
         state = .unreachable
         status = MachineStatus()
-        if wasBrewing { onShot?(false, Date()) }
+        if wasBrewing { onConnectionLost?(Date()) }
     }
 
     private func connect() {
@@ -651,8 +653,8 @@ final class MachineManager {
         disconnect()
         profilesLoading = false
         state = .unreachable
-        if wasBrewing { onShot?(false, Date()) }
         status = MachineStatus()
+        if wasBrewing { onConnectionLost?(Date()) }
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.kind == .gaggimate else { return }
             self.connect()

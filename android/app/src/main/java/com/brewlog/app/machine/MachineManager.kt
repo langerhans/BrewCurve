@@ -154,6 +154,7 @@ class MachineManager(
     private var socket: WebSocket? = null
     private var lastMessage = 0L
     private val shotListeners = mutableSetOf<(Boolean, Long) -> Unit>()
+    private val lostListeners = mutableSetOf<(Long) -> Unit>()
     private val readingListeners = mutableSetOf<(GaggiMateStatus, Long) -> Unit>()
     private val pending = mutableMapOf<String, (JsonObject?) -> Unit>()
     private var nextRequest = 0
@@ -186,6 +187,11 @@ class MachineManager(
     override fun onShot(listener: (Boolean, Long) -> Unit): () -> Unit {
         shotListeners += listener
         return { shotListeners -= listener }
+    }
+
+    override fun onConnectionLost(listener: (Long) -> Unit): () -> Unit {
+        lostListeners += listener
+        return { lostListeners -= listener }
     }
 
     override fun onReading(listener: (GaggiMateStatus, Long) -> Unit): () -> Unit {
@@ -460,7 +466,7 @@ class MachineManager(
     private fun machineLost() {
         val wasBrewing = status.isBrewing
         _state.update { it.copy(connection = MachineConnection.UNREACHABLE, status = MachineStatus()) }
-        if (wasBrewing) shotListeners.toList().forEach { it(false, monotonicMillis()) }
+        if (wasBrewing) lostListeners.toList().forEach { it(monotonicMillis()) }
     }
 
     private fun restart() {
@@ -549,7 +555,7 @@ class MachineManager(
         val wasBrewing = status.isBrewing
         disconnect()
         _state.update { it.copy(connection = MachineConnection.UNREACHABLE, status = GaggiMateStatus(), profilesLoading = false) }
-        if (wasBrewing) shotListeners.toList().forEach { it(false, monotonicMillis()) }
+        if (wasBrewing) lostListeners.toList().forEach { it(monotonicMillis()) }
         main.postDelayed(retry, 5_000)
     }
 

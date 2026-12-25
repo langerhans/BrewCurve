@@ -364,7 +364,7 @@ class BrewSession(
         flash = null
         shotMonitor = null
         stopRequested = false
-        stopRequestedAt = null
+        cancelPendingFinish()
         machineStopSentAt = null
         focusLatched = null
         zeroConfirmed = false
@@ -388,8 +388,9 @@ class BrewSession(
         val m = machine
         if (!isEspresso || m == null) return {}
         val offShot = m.onShot { started, at -> machineShot(started, at) }
+        val offLost = m.onConnectionLost { at -> machineLost(at) }
         val offReading = m.onReading { status, at -> machineReading(status, at) }
-        return { offShot(); offReading() }
+        return { offShot(); offLost(); offReading() }
     }
 
     /** "Ready": tare the scale and wait for the first pour. While weighing it keeps the weighed dose first. */
@@ -418,12 +419,53 @@ class BrewSession(
             when (phase) {
                 BrewPhase.RINSING, BrewPhase.DOSING, BrewPhase.PREPARING -> { ready(); begin(atMs) }
                 BrewPhase.ARMED -> begin(atMs)
-                else -> Unit
+                // Running on after a pause or a lost connection.
+                BrewPhase.BREWING -> cancelPendingFinish()
+                BrewPhase.FINISHED -> Unit
             }
         } else if (phase == BrewPhase.BREWING) {
-            // The pump stopped. Give the last drops a few seconds, then finish.
-            stopRequestedAt = clock()
+            pumpStopped(atMs)
         }
+    }
+
+    /** The shot's time ends with the pump. Give the last drops a few seconds, then finish. */
+    private fun pumpStopped(atMs: Long, wait: Long = LAST_DROPS_MS) {
+        pumpStoppedAt = atMs
+        finishAt = clock() + wait
+        machineLostAt = null
+    }
+
+    /** A lost connection says nothing about the pump: keep recording. See [checkMachineLost]. */
+    private fun machineLost(atMs: Long) {
+        if (phase != BrewPhase.BREWING) return
+        if (cupSettled) pumpStopped(atMs) else machineLostAt = atMs
+    }
+
+    /**
+     * After a lost connection the settled cup or the user ends the shot (see [checkShot]). Otherwise it is over when the
+     * machine comes back idle, or when neither the machine nor a scale has said anything for [MACHINE_LOST_MS].
+     */
+    private fun checkMachineLost(now: Long) {
+        val lost = machineLostAt ?: return
+        val lastSign = if (usesScale) max(lost, recent.lastOrNull()?.first ?: lost) else lost
+        if (machine?.isConnected == true && !machine.status.isBrewing) {
+            pumpStopped(max(lost, cupFilledAt() ?: lost))
+        } else if (now - lastSign >= MACHINE_LOST_MS) {
+            pumpStopped(max(lost, cupFilledAt() ?: lost), wait = 0)
+        }
+    }
+
+    /** When the last gram began to fall into the cup, null without a scale. */
+    private fun cupFilledAt(): Long? {
+        val start = startMs ?: return null
+        if (!usesScale) return null
+        return samples.lastOrNull { it.w < weight - 1 }?.let { start + (it.t * 1000).toLong() }
+    }
+
+    private fun cancelPendingFinish() {
+        pumpStoppedAt = null
+        finishAt = null
+        machineLostAt = null
     }
 
     private val usesSensor: Boolean get() = monitorReady() && (machine == null || !machine.readsPressure)
@@ -460,6 +502,8 @@ class BrewSession(
         if (bar > peakPressure) peakPressure = bar
         if (temperature != null) currentTemperature = temperature
         if (phase != BrewPhase.BREWING || machineSamples.size >= MAX_SAMPLES) return
+        // The analysis takes the end of the curve for the end of the shot: 0 bar after it would look like channeling.
+        if (pumpStoppedAt != null) return
         val start = startMs ?: return
         val t = (atMs - start) / 1000.0
         if (t - lastMachineSampleT < 0.2) return
@@ -470,8 +514,13 @@ class BrewSession(
         ))
     }
 
-    /** Set when the machine stopped the pump; the brew finishes 3 s later (see [tick]). */
-    private var stopRequestedAt: Long? = null
+    /** When the machine stopped the pump: the shot's time, although the brew only finishes at [finishAt] (see [tick]). */
+    private var pumpStoppedAt: Long? = null
+    private var finishAt: Long? = null
+    /** When the connection to the machine was lost during the shot. */
+    private var machineLostAt: Long? = null
+    /** The cup has settled at the yield while the machine still reported the shot. */
+    private var cupSettled = false
     /** When the app last told the machine to stop at the yield; see [checkMachineStop]. */
     private var machineStopSentAt: Long? = null
     private var machineStopRetries = 0
@@ -490,7 +539,7 @@ class BrewSession(
     private fun learnStopLag() {
         val store = stopLags ?: return
         val shot = shotMonitor ?: return
-        if (!settings().shotStopLearn || !appStopsShot || !shot.stopped) return
+        if (!settings().shotStopLearn || !appStopsShot || !shot.stopped || stopRequested) return
         val next = StopLagLearner.next(store.get(stopLagKey), shot.stopLag, shot.weightAtStop ?: return,
             shot.flowAtStop ?: return, finalWeight) ?: return
         store.put(stopLagKey, next)
@@ -524,18 +573,24 @@ class BrewSession(
     fun finish() {
         if (phase != BrewPhase.BREWING) return
         val start = startMs ?: return
-        elapsed = (clock() - start) / 1000.0
+        val now = clock()
+        val running = (now - start) / 1000.0
+        elapsed = shotSeconds(start, now)
+        cancelPendingFinish()
         phase = BrewPhase.FINISHED
         if (usesScale) {
-            appendSample(elapsed, weight, force = true)
+            appendSample(running, weight, force = true)
             if (!weighsViaMachine) scale.brewFinished()
         }
-        refreshChart()
+        refreshChart(running)
         learnStopLag()
         // Ending the brew by hand also stops the pump if the machine is still pulling the shot.
         if (followsMachine && machine?.status?.isPullingShot == true) machine.stopShot()
         publish()
     }
+
+    /** The time of the brew: up to now, or until the machine's pump stopped. */
+    private fun shotSeconds(start: Long, now: Long): Double = max(((pumpStoppedAt ?: now) - start) / 1000.0, 0.0)
 
     /** Brew discarded mid-way: stop the scale timer / demo simulation too. */
     fun discard() {
@@ -637,9 +692,7 @@ class BrewSession(
                 }
             }
             ShotMonitor.Action.FINISH -> {
-                if (!machineStartsShot) {
-                    onAutoFinish?.invoke()
-                }
+                if (machineStartsShot) cupSettled = true else onAutoFinish?.invoke()
             }
             ShotMonitor.Action.NONE -> Unit
         }
@@ -650,11 +703,12 @@ class BrewSession(
         if (flash != null && now >= flashUntil) flash = null
         if (phase == BrewPhase.BREWING) {
             val start = startMs ?: return
-            elapsed = (now - start) / 1000.0
-            if (elapsed - chartTime >= CHART_INTERVAL) refreshChart()
-            val stop = stopRequestedAt
-            if (elapsed >= InputLimits.MAX_BREW_SECONDS || (stop != null && now - stop >= 3_000)) {
-                stopRequestedAt = null
+            val running = (now - start) / 1000.0
+            checkMachineLost(now)
+            elapsed = shotSeconds(start, now)
+            if (running - chartTime >= CHART_INTERVAL) refreshChart(running)
+            if (running >= InputLimits.MAX_BREW_SECONDS || finishAt?.let { now >= it } == true) {
+                finishAt = null
                 onAutoFinish?.invoke()
                 return
             }
@@ -677,7 +731,8 @@ class BrewSession(
         machineSamples.clear()
         lastMachineSampleT = -1.0
         refreshChart()
-        stopRequestedAt = null
+        cancelPendingFinish()
+        cupSettled = false
         machineStopSentAt = null
         focusLatched = livePressureFocus
         if (isEspresso) {
@@ -842,10 +897,11 @@ class BrewSession(
         }
     }
 
-    private fun refreshChart() {
+    /** [time]: the recording goes on for the last drops after [elapsed] stopped. */
+    private fun refreshChart(time: Double = elapsed) {
         chartSamples = samples.toList()
         chartMachineSamples = machineSamples.toList()
-        chartTime = elapsed
+        chartTime = time
     }
 
     private fun publish() {
@@ -890,6 +946,10 @@ class BrewSession(
         const val CHART_INTERVAL = 0.2
         /** A shot that started before the scale was zeroed: tare again after this long without a zero reading. */
         const val SHOT_TARE_WAIT_MS = 2_000L
+        /** The pump stopped: so long the last drops still count for the weight, not for the time. */
+        const val LAST_DROPS_MS = 3_000L
+        /** Without a scale, a shot whose machine is gone ends after this long. */
+        const val MACHINE_LOST_MS = 30_000L
         val MAX_SAMPLES = (InputLimits.MAX_BREW_SECONDS * 10).toInt() + 10
 
         /** Least-squares slope (g/s) over the last [window] seconds. */

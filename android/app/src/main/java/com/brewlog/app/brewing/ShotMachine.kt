@@ -17,6 +17,9 @@ interface ShotMachine {
     fun startShot(ignoreWarnings: Boolean = false)
     fun stopShot()
     fun tareScale()
+    /** The pump started (true) or stopped (false). */
     fun onShot(listener: (Boolean, Long) -> Unit): () -> Unit
+    /** The connection was lost during a shot: the pump may well be running on. */
+    fun onConnectionLost(listener: (Long) -> Unit): () -> Unit
     fun onReading(listener: (MachineStatus, Long) -> Unit): () -> Unit
 }
