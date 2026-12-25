@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
@@ -56,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -369,10 +372,7 @@ fun EquipmentEditorScreen(nav: NavHostController, itemId: String) {
                             NumberField(tr("Smallest step"), step, { step = it }, Modifier.weight(1f), 0.01..100.0, decimals = 2)
                             NumberField(tr("Typical adjustment"), adjust, { adjust = it }, Modifier.weight(1f), 0.01..100.0, decimals = 2)
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(tr("Lower number = finer"), Modifier.weight(1f))
-                            Switch(checked = finerIsLower, onCheckedChange = { finerIsLower = it })
-                        }
+                        SwitchRow(tr("Lower number = finer"), finerIsLower) { finerIsLower = it }
                         OutlinedTextField(rangeNote, { rangeNote = it.take(200) }, label = { Text(tr("Pour-over range (e.g. 20–30 clicks)")) },
                             singleLine = true, modifier = Modifier.fillMaxWidth())
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -800,10 +800,12 @@ private fun ReminderRow(minutes: Int, onChange: (Int) -> Unit) {
     }
 }
 
+/** The whole row is the switch, so TalkBack reads it together with its title. */
 @Composable
 private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange).heightIn(min = 56.dp).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
