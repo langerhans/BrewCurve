@@ -18,6 +18,7 @@ final class BeanCostTests: XCTestCase {
         XCTAssertEqual(BeanCost.symbol(locale: Locale(identifier: "de_DE")), "€")
     }
 
+    @MainActor
     func testThePriceSurvivesABackupAndReachesTheStatistics() throws {
         func container() throws -> ModelContainer {
             try ModelContainer(for: Bean.self, Equipment.self, Brew.self, SavedRecipe.self,
