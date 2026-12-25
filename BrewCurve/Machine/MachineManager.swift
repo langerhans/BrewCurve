@@ -329,11 +329,12 @@ final class MachineManager {
             guard let self else { return }
             guard let response, response["error"] == nil,
                   let saved = response["profile"] as? [String: Any], let id = saved["id"] as? String else {
-                if profile["id"] != nil {
-                    // The profile was deleted on the machine: save it as a new one.
+                if response != nil, profile["id"] != nil {
+                    // The profile was deleted on the machine: save it as a new one. Without an answer (Wi-Fi) it is
+                    // still there, and sending it again as a new one would leave two.
                     UserDefaults.standard.removeObject(forKey: key)
                     self.sendProfile(recipe: recipe, dose: dose, temperature: temperature)
-                } else {
+                } else if self.isConnected {
                     self.notice = (response?["error"] as? String).map { tr("The machine didn't accept the profile: {error}", ["error": $0]) }
                         ?? tr("The machine didn't accept the profile.")
                 }

@@ -3,6 +3,7 @@ package com.brewlog.app.machine
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
+import com.brewlog.app.brewing.ShotMachine
 import com.brewlog.app.domain.Recipe
 import com.brewlog.app.domain.StepKind
 import com.brewlog.app.domain.tr
@@ -116,7 +117,7 @@ class MachineManager(
     private val context: android.content.Context? = null,
     private val presets: () -> List<Recipe> = { emptyList() },
     secretStore: SecretStore? = null,
-) {
+) : ShotMachine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val main = Handler(Looper.getMainLooper())
     private val _state = MutableStateFlow(
@@ -159,17 +160,17 @@ class MachineManager(
     private var refreshAgain = false
     private val demo = DemoMachine(presets) { status, telemetry -> apply(status, telemetry) }
 
-    val kind: MachineKind get() = _state.value.kind
-    val isConnected: Boolean get() = _state.value.isConnected
-    val canControl: Boolean get() = _state.value.canControl
+    override val kind: MachineKind get() = _state.value.kind
+    override val isConnected: Boolean get() = _state.value.isConnected
+    override val canControl: Boolean get() = _state.value.canControl
     /**
      * BrewCurve can switch this machine to steam after a shot: GaggiMate's steam mode heats the boiler for steaming.
      * Not the DE1 (its steam state opens the steam wand straight away) or La Marzocco (the cloud only does power).
      */
     val canSwitchToSteam: Boolean get() = isConnected && (kind == MachineKind.GAGGIMATE || kind == MachineKind.DEMO)
     val canChooseProfile: Boolean get() = isConnected && MachineCapability.PROFILES in kind.capabilities
-    val readsPressure: Boolean get() = _state.value.readsPressure
-    val status: MachineStatus get() = _state.value.status
+    override val readsPressure: Boolean get() = _state.value.readsPressure
+    override val status: MachineStatus get() = _state.value.status
     val profiles: List<MachineProfileSummary> get() = _state.value.profiles
     val profilesLoading: Boolean get() = _state.value.profilesLoading
     val notice: String? get() = _state.value.notice
@@ -182,12 +183,12 @@ class MachineManager(
             MachineKind.NONE -> tr("No machine")
         }
 
-    fun onShot(listener: (Boolean, Long) -> Unit): () -> Unit {
+    override fun onShot(listener: (Boolean, Long) -> Unit): () -> Unit {
         shotListeners += listener
         return { shotListeners -= listener }
     }
 
-    fun onReading(listener: (GaggiMateStatus, Long) -> Unit): () -> Unit {
+    override fun onReading(listener: (GaggiMateStatus, Long) -> Unit): () -> Unit {
         readingListeners += listener
         return { readingListeners -= listener }
     }
@@ -201,11 +202,11 @@ class MachineManager(
     }
 
     /** Demo machine: simulate a shot for this recipe (a real machine is started by hand or with [startShot]). */
-    fun prepareForShot(recipe: Recipe) {
+    override fun prepareForShot(recipe: Recipe) {
         if (_state.value.kind == MachineKind.DEMO) demo.simulateShot(recipe)
     }
 
-    fun cancelShot() {
+    override fun cancelShot() {
         if (_state.value.kind == MachineKind.DEMO) demo.stopShot()
     }
 
@@ -225,9 +226,13 @@ class MachineManager(
         send(buildJsonObject { put("tp", "req:change-mode"); put("mode", mode.value) })
     }
 
-    fun startShot(ignoreWarnings: Boolean = false) {
+    override fun startShot(ignoreWarnings: Boolean) {
         _state.update { it.copy(startBlockedBy = emptyList()) }
         if (_state.value.kind == MachineKind.DEMO) return demo.startShotNow()
+        if (_state.value.kind == MachineKind.LA_MARZOCCO) {
+            _state.update { it.copy(notice = tr("Start the shot on the machine.")) }
+            return
+        }
         if (_state.value.kind == MachineKind.DECENT) {
             if (!writeToDecent(DecentProtocol.startShot)) return
             main.postDelayed({
@@ -241,14 +246,15 @@ class MachineManager(
         send(buildJsonObject { put("tp", "req:process:activate"); put("ignoreWarnings", ignoreWarnings) })
     }
 
-    fun stopShot() {
+    override fun stopShot() {
         if (_state.value.kind == MachineKind.DEMO) return demo.stopShot()
+        if (_state.value.kind == MachineKind.LA_MARZOCCO) return // the cloud can't stop a shot
         if (_state.value.kind == MachineKind.DECENT) return run { writeToDecent(DecentProtocol.stopShot) }
         send(buildJsonObject { put("tp", "req:process:deactivate") })
     }
 
-    fun tareScale() {
-        if (_state.value.kind != MachineKind.DEMO) send(buildJsonObject { put("tp", "req:scale:tare") })
+    override fun tareScale() {
+        if (_state.value.kind == MachineKind.GAGGIMATE) send(buildJsonObject { put("tp", "req:scale:tare") })
     }
 
     fun dismissStartWarning() {
@@ -307,10 +313,12 @@ class MachineManager(
         send(buildJsonObject { put("tp", "req:profiles:save"); put("profile", profile) }) { response ->
             val saved = ((response?.get("profile") as? JsonObject)?.get("id") as? JsonPrimitive)?.takeIf { it.isString }?.content
             if (response == null || response["error"] != null || saved == null) {
-                if (savedId != null) {
+                // Only an answer says that the profile is gone on the machine. Without one (Wi-Fi) it is still there,
+                // and sending it as a new one would leave two.
+                if (response != null && savedId != null) {
                     prefs.edit().remove(key).apply()
                     sendProfile(recipe, dose, temperature)
-                } else {
+                } else if (isConnected) {
                     val error = (response?.get("error") as? JsonPrimitive)?.content
                     _state.update {
                         it.copy(notice = if (error != null) tr("The machine didn't accept the profile: {error}", "error" to error)

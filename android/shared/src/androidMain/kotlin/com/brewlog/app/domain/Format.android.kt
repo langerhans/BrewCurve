@@ -1,6 +1,9 @@
 package com.brewlog.app.domain
 
 import java.text.DateFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
@@ -23,6 +26,11 @@ actual fun formatDate(millis: Long, withTime: Boolean): String {
         DateFormat.getDateInstance(DateFormat.MEDIUM, appLocale())
     }
     return format.format(Date(millis))
+}
+
+actual fun calendarDays(from: Long, to: Long): Int {
+    val zone = ZoneId.systemDefault()
+    return ChronoUnit.DAYS.between(Instant.ofEpochMilli(from).atZone(zone).toLocalDate(), Instant.ofEpochMilli(to).atZone(zone).toLocalDate()).toInt()
 }
 
 actual fun currentTimeMillis(): Long = System.currentTimeMillis()

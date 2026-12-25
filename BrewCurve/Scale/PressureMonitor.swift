@@ -96,9 +96,10 @@ final class PressureMonitor: NSObject {
         guard let central, let target = peripherals[id] else { return }
         central.stopScan()
         if let peripheral, peripheral.identifier != id {
-            userInitiatedDisconnect = true
             central.cancelPeripheralConnection(peripheral)
+            commandCharacteristic = nil
         }
+        userInitiatedDisconnect = false
         peripheral = target
         target.delegate = self
         savedPeripheralID = id
@@ -144,6 +145,7 @@ final class PressureMonitor: NSObject {
             peripherals[id] = known
             peripheral = known
             known.delegate = self
+            userInitiatedDisconnect = false
             state = .connecting
             central.connect(known, options: nil)
         }
@@ -207,10 +209,13 @@ extension PressureMonitor: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        guard peripheral.identifier == self.peripheral?.identifier else { return }
         state = .idle
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        // A device that was replaced by another one ends too: that says nothing about the current one.
+        guard peripheral.identifier == self.peripheral?.identifier else { return }
         commandCharacteristic = nil
         guard !isDemo, isEnabled else { return }
         if userInitiatedDisconnect {

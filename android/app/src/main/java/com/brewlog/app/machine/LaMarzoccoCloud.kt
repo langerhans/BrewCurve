@@ -271,7 +271,6 @@ class LaMarzoccoCloud(
             reqBuilder.build(),
             object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
-                    failures = 0
                     val connectFrame = LaMarzoccoProtocol.stompFrame(
                         "CONNECT",
                         listOf(
@@ -287,19 +286,20 @@ class LaMarzoccoCloud(
                 override fun onMessage(webSocket: WebSocket, text: String) {
                     val frame = LaMarzoccoProtocol.parseStomp(text) ?: return
                     scope.launch {
-                        handleFrame(frame, serial, webSocket)
+                        if (socket === webSocket) handleFrame(frame, serial, webSocket)
                     }
                 }
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     scope.launch {
-                        connectionLost(retry = true)
+                        // One that was closed on purpose, or replaced, ends too: that says nothing about the current one.
+                        if (socket === webSocket) connectionLost(retry = true)
                     }
                 }
 
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                     scope.launch {
-                        connectionLost(retry = true)
+                        if (socket === webSocket) connectionLost(retry = true)
                     }
                 }
             },

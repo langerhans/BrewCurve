@@ -220,6 +220,37 @@ class DataImporterAndFeedUnitTest {
         assertEquals(BrewMethod.KALITA, BeanconquerorBackup.method("KALITA_WAVE"))
     }
 
+    /** Espresso counts what is in the cup, filter coffee the water poured; both keep the refractometer reading. */
+    @Test
+    fun testBeanconquerorEspressoAndTds() {
+        val backup = BeanconquerorBackup.parse("""
+            {
+              "PREPARATION": [
+                { "config": { "uuid": "p-esp" }, "name": "Silvia", "type": "PORTAFILTER" },
+                { "config": { "uuid": "p-v60" }, "name": "V60", "type": "V60" }
+              ],
+              "BREWS": [
+                { "config": { "uuid": "esp", "unix_timestamp": 1792000000 }, "method_of_preparation": "p-esp",
+                  "grind_weight": 18, "brew_quantity": 60, "brew_beverage_quantity": 36, "tds": 9.2 },
+                { "config": { "uuid": "v60", "unix_timestamp": 1792000100 }, "method_of_preparation": "p-v60",
+                  "grind_weight": 15, "brew_quantity": 250, "brew_beverage_quantity": 215, "tds": "1.35" }
+              ]
+            }
+        """.trimIndent().toByteArray())
+        val repo = BrewRepository(tempFolder.newFolder(), testScope)
+        DataImporter.importBeanconqueror(backup, repo)
+        val data = repo.data.value
+        assertEquals(BrewMethod.ESPRESSO, data.equipment.first { it.name == "Silvia" }.method)
+        val espresso = data.brews.first { it.externalId!!.endsWith("esp") }
+        assertEquals(36.0, espresso.finalWeight, 0.001)
+        assertEquals(9.2, espresso.tds!!, 0.001)
+        assertNull(espresso.beverageWeight)
+        val filter = data.brews.first { it.externalId!!.endsWith("v60") }
+        assertEquals(250.0, filter.finalWeight, 0.001)
+        assertEquals(215.0, filter.beverageWeight!!, 0.001)
+        assertEquals(1.35, filter.tds!!, 0.001)
+    }
+
     private fun createTestRecipe(
         id: String,
         name: String,
