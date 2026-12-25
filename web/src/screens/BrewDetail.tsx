@@ -337,6 +337,8 @@ function Pours({ analysis }: { analysis: BrewAnalysis }) {
 function Details({ brew }: { brew: Brew }) {
   const data = useStore(repository.data)
   const [notes, setNotes] = useState(brew.notes)
+  // The field keeps what is typed; notes changed in another open copy of the app replace it.
+  useEffect(() => setNotes((typed) => (sanitized(typed, 2_000) === brew.notes ? typed : brew.notes)), [brew.notes])
   const beans = data.beans.filter((b) => !b.isArchived || b.id === brew.beanId)
   return (
     <>

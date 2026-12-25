@@ -14,6 +14,7 @@ import { Onboarding } from './screens/Onboarding'
 import { QuickWeigh } from './screens/QuickWeigh'
 import { RecipeDetail, RecipeEditor, RecipeList, RecipePicker } from './screens/Recipes'
 import { ExtractionCalculatorScreen, GrindConverterScreen, WaterCalculatorScreen } from './screens/Tools'
+import { LoadError, SaveNotice } from './ui/storage'
 import { RecentlyDeleted, UndoBar } from './ui/trash'
 
 const TABS = [
@@ -27,11 +28,13 @@ const TABS = [
 /** Route switch + tab bar. (Not called App.tsx: it would clash with app.ts on case-insensitive file systems.) */
 export function Shell() {
   const [loaded, setLoaded] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const route = useRoute()
   const language = useSyncExternalStore(settings.subscribe, () => settings.get().language)
 
-  useEffect(() => {
-    void repository.load().then(() => {
+  const load = () => {
+    setLoadError(null)
+    repository.load().then(() => {
       setup.restore()
       espressoSetup.restore()
       setLoaded(true)
@@ -39,7 +42,11 @@ export function Shell() {
       if (!settings.get().onboardingDone && !window.location.hash.startsWith('#/onboarding')) navigate('/onboarding', true)
       machine.start()
       void recipeFeed.syncIfNeeded()
-    })
+    }, (error: unknown) => setLoadError(error instanceof Error && error.message ? error.message : String(error)))
+  }
+
+  useEffect(() => {
+    load()
     // Check the online recipe list again when the app comes back to the foreground (at most every 6 hours).
     const onVisible = () => { if (document.visibilityState === 'visible') void recipeFeed.syncIfNeeded() }
     document.addEventListener('visibilitychange', onVisible)
@@ -58,7 +65,7 @@ export function Shell() {
     last.current = { path: route.path, position, direction: position >= last.current.position ? 'forward' : 'back' }
   }
 
-  if (!loaded) return <div className="app" />
+  if (!loaded) return <div className="app" key={language}>{loadError != null && <LoadError message={loadError} onRetry={load} />}</div>
 
   const [first, second] = route.segments
   const isTab = TABS.some((t) => t.path === route.path)
@@ -93,6 +100,7 @@ export function Shell() {
   // Another language builds every screen again. A running brew isn't touched: it lives in app.ts.
   return (
     <div className="app" key={language}>
+      <SaveNotice />
       <div key={route.path} className={`page ${last.current.direction}`}>{screen}</div>
       <UndoBar />
       {isTab && (
