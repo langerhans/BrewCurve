@@ -252,20 +252,29 @@ export function Toggle({ label, detail, checked, onChange }: { label: string; de
   )
 }
 
-/** Decimal input that accepts "," and "." and reports parsed, clamped values. */
+/** Decimal input that accepts "," and "." and reports parsed, clamped values. What you type stays until you leave the field. */
 export function NumberInput({ label, value, onChange, min = 0, max = 100_000, decimals = 1, className = 'input', style, placeholder }:
   { label: string; value: number | null; onChange: (value: number | null) => void; min?: number; max?: number; decimals?: number; className?: string; style?: React.CSSProperties; placeholder?: string }) {
-  const [text, setText] = useState(value != null ? formatNumber(value, decimals) : '')
+  const shown = value != null ? formatNumber(value, decimals) : ''
+  const [text, setText] = useState(shown)
+  const typing = useRef(false)
+  const showValue = () => { if (parseNumber(text) !== value) setText(shown) }
+  // The value can also change from outside, e.g. with the buttons next to the field.
   useEffect(() => {
-    if (parseNumber(text) !== value) setText(value != null ? formatNumber(value, decimals) : '')
+    if (!typing.current) showValue()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value])
+  useEffect(() => { typing.current = false })
   return (
-    <input className={className} style={style} aria-label={label} placeholder={placeholder ?? label} inputMode="decimal" value={text}
+    <input className={className} style={style} aria-label={label} placeholder={placeholder ?? label} inputMode="decimal" value={text} onBlur={showValue}
       onChange={(e) => {
         const next = e.target.value.replace(/[^0-9.,]/g, '').slice(0, 10)
-        setText(next)
         const parsed = parseNumber(next)
+        // Too small may still grow while typing, too large can't shrink.
+        const kept = parsed != null && parsed > max ? formatNumber(max, decimals) : next
+        if (kept === text) return
+        typing.current = true
+        setText(kept)
         onChange(parsed == null ? null : clamped(parsed, min, max))
       }} />
   )
