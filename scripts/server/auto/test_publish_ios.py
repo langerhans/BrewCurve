@@ -1,6 +1,7 @@
 """python3 -m unittest test_publish_ios   (no network, no real token)"""
 import base64, http.server, importlib.util, os, subprocess, tempfile, threading, unittest
 from pathlib import Path
+from unittest import mock
 os.environ["BREWCURVE_SERVER_CONFIG"] = str(Path(__file__).resolve().parent.parent / "config.example.json")
 spec = importlib.util.spec_from_file_location("publish_ios", Path(__file__).with_name("publish-ios.py"))
 p = importlib.util.module_from_spec(spec); spec.loader.exec_module(p)
@@ -42,6 +43,28 @@ class Git(unittest.TestCase):
             out = subprocess.run(["git", "ls-remote", f"http://127.0.0.1:{server.server_port}/r.git"], env=env, capture_output=True, text=True)
         self.assertEqual(seen[-1], "Basic " + base64.b64encode(f"x-access-token:{TOKEN}".encode()).decode())
         self.assertNotIn(TOKEN, out.stdout + out.stderr)
+
+    def test_release_script_sees_only_clone_ipa_and_token(self):
+        """The commit's script prints what it can see. It gets the token, but not over the command line, and nothing else of the server."""
+        with tempfile.TemporaryDirectory() as d:
+            repo, ipa = Path(d) / "repo", Path(d) / "BrewCurve.ipa"; (repo / "scripts").mkdir(parents=True); ipa.write_text("ipa")
+            (repo / "scripts/sidestore-publish.sh").write_text(
+                'echo "args $*"; env | sort; [ "$GH_TOKEN" = "' + TOKEN + '" ] && echo TOKEN RIGHT; "$GIT_ASKPASS" Password; "$GIT_ASKPASS" Username; '
+                'cut -d" " -f5 /proc/self/mountinfo | grep -v "^/\\(proc\\|sys\\|dev\\|etc\\)" | sort | sed "s/^/mount /"; ls -A /home | sed "s/^/home /"; echo x > /src/x || echo READ-ONLY')
+            for rehearsal in (None, (Path(d) / "fake", Path(d) / "test.git")):
+                for f in rehearsal or (): f.mkdir()
+                with mock.patch("builtins.print") as out, mock.patch.object(p.subprocess, "run", wraps=subprocess.run) as calls:
+                    p.sidestore_publish(repo, ipa, "3.6.1", 291, "abc", TOKEN, "https://github.com/x.git", rehearsal)
+                seen, docker = out.call_args.args[0], calls.call_args.args[0]
+                self.assertNotIn(TOKEN, seen); self.assertNotIn(TOKEN, " ".join(docker))
+                for want in ("args release /ipa/BrewCurve.ipa 3.6.1 291", "TOKEN RIGHT", "x-access-token", "READ-ONLY", "GITHUB_SHA=abc"): self.assertIn(want, seen)
+                own = ["/fake", "/test.git"] if rehearsal else ["/usr/local/bin/gh"]
+                self.assertEqual([x[6:] for x in seen.splitlines() if x.startswith("mount ")], sorted(["/", "/askpass", "/ipa/BrewCurve.ipa", "/src", "/tmp", *own]))
+                key = str(p.auto.SETTINGS["key_dir"]) if hasattr(p.auto, "SETTINGS") else str(Path.home() / ".config/brewcurve")
+                for private in (key, str(Path.home())): self.assertNotIn(f"{private}:", " ".join(docker)); self.assertNotIn(private, seen)
+                self.assertEqual(docker[docker.index("--network") + 1], "none" if rehearsal else "bridge")
+            (repo / "scripts/sidestore-publish.sh").write_text("exit 7")
+            with self.assertRaisesRegex(p.Stop, "exit code 7"): p.sidestore_publish(repo, ipa, "3.6.1", 291, "abc", TOKEN, "")
 
     def test_output_is_cleaned(self):
         env = {**os.environ, "GH_TOKEN": TOKEN}

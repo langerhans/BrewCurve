@@ -11,7 +11,8 @@ that changes their app, one after the other, after its build and the unit tests 
   auto.py build COMMIT [ios|android]   queue a commit of main by hand; "main" = the newest one that is not skipped
 
 Only main of REPO is looked at, never pull requests, forks or other branches. A commit is built when it touches
-the paths below and its message does not say [skip ci]. Everything from the repository runs inside the build containers.
+the paths below and its message does not say [skip ci]. Everything from the repository runs inside containers:
+builds and tests without key and token, only the iOS release script gets the token (publish-ios.py, sidestore_publish).
 """
 import argparse
 import datetime as dt
@@ -64,7 +65,7 @@ SKIP = re.compile(r"\[(skip ci|ci skip|no ci|skip actions|actions skip)\]", re.I
 ANDROID_CHECKS = ["scripts/*android-signing.sh", "scripts/*next-version.sh", "scripts/*version-code.sh", "scripts/*release-notes.sh",
                   ".github/workflows/android.yml"]
 ANDROID_TESTS = re.compile(r"^android/.*/src/(test|androidTest)/")
-APP = {"android": ["android/**", "Shared/**", "scripts/build-apk.sh"], "ios": IOS_APP}
+APP = {"android": ["android/**", "Shared/**", "scripts/build-apk.sh", "scripts/build-release-apk.sh"], "ios": IOS_APP}
 CHECKS = {"android": ANDROID_CHECKS, "ios": IOS_CHECKS}
 LABEL = {"ios": "iOS", "android": "Android"}
 SOURCE = {"ios": "src-auto-ios", "android": "src-auto-android"}

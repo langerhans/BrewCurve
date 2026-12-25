@@ -97,6 +97,23 @@ class Upload(unittest.TestCase):
             with mock.patch.dict("os.environ", PATH=env["PATH"]), mock.patch("builtins.print"): p.release(env, self.dir, "c", "3.6.1", Path("x.apk"))
             self.assertEqual(log.read_text().split(), calls)
 
+    def test_release_notes_get_no_token_and_no_key(self):
+        """The commit's script prints what it can see; the token is only in the environment of gh."""
+        (self.dir / "scripts").mkdir()
+        (self.dir / "scripts/release-notes.sh").write_text('env; grep " / \\| /src\\|/home" /proc/self/mountinfo | cut -d" " -f4,5; ls /home; cat /sys/class/net/*/address; echo x > /src/x || echo read-only')
+        with mock.patch.object(p.ios, "run") as run, mock.patch.object(p.subprocess, "run", wraps=subprocess.run) as calls, mock.patch("builtins.print") as out, \
+             mock.patch.dict("os.environ", GH_TOKEN="t0ken-in-the-environment"):
+            env = {"PATH": f"{self.dir}:/usr/bin:/bin", "GH_TOKEN": "t0ken"}
+            (self.dir / "gh").write_text("#!/bin/sh\nexit 0\n"); (self.dir / "gh").chmod(0o755)
+            with mock.patch.dict("os.environ", PATH=f"{self.dir}:/usr/bin:/bin"): p.release(env, self.dir, "c", "3.6.1", Path("x.apk"))
+        seen = out.call_args_list[0].args[0]
+        self.assertIn("HOME=/tmp", seen); self.assertIn("read-only", seen)
+        self.assertNotIn("t0ken", seen)
+        for private in (str(p.KEY), str(p.KEY.parent), str(Path.home())): self.assertNotIn(private, seen)
+        docker = next(c.args[0] for c in calls.call_args_list if c.args[0][0] == "docker")
+        self.assertEqual([docker[i + 1] for i, x in enumerate(docker) if x == "-v"], [f"{self.dir}:/src:ro"])
+        self.assertEqual(docker[docker.index("--network") + 1], "none"); run.assert_called_once()
+
 
 class Key(unittest.TestCase):
     def test_only_for_this_user(self):

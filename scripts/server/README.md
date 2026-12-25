@@ -21,6 +21,18 @@ on the server belongs here too.
 The build container runs code from the repository, so it never sees the key, the token or the settings. It gets the folder `base`, and nothing else
 of the server; `config.py` refuses secrets that lie in there.
 
+### Which scripts of the repository see the token
+
+Scripts of the commit that is released run in containers, never on the server itself:
+
+| Script | Container | Token | Key |
+|---|---|---|---|
+| `scripts/release-notes.sh` for Android, `next-version.sh`, `version-code.sh`, `whats-new.sh` and their tests | no network, read-only | no | no |
+| `scripts/sidestore-publish.sh`, and what it calls: `release-notes.sh`, `sidestore_source.py` | network; sees only the clone, the IPA and `gh` | **yes** | no |
+
+So a change to `sidestore-publish.sh`, `sidestore_source.py` or `release-notes.sh` deserves a close look before it is merged: with the token it can write
+to this repository. For Android, `publish-android.py` itself calls `gh`.
+
 Only `main` is built. Pull requests and forks are not. `[skip ci]` in a commit message and commits that only change Markdown files are left out.
 
 ## Android: debug or release build

@@ -233,13 +233,14 @@ def check_public(new, public, commit, releases, dry):
 
 
 def release(env, repo, commit, version, apk):
-    """The APK in the release v<version>, which iOS may have made already."""
-    tag, notes = f"v{version}", ios.run(["scripts/release-notes.sh", commit], env, repo)
-    seen = subprocess.run(["gh", "release", "view", tag, "--repo", REPO], env=env, cwd=repo, capture_output=True, check=False, timeout=120)
+    """The APK in the release v<version>, which iOS may have made already. The commit's own script runs in a container, without the token."""
+    tag, notes = f"v{version}", auto.script(repo, {}, "bash", "scripts/release-notes.sh", commit).strip()
+    print(notes)
+    seen = subprocess.run(["gh", "release", "view", tag, "--repo", REPO], env=env, cwd="/", capture_output=True, check=False, timeout=120)
     if seen.returncode:
         ios.run(["gh", "release", "create", tag, "--title", f"BrewCurve {version}", "--notes", f"{notes}\n\n<!-- commit: {commit} -->",
-                 "--target", commit, "--repo", REPO], env, repo)
-    ios.run(["gh", "release", "upload", tag, str(apk), "--clobber", "--repo", REPO], env, repo)
+                 "--target", commit, "--repo", REPO], env, "/")
+    ios.run(["gh", "release", "upload", tag, str(apk), "--clobber", "--repo", REPO], env, "/")
 
 
 def rehearse(work, repo, commit, version, apk):

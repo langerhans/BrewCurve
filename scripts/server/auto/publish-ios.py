@@ -6,7 +6,8 @@
   publish-ios.py COMMIT             the same as the dry run, then a real GitHub release and source.json
 
 In between, the unit tests run in the iOS simulator on exactly this commit. Unless all of them pass, nothing is published;
-there is no switch to leave them out. Started by hand, or by auto.py (--automatic) for new commits once "auto.py publish-on" was given. It runs outside the build container; the token never gets into the container, a command line or a log.
+there is no switch to leave them out. Started by hand, or by auto.py (--automatic) for new commits once "auto.py publish-on" was given. The build container never gets the token. The repository's own release script does, in a container that
+sees nothing else of the server (sidestore_publish). The token gets into no command line and no log.
 The token lies in the file "token_file" of the server's settings (mode 600; fine-grained, only this repository, contents: read and write).
 """
 import argparse
@@ -40,6 +41,7 @@ TEST_CHECKOUT = auto.SETTINGS["checkouts"]["tests"]   # app and tests for the si
 TEST_MEMORY_MB = 7000                       # free before the simulator starts, it takes up to 7 GB
 TEST_TIMEOUT_S = 60 * 60
 BUNDLE = "com.brewlog.app"
+IMAGE = "brewcurve-ios:local"
 ASKPASS = '#!/bin/sh\ncase "$1" in Username*) echo x-access-token ;; *) printf "%s\\n" "$GH_TOKEN" ;; esac\n'
 # Stands in for gh in a dry run: no release exists, an upload lands in a folder
 FAKE_GH = """#!/bin/sh
@@ -199,7 +201,7 @@ def test_verdict(text):
 def simulator(name, *script):
     """Runs one simulator script in its capped container. Returns its log."""
     log, begin = auto.BASE / "logs" / f"{name}.log", time.time()
-    env = {**os.environ, "SHM": "1g", "MEM": "7g", "MEM_MIN": "1536", "CNAME": "brewcurve-sim", "IMG": "brewcurve-ios:local",
+    env = {**os.environ, "SHM": "1g", "MEM": "7g", "MEM_MIN": "1536", "CNAME": "brewcurve-sim", "IMG": IMAGE,
            "SRC": TEST_CHECKOUT, "OUT": str(log)}
     code = auto.BUSY
     while code == auto.BUSY:
@@ -300,6 +302,42 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def sidestore_publish(repo, ipa, version, build, commit, token, url, rehearsal=None):
+    """Runs the commit's scripts/sidestore-publish.sh. It gets the token, so it sees only the clone, the IPA and gh: no key, no home folder.
+
+    The token comes over standard input: neither a command line nor "docker inspect" shows it. rehearsal = (folder with the stand-in
+    for gh, bare test repository): then there is no network either."""
+    name = "brewcurve-publish"
+    mounts = [(repo, "/src", "ro"), (ipa, "/ipa/BrewCurve.ipa", "ro")]
+    env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8", "HOME": "/tmp", "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0",
+           "GH_PROMPT_DISABLED": "1", "RELEASE_REPO": REPO, "GITHUB_SHA": commit, "RELEASE_GIT_URL": url}
+    if rehearsal:
+        mounts += [(rehearsal[0], "/fake", "rw"), (rehearsal[1], "/test.git", "rw")]
+        env.update(PATH=f"/fake:{env['PATH']}", FAKE_GH_DIR="/fake", RELEASE_GIT_URL="/test.git")
+    else:
+        mounts.append((shutil.which("gh", path="/usr/bin:/bin"), "/usr/local/bin/gh", "ro"))
+    # git asks GIT_ASKPASS for the token; the program is made in here, because /tmp allows no programs
+    start = 'IFS= read -r GH_TOKEN; export GH_TOKEN; exec "$@" < /dev/null'
+    askpass = ipa.parent / "askpass-container"
+    askpass.write_text(ASKPASS, encoding="utf-8")
+    askpass.chmod(0o755)
+    mounts.append((askpass, "/askpass", "ro"))
+    env["GIT_ASKPASS"] = "/askpass"
+    command = ["docker", "run", "--rm", "-i", "--name", name, "--user", "1000:1000", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+               "--network", "none" if rehearsal else "bridge", "--memory", "1g", "--cpus", "2", "--pids-limit", "256", "--tmpfs", "/tmp", "-w", "/src",
+               *(x for folder, where, mode in mounts for x in ("-v", f"{folder}:{where}:{mode}")), *(x for k, v in env.items() for x in ("-e", f"{k}={v}")),
+               IMAGE, "sh", "-c", start, "sh", "bash", "scripts/sidestore-publish.sh", "release", "/ipa/BrewCurve.ipa", version, str(build)]
+    try:
+        done = subprocess.run(command, input=token + "\n", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=1800, check=False)
+    except subprocess.TimeoutExpired:
+        subprocess.run(["docker", "stop", name], check=False, capture_output=True)
+        raise
+    if text := done.stdout.replace(token, "***").strip():
+        print(text)
+    if done.returncode:
+        raise Stop(f"sidestore-publish.sh failed with exit code {done.returncode}")
+
+
 def rehearse(work, repo, commit, version, build, ipa, live):
     """Publishes into a local copy of the sidestore branch, with a stand-in for gh."""
     fake, test = work / "fake", work / "test.git"
@@ -307,9 +345,7 @@ def rehearse(work, repo, commit, version, build, ipa, live):
     (fake / "gh").write_text(FAKE_GH, encoding="utf-8")
     (fake / "gh").chmod(0o700)
     auto.git("clone", "-q", "--bare", "--depth", "1", "--single-branch", "-b", "sidestore", f"https://github.com/{REPO}.git", str(test), folder="/")
-    env = environment(work, commit, "dry-run-no-token", str(test))
-    env.update(PATH=f"{fake}:{env['PATH']}", FAKE_GH_DIR=str(fake))
-    run(["scripts/sidestore-publish.sh", "release", str(ipa), version, str(build)], env, repo)
+    sidestore_publish(repo, ipa, version, build, commit, "dry-run-no-token", "", (fake, test))
     print((fake / "calls").read_text(encoding="utf-8").strip())
     source = json.loads(auto.git("show", "sidestore:source.json", folder=test))
     wrong = check_source(source, version, build, ipa)
@@ -327,10 +363,9 @@ def may_publish(args, name="ios"):
         raise Paused("publishing was paused or switched off")
 
 
-def publish(work, repo, commit, version, build, ipa, token):
+def publish(repo, commit, version, build, ipa, token):
     auto.UPLOADING.write_text(f"{version} ({build}) from {commit}\n", encoding="utf-8")      # stays when anything fails from here on
-    env = environment(work, commit, token, f"https://github.com/{REPO}.git")
-    run(["scripts/sidestore-publish.sh", "release", str(ipa), version, str(build)], env, repo)
+    sidestore_publish(repo, ipa, version, build, commit, token, f"https://github.com/{REPO}.git")
     wrong = {"source": "not read"}
     for _ in range(40):                     # raw.githubusercontent.com may serve the old file for five minutes
         wrong = check_source(json.loads(get(f"{RAW}/source.json")), version, build, ipa)
@@ -386,7 +421,7 @@ def main():
         else:
             github_is_out(commit)
             may_publish(args)
-            publish(work, repo, commit, version, build, ipa, token)
+            publish(repo, commit, version, build, ipa, token)
         print(f"{'DRY RUN OK, nothing published' if args.dry_run else 'PUBLISHED'}: BrewCurve {version} ({build}), "
               f"{ipa.stat().st_size} bytes, SHA-256 {sha256(ipa.read_bytes())}")
 
