@@ -443,23 +443,32 @@ class BrewSession(
 
     /**
      * After a lost connection the settled cup or the user ends the shot (see [checkShot]). Otherwise it is over when the
-     * machine comes back idle, or when neither the machine nor a scale has said anything for [MACHINE_LOST_MS].
+     * machine comes back idle, or when nothing has happened for [MACHINE_LOST_MS]: no machine, and no change in the cup.
      */
     private fun checkMachineLost(now: Long) {
         val lost = machineLostAt ?: return
-        val lastSign = if (usesScale) max(lost, recent.lastOrNull()?.first ?: lost) else lost
         if (machine?.isConnected == true && !machine.status.isBrewing) {
             pumpStopped(max(lost, cupFilledAt() ?: lost))
-        } else if (now - lastSign >= MACHINE_LOST_MS) {
+        } else if (now - max(lost, weightChangedAt) >= MACHINE_LOST_MS) {
             pumpStopped(max(lost, cupFilledAt() ?: lost), wait = 0)
         }
     }
 
-    /** When the last gram began to fall into the cup, null without a scale. */
+    /**
+     * After "Stop now" the settled cup ends the shot (see [checkShot]). One that was taken away, or that stays short of the
+     * yield, never settles near it: the shot is over then too.
+     */
+    private fun checkStoppedByHand(now: Long) {
+        if (!stopRequested || machineStartsShot || pumpStoppedAt != null || machineLostAt != null) return
+        if (weight < maxWeight / 2 || now - weightChangedAt >= STOP_NOW_MS) pumpStopped(cupFilledAt() ?: now, wait = 0)
+    }
+
+    /** When the last gram fell into the cup, null without a scale. Taking the cup away afterwards doesn't count. */
     private fun cupFilledAt(): Long? {
         val start = startMs ?: return null
-        if (!usesScale) return null
-        return samples.lastOrNull { it.w < weight - 1 }?.let { start + (it.t * 1000).toLong() }
+        if (!usesScale || !zeroConfirmed) return null
+        val filled = finalWeight - 1
+        return WeightCleanup.despiked(samples).firstOrNull { it.w >= filled }?.let { start + (it.t * 1000).toLong() }
     }
 
     private fun cancelPendingFinish() {
@@ -519,6 +528,9 @@ class BrewSession(
     private var finishAt: Long? = null
     /** When the connection to the machine was lost during the shot. */
     private var machineLostAt: Long? = null
+    /** The weight in the cup and when it last changed: a scale nothing happens on keeps sending too. */
+    private var changedWeight = 0.0
+    private var weightChangedAt = 0L
     /** The cup has settled at the yield while the machine still reported the shot. */
     private var cupSettled = false
     /** When the app last told the machine to stop at the yield; see [checkMachineStop]. */
@@ -575,6 +587,8 @@ class BrewSession(
         val start = startMs ?: return
         val now = clock()
         val running = (now - start) / 1000.0
+        // Nobody heard the pump stop: the cup knows best how long the shot was.
+        machineLostAt?.let { lost -> pumpStoppedAt = cupFilledAt()?.let { max(lost, it) } }
         elapsed = shotSeconds(start, now)
         cancelPendingFinish()
         phase = BrewPhase.FINISHED
@@ -593,13 +607,16 @@ class BrewSession(
     /** The time of the brew: up to now, or until the machine's pump stopped. */
     private fun shotSeconds(start: Long, now: Long): Double = max(((pumpStoppedAt ?: now) - start) / 1000.0, 0.0)
 
-    /** Brew discarded mid-way: stop the scale timer / demo simulation too. Nothing may finish (and save) it any more. */
+    /** Brew discarded mid-way: stop the machine's pump and the scale timer / demo simulation too. Nothing may finish (and save) it any more. */
     fun discard() {
         onAutoFinish = null
         cancelPendingFinish()
         if (phase == BrewPhase.DOSING) scale.dosingFinished()
         if (usesScale && !weighsViaMachine && (phase == BrewPhase.ARMED || phase == BrewPhase.BREWING)) scale.brewFinished()
-        if (isEspresso) machine?.cancelShot()
+        if (isEspresso) {
+            if (phase == BrewPhase.BREWING && followsMachine && machine?.status?.isPullingShot == true) machine.stopShot()
+            machine?.cancelShot()
+        }
     }
 
     // MARK: Engine
@@ -673,6 +690,10 @@ class BrewSession(
                     }
                 }
                 maxWeight = max(maxWeight, grams)
+                if (abs(grams - changedWeight) >= 0.5) {
+                    changedWeight = grams
+                    weightChangedAt = atMs
+                }
                 val t = (atMs - start) / 1000.0
                 appendSample(t, grams, force = false)
                 if (isEspresso) checkShot(grams, t)
@@ -714,6 +735,7 @@ class BrewSession(
             val start = startMs ?: return
             val running = (now - start) / 1000.0
             checkMachineLost(now)
+            checkStoppedByHand(now)
             elapsed = shotSeconds(start, now)
             if (running - chartTime >= CHART_INTERVAL) refreshChart(running)
             if (running >= InputLimits.MAX_BREW_SECONDS || finishAt?.let { now >= it } == true) {
@@ -742,11 +764,13 @@ class BrewSession(
         refreshChart()
         cancelPendingFinish()
         cupSettled = false
-        if (!zeroConfirmed) retareSent = false
+        changedWeight = 0.0
+        weightChangedAt = 0
         machineStopSentAt = null
         focusLatched = livePressureFocus
         if (isEspresso) {
             val s = settings()
+            if (!zeroConfirmed) retareSent = false
             shotMonitor = if (usesScale) {
                 ShotMonitor(
                     yield = recipe.water,
@@ -958,8 +982,10 @@ class BrewSession(
         const val SHOT_TARE_WAIT_MS = 2_000L
         /** The pump stopped: so long the last drops still count for the weight, not for the time. */
         const val LAST_DROPS_MS = 3_000L
-        /** Without a scale, a shot whose machine is gone ends after this long. */
+        /** A shot whose machine is gone ends after this long without a change in the cup. */
         const val MACHINE_LOST_MS = 30_000L
+        /** After "Stop now", a cup that doesn't change for this long is done, even far from the yield. */
+        const val STOP_NOW_MS = 5_000L
         val MAX_SAMPLES = (InputLimits.MAX_BREW_SECONDS * 10).toInt() + 10
 
         /** Least-squares slope (g/s) over the last [window] seconds. */

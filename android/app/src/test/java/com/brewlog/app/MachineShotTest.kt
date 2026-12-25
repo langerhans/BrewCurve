@@ -241,6 +241,87 @@ class MachineShotTest {
         assertEquals(recipe.water, session.finalWeight, 0.5)
     }
 
+    /** Switched off half way: the scale keeps sending, but nothing happens in the cup any more. */
+    @Test fun aMachineThatStaysAwayEndsTheShotOnceTheCupStopsFilling() {
+        val machine = FakeMachine(MachineKind.GAGGIMATE)
+        val session = runningShot(machine)
+        session.run(20.0) { it }
+        machine.lose(now)
+        session.run(29.0) { 20.1 }
+        assertEquals(BrewPhase.BREWING, session.phase)
+        session.run(2.0) { 20.0 }
+        assertEquals(BrewPhase.FINISHED, session.phase)
+        assertEquals(20.0, session.elapsed, 0.1)
+        assertEquals(20.0, session.finalWeight, 0.5)
+    }
+
+    @Test fun afterALostConnectionTheCupGivesTheTime() {
+        val machine = FakeMachine(MachineKind.GAGGIMATE)
+        val settled = runningShot(machine)
+        settled.run(20.0) { it }
+        machine.lose(now)
+        settled.run(16.0) { 20 + it }
+        settled.run(8.0) { 36.0 }
+        assertEquals(BrewPhase.FINISHED, settled.phase)
+        assertEquals(35.5, settled.elapsed, 1.0)
+
+        // The cup taken away, then ended by hand.
+        val byHand = runningShot(machine)
+        byHand.run(20.0) { it }
+        machine.lose(now)
+        byHand.run(5.0) { 20 + it }
+        byHand.run(2.0) { 25.0 }
+        byHand.run(10.0) { -180.0 }
+        byHand.finish()
+        assertEquals(24.5, byHand.elapsed, 1.0)
+        assertEquals(25.0, byHand.finalWeight, 0.5)
+    }
+
+    /** Without a machine nobody says when the pump stops, and a cup that is gone never settles. */
+    @Test fun aCupTakenAwayAfterStopNowEndsTheShot() {
+        fun shot(): BrewSession = session(null).apply {
+            onAutoFinish = { finish() }
+            ready(); run(0.5) { 0.0 }; startManually()
+        }
+        val taken = shot()
+        taken.run(24.0) { it * 1.5 }
+        assertEquals(true, taken.stopRequested)
+        taken.run(1.0) { -182.0 }
+        assertEquals(BrewPhase.FINISHED, taken.phase)
+        assertEquals(23.5, taken.elapsed, 1.0)
+        assertEquals(36.0, taken.finalWeight, 2.0)
+
+        val short = shot()
+        short.run(20.0) { minOf(it * 6, 31.0) }
+        assertEquals(BrewPhase.FINISHED, short.phase)
+        assertEquals(5.0, short.elapsed, 1.0)
+        assertEquals(31.0, short.finalWeight, 0.5)
+    }
+
+    @Test fun discardingARunningShotStopsThePump() {
+        val machine = FakeMachine(MachineKind.GAGGIMATE)
+        runningShot(machine).apply { run(5.0) { 0.0 }; discard() }
+        assertEquals(listOf("stop", "cancel"), machine.commands)
+
+        machine.commands.clear()
+        machine.status = MachineStatus()
+        session(machine).apply { ready(); discard() }
+        assertEquals(listOf("cancel"), machine.commands)
+    }
+
+    /** The one extra tare is used up: another would come with the first pour already in the brewer. */
+    @Test fun aFilterBrewIsNotTaredAgainWithWaterInIt() {
+        val scale = object : ScaleCommands by FakeScale() { var tares = 0; override fun tare() { tares++ } }
+        val filter = RecipeLibrary.parse(File("../../Shared/recipes.json").readText()).first { !it.isEspresso }
+        val session = BrewSession(filter, scale, { AppSettings(rinsePaper = false, weighBeansFirst = false) }, {}, clock = { now })
+        session.ready()
+        session.run(4.0) { 300.0 }
+        assertEquals(1, scale.tares)
+        session.startManually()
+        session.run(5.0) { 300 + it * 5 }
+        assertEquals(1, scale.tares)
+    }
+
     @Test fun withoutAScaleALostConnectionEndsTheShotAfter30Seconds() {
         val machine = FakeMachine(MachineKind.GAGGIMATE)
         val session = runningShot(machine, withScale = false)
