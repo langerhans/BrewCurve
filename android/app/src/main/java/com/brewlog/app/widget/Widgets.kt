@@ -4,6 +4,8 @@ import com.brewlog.app.domain.BeanAge
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -37,6 +39,8 @@ import com.brewlog.app.domain.WidgetSnapshot
 import com.brewlog.app.domain.num1
 import com.brewlog.app.domain.tr
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
@@ -49,6 +53,20 @@ object WidgetSync {
 
     fun load(context: Context): WidgetSnapshot? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         .getString(KEY, null)?.let { runCatching { json.decodeFromString(WidgetSnapshot.serializer(), it) }.getOrNull() }
+
+    /** What the widgets show. [revision] also changes when only the language did. */
+    private data class Shown(val snapshot: WidgetSnapshot?, val revision: Int = 0)
+    private val shown = MutableStateFlow<Shown?>(null)
+
+    /**
+     * Follows the snapshot while a widget is drawn. Glance keeps a widget running for almost a minute, and an update in
+     * that time doesn't call provideGlance again: a snapshot loaded there would stay on the home screen.
+     */
+    @androidx.compose.runtime.Composable
+    fun Latest(context: Context, content: @androidx.compose.runtime.Composable (WidgetSnapshot?) -> Unit) {
+        val latest = shown.collectAsState().value ?: Shown(androidx.compose.runtime.remember { load(context) })
+        key(latest.revision) { content(latest.snapshot) }
+    }
 
     /**
      * After a brew is saved, beans change or the app goes to the background. Only redraws when something changed;
@@ -65,6 +83,7 @@ object WidgetSync {
         if (!force && snapshot.showsSameAs(load(context))) return@withContext
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY, json.encodeToString(WidgetSnapshot.serializer(), snapshot)).apply()
+        shown.update { Shown(snapshot, (it?.revision ?: 0) + 1) }
         runCatching { StatusWidget().updateAll(context) }
         runCatching { QuickWidget().updateAll(context) }
         runCatching { StatsWidget().updateAll(context) }
@@ -86,8 +105,7 @@ object WidgetSync {
 /** "Next brew": current beans (days off roast, grams/cups left) and next brew recipe + grind. */
 class StatusWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val snapshot = WidgetSync.load(context)
-        provideContent { GlanceTheme { StatusContent(context, snapshot) } }
+        provideContent { GlanceTheme { WidgetSync.Latest(context) { StatusContent(context, it) } } }
     }
 }
 
@@ -152,8 +170,7 @@ private fun StatusContent(context: Context, snapshot: WidgetSnapshot?) {
 /** "Quick start": Brew and Weigh buttons with dose/recipe caption. */
 class QuickWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val snapshot = WidgetSync.load(context)
-        provideContent { GlanceTheme { QuickContent(context, snapshot) } }
+        provideContent { GlanceTheme { WidgetSync.Latest(context) { QuickContent(context, it) } } }
     }
 }
 
@@ -205,8 +222,7 @@ private fun QuickButton(context: Context, title: String, target: String, modifie
 /** "Coffee stats": Brews this week, day bars, streak, and average rating. */
 class StatsWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val snapshot = WidgetSync.load(context)
-        provideContent { GlanceTheme { StatsContent(context, snapshot) } }
+        provideContent { GlanceTheme { WidgetSync.Latest(context) { StatsContent(context, it) } } }
     }
 }
 
@@ -283,8 +299,7 @@ private fun DayBarsRow(perDay: List<Int>, colors: androidx.glance.color.ColorPro
 /** "Beans left": cups left, bag progress indicator, and freshness. */
 class BeansLeftWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val snapshot = WidgetSync.load(context)
-        provideContent { GlanceTheme { BeansLeftContent(context, snapshot) } }
+        provideContent { GlanceTheme { WidgetSync.Latest(context) { BeansLeftContent(context, it) } } }
     }
 }
 
