@@ -1,6 +1,6 @@
-# Builds BrewCurve for iOS and runs the unit tests on pull requests. Releases come from the home server: it builds every
-# merge to main and publishes the unsigned .ipa for AltStore (a GitHub release + source.json). AltStore signs the app
-# with your Apple ID when installing. Started by hand on main, this workflow publishes instead, if the server can't.
+# Runs the iOS unit tests on pull requests, without building the .ipa. Releases come from the home server: it builds
+# every merge to main and publishes the unsigned .ipa for AltStore (a GitHub release + source.json). AltStore signs the
+# app with your Apple ID when installing. Started by hand on main, this workflow publishes instead, if the server can't.
 # Setup: docs/altstore.md
 name: iOS
 
@@ -19,7 +19,6 @@ on:
       - "android/gradle.properties"
       - "Config/**"
       - "project.yml"
-      - "scripts/build-ipa.sh"
       - "scripts/ci-annotate.sh"
       - "scripts/sidestore*"
       - "scripts/release-notes.sh"
@@ -127,7 +126,9 @@ jobs:
           bash scripts/test-next-build.sh
           bash scripts/test-sidestore-source.sh
 
+      # Not on pull requests: the release build takes about 16 minutes on a Mac.
       - name: Build unsigned IPA
+        if: github.event_name != 'pull_request'
         run: |
           status=0
           scripts/build-ipa.sh \
@@ -140,6 +141,7 @@ jobs:
           exit $status
 
       - uses: actions/upload-artifact@v6
+        if: github.event_name != 'pull_request'
         with:
           name: BrewCurve-${{ steps.version.outputs.version }}
           path: build/BrewCurve.ipa

@@ -1,16 +1,11 @@
-# Runs the iOS UI tests (setup assistant, guided tour, a whole demo brew) in the Simulator on pull requests that change
-# the app, and keeps a screenshot of every screen as an artifact. Separate from ios.yml, so releases don't wait for it.
+# Runs the iOS UI tests (setup assistant, guided tour, a whole demo brew) in the Simulator and keeps a screenshot of
+# every screen as an artifact. Takes about 30 minutes on a Mac, so it only starts when a pull request gets the label
+# "ui-tests": set it once before merging. To run again after a new push, remove the label and set it again.
 name: iOS UI tests
 
 on:
   pull_request:
-    paths:
-      - "BrewCurve/**"
-      - "BrewCurveUITests/**"
-      - "BrewCurveWidgets/**"
-      - "ActivityShared/**"
-      - "project.yml"
-      - ".github/workflows/ios-ui.yml"
+    types: [labeled]
   workflow_dispatch:
     inputs:
       video:
@@ -19,7 +14,8 @@ on:
         default: false
 
 concurrency:
-  group: ios-ui-${{ github.ref }}
+  # With the label's name, so that setting another label doesn't cancel running tests.
+  group: ios-ui-${{ github.ref }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 permissions:
@@ -27,6 +23,7 @@ permissions:
 
 jobs:
   ui-tests:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'ui-tests'
     runs-on: macos-15
     timeout-minutes: 60
     steps:

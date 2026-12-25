@@ -174,7 +174,7 @@ A merge to `main` that changes the iOS or Android app publishes a GitHub release
 
 Commit messages set the version: `feat` is a minor release, a breaking change major, anything else a patch. For hand-written release notes, change [RELEASE_NOTES.md](RELEASE_NOTES.md) in the same merge, with lines grouped under `iOS`, `Android` and `Web`. Otherwise the notes are the `feat`, `fix` and `perf` commit subjects. The apps show them after updating.
 
-Pull requests run the iOS and Android tests, not the web tests.
+Pull requests run the unit tests of the apps they change, plus the web tests. The iOS UI tests only run when a pull request gets the label `ui-tests`: set it once before merging.
 
 ## Credits
 

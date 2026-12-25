@@ -86,8 +86,8 @@ Without a source you can also install a release's `BrewCurve.ipa` directly (GitH
 - **Refreshing**: AltServer renews the signature in the background while the computer is on and in the same
   Wi-Fi; with the Remote AltServer, LocalDevVPN has to be connected. Otherwise open AltStore and tap
   **Refresh All** before the 7 days are over.
-- **Pull requests** are built and tested, and the `.ipa` is attached to the run as an artifact, but nothing is
-  published.
+- **Pull requests** run the unit tests. They don't build an `.ipa`, so an error that only the release build has shows up
+  after the merge. The label `ui-tests` starts the UI tests; to run them again, remove the label and set it again.
 - **Manual run**: Actions → iOS → *Run workflow*.
 - **Test the publishing locally**: `scripts/sidestore-publish.sh` takes `RELEASE_GIT_URL` to push to a local
   repository instead of GitHub.
