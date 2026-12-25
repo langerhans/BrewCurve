@@ -196,7 +196,10 @@ struct RecipePickerView: View {
             }
         }
         .task { if showsMachineProfiles { machine.refreshProfiles() } }
-        .navigationDestination(item: $detailRecipe) { RecipeDetailView(recipe: $0) }
+        .navigationDestination(item: $detailRecipe) { opened in
+            // The stored one, so an edit made there is shown and "Brew this" takes it.
+            RecipeDetailView(recipe: saved.first { $0.id == opened.id }?.recipe ?? opened)
+        }
         .navigationTitle(tr("Choose recipe"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {

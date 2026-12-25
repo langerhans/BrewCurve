@@ -37,6 +37,10 @@ struct RootView: View {
         .overlay { SeasonStageView() }
         .overlay { AppTourOverlay(tour: AppTour.shared) }
         .onAppear { openReminderBrew() }
+        // The editor, a recipe file, a backup: whatever changed a recipe, the Brew tab brews the new version.
+        .onChange(of: Dictionary(savedRecipes.map { ($0.id, $0.data) }, uniquingKeysWith: { first, _ in first })) { old, new in
+            BrewSetup.refresh([setup, espressoSetup], from: old, to: new)
+        }
         .onChange(of: reminder.openBrewID) { openReminderBrew() }
         .sheet(item: $reviewBrew) { brew in
             NavigationStack {
