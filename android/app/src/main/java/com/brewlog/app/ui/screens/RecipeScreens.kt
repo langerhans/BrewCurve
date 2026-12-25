@@ -70,11 +70,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -92,6 +94,7 @@ import com.brewlog.app.domain.RecipeFilter
 import com.brewlog.app.domain.RecipeLibrary
 import com.brewlog.app.domain.RecipeStep
 import com.brewlog.app.domain.StepKind
+import com.brewlog.app.domain.TasteProfile
 import com.brewlog.app.domain.ValveState
 import com.brewlog.app.domain.grams
 import com.brewlog.app.domain.mmss
@@ -480,7 +483,7 @@ fun RecipeDetailScreen(nav: NavHostController, recipeId: String, inPane: Boolean
     }
 }
 
-private class EditableStep(step: RecipeStep) {
+internal class EditableStep(step: RecipeStep) {
     val key = newId()
     var kind by mutableStateOf(step.kind)
     var time by mutableStateOf(step.time)
@@ -491,6 +494,21 @@ private class EditableStep(step: RecipeStep) {
     fun toStep() = RecipeStep(kind, time, if (kind.isPour) target ?: 0.0 else null, valve, note.ifBlank { null },
         pour = pour.takeIf { kind.isPour })
 }
+
+/** The steps as they are being edited, half-finished ones included. */
+internal val stepsSaver = listSaver<SnapshotStateList<EditableStep>, List<Any?>>(
+    save = { steps -> steps.map { listOf(it.kind, it.time, it.target, it.valve, it.note, it.pour) } },
+    restore = { saved ->
+        saved.map {
+            EditableStep(RecipeStep(it[0] as StepKind, it[1] as Double, it[2] as Double?, it[3] as ValveState?, it[4] as String, pour = it[5] as PourStyle?))
+        }.toMutableStateList()
+    },
+)
+
+private val tasteSaver = listSaver<TasteProfile, Int>(
+    save = { listOf(it.acidity, it.sweetness, it.body, it.clarity) },
+    restore = { (acidity, sweetness, body, clarity) -> TasteProfile(acidity, sweetness, body, clarity) },
+)
 
 @Composable
 fun RecipeEditorScreen(nav: NavHostController, recipeId: String, duplicate: Boolean) {
@@ -504,20 +522,20 @@ fun RecipeEditorScreen(nav: NavHostController, recipeId: String, duplicate: Bool
             else -> base
         }
     }
-    var name by remember { mutableStateOf(original.name) }
-    var author by remember { mutableStateOf(original.author) }
-    var method by remember { mutableStateOf(original.method) }
-    var dose by remember { mutableStateOf<Double?>(original.dose) }
-    var water by remember { mutableStateOf<Double?>(original.water) }
-    var temperature by remember { mutableStateOf<Double?>(original.temperature) }
-    var targetTime by remember { mutableStateOf(original.targetTime) }
-    var flowMin by remember { mutableStateOf<Double?>(original.flowMin) }
-    var flowMax by remember { mutableStateOf<Double?>(original.flowMax) }
-    var grind by remember { mutableStateOf(original.grind) }
-    var tasteNotes by remember { mutableStateOf(original.tasteNotes) }
-    var summary by remember { mutableStateOf(original.summary) }
-    var taste by remember { mutableStateOf(original.taste) }
-    val steps = remember { mutableStateListOf<EditableStep>().apply { addAll(original.steps.map(::EditableStep)) } }
+    var name by rememberSaveable { mutableStateOf(original.name) }
+    var author by rememberSaveable { mutableStateOf(original.author) }
+    var method by rememberSaveable { mutableStateOf(original.method) }
+    var dose by rememberSaveable { mutableStateOf<Double?>(original.dose) }
+    var water by rememberSaveable { mutableStateOf<Double?>(original.water) }
+    var temperature by rememberSaveable { mutableStateOf<Double?>(original.temperature) }
+    var targetTime by rememberSaveable { mutableStateOf(original.targetTime) }
+    var flowMin by rememberSaveable { mutableStateOf<Double?>(original.flowMin) }
+    var flowMax by rememberSaveable { mutableStateOf<Double?>(original.flowMax) }
+    var grind by rememberSaveable { mutableStateOf(original.grind) }
+    var tasteNotes by rememberSaveable { mutableStateOf(original.tasteNotes) }
+    var summary by rememberSaveable { mutableStateOf(original.summary) }
+    var taste by rememberSaveable(stateSaver = tasteSaver) { mutableStateOf(original.taste) }
+    val steps = rememberSaveable(saver = stepsSaver) { original.steps.map(::EditableStep).toMutableStateList() }
 
     fun save() {
         val recipe = original.copy(

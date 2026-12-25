@@ -265,21 +265,21 @@ fun PresetPickerScreen(nav: NavHostController) {
 fun EquipmentEditorScreen(nav: NavHostController, itemId: String) {
     val container = LocalContainer.current
     val existing = remember(itemId) { container.repository.data.value.equipment.firstOrNull { it.id == itemId } }
-    var name by remember { mutableStateOf(existing?.name ?: "") }
-    var type by remember { mutableStateOf(existing?.type ?: EquipmentType.GRINDER) }
-    var method by remember { mutableStateOf(existing?.method ?: BrewMethod.V60) }
-    var flow by remember { mutableStateOf(existing?.filterFlow ?: FilterFlow.MEDIUM) }
-    var idealRoast by remember { mutableStateOf(existing?.idealRoast) }
-    var unit by remember { mutableStateOf(existing?.grinder?.unit ?: GrindUnit.CLICKS) }
-    var step by remember { mutableStateOf<Double?>(existing?.grinder?.step ?: 1.0) }
-    var adjust by remember { mutableStateOf<Double?>(existing?.grinder?.adjustStep ?: 2.0) }
-    var finerIsLower by remember { mutableStateOf(existing?.grinder?.finerIsLower ?: true) }
-    var rangeNote by remember { mutableStateOf(existing?.grinder?.rangeNote ?: "") }
-    var defaultGrind by remember { mutableStateOf(existing?.grinder?.defaultGrind) }
-    var micronsPerStep by remember { mutableStateOf(existing?.grinder?.micronsPerStep) }
-    var hardness by remember { mutableStateOf(existing?.waterHardness) }
-    var alkalinity by remember { mutableStateOf(existing?.waterAlkalinity) }
-    var notes by remember { mutableStateOf(existing?.notes ?: "") }
+    var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
+    var type by rememberSaveable { mutableStateOf(existing?.type ?: EquipmentType.GRINDER) }
+    var method by rememberSaveable { mutableStateOf(existing?.method ?: BrewMethod.V60) }
+    var flow by rememberSaveable { mutableStateOf(existing?.filterFlow ?: FilterFlow.MEDIUM) }
+    var idealRoast by rememberSaveable { mutableStateOf(existing?.idealRoast) }
+    var unit by rememberSaveable { mutableStateOf(existing?.grinder?.unit ?: GrindUnit.CLICKS) }
+    var step by rememberSaveable { mutableStateOf<Double?>(existing?.grinder?.step ?: 1.0) }
+    var adjust by rememberSaveable { mutableStateOf<Double?>(existing?.grinder?.adjustStep ?: 2.0) }
+    var finerIsLower by rememberSaveable { mutableStateOf(existing?.grinder?.finerIsLower ?: true) }
+    var rangeNote by rememberSaveable { mutableStateOf(existing?.grinder?.rangeNote ?: "") }
+    var defaultGrind by rememberSaveable { mutableStateOf(existing?.grinder?.defaultGrind) }
+    var micronsPerStep by rememberSaveable { mutableStateOf(existing?.grinder?.micronsPerStep) }
+    var hardness by rememberSaveable { mutableStateOf(existing?.waterHardness) }
+    var alkalinity by rememberSaveable { mutableStateOf(existing?.waterAlkalinity) }
+    var notes by rememberSaveable { mutableStateOf(existing?.notes ?: "") }
 
     fun save() {
         val cleanStep = (step ?: 1.0).clamped(0.01, 100.0)

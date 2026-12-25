@@ -75,8 +75,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -115,6 +118,7 @@ private enum class Step { WELCOME, GOALS, BREWER, MACHINE, FILTER, GRINDER, BEAN
 
 private val allQuestionSteps = listOf(Step.GOALS, Step.BREWER, Step.MACHINE, Step.FILTER, Step.GRINDER, Step.BEANS, Step.SCALE)
 private const val CUSTOM_GRINDER = "__custom__"
+private val namesSaver = listSaver<SnapshotStateList<String>, String>(save = { it.toList() }, restore = { it.toMutableStateList() })
 
 /** First-launch setup assistant: what you brew → brewer → machine (if espresso) → filter → grinder → beans → scale, then
  *  optionally the guided tour of the Brew tab ([AppTour]). Every step is optional. [onFinish] gets true for the tour. */
@@ -123,8 +127,8 @@ fun OnboardingScreen(onFinish: (showTour: Boolean) -> Unit, onJustWeigh: () -> U
     val container = LocalContainer.current
     var step by rememberSaveable { mutableStateOf(Step.WELCOME) }
     var forward by remember { mutableStateOf(true) }
-    val brewers = remember { mutableStateListOf<String>() }
-    val filters = remember { mutableStateListOf<String>() }
+    val brewers = rememberSaveable(saver = namesSaver) { mutableStateListOf() }
+    val filters = rememberSaveable(saver = namesSaver) { mutableStateListOf() }
     var grinder by rememberSaveable { mutableStateOf<String?>(null) }
     var customName by rememberSaveable { mutableStateOf("") }
     var customUnit by rememberSaveable { mutableStateOf(GrindUnit.CLICKS) }

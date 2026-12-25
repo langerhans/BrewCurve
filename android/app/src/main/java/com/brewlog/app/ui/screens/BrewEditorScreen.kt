@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,21 +81,21 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
         data.customRecipes + container.presets
     }
 
-    var dateMillis by remember { mutableLongStateOf(brew.date) }
-    var selectedRecipeId by remember { mutableStateOf(brew.recipeId) }
+    var dateMillis by rememberSaveable { mutableLongStateOf(brew.date) }
+    var selectedRecipeId by rememberSaveable { mutableStateOf(brew.recipeId) }
     // Empty when the brew has no value; left empty, the brew keeps the one it had.
-    var dose by remember { mutableStateOf(brew.dose.takeIf { it > 0 }) }
-    var finalWeight by remember { mutableStateOf(brew.finalWeight.takeIf { it > 0 }) }
+    var dose by rememberSaveable { mutableStateOf(brew.dose.takeIf { it > 0 }) }
+    var finalWeight by rememberSaveable { mutableStateOf(brew.finalWeight.takeIf { it > 0 }) }
     val totalSec = com.brewlog.app.domain.roundHalfAway(brew.totalTime).toInt()
-    var minutes by remember { mutableIntStateOf(totalSec / 60) }
-    var seconds by remember { mutableIntStateOf(totalSec % 60) }
-    var waterTemp by remember { mutableStateOf(brew.waterTemp.takeIf { it > 0 }) }
-    var brewerId by remember { mutableStateOf(brew.brewerId) }
-    var grinderId by remember { mutableStateOf(brew.grinderId) }
-    var filterId by remember { mutableStateOf(brew.filterId) }
+    var minutes by rememberSaveable { mutableIntStateOf(totalSec / 60) }
+    var seconds by rememberSaveable { mutableIntStateOf(totalSec % 60) }
+    var waterTemp by rememberSaveable { mutableStateOf(brew.waterTemp.takeIf { it > 0 }) }
+    var brewerId by rememberSaveable { mutableStateOf(brew.brewerId) }
+    var grinderId by rememberSaveable { mutableStateOf(brew.grinderId) }
+    var filterId by rememberSaveable { mutableStateOf(brew.filterId) }
     // The grind on the grinder's scale (a grinder is chosen) or as free text (none).
-    var grindValue by remember { mutableStateOf(brew.grindValue) }
-    var grindText by remember { mutableStateOf(brew.grindSetting) }
+    var grindValue by rememberSaveable { mutableStateOf(brew.grindValue) }
+    var grindText by rememberSaveable { mutableStateOf(brew.grindSetting) }
     val grinderSpec = data.equipment.firstOrNull { it.id == grinderId && it.type == EquipmentType.GRINDER }?.grinder
         ?: if (grinderId != null && grinderId == brew.grinderId) brew.grinderSpec else null
 
