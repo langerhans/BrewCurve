@@ -562,7 +562,7 @@ fun RecipeEditorScreen(nav: NavHostController, recipeId: String, duplicate: Bool
                     OutlinedTextField(name, { name = it.take(80) }, label = { Text(tr("Name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(author, { author = it.take(80) }, label = { Text(tr("Author")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         BrewMethod.entries.forEach { m -> PillChip(m.displayName, method == m) { method = m } }
                     }
                 }
@@ -652,14 +652,14 @@ private fun StepEditor(step: EditableStep, showValve: Boolean, onDelete: () -> U
         if (step.kind.isPour) {
             NumberField(tr("Pour to (g total)"), step.target, { step.target = it }, Modifier.fillMaxWidth(), 0.0..3000.0, decimals = 0)
             if (showValve) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     PillChip(tr("Valve –"), step.valve == null) { step.valve = null }
                     PillChip(tr("Open|valve"), step.valve == ValveState.OPEN) { step.valve = ValveState.OPEN }
                     PillChip(tr("Closed|valve"), step.valve == ValveState.CLOSED) { step.valve = ValveState.CLOSED }
                 }
             }
             if (step.kind != StepKind.EXTRACT) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val auto = tr(if (pourStyleOf(step.note) == PourStyle.CIRCULAR) "Auto (circles)" else "Auto (straight)")
                     PillChip(auto, step.pour == null) { step.pour = null }
                     PillChip(tr("In circles"), step.pour == PourStyle.CIRCULAR) { step.pour = PourStyle.CIRCULAR }

@@ -343,7 +343,7 @@ fun EquipmentEditorScreen(nav: NavHostController, itemId: String) {
                     BrewCard {
                         Text(tr("Flow speed"), style = MaterialTheme.typography.labelLarge)
                         Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterFlow.entries.forEach { f -> PillChip(f.displayName, flow == f) { flow = f } }
                         }
                         Spacer(Modifier.height(10.dp))
@@ -361,7 +361,7 @@ fun EquipmentEditorScreen(nav: NavHostController, itemId: String) {
                     SectionHeader(tr("Grind scale"))
                     Spacer(Modifier.height(8.dp))
                     BrewCard {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             GrindUnit.entries.forEach { u -> PillChip(u.displayName, unit == u) { unit = u } }
                         }
                         Spacer(Modifier.height(8.dp))
@@ -456,7 +456,7 @@ fun SettingsScreen(nav: NavHostController) {
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     Text(tr("Pressure view"), style = MaterialTheme.typography.titleSmall)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         com.brewlog.app.analysis.PressureFocusMode.entries.forEach { option ->
                             FilterChip(
                                 selected = settings.pressureFocus == option,
@@ -478,7 +478,7 @@ fun SettingsScreen(nav: NavHostController) {
                 SectionHeader(tr("After the shot"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         com.brewlog.app.domain.SteamAfterShot.entries.forEach { option ->
                             FilterChip(
                                 selected = settings.steamAfterShot == option,
@@ -526,7 +526,7 @@ fun SettingsScreen(nav: NavHostController) {
                 SectionHeader(tr("Appearance"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         DarkMode.entries.forEach { mode ->
                             PillChip(mode.title, settings.darkMode == mode) {
                                 update { it.copy(darkMode = mode) }
@@ -536,7 +536,7 @@ fun SettingsScreen(nav: NavHostController) {
                     Spacer(Modifier.height(12.dp))
                     Text(tr("Accent color"), fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         com.brewlog.app.domain.AccentChoice.entries.forEach { choice ->
                             PillChip(choice.title, settings.accent == choice, tint = androidx.compose.ui.graphics.Color(choice.light)) {
                                 update { it.copy(accent = choice) }
@@ -585,7 +585,7 @@ fun SettingsScreen(nav: NavHostController) {
                         valueRange = 0.5f..5f, steps = 8)
                     Text(tr("Ping buffer"), style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PingLeadMode.entries.forEach { mode -> PillChip(mode.title, settings.pingLeadMode == mode) { update { it.copy(pingLeadMode = mode) } } }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -651,7 +651,7 @@ fun SettingsScreen(nav: NavHostController) {
                         SwitchRow(tr("Play when the ringer is silent"), settings.silentModeSound) { v -> update { it.copy(silentModeSound = v) } }
                     }
                     SwitchRow(tr("Haptics"), settings.hapticsEnabled) { v -> update { it.copy(hapticsEnabled = v) } }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { container.cue(BrewCue.TARGET) }) { Text(tr("Target")) }
                         OutlinedButton(onClick = { container.cue(BrewCue.NEXT_STEP) }) { Text(tr("Next step")) }
                         OutlinedButton(onClick = { container.cue(BrewCue.FINISH) }) { Text(tr("Finish")) }
