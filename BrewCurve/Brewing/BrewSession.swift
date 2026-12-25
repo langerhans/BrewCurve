@@ -566,8 +566,9 @@ final class BrewSession {
         cancelPendingFinish()
         phase = .finished
         if usesScale {
-            appendSample(t: running, grams: weight, force: true)
             if !weighsViaMachine { scale.brewFinished() }
+            // Never at zero: all it showed was the cup, so the brew counts as one without a scale.
+            if zeroConfirmed { appendSample(t: running, grams: weight, force: true) } else { usesScale = false }
         }
         refreshChart(time: running)
         learnStopLag()
@@ -685,7 +686,14 @@ final class BrewSession {
                 sound.cue(.target)
             }
         case .armed:
-            guard usesScale, let armDate else { return }
+            guard usesScale else { return }
+            // The pump starts the shot, so any weight before it is a cup put on after Ready.
+            if machineStartsShot && zeroConfirmed && grams >= 1 {
+                zeroConfirmed = false
+                retareSent = false
+                armDate = date
+            }
+            guard let armDate else { return }
             if !zeroConfirmed {
                 if abs(grams) < 1.0 && date.timeIntervalSince(armDate) > 0.25 {
                     zeroConfirmed = true
@@ -757,6 +765,7 @@ final class BrewSession {
             stopRequested = false
             cancelPendingFinish()
             cupSettled = false
+            if !zeroConfirmed { retareSent = false }
             focusLatch.latch(livePressureFocus)
             if machine.isConnected {
                 machineTargetTemperature = machine.status.targetTemperature

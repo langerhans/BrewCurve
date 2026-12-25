@@ -167,6 +167,39 @@ class MachineShotTest {
         }
     }
 
+    /** Put on after Ready had already tared: its weight is not the yield. */
+    @Test fun aCupPutOnAfterReadyDoesNotStopTheShot() {
+        val machine = FakeMachine(MachineKind.GAGGIMATE)
+        val session = session(machine)
+        session.attach()
+        session.ready()
+        session.run(1.0) { 0.0 }
+        session.run(1.0) { 182.0 }
+        machine.pump(true, now)
+        session.run(3.0) { 182.0 }
+        assertEquals(emptyList<String>(), machine.commands)
+        session.run(1.0) { 0.0 }
+        session.run(20.0) { it }
+        assertEquals(emptyList<String>(), machine.commands)
+        session.finish()
+        assertEquals(true, session.usesScale)
+        assertEquals(20.0, session.finalWeight, 1.0)
+    }
+
+    @Test fun theCupIsNotSavedAsTheYieldWhenTheScaleNeverGotToZero() {
+        val machine = FakeMachine(MachineKind.GAGGIMATE)
+        val session = session(machine)
+        session.attach()
+        session.ready()
+        session.run(0.2) { 182.0 }
+        machine.pump(true, now)
+        session.run(25.0) { 182 + it }
+        session.finish()
+        assertEquals(false, session.usesScale)
+        assertEquals(recipe.water, session.finalWeight, 0.0)
+        assertEquals(emptyList<String>(), machine.commands.filter { it != "stop" })
+    }
+
     @Test fun theShotTimeEndsWithThePumpAndTheWeightSettlesAfterwards() {
         val machine = FakeMachine(MachineKind.GAGGIMATE)
         val session = runningShot(machine)

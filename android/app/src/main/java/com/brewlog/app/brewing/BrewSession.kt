@@ -579,8 +579,9 @@ class BrewSession(
         cancelPendingFinish()
         phase = BrewPhase.FINISHED
         if (usesScale) {
-            appendSample(running, weight, force = true)
             if (!weighsViaMachine) scale.brewFinished()
+            // Never at zero: all it showed was the cup, so the brew counts as one without a scale.
+            if (zeroConfirmed) appendSample(running, weight, force = true) else usesScale = false
         }
         refreshChart(running)
         learnStopLag()
@@ -632,6 +633,12 @@ class BrewSession(
             }
             BrewPhase.ARMED -> {
                 if (!usesScale) return
+                // The pump starts the shot, so any weight before it is a cup put on after Ready.
+                if (machineStartsShot && zeroConfirmed && grams >= 1.0) {
+                    zeroConfirmed = false
+                    retareSent = false
+                    armMs = atMs
+                }
                 val arm = armMs ?: return
                 if (!zeroConfirmed) {
                     if (abs(grams) < 1.0 && atMs - arm > 250) {
@@ -735,6 +742,7 @@ class BrewSession(
         refreshChart()
         cancelPendingFinish()
         cupSettled = false
+        if (!zeroConfirmed) retareSent = false
         machineStopSentAt = null
         focusLatched = livePressureFocus
         if (isEspresso) {

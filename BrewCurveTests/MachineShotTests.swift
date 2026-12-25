@@ -113,6 +113,23 @@ final class MachineShotTests: XCTestCase {
         XCTAssertEqual(session.elapsed, 25, accuracy: 0.2)
     }
 
+    /// The scale only ever showed the cup: that isn't the yield.
+    func testTheCupIsNotSavedAsTheYield() throws {
+        let scale = ScaleManager()
+        scale.isDemo = true
+        let recipe = try XCTUnwrap(RecipeLibrary.presets.first { $0.method.isEspresso })
+        let session = BrewSession(recipe: recipe, scale: scale, machine: machine)
+        session.activate()
+        addTeardownBlock { session.deactivate() }
+        session.ready()
+        scale.onWeight?(182, Date())
+        machine.onShot?(true, Date())
+        scale.onWeight?(182, Date())
+        session.finish()
+        XCTAssertFalse(session.usesScale)
+        XCTAssertEqual(session.finalWeight, recipe.water)
+    }
+
     func testADiscardedShotIsNeverFinished() throws {
         let session = try runningShot(startedAgo: 5)
         machine.onShot?(false, Date())
