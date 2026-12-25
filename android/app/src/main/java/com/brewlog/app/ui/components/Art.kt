@@ -12,6 +12,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.HourglassBottom
 import android.animation.ValueAnimator
 import android.graphics.BitmapFactory
+import android.util.LruCache
+import com.brewlog.app.tools.BeanPhoto
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -82,6 +85,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -359,20 +363,41 @@ fun BeanBagArt(roast: RoastLevel, process: ProcessMethod, modifier: Modifier = M
     }
 }
 
-/** The bean's photo decoded once per change, null when it has none. */
+/** Decoded photos for all screens, so scrolling a list doesn't decode them again; sizes in KB. */
+private val decodedPhotos = object : LruCache<String, ImageBitmap>(24 * 1024) {
+    override fun sizeOf(key: String, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount / 1024
+}
+
+/**
+ * The bean's photo decoded once per change, null when it has none. [size]: the shorter side it is shown at. A photo has
+ * up to 1024 pixels (4 MB decoded), a row in a list needs a fraction of that. null = the whole photo.
+ */
 @Composable
-fun rememberBeanPhoto(beanId: String?): ImageBitmap? {
+fun rememberBeanPhoto(beanId: String?, size: Dp? = null): ImageBitmap? {
     val repo = LocalContainer.current.repository
     val version by repo.photoVersion.collectAsStateWithLifecycle()
-    return remember(beanId, version) {
-        beanId?.let(repo::beanPhoto)?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+    val pixels = size?.let { with(LocalDensity.current) { it.roundToPx() } } ?: 0
+    return remember(beanId, version, pixels) {
+        val key = "$beanId#$version#$pixels"
+        decodedPhotos.get(key) ?: beanId?.let(repo::beanPhoto)?.let { decodePhoto(it, pixels) }?.also { decodedPhotos.put(key, it) }
     }
 }
 
-/** The bean's photo filling its frame, or its bag drawn. */
+private fun decodePhoto(bytes: ByteArray, pixels: Int): ImageBitmap? {
+    val options = BitmapFactory.Options()
+    if (pixels > 0) {
+        options.inJustDecodeBounds = true
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        options.inSampleSize = BeanPhoto.sampleSize(options.outWidth, options.outHeight, pixels)
+        options.inJustDecodeBounds = false
+    }
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
+}
+
+/** The bean's photo filling its frame, or its bag drawn. [size]: see [rememberBeanPhoto]. */
 @Composable
-fun BeanPicture(beanId: String, roast: RoastLevel, process: ProcessMethod, modifier: Modifier = Modifier) {
-    val photo = rememberBeanPhoto(beanId)
+fun BeanPicture(beanId: String, roast: RoastLevel, process: ProcessMethod, modifier: Modifier = Modifier, size: Dp? = null) {
+    val photo = rememberBeanPhoto(beanId, size)
     if (photo != null) Image(photo, null, modifier, contentScale = ContentScale.Crop) else BeanBagArt(roast, process, modifier)
 }
 

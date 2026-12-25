@@ -56,14 +56,14 @@ fun roastTint(roast: RoastLevel): Color = when (roast) {
 /** The bean's photo, or a drawn bean tinted by the roast level when there is none. */
 @Composable
 fun BeanThumbnail(beanId: String?, roast: RoastLevel, size: Dp = 44.dp, photo: ByteArray? = null, zoomable: Boolean = false) {
-    val stored = rememberBeanPhoto(if (photo == null) beanId else null)
+    val stored = rememberBeanPhoto(if (photo == null) beanId else null, size)
     val image = if (photo == null) stored else remember(photo) { BitmapFactory.decodeByteArray(photo, 0, photo.size)?.asImageBitmap() }
     val shape = RoundedCornerShape(size * 0.22f)
     var showFull by remember { mutableStateOf(false) }
     if (image != null) {
         val click = if (zoomable) Modifier.clickable(onClickLabel = tr("Show photo")) { showFull = true } else Modifier
         Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size).clip(shape).then(click))
-        if (showFull) BeanPhotoViewer(image) { showFull = false }
+        if (showFull) BeanPhotoViewer((if (photo == null) rememberBeanPhoto(beanId) else null) ?: image) { showFull = false }
     } else {
         BeanPlaceholder(roast, Modifier.size(size).clip(shape))
     }

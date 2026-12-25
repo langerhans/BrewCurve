@@ -28,6 +28,7 @@ struct HistoryListView: View {
     }
 
     var body: some View {
+        let filtered = filtered
         NavigationStack {
             Group {
                 if view == "stats" && !brews.isEmpty {

@@ -78,8 +78,8 @@ class ChartModel(
     val pressureTicks: List<Double> = listOf(3.0, 6.0, 9.0, 12.0)
 
     init {
-        val flows = WeightCleanup.smoothedFlows(samples)
         val cleaned = WeightCleanup.despiked(samples)
+        val flows = WeightCleanup.flowsOfDespiked(cleaned)
         val lastT = maxOf(cleaned.lastOrNull()?.t ?: 0.0, pressureSamples.lastOrNull()?.t ?: 0.0)
         maxT = maxOf((recipe?.targetTime ?: 0.0) + 15, lastT + 5, (reference.lastOrNull()?.t ?: 0.0) + 5, currentTime ?: 0.0, 30.0)
         maxW = maxOf((recipe?.water ?: 0.0) * 1.08, (cleaned.maxOfOrNull { it.w } ?: 0.0) * 1.05,

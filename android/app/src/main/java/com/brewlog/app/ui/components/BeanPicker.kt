@@ -187,7 +187,7 @@ private fun BeanOption(bean: Bean, selected: Boolean, reasons: List<String>?, on
             .clickable(onClick = onClick).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BeanPicture(bean.id, bean.roastLevel, bean.process, Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)))
+        BeanPicture(bean.id, bean.roastLevel, bean.process, Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)), size = 64.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(bean.name, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -226,7 +226,7 @@ fun DailyBeanCard(picks: List<DailyBean.Pick>, onPick: (Bean) -> Unit, onDismiss
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row {
-            BeanPicture(pick.bean.id, pick.bean.roastLevel, pick.bean.process, Modifier.size(60.dp).clip(RoundedCornerShape(15.dp)))
+            BeanPicture(pick.bean.id, pick.bean.roastLevel, pick.bean.process, Modifier.size(60.dp).clip(RoundedCornerShape(15.dp)), size = 60.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(tr("For today"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

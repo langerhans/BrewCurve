@@ -20,13 +20,7 @@ struct LandscapeChartView: View {
     /// 90° for the top of the phone on the left, −90° for the right.
     @State private var angle = 90.0
     /// The data while the view turns: a chart that redraws in between would make the movement stutter.
-    @State private var held: Held?
-
-    private struct Held {
-        let samples: [WeightSample]
-        let machineSamples: [MachineSample]
-        let elapsed: Double
-    }
+    @State private var held: BrewSession.ChartFrame?
 
     private static var turn: Animation { .spring(response: 0.46, dampingFraction: 0.86) }
 
@@ -93,7 +87,7 @@ struct LandscapeChartView: View {
     private static func angle(for orientation: UIDeviceOrientation) -> Double { orientation == .landscapeRight ? -90 : 90 }
 
     private func hold() {
-        held = Held(samples: session.samples, machineSamples: session.machineSamples, elapsed: session.elapsed)
+        held = session.chart
     }
 
     private func show() {
@@ -121,9 +115,7 @@ struct LandscapeChartView: View {
         }
     }
 
-    private var samples: [WeightSample] { held?.samples ?? session.samples }
-    private var machineSamples: [MachineSample] { held?.machineSamples ?? session.machineSamples }
-    private var elapsed: Double { held?.elapsed ?? session.elapsed }
+    private var chart: BrewSession.ChartFrame { held ?? session.chart }
 
     private var numbers: some View {
         let pressure = liveShotPressure(session: session, machine: machine, monitor: monitor)
@@ -148,17 +140,17 @@ struct LandscapeChartView: View {
             let big = height * 0.62, small = max(height * 0.38 - 40, 60)
             VStack(spacing: 8) {
                 if session.pressureFocus {
-                    MachineChart(samples: machineSamples, targetPressure: session.recipe.pressure,
-                                 currentTime: elapsed, height: big - 30, emphasis: true)
-                    BrewChart(samples: samples, recipe: session.recipe, currentTime: elapsed, height: small, reference: bestCup)
+                    MachineChart(samples: chart.machineSamples, targetPressure: session.recipe.pressure,
+                                 currentTime: chart.time, height: big - 30, emphasis: true)
+                    BrewChart(samples: chart.samples, recipe: session.recipe, currentTime: chart.time, height: small, reference: bestCup)
                 } else {
-                    BrewChart(samples: samples, recipe: session.recipe, currentTime: elapsed, height: big - 30, reference: bestCup)
-                    MachineChart(samples: machineSamples, targetPressure: session.recipe.pressure,
-                                 currentTime: elapsed, height: small)
+                    BrewChart(samples: chart.samples, recipe: session.recipe, currentTime: chart.time, height: big - 30, reference: bestCup)
+                    MachineChart(samples: chart.machineSamples, targetPressure: session.recipe.pressure,
+                                 currentTime: chart.time, height: small)
                 }
             }
         } else {
-            BrewChart(samples: samples, recipe: session.recipe, currentTime: elapsed, height: height - 50, reference: bestCup)
+            BrewChart(samples: chart.samples, recipe: session.recipe, currentTime: chart.time, height: height - 50, reference: bestCup)
         }
     }
 

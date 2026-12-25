@@ -294,7 +294,7 @@ private fun BeanTile(bean: Bean, ratings: List<Double>, modifier: Modifier, onCl
                 .then(if (bean.isFrozen && !bean.isArchived) Modifier.iceFrame() else Modifier),
         ) {
             Box {
-                BeanPicture(bean.id, bean.roastLevel, bean.process, Modifier.fillMaxWidth().height(128.dp).alpha(if (bean.isArchived) 0.7f else 1f))
+                BeanPicture(bean.id, bean.roastLevel, bean.process, Modifier.fillMaxWidth().height(128.dp).alpha(if (bean.isArchived) 0.7f else 1f), size = 200.dp)
                 if (bean.verdict == com.brewlog.app.domain.BeanVerdict.STANDOUT ||
                     (bean.buyAgain != null && bean.buyAgain != com.brewlog.app.domain.BuyAgain.MAYBE)) {
                     Box(Modifier.align(Alignment.TopEnd).padding(8.dp).clip(CircleShape)

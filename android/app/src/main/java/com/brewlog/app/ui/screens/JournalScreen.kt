@@ -119,15 +119,22 @@ fun JournalScreen(nav: NavHostController, tab: NavBackStackEntry) {
     var filter by rememberSaveable(stateSaver = journalFilterSaver) { mutableStateOf(JournalFilter()) }
     var journalMode by rememberSaveable { mutableStateOf("journal") }
     var toDelete by remember { mutableStateOf<Brew?>(null) }
-    val beans = data.beans.associateBy { it.id }
-    val brews = data.brews.sortedByDescending { it.date }
-    val chosen = if (!filter.isActive) brews else brews.filter { brew ->
-        filter.matches(brew.isEspresso, brew.isReviewed, beans[brew.beanId]?.displayName, brew.recipeName)
+    // Worked out only when the data or the filter changed, not each time something else on the screen does.
+    val beans = remember(data.beans) { data.beans.associateBy { it.id } }
+    val brews = remember(data.brews) { data.brews.sortedByDescending { it.date } }
+    val filtered = remember(brews, beans, filter, search) {
+        val chosen = if (!filter.isActive) brews else brews.filter { brew ->
+            filter.matches(brew.isEspresso, brew.isReviewed, beans[brew.beanId]?.displayName, brew.recipeName)
+        }
+        if (search.isBlank()) chosen else chosen.filter { brew ->
+            val bean = beans[brew.beanId]
+            listOfNotNull(brew.recipeName, bean?.name, bean?.roaster, brew.notes).any { it.contains(search, ignoreCase = true) }
+        }
     }
-    val filtered = if (search.isBlank()) chosen else chosen.filter { brew ->
-        val bean = beans[brew.beanId]
-        listOfNotNull(brew.recipeName, bean?.name, bean?.roaster, brew.notes).any { it.contains(search, ignoreCase = true) }
-    }
+    val today = java.time.LocalDate.now()
+    val sections = remember(filtered, today) { JournalSections.group(filtered, today) { JournalSections.day(it.date) } }
+    val filterBeans = remember(brews, beans) { brews.mapNotNull { beans[it.beanId] }.distinctBy { it.displayName } }
+    val filterRecipes = remember(brews) { JournalFilter.options(brews.map { it.recipeName }) }
 
     val context = androidx.compose.ui.platform.LocalContext.current
     var importResult by remember { mutableStateOf<String?>(null) }
@@ -264,8 +271,8 @@ fun JournalScreen(nav: NavHostController, tab: NavBackStackEntry) {
             item {
                 JournalFilterBar(
                     filter = filter,
-                    beans = brews.mapNotNull { beans[it.beanId] }.distinctBy { it.displayName },
-                    recipes = JournalFilter.options(brews.map { it.recipeName }),
+                    beans = filterBeans,
+                    recipes = filterRecipes,
                     onChange = { filter = it },
                 )
             }
@@ -278,7 +285,7 @@ fun JournalScreen(nav: NavHostController, tab: NavBackStackEntry) {
                 }
             }
             if (search.isBlank() && !filter.isActive) item { LastWeekCard(brews) }
-            JournalSections.group(filtered) { JournalSections.day(it.date) }.forEach { (title, list) ->
+            sections.forEach { (title, list) ->
                 item(key = "h-$title") { SectionHeader(title, "${list.size}") }
                 items(list, key = { it.id }) { brew ->
                     Surface(
@@ -468,7 +475,7 @@ private fun LastWeekCard(brews: List<Brew>) {
 @Composable
 private fun BrewRow(brew: Brew, bean: com.brewlog.app.domain.Bean?) {
     val method = brew.recipe?.method ?: BrewMethod.UNIVERSAL
-    val photo = rememberBeanPhoto(bean?.id)
+    val photo = rememberBeanPhoto(bean?.id, 60.dp)
     Row(Modifier.beanWash(bean?.let { rememberBeanColor(it) }).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box {
             if (photo != null) {

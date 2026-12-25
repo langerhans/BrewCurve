@@ -15,7 +15,12 @@ struct StatsView: View {
         calendar.timeZone = .current
         let now = Date()
         let since = rangeDays > 0 ? now.addingTimeInterval(-Double(rangeDays) * 86_400) : nil
-        return BrewStats.summary(brews.map(\.statsEntry), espresso: espresso, since: since, now: now, calendar: calendar)
+        // Only the brews that count: an entry for a shot reads both of its curves.
+        let entries = brews
+            .filter { brew in since.map { brew.date >= $0 } ?? true }
+            .filter { $0.isEspresso == espresso }
+            .map(\.statsEntry)
+        return BrewStats.summary(entries, espresso: espresso, since: since, now: now, calendar: calendar)
     }
 
     var body: some View {

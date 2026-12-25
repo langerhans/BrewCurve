@@ -98,7 +98,7 @@ struct BrewSessionView: View {
                 if session.hasPressure || (session.isEspresso && machine.isConnected) { MachineReadout() }
             } else {
                 if !session.isEspresso {
-                    readouts
+                    PourReadouts(session: session)
                 } else if session.pressureFocus {
                     PressureFocusReadouts(session: session)
                 } else {
@@ -113,7 +113,7 @@ struct BrewSessionView: View {
                     if !showLandscapeChart { liveCharts(height: proxy.size.height) }
                 }
                     .frame(minHeight: 80)
-                stepsStrip
+                LiveSteps(session: session)
             } else {
                 if session.isEspresso { shotPreparationCard }
                 RecipePlan(steps: session.recipe.steps, dose: session.recipe.dose, recipeDose: config.recipeDose)
@@ -129,41 +129,8 @@ struct BrewSessionView: View {
         .modifier(MachineWarningAlert())
     }
 
-    /// Space each chart needs besides its plot (legend, axis labels).
-    private static let chartChrome: CGFloat = 34
-
-    @ViewBuilder
     private func liveCharts(height: CGFloat) -> some View {
-        VStack(spacing: 10) {
-            if session.pressureFocus && session.pressureFromSensor {
-                // Settings → Pressure view with the sensor: only the pressure graph, as big as fits, for setting the
-                // pressure by hand. The weight curve is in the full-screen chart.
-                MachineChart(samples: session.machineSamples, targetPressure: session.recipe.pressure,
-                             currentTime: session.elapsed, height: max(height - Self.chartChrome, 60), emphasis: true)
-                    .padding(.horizontal, 4)
-            } else if session.pressureFocus {
-                // The machine's own pressure: the pressure graph with its target band first, the weight below.
-                let plots = max(height - 2 * Self.chartChrome - 10, 100)
-                MachineChart(samples: session.machineSamples, targetPressure: session.recipe.pressure,
-                             currentTime: session.elapsed, height: plots * 0.55, emphasis: true)
-                    .padding(.horizontal, 4)
-                BrewChart(samples: session.samples, recipe: session.recipe, currentTime: session.elapsed,
-                          height: plots * 0.45, reference: bestCup)
-                    .padding(.horizontal, 4)
-            } else if session.hasPressure {
-                let plots = max(height - 2 * Self.chartChrome - 10, 100)
-                BrewChart(samples: session.samples, recipe: session.recipe, currentTime: session.elapsed,
-                          height: plots * 0.58, reference: bestCup)
-                    .padding(.horizontal, 4)
-                MachineChart(samples: session.machineSamples, targetPressure: session.recipe.pressure,
-                             currentTime: session.elapsed, height: plots * 0.42)
-                    .padding(.horizontal, 4)
-            } else {
-                BrewChart(samples: session.samples, recipe: session.recipe, currentTime: session.elapsed,
-                          height: min(max(height - Self.chartChrome, 60), 320), reference: bestCup)
-                    .padding(.horizontal, 4)
-            }
-        }
+        LiveCharts(session: session, bestCup: bestCup, height: height)
         .frame(maxHeight: .infinity, alignment: .top)
         .overlay(alignment: .topTrailing) {
             if landscapeChart {
@@ -231,41 +198,6 @@ struct BrewSessionView: View {
         }
     }
 
-    private var readouts: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(tr("TIME")).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                Text(session.elapsed.mmss)
-                    .font(.system(size: 54, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                Text(tr("target {time}", ["time": session.recipe.targetTime.mmss]))
-                    .font(.caption)
-                    .foregroundStyle(session.isPastTargetTime && session.phase == .brewing ? Color.orange : Color.secondary)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 0) {
-                Text(tr("WEIGHT")).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                if session.usesScale {
-                    Text(max(session.weight, 0).scaleReadout)
-                        .font(.system(size: 54, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                    // The flow in the chart's flow colour, big enough to read while pouring.
-                    Text(num1(max(session.flowRate, 0)) + " g/s")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(AccentChoice.flowColor)
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                } else {
-                    Text(session.activeTarget.map { "→\(Int($0))" } ?? "–")
-                        .font(.system(size: 54, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                    Text(tr("no scale")).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
     // MARK: Step card
 
     @ViewBuilder
@@ -320,36 +252,6 @@ struct BrewSessionView: View {
             .symbolRenderingMode(.hierarchical)
             .foregroundStyle(.primary)
         }
-    }
-
-    /// The steps while brewing: spread over the whole width when they fit, otherwise scrolling along.
-    private var stepsStrip: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { stepChips(fill: true) }
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) { stepChips(fill: false) }
-                        .padding(.horizontal, 2)
-                }
-                .onChange(of: session.currentStepIndex) { _, newValue in
-                    if let newValue { withAnimation { proxy.scrollTo(newValue, anchor: .center) } }
-                }
-            }
-        }
-    }
-
-    private func stepChips(fill: Bool) -> some View {
-        ForEach(Array(session.recipe.steps.enumerated()), id: \.offset) { index, step in
-            StepChip(step: step, state: chipState(index), fill: fill).id(index)
-        }
-    }
-
-    private func chipState(_ index: Int) -> StepChip.State {
-        guard session.phase == .brewing || session.phase == .finished else { return .upcoming }
-        let current = session.currentStepIndex ?? -1
-        if index < current { return .done }
-        if index == current { return .current }
-        return .upcoming
     }
 
     // MARK: Controls
@@ -511,6 +413,136 @@ struct BrewSessionView: View {
         ReviewReminder.shared.schedule(brewID: brew.id, name: brew.recipeName)
         afterShot()
         withAnimation(.spring) { savedBrew = brew }
+    }
+}
+
+// MARK: - Live parts
+
+// The clock and the scale change many times a second. What follows them is a view of its own, so a new reading
+// redraws just that and not the whole screen.
+
+/// Time, weight and flow of a pour-over.
+private struct PourReadouts: View {
+    let session: BrewSession
+
+    var body: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(tr("TIME")).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                Text(session.elapsed.mmss)
+                    .font(.system(size: 54, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                Text(tr("target {time}", ["time": session.recipe.targetTime.mmss]))
+                    .font(.caption)
+                    .foregroundStyle(session.isPastTargetTime && session.phase == .brewing ? Color.orange : Color.secondary)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(tr("WEIGHT")).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                if session.usesScale {
+                    Text(max(session.weight, 0).scaleReadout)
+                        .font(.system(size: 54, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                    // The flow in the chart's flow colour, big enough to read while pouring.
+                    Text(num1(max(session.flowRate, 0)) + " g/s")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(AccentChoice.flowColor)
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                } else {
+                    Text(session.activeTarget.map { "→\(Int($0))" } ?? "–")
+                        .font(.system(size: 54, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                    Text(tr("no scale")).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+}
+
+/// The live curves, as large as fits. They follow `BrewSession.chart`.
+private struct LiveCharts: View {
+    let session: BrewSession
+    let bestCup: [WeightSample]
+    let height: CGFloat
+
+    /// Space each chart needs besides its plot (legend, axis labels).
+    private static let chartChrome: CGFloat = 34
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if session.pressureFocus && session.pressureFromSensor {
+                // Settings → Pressure view with the sensor: only the pressure graph, as big as fits, for setting the
+                // pressure by hand. The weight curve is in the full-screen chart.
+                MachineChart(samples: session.chart.machineSamples, targetPressure: session.recipe.pressure,
+                             currentTime: session.chart.time, height: max(height - Self.chartChrome, 60), emphasis: true)
+                    .padding(.horizontal, 4)
+            } else if session.pressureFocus {
+                // The machine's own pressure: the pressure graph with its target band first, the weight below.
+                let plots = max(height - 2 * Self.chartChrome - 10, 100)
+                MachineChart(samples: session.chart.machineSamples, targetPressure: session.recipe.pressure,
+                             currentTime: session.chart.time, height: plots * 0.55, emphasis: true)
+                    .padding(.horizontal, 4)
+                BrewChart(samples: session.chart.samples, recipe: session.recipe, currentTime: session.chart.time,
+                          height: plots * 0.45, reference: bestCup)
+                    .padding(.horizontal, 4)
+            } else if session.hasPressure {
+                let plots = max(height - 2 * Self.chartChrome - 10, 100)
+                BrewChart(samples: session.chart.samples, recipe: session.recipe, currentTime: session.chart.time,
+                          height: plots * 0.58, reference: bestCup)
+                    .padding(.horizontal, 4)
+                MachineChart(samples: session.chart.machineSamples, targetPressure: session.recipe.pressure,
+                             currentTime: session.chart.time, height: plots * 0.42)
+                    .padding(.horizontal, 4)
+            } else {
+                BrewChart(samples: session.chart.samples, recipe: session.recipe, currentTime: session.chart.time,
+                          height: min(max(height - Self.chartChrome, 60), 320), reference: bestCup)
+                    .padding(.horizontal, 4)
+            }
+        }
+    }
+}
+
+private struct LiveSteps: View {
+    let session: BrewSession
+
+    var body: some View {
+        StepsStrip(steps: session.recipe.steps, current: session.currentStepIndex).equatable()
+    }
+}
+
+/// The steps while brewing: spread over the whole width when they fit, otherwise scrolling along.
+private struct StepsStrip: View, Equatable {
+    let steps: [RecipeStep]
+    let current: Int?
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { stepChips(fill: true) }
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) { stepChips(fill: false) }
+                        .padding(.horizontal, 2)
+                }
+                .onChange(of: current) { _, newValue in
+                    if let newValue { withAnimation { proxy.scrollTo(newValue, anchor: .center) } }
+                }
+            }
+        }
+    }
+
+    private func stepChips(fill: Bool) -> some View {
+        ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+            StepChip(step: step, state: chipState(index), fill: fill).id(index)
+        }
+    }
+
+    private func chipState(_ index: Int) -> StepChip.State {
+        let current = current ?? -1
+        if index < current { return .done }
+        if index == current { return .current }
+        return .upcoming
     }
 }
 

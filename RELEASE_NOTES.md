@@ -3,14 +3,13 @@
      subjects. Write a line under every platform it applies to: a line that is the same for several platforms is
      shown once ("iOS & Android", "All platforms"), so identical lines are never repeated. -->
 iOS
-• Compare two brews from the journal: both curves in one chart and what was different
-• A bean's page shows which grind tasted best so far, for each grinder
-• Enter what a bag cost to see the price per cup, also in the statistics
+• The live brew screen does less work, above all in long brews, while timer and weight stay just as smooth
+• Journal, statistics and brew details do less work with many brews
 
 Android
-• Compare two brews from the journal: both curves in one chart and what was different
-• A bean's page shows which grind tasted best so far, for each grinder
-• Enter what a bag cost to see the price per cup, also in the statistics
+• The live brew screen does less work, above all in long brews, while timer and weight stay just as smooth
+• Journal, statistics and brew details do less work with many brews
+• Bean photos load in the size they are shown in, and widgets only redraw when something changed
 
 Web
 • No changes in this release

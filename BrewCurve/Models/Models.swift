@@ -457,17 +457,17 @@ final class Brew {
     init() {}
 
     var recipe: Recipe? {
-        get { recipeData.flatMap { try? JSONDecoder().decode(Recipe.self, from: $0) } }
+        get { BrewCache.recipes.value(for: recipeData) }
         set { recipeData = newValue.flatMap { try? JSONEncoder().encode($0) } }
     }
 
     var samples: [WeightSample] {
-        get { samplesData.flatMap { try? JSONDecoder().decode([WeightSample].self, from: $0) } ?? [] }
+        get { BrewCache.curves.value(for: samplesData) ?? [] }
         set { samplesData = try? JSONEncoder().encode(newValue) }
     }
 
     var machineSamples: [MachineSample] {
-        get { machineSamplesData.flatMap { try? JSONDecoder().decode([MachineSample].self, from: $0) } ?? [] }
+        get { BrewCache.machineCurves.value(for: machineSamplesData) ?? [] }
         set { machineSamplesData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 
@@ -520,7 +520,7 @@ final class Brew {
     }
 
     var grinderSpec: GrinderSpec? {
-        get { grinderSpecData.flatMap { try? JSONDecoder().decode(GrinderSpec.self, from: $0) } }
+        get { BrewCache.grinders.value(for: grinderSpecData) }
         set { grinderSpecData = newValue.flatMap { try? JSONEncoder().encode($0) } }
     }
 

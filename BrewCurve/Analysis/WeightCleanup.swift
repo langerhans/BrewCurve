@@ -23,6 +23,13 @@ enum WeightCleanup {
         kotlin.settledFinalWeight(samples: toKotlin(samples))?.doubleValue
     }
 
+    /// Both curves of the chart, the despiked weight and its flow. Converts the samples only once.
+    static func chartCurves(_ samples: [WeightSample]) -> (weight: [WeightSample], flows: [Double]) {
+        let cleaned = kotlin.despiked(samples: toKotlin(samples))
+        return (cleaned.map { WeightSample(t: $0.t, w: $0.w) },
+                kotlin.flowsOfDespiked(cleaned: cleaned).map(\.doubleValue))
+    }
+
     /// Flow for the chart: from the despiked curve over a 2 s window, then averaged over five readings.
     static func smoothedFlows(_ samples: [WeightSample]) -> [Double] {
         kotlin.smoothedFlows(samples: toKotlin(samples)).map(\.doubleValue)

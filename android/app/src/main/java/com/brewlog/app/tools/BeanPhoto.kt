@@ -37,6 +37,13 @@ object BeanPhoto {
         }
     }.getOrNull()
 
+    /** How much smaller a photo may be decoded (`inSampleSize`) so that its shorter side still has [pixels]. */
+    fun sampleSize(width: Int, height: Int, pixels: Int): Int {
+        var sample = 1
+        while (pixels > 0 && minOf(width, height) / (sample * 2) >= pixels) sample *= 2
+        return sample
+    }
+
     fun downsampled(bitmap: Bitmap, maxPixels: Int = MAX_PIXELS): Bitmap {
         val longest = max(bitmap.width, bitmap.height)
         if (longest <= maxPixels) return bitmap
