@@ -622,10 +622,17 @@ fun SettingsScreen(nav: NavHostController) {
                     if (settings.voicePrompts) {
                         SwitchRow(tr("Announce the next step ahead"), settings.voicePreview) { v -> update { it.copy(voicePreview = v) } }
                         val voice = LocalContainer.current.voice
+                        var speaks by remember { mutableStateOf(true) }
                         TextButton(onClick = {
-                            voice.say(com.brewlog.app.domain.StepAnnouncement.text(
-                                com.brewlog.app.domain.RecipeStep(com.brewlog.app.domain.StepKind.BLOOM, 0.0, 45.0)), force = true)
+                            voice.test({
+                                com.brewlog.app.domain.StepAnnouncement.text(
+                                    com.brewlog.app.domain.RecipeStep(com.brewlog.app.domain.StepKind.BLOOM, 0.0, 45.0))
+                            }) { speaks = it }
                         }) { Text(tr("Test voice")) }
+                        if (!speaks) {
+                            Text(tr("No speech engine available. Install one or turn it on in the Android settings, then test again."),
+                                Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
                     }
                     Text(tr("Reads each step out loud (\"Pour to 150 grams.\"), so you can keep your eyes on the kettle. Uses the phone's text-to-speech, nothing leaves the device."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
