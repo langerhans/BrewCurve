@@ -23,5 +23,5 @@ sleep 3; kill $P 2>/dev/null
 [ $rc -eq 0 ] || exit $rc
 step "B5/5 check IPA"
 bash /w/bin/ios-check.sh build/BrewCurve.ipa || exit 1
-cp build/BrewCurve.ipa /w/BrewCurve-$V-$N-linux.ipa
+cp build/BrewCurve.ipa /w/out/BrewCurve-$V-$N-linux.ipa
 echo "##### $(date -u +%T) IPA READY BrewCurve-$V-$N-linux.ipa $(stat -c %s build/BrewCurve.ipa)"

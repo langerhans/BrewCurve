@@ -18,8 +18,16 @@ on the server belongs here too.
 | `bin/run.sh` | Runs one command in the build container: no rights, 4 CPUs, 7 GB, a watchdog for memory and disk space | no |
 | `bin/*-build.sh`, `bin/ios-check.sh`, `bin/sim-*.sh` | What runs inside the container | no |
 
-The build container runs code from the repository, so it never sees the key, the token or the settings. It gets the folder `base`, and nothing else
-of the server; `config.py` refuses secrets that lie in there.
+The build container runs code from the repository, so it never sees the key, the token or the settings, and what it writes is not trusted:
+
+- Of the checkout it can change the files, but not `.git`: git runs there outside the container afterwards, and a filter or hook in its settings
+  would run as the server's user.
+- The SDK and the other tools are read-only. `home/` is an overlay: changes are thrown away after each run, so a build can't leave a changed
+  compiler for the next one.
+- The caches of Gradle (`gradle/`, but not its `init.d/`) and Kotlin (`home/.konan`) stay writable for all builds.
+- What it makes goes to `box/out`. A link there, or in the checkout, is not followed. Logs, states and results of the server are out of its sight.
+
+`auto/test_isolation.py` runs a hostile build against all this. `config.py` refuses key and token paths below `base`.
 
 ### Which scripts of the repository see the token
 
@@ -49,7 +57,7 @@ debuggable APK is refused when the script exists.
 
 | Setting | Meaning |
 |---|---|
-| `base` | Folder of the builds; the containers see all of it |
+| `base` | Folder of the builds: `auto/`, `bin/`, the checkouts, `home/`, `gradle/`, `sdk/` and other tools; `box/`, `logs/` and the rest appear by themselves |
 | `room_mb` | Disks and how many MB must stay free on them while something is built |
 | `min_free_gb` | No build starts with less space than this below `base` |
 | `quiet_hours` | Times in which no build starts |
@@ -75,4 +83,5 @@ cd scripts/server/auto
 python3 -m unittest
 ```
 
-They use temporary folders and made-up keys. `test_publish_android` starts small containers without network, so it needs Docker.
+They use temporary folders and made-up keys. Some start small containers, so they need Docker and the build image
+(`brewcurve-ios:local`).

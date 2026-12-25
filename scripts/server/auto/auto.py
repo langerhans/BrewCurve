@@ -25,6 +25,7 @@ import math
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -39,6 +40,7 @@ REPO = "proelio57/BrewCurve"
 BASE = Path(SETTINGS["base"])
 AUTO = BASE / "auto"
 GIT = AUTO / "repo.git"
+OUT = BASE / "box/out"                      # /w/out of the build container: what it made
 STATE = AUTO / "state.json"
 PAUSED = AUTO / "PAUSED"
 PUBLISH_ON = AUTO / "PUBLISH_ON"            # exists: new commits are released for the iPhone
@@ -46,6 +48,7 @@ PUBLISH_ANDROID_ON = AUTO / "PUBLISH_ANDROID_ON"
 UPLOADING = AUTO / "UPLOADING"              # exists: an upload began and did not end well, no release until publish-on
 RESULTS = AUTO / "results"
 FIRST_BUILD = 1000
+MAX_BYTES = 1 << 30                         # an app is far smaller
 KEEP = 5                                    # results per platform
 RETRIES = 2                                 # after the watchdog or a restart stopped a build
 MIN_FREE_GB = SETTINGS["min_free_gb"]
@@ -82,8 +85,10 @@ def log(text):
 
 
 def git(*args, folder=None):
-    # No credentials, no hooks and no helper programs: a build may have written into the checkout
-    cmd = ["git", "-c", "credential.helper=", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-C", str(folder or GIT)]
+    # No credentials, no hooks, no helper programs, and nothing runs inside a submodule: the files of a checkout come from a build.
+    # Its .git can't: the container has it read-only (bin/run.sh), so its settings name no program either
+    cmd = ["git", "-c", "credential.helper=", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
+           "-c", "submodule.recurse=false", "-c", "diff.ignoreSubmodules=all", "-C", str(folder or GIT)]
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_GLOBAL": "/dev/null"}
     return subprocess.run([*cmd, *args], check=True, capture_output=True, text=True, env=env, timeout=600).stdout
 
@@ -259,6 +264,29 @@ def script(folder, env, *command):
         check=True, capture_output=True, text=True, timeout=300).stdout
 
 
+def take(source, target):
+    """Moves a file a build left. The build may have put a link there, and what that points to must not end up in a release."""
+    with open(os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as file:
+        info = os.fstat(file.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
+            raise OSError(f"{source.name} is not a file of a sensible size")
+        with open(target, "xb") as copy:
+            shutil.copyfileobj(file, copy)
+    source.unlink()
+
+
+def write_into(folder, name, text):
+    """Replaces a file of a checkout. Links a build may have left on the way there are not followed."""
+    target = folder / name
+    if target.parent.resolve() != folder.resolve() / Path(name).parent:
+        raise RuntimeError(f"{Path(name).parent} is not a folder of the checkout")
+    part = target.with_name(target.name + ".part")
+    part.unlink(missing_ok=True)
+    with open(part, "x", encoding="utf-8") as file:
+        file.write(text)
+    os.replace(part, target)
+
+
 def prepare(job):
     """Checks out the commit, works out the version and writes the release notes into the app. Returns the version."""
     commit, folder = job["commit"], BASE / SOURCE[job["platform"]]
@@ -273,7 +301,7 @@ def prepare(job):
     for test in ("scripts/test-release-notes.sh", "scripts/test-next-version.sh"):
         script(folder, {"GITHUB_SHA": commit}, "bash", test)
     notes = script(folder, {"GITHUB_SHA": commit}, "bash", "scripts/whats-new.sh", version)
-    (folder / "Shared" / "whats-new.json").write_text(notes, encoding="utf-8")
+    write_into(folder, "Shared/whats-new.json", notes)
     return version
 
 
@@ -315,7 +343,7 @@ def finish(job, version, number, seconds, code, aborted, output):
     text = output.read_text(encoding="utf-8", errors="replace") if output.exists() else ""
     if output.exists():
         shutil.copy(output, folder / "build.log")
-    built = BASE / f"BrewCurve-{version}-{number}-linux.{SUFFIX[name]}"
+    built = OUT / f"BrewCurve-{version}-{number}-linux.{SUFFIX[name]}"
     result = {"commit": commit, "platform": name, "version": version, "build": number,
               "result": "ok" if code == 0 else "stopped" if aborted else "failed", "attempt": job["attempts"],
               "seconds": round(seconds), "finished": f"{dt.datetime.now(dt.timezone.utc):%FT%TZ}",
@@ -323,10 +351,15 @@ def finish(job, version, number, seconds, code, aborted, output):
               "file": None, "bytes": None, "sha256": None}
     if code:
         result["error"] = aborted or f"exit code {code}: " + " | ".join(re.findall(r"^.*(?:error:|^e: |FAILED|MISSING).*$", text, re.M)[:5])[:600]
-    if built.exists():
+    if not code:
         target = folder / f"BrewCurve-{version}-{number}.{SUFFIX[name]}"
-        os.replace(built, target)
-        result.update(file=target.name, bytes=target.stat().st_size, sha256=hashlib.sha256(target.read_bytes()).hexdigest())
+        try:
+            take(built, target)
+            result.update(file=target.name, bytes=target.stat().st_size, sha256=hashlib.sha256(target.read_bytes()).hexdigest())
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            result.update(result="failed", error=f"the build left no usable file: {e}")
     write_json(folder / "status.json", result)
     write_json(AUTO / f"last-{name}.json", result)
     tidy(name)
@@ -443,6 +476,7 @@ def build_next(state):
         job["attempts"] -= 1
         raise Wait("another build is running" if code == BUSY else "run.sh: too little space")
     result = finish(job, version, number, time.time() - begin, code, aborted, output)
+    code = code or result["result"] == "failed"
     log(f"{name} {version} ({number}): {result['result']} after {result['seconds']} s")
     if aborted:
         return False                        # stays first in the queue, the next round tries again

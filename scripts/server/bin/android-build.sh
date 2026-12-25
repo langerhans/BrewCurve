@@ -37,6 +37,6 @@ print(", ".join(f"{v} {k}" for k, v in n.items()))
 P
 ); [[ $t == 0\ tests* ]] && no "unit tests" || ok "unit tests: $t"
 [ $bad -eq 0 ] || exit 1
-cp "$apk" "/w/BrewCurve-$V-$N-linux.apk"
+cp "$apk" "/w/out/BrewCurve-$V-$N-linux.apk"
 echo "Size $(stat -c %s "$apk") bytes, SHA-256 $(sha256sum "$apk" | cut -d' ' -f1)"
 echo "##### $(date -u +%T) APK READY BrewCurve-$V-$N-linux.apk $(stat -c %s "$apk")"

@@ -204,7 +204,7 @@ def build_apk(commit, repo, target, args):
         raise Stop(f"tests or build failed (exit code {result}), see {output}:\n" + "\n".join(errors[:30] or text.strip().splitlines()[-15:]))
     print("\n".join(x for x in text.splitlines() if x.startswith("OK ")))
     auto.log(f"all {test_result(text)} unit tests passed")
-    shutil.move(auto.BASE / f"BrewCurve-{version}-{code}-linux.apk", target)
+    auto.take(auto.OUT / f"BrewCurve-{version}-{code}-linux.apk", target)
     return version, code
 
 

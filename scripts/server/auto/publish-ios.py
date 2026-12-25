@@ -173,8 +173,7 @@ def build_ipa(commit, build, target, automatic):
         raise Again(f"the build was stopped ({aborted or code}), see {output}")
     if code:
         raise Stop(f"build failed ({aborted or code}), see {output}")
-    built = auto.BASE / f"BrewCurve-{version}-{build}-linux.ipa"
-    shutil.copy(built, target)
+    auto.take(auto.OUT / f"BrewCurve-{version}-{build}-linux.ipa", target)
     lines = [x for x in output.read_text(encoding="utf-8", errors="replace").splitlines() if re.match(r"(OK|MISSING) ", x)]
     print("\n".join(lines))
     if not lines or any(x.startswith("MISSING") for x in lines):
@@ -231,7 +230,7 @@ def unit_tests(commit):
     folder = auto.BASE / TEST_CHECKOUT
     auto.git("fetch", "-q", "--no-tags", str(auto.GIT), "refs/heads/main", folder=folder)
     auto.git("checkout", "-q", "--force", "--detach", commit, folder=folder)
-    if left := auto.git("status", "--porcelain", "--untracked-files=all", folder=folder).strip():
+    if left := auto.git("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=all", folder=folder).strip():
         raise Stop(f"{folder} holds files that are not in the commit:\n{left[:500]}")
     name = f"release-{commit[:7]}-{time.strftime('%Y%m%d-%H%M%S')}"
     auto.log("building the unit tests")

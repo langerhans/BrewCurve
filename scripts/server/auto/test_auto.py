@@ -20,7 +20,7 @@ class Auto(unittest.TestCase):
         self.work, self.said = self.tmp / "work", []
         for name, value in {"AUTO": self.tmp, "BASE": self.tmp, "GIT": self.work, "STATE": self.tmp / "state.json", "PAUSED": self.tmp / "PAUSED",
                             "PUBLISH_ON": self.tmp / "PUBLISH_ON", "UPLOADING": self.tmp / "UPLOADING", "PUBLISH_ANDROID_ON": self.tmp / "PUBLISH_ANDROID_ON",
-                            "RESULTS": self.tmp / "results", "tell": self.said.append, "log": lambda text: None,
+                            "RESULTS": self.tmp / "results", "OUT": self.tmp / "out", "tell": self.said.append, "log": lambda text: None,
                             "transcoding": lambda: False, "moving": lambda: False, "prepare": lambda job: "3.4.0", "MIN_FREE_GB": 0, "QUIET": []}.items():
             self.enterContext(mock.patch.object(auto, name, value))
         self.work.mkdir()
@@ -294,6 +294,40 @@ class Auto(unittest.TestCase):
         self.assertEqual(out.read_text(encoding="utf-8"), "✅ out")
         with mock.patch.dict(auto.SETTINGS, notify=["/does/not/exist"]):
             self.tell("a failure stops nothing")
+
+    def test_link_instead_of_an_app_is_not_followed(self):
+        auto.OUT.mkdir()
+        secret, link = self.tmp / "secret", auto.OUT / "BrewCurve-3.4.0-1000-linux.ipa"
+        secret.write_text("key")
+        link.symlink_to(secret)
+        auto.PUBLISH_ON.touch()
+        self.commit("a", "BrewCurve/a")
+        _, state = self.rounds([(0, "")], {"seen": self.first})
+        self.assertEqual((state["releases"], len(self.said), list(auto.RESULTS.glob("*/*/*.ipa"))), ([], 1, []))
+        self.assertIn("no usable file", self.said[0])
+        link.unlink()
+        link.write_text("app")
+        auto.take(link, self.tmp / "app")
+        self.assertEqual(((self.tmp / "app").read_text(), link.exists()), ("app", False))
+        (auto.OUT / "folder").mkdir()
+        os.mkfifo(auto.OUT / "pipe")
+        for name in ("folder", "pipe"):
+            with self.assertRaises(OSError):
+                auto.take(auto.OUT / name, self.tmp / "other")
+
+    def test_links_in_a_checkout_are_not_followed(self):
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        (outside / "whats-new.json").write_text("mine")
+        (self.work / "Shared").symlink_to(outside)
+        with self.assertRaisesRegex(RuntimeError, "Shared is not"):
+            auto.write_into(self.work, "Shared/whats-new.json", "x")
+        (self.work / "Shared").unlink()
+        (self.work / "Shared").mkdir()
+        for name in ("whats-new.json", "whats-new.json.part"):
+            (self.work / "Shared" / name).symlink_to(outside / "whats-new.json")
+        auto.write_into(self.work, "Shared/whats-new.json", "x")
+        self.assertEqual(((outside / "whats-new.json").read_text(), (self.work / "Shared/whats-new.json").read_text()), ("mine", "x"))
 
     def test_keeps_five(self):
         for n in (998, 999, 1000, 1001, 1002, 1003, 1004):

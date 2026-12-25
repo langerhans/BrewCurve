@@ -44,7 +44,7 @@ class BuildScript(unittest.TestCase):
     def build(self, script=None, debuggable=False):
         with tempfile.TemporaryDirectory() as d:
             w = Path(d); src = w / "src"; tools = w / "sdk/build-tools/36.0.0"
-            for f in (src / "android/app/build/test-results/testDebugUnitTest", src / "android/app/build/outputs/apk/debug", src / "scripts", src / "build", tools, w / "tmp"): f.mkdir(parents=True)
+            for f in (src / "android/app/build/test-results/testDebugUnitTest", src / "android/app/build/outputs/apk/debug", src / "scripts", src / "build", tools, w / "tmp", w / "out"): f.mkdir(parents=True)
             (src / "android/app/build/test-results/testDebugUnitTest/a.xml").write_text('<t tests="3" failures="0" errors="0" skipped="0"/>')
             (src / "build/old.apk").write_text("old")
             (src / "android/gradlew").write_text('#!/bin/sh\necho "gradle $3"\n[ "$3" != assembleDebug ] || cp "$W/debug.apk" android/app/build/outputs/apk/debug/app-debug.apk\n')
@@ -57,7 +57,7 @@ class BuildScript(unittest.TestCase):
             if script: (src / p.RELEASE_BUILD).write_text(script)
             text = (Path(__file__).resolve().parent.parent / "bin/android-build.sh").read_text().replace("/w/", f"{w}/")
             done = subprocess.run(["bash", "-c", text, "x", "3.8.0", "3008000"], cwd=src, env={"PATH": "/usr/bin:/bin", "W": d}, capture_output=True, text=True, check=False)
-            made = w / "BrewCurve-3.8.0-3008000-linux.apk"
+            made = w / "out/BrewCurve-3.8.0-3008000-linux.apk"
             return done.returncode, done.stdout, zipfile.ZipFile(made).read("kind").decode() if made.exists() else None
 
     def test_without_the_script_debug_as_before(self):
