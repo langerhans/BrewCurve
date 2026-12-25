@@ -12,6 +12,7 @@ on:
       - "ActivityShared/**"
       - "BrewCurveTests/**"
       - "Shared/**"
+      - "scripts/advice-cases.json"
       - "android/shared/**"
       - "android/gradle/**"
       - "android/*.kts"

@@ -4,7 +4,7 @@
 # CI writes it to Shared/whats-new.json (bundled by iOS and Android) before the build. The notes are those of
 # scripts/release-notes.sh: hand-written ones are grouped by platform ("iOS", "Android", "Web", or shared headings
 # such as "iOS & Android" / "All platforms", with "• " lines);
-# notes without those headings (commit subjects) apply to every platform. A platform whose lines all say
+# notes without those headings (commit subjects without a platform as their scope) apply to every platform. A platform whose lines all say
 # "No changes …" gets an empty list, and an app shows nothing for an empty list.
 # Usage: whats-new.sh VERSION [REV]. Test: scripts/test-whats-new.sh ($NOTES replaces release-notes.sh's output).
 set -euo pipefail
