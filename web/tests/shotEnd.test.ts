@@ -50,16 +50,16 @@ function setUp({ scaleReady = true, kind = 'gaggimate' as MachineKind } = {}) {
   }
   session.attach()
   let grams: number | ((t: number) => number) = 0
+  let weighedFrom = 0
   let brewing = false
   let online = true
   const status = () => {
     if (online) FakeSocket.last?.onmessage?.({ data: JSON.stringify({ tp: 'evt:status', m: 1, ct: 93, pr: brewing ? 9 : 0, fl: 0, process: { a: brewing ? 1 : 0, s: 'brew' } }) })
   }
   const run = (seconds: number) => {
-    const from = performance.now()
     for (let i = 0; i < seconds * 10; i++) {
       vi.advanceTimersByTime(100)
-      const t = (performance.now() - from) / 1000
+      const t = (performance.now() - weighedFrom) / 1000
       if (i % 5 === 4) status()
       if (scaleReady) session.ingest(typeof grams === 'function' ? grams(t) : grams, performance.now())
       session.tick()
@@ -69,7 +69,8 @@ function setUp({ scaleReady = true, kind = 'gaggimate' as MachineKind } = {}) {
   status()
   return {
     session, scale, machine, saved, run,
-    weigh: (g: typeof grams) => { grams = g },
+    /** A weight, or one by the seconds from now. */
+    weigh: (g: typeof grams) => { grams = g; weighedFrom = performance.now() },
     pump: (on: boolean) => { brewing = on; status() },
     drop: () => { online = false; FakeSocket.last.onclose?.() },
     reconnect: () => { online = true; FakeSocket.last.onopen?.(); status() },
@@ -116,6 +117,115 @@ describe('the cup on the scale', () => {
     run(20)
     pump(false)
     run(4)
-    expect(saved).toEqual([{ time: expect.any(Number), weight: recipe.water, usedScale: false }])
+    expect(saved).toEqual([{ time: expect.closeTo(20, 0), weight: recipe.water, usedScale: false }])
+  })
+})
+
+describe('the end of a shot', () => {
+  const shot = (options?: Parameters<typeof setUp>[0]) => {
+    const all = setUp(options)
+    all.session.ready()
+    all.run(1)
+    all.pump(true)
+    return all
+  }
+
+  it('is when the pump stops; the last drops only count for the weight', () => {
+    const { run, weigh, pump, saved, session } = shot()
+    weigh((t) => t * 1.2)
+    run(25)
+    pump(false)
+    weigh((t) => Math.min(30 + t, 32))
+    run(4)
+    expect(saved).toHaveLength(1)
+    expect(saved[0].time).toBeCloseTo(25, 0)
+    expect(saved[0].weight).toBeCloseTo(32, 0)
+    expect(session.recordedSamples().at(-1)!.t).toBeCloseTo(28, 0)
+  })
+
+  it('does not come when the machine starts again', () => {
+    const { run, pump, saved, session } = shot()
+    run(5)
+    pump(false)
+    run(1)
+    pump(true)
+    run(10)
+    expect(saved).toEqual([])
+    expect(session.elapsed).toBeCloseTo(16, 0)
+    pump(false)
+    run(4)
+    expect(saved[0].time).toBeCloseTo(16, 0)
+  })
+
+  it('does not come after the brew was discarded', () => {
+    const { run, pump, saved, session } = shot()
+    run(5)
+    pump(false)
+    run(1)
+    session.discard()
+    run(10)
+    expect(saved).toEqual([])
+  })
+
+  it('is not a lost connection: the scale goes on until the cup settles', () => {
+    const { run, weigh, drop, saved, session } = shot()
+    weigh((t) => t)
+    run(15)
+    drop()
+    weigh((t) => Math.min(15 + t, 36))
+    run(20)
+    expect(saved).toEqual([])
+    expect(session.elapsed).toBeCloseTo(35, 0)
+    run(5)
+    expect(saved).toHaveLength(1)
+    expect(saved[0].weight).toBeCloseTo(36, 0)
+  })
+
+  it('goes on when the machine comes back brewing', () => {
+    const { run, drop, reconnect, pump, saved } = shot({ scaleReady: false })
+    run(10)
+    drop()
+    run(6)
+    reconnect()
+    run(40)
+    expect(saved).toEqual([])
+    pump(false)
+    run(4)
+    expect(saved[0].time).toBeCloseTo(56, 0)
+  })
+
+  it('without a scale is the time of the loss, after 30 s without the machine', () => {
+    const { run, drop, saved } = shot({ scaleReady: false })
+    run(20)
+    drop()
+    run(28)
+    expect(saved).toEqual([])
+    run(3)
+    expect(saved).toHaveLength(1)
+    expect(saved[0].time).toBeCloseTo(20, 0)
+  })
+
+  it('without a scale is the time of the loss when the machine comes back idle', () => {
+    const { run, drop, reconnect, pump, saved } = shot({ scaleReady: false })
+    run(20)
+    drop()
+    run(6)
+    pump(false)
+    reconnect()
+    run(4)
+    expect(saved).toHaveLength(1)
+    expect(saved[0].time).toBeCloseTo(20, 0)
+  })
+
+  it('with only a scale waits for the cup to settle after "Stop now"', () => {
+    const { run, weigh, saved, session } = setUp({ kind: 'none' })
+    session.ready()
+    run(1)
+    weigh((t) => Math.min(t * 1.5, 40))
+    run(25)
+    expect(session.stopRequested).toBe(true)
+    expect(saved).toEqual([])
+    run(5)
+    expect(saved[0].weight).toBeCloseTo(40, 0)
   })
 })

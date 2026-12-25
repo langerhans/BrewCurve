@@ -6,7 +6,7 @@ import { isPour, valveChange, type Recipe } from '../domain/recipe'
 import { LIMITS } from '../domain/validation'
 import { acceptedDose, doseStatus, recipeForDose, stableWeight, type DoseStatus } from './dosing'
 import { type GaggiMateStatus, hasWeight, isBrewing } from '../machine/gaggimate'
-import type { MachineManager } from '../machine/machineManager'
+import type { MachineManager, ShotEvent } from '../machine/machineManager'
 import type { PressureMonitor } from '../scale/pressure'
 import { type ScaleCommands, monotonicMillis } from '../scale/scaleManager'
 import { StepAnnouncement } from '../audio/voicePrompter'
@@ -52,6 +52,10 @@ export const MAX_RECENT_READINGS = 120
 export const MAX_SAMPLES = LIMITS.maxBrewSeconds * 10 + 10
 /** A shot that started before the scale was zeroed: tare again after this long without a zero reading. */
 const SHOT_TARE_WAIT = 2_000
+/** After the pump stopped, the last drops still count for the weight. */
+const LAST_DROPS_WAIT = 3_000
+/** Without a scale, a shot whose machine is gone ends after this long. */
+const LOST_MACHINE_WAIT = 30_000
 
 /** Least-squares slope (g/s) over the last `window` seconds. */
 export function slope(readings: readonly (readonly [number, number])[], window: number, nowMs: number): number {
@@ -106,7 +110,10 @@ export class BrewSession {
   private shotMonitor: ShotMonitor | null = null
   private previewed = new Set<number>()
   stopRequested = false
-  private stopRequestedAt: number | null = null
+  /** When the machine's pump stopped: the end of the shot. */
+  private pumpStoppedAt: number | null = null
+  /** The connection to the machine dropped during the shot; when it was last heard. */
+  private machineLostAt: number | null = null
   readonly state: Store<BrewSnapshot>
 
   /** The recipe brewed: the planned one, or scaled to the weighed dose when that is at least 0.5 g off. */
@@ -171,7 +178,7 @@ export class BrewSession {
   attach(): () => void {
     if (!this.isEspresso) return () => undefined
     const cleanups = [
-      this.machine?.onShot((started, at) => this.machineShot(started, at)),
+      this.machine?.onShot((event, at) => this.machineShot(event, at)),
       this.machine?.onReading((status, at) => this.machineReading(status, at)),
       this.monitor?.onPressure((bar, at) => this.monitorReading(bar, at)),
     ]
@@ -278,18 +285,37 @@ export class BrewSession {
     else this.startManually()
   }
 
-  private machineShot(started: boolean, atMs: number): void {
-    if (started) {
+  private machineShot(event: ShotEvent, atMs: number): void {
+    if (event === 'started') {
       if (this.phase === 'preparing' || this.phase === 'dosing' || this.phase === 'rinsing') {
         this.ready()
         this.begin(atMs)
       } else if (this.phase === 'armed') {
         this.begin(atMs)
       }
+      this.pumpStoppedAt = null
+      this.machineLostAt = null
     } else if (this.phase === 'brewing') {
-      // The pump stopped. Give the last drops a few seconds, then finish.
-      setTimeout(() => { if (this.phase === 'brewing') this.onAutoFinish?.() }, 3_000)
+      if (event === 'lost') {
+        // The pump may still run: keep recording. The settled cup or you end the shot now.
+        this.machineLostAt = atMs
+        this.shotMonitor?.watchAgain()
+      } else {
+        // Stopped while the connection was gone: without a scale, the loss is the last that is known.
+        this.pumpStoppedAt = this.scaleReports ? atMs : this.machineLostAt ?? atMs
+        this.machineLostAt = null
+      }
     }
+  }
+
+  /** BrewCurve's own scale is there, so the weight comes without the machine. */
+  private get scaleReports(): boolean {
+    return this.usesScale && !this.weighsViaMachine && this.scale.isReady
+  }
+
+  /** Seconds since the start; stands still once the pump stopped. */
+  private shotTime(startMs: number): number {
+    return Math.max((this.pumpStoppedAt ?? this.clock()) - startMs, 0) / 1000
   }
 
   private machineReading(status: GaggiMateStatus, atMs: number): void {
@@ -323,12 +349,12 @@ export class BrewSession {
 
   finish(): void {
     if (this.phase !== 'brewing' || this.startMs == null) return
-    this.elapsed = (this.clock() - this.startMs) / 1000
+    this.elapsed = this.shotTime(this.startMs)
     this.phase = 'finished'
     if (this.usesScale) {
       if (!this.weighsViaMachine) this.scale.brewFinished()
       // Never at zero: all it showed was the cup, so the brew counts as one without a scale.
-      if (this.zeroConfirmed) this.appendSample(this.elapsed, this.weight, true)
+      if (this.zeroConfirmed) this.appendSample((this.clock() - this.startMs) / 1000, this.weight, true)
       else this.usesScale = false
     }
     // Ending the brew by hand also stops the pump if the machine is still pulling the shot.
@@ -339,6 +365,7 @@ export class BrewSession {
 
   /** Brew discarded mid-way: stop the scale timer / demo simulation too. */
   discard(): void {
+    this.onAutoFinish = null
     if (this.phase === 'dosing') this.scale.dosingFinished()
     if (this.usesScale && !this.weighsViaMachine && (this.phase === 'armed' || this.phase === 'brewing')) this.scale.brewFinished()
     if (this.isEspresso) {
@@ -416,15 +443,15 @@ export class BrewSession {
     if (!shot) return
     const action = shot.ingest(grams, this.flowRate, t)
     if (action === 'stop') {
+      if (this.pumpStoppedAt != null) return
       if (this.followsMachine && this.machine?.canControl && isBrewing(this.machine.status)) {
         this.machine.stopShot()
       } else {
         this.stopRequested = true
-        this.stopRequestedAt = this.clock()
       }
       this.fire('target')
     } else if (action === 'finish') {
-      if (!this.followsMachine) {
+      if (!this.followsMachine || this.machineLostAt != null) {
         this.onAutoFinish?.()
       }
     }
@@ -434,10 +461,13 @@ export class BrewSession {
     const now = this.clock()
     if (this.flash && now >= this.flashUntil) this.flash = null
     if (this.phase === 'brewing' && this.startMs != null) {
-      this.elapsed = (now - this.startMs) / 1000
-      const stop = this.stopRequestedAt
-      if (this.elapsed >= LIMITS.maxBrewSeconds || (stop != null && now - stop >= 3_000)) {
-        this.stopRequestedAt = null
+      if (this.machineLostAt != null && !this.scaleReports && now - this.machineLostAt >= LOST_MACHINE_WAIT) {
+        this.pumpStoppedAt = this.machineLostAt
+        this.machineLostAt = null
+      }
+      this.elapsed = this.shotTime(this.startMs)
+      const stopped = this.pumpStoppedAt
+      if (this.elapsed >= LIMITS.maxBrewSeconds || (stopped != null && now - stopped >= LAST_DROPS_WAIT)) {
         this.onAutoFinish?.()
         return
       }
@@ -458,7 +488,8 @@ export class BrewSession {
     this.machineSamples = []
     this.lastMachineSampleT = -1
     this.stopRequested = false
-    this.stopRequestedAt = null
+    this.pumpStoppedAt = null
+    this.machineLostAt = null
     if (!this.zeroConfirmed) this.retareSent = false
     this.previewed.clear()
     if (this.isEspresso) {

@@ -60,6 +60,11 @@ export class ShotMonitor {
     return 'none'
   }
 
+  /** Lets [ingest] report a settled cup again, e.g. when the machine that was to end the shot is gone. */
+  watchAgain(): void {
+    this.finished = false
+  }
+
   /**
    * Stop when the weight plus what is still on its way (flow * lag) reaches the yield. A negative flow (cup
    * bumped, scale noise) counts as none.
