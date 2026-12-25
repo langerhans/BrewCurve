@@ -49,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -222,7 +223,7 @@ fun NumberField(
     unit: String? = null,
 ) {
     var text by rememberSaveable { mutableStateOf(value?.let { formatNumber(it, decimals) } ?: "") }
-    LaunchedEffect(value) { text = numberText(text, value, decimals) }
+    LaunchedEffect(value) { text = numberText(text, value, decimals, range.start) }
     OutlinedTextField(
         value = text,
         onValueChange = { input ->
@@ -233,13 +234,20 @@ fun NumberField(
         suffix = unit?.let { { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = modifier,
+        // Done typing: a number below the range becomes the smallest one allowed.
+        modifier = modifier.onFocusChanged { if (!it.isFocused) text = numberText(text, value, decimals) },
     )
 }
 
-/** What a number field shows for [value]: what is being typed ("18.") stays as it is while it means the same number. */
-fun numberText(typed: String, value: Double?, decimals: Int): String =
-    if (parseNumber(typed) == value) typed else value?.let { formatNumber(it, decimals) } ?: ""
+/**
+ * What a number field shows for [value]: what is being typed ("18.") stays as it is while it means the same number. While
+ * typing also a start below the range's [min], where [value] is [min] already: the "0" of "0.25", the "2" of "250".
+ */
+fun numberText(typed: String, value: Double?, decimals: Int, min: Double? = null): String {
+    val parsed = parseNumber(typed)
+    val keep = parsed == value || (parsed != null && min != null && parsed < min && value == min)
+    return if (keep) typed else value?.let { formatNumber(it, decimals) } ?: ""
+}
 
 /** A word that starts with a capital as a label, inside a line: "clicks". Other languages keep their own capitals. */
 fun String.inSentence(): String = if (Lang.language == "en") lowercase() else this
