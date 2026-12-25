@@ -563,7 +563,8 @@ class MachineManager(
 
     private fun apply(newStatus: GaggiMateStatus, telemetry: Boolean) {
         val wasBrewing = status.isBrewing
-        _state.update { it.copy(status = newStatus, connection = MachineConnection.CONNECTED) }
+        // Back again: a message about the lost connection is out of date.
+        _state.update { it.copy(status = newStatus, connection = MachineConnection.CONNECTED, notice = it.notice.takeIf { _ -> it.isConnected }) }
         val now = monotonicMillis()
         if (telemetry) readingListeners.toList().forEach { it(newStatus, now) }
         if (newStatus.isBrewing != wasBrewing) shotListeners.toList().forEach { it(newStatus.isBrewing, now) }

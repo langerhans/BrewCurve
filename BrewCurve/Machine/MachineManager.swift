@@ -669,6 +669,8 @@ final class MachineManager {
     private func apply(status newStatus: MachineStatus, telemetry: Bool) {
         let wasBrewing = status.isBrewing
         lastMessage = Date()
+        // Back again: a message about the lost connection is out of date.
+        if state != .connected { notice = nil }
         state = .connected
         status = newStatus
         if telemetry { onReading?(newStatus, Date()) }

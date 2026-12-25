@@ -82,6 +82,7 @@ class LaMarzoccoCloud(
     private var haveReportedOffline: Boolean = false
     private val pendingCommands = mutableMapOf<String, (outcome: String) -> String>()
     private var wanted: Boolean = false
+    private var inFront: Boolean = false
     private var status = MachineStatus()
 
     private val restClient: OkHttpClient = OkHttpClient.Builder()
@@ -173,6 +174,13 @@ class LaMarzoccoCloud(
         if (socket != null || opening) return
         retryJob?.cancel()
         openNow()
+    }
+
+    /** The app came to the front or left it: a connection that failed is tried again right away. */
+    fun appInFront(inFront: Boolean) {
+        this.inFront = inFront
+        // A wrong login doesn't count as a failure: trying that again wouldn't help.
+        if (inFront && wanted && failures > 0) connect()
     }
 
     fun disconnect() {
@@ -393,12 +401,11 @@ class LaMarzoccoCloud(
         onOnline?.invoke(false)
         if (!wanted || !retry) return
         failures++
-        if (failures >= MAX_ATTEMPTS) {
-            onNotice?.invoke(tr("Couldn't reach your machine through La Marzocco. Open the machine settings to try again."))
-            return
+        if (failures == LaMarzoccoProtocol.QUICK_ATTEMPTS) {
+            onNotice?.invoke(tr("Couldn't reach your machine through La Marzocco. BrewCurve keeps trying while the app is open."))
         }
-        val delayMs = minOf(5000L * (1L shl minOf(failures - 1, 6)), 300_000L)
         retryJob?.cancel()
+        val delayMs = LaMarzoccoProtocol.retryDelayMs(failures, inFront) ?: return
         retryJob = scope.launch {
             delay(delayMs)
             openNow()
@@ -547,6 +554,5 @@ class LaMarzoccoCloud(
         private const val PASSWORD_ACCOUNT = "lm.password"
         private const val KEY_ACCOUNT = "lm.installation"
         private const val MACHINE_KEY = "machine.lmMachine"
-        private const val MAX_ATTEMPTS = 6
     }
 }
