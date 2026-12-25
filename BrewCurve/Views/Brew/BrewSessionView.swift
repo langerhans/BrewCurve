@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct BrewSessionView: View {
-    let config: BrewConfig
+    @State private var config: BrewConfig
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -24,7 +24,7 @@ struct BrewSessionView: View {
     @State private var bestCup: [WeightSample] = []
 
     init(config: BrewConfig) {
-        self.config = config
+        _config = State(initialValue: config)
         _session = State(initialValue: BrewSession(recipe: config.recipe, brewerName: config.brewerLabel,
                                                    brewerShape: config.brewerMethod.shape))
         _milkBeforePending = State(initialValue: config.recipe.isMilkDrink && config.recipe.method.isEspresso
@@ -94,7 +94,7 @@ struct BrewSessionView: View {
         VStack(spacing: 14) {
             header
             if session.isPreparing {
-                PrepareCard(session: session, config: config)
+                PrepareCard(session: session, config: $config)
                 if session.hasPressure || (session.isEspresso && machine.isConnected) { MachineReadout() }
             } else {
                 if !session.isEspresso {

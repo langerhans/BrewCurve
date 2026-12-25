@@ -1,6 +1,7 @@
 package com.brewlog.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,10 +9,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -20,9 +32,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.brewlog.app.BrewConfig
@@ -42,6 +58,8 @@ import com.brewlog.app.ui.components.tint
 import com.brewlog.app.ui.theme.GoodGreen
 import com.brewlog.app.ui.theme.RoundedFont
 import com.brewlog.app.ui.theme.WarnOrange
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private val digits = TextStyle(fontFamily = RoundedFont, fontFeatureSettings = "tnum")
 
@@ -54,7 +72,10 @@ val BrewConfig.brewerLabel: String?
 
 /** Before the pour: the brewer to take, what to do with it now, and what goes in. In the brewer's color. */
 @Composable
-fun PrepareCard(config: BrewConfig, session: BrewSession, snapshot: BrewSnapshot, scaleReady: Boolean, rinses: Boolean, weighsBeans: Boolean) {
+fun PrepareCard(config: BrewConfig, session: BrewSession, snapshot: BrewSnapshot, scaleReady: Boolean, rinses: Boolean, weighsBeans: Boolean,
+                machineSetsTemperature: Boolean, onConfig: (BrewConfig) -> Unit) {
+    // Grind and temperature can be changed here, with a tap on their tile.
+    var adjusting by rememberSaveable { mutableStateOf<PrepareAdjustment?>(null) }
     val tint = config.brewerMethod.tint
     val espresso = session.isEspresso
     val beans = snapshot.phase == BrewPhase.DOSING || (snapshot.phase == BrewPhase.RINSING && weighsBeans && scaleReady)
@@ -83,11 +104,38 @@ fun PrepareCard(config: BrewConfig, session: BrewSession, snapshot: BrewSnapshot
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Fact(tr("Coffee"), (snapshot.weighedDose ?: config.dose).grams1(), Modifier.weight(1f))
+            val rinsingDose = snapshot.rinsingDose
+            if (rinsingDose != null) WeighingFact(rinsingDose, session.plannedDose, Modifier.weight(1f))
+            else Fact(tr("Coffee"), (snapshot.weighedDose ?: config.dose).grams1(), Modifier.weight(1f))
             val grind = config.grindValue?.let { value -> config.grinder?.grinder?.format(value) } ?: config.grindText
-            if (grind.isNotEmpty()) Fact(tr("Grind"), grind, Modifier.weight(1f))
-            Fact(tr("Water"), "${config.waterTemp.toInt()} °C", Modifier.weight(1f))
+            Fact(tr("Grind"), grind.ifEmpty { "–" }, Modifier.weight(1f)) { adjusting = PrepareAdjustment.GRIND }
+            Fact(tr("Water"), "${config.waterTemp.toInt()} °C", Modifier.weight(1f),
+                onClick = if (machineSetsTemperature) null else ({ adjusting = PrepareAdjustment.TEMPERATURE }))
             if (espresso) Fact(tr("Yield|short"), session.recipe.water.grams(), Modifier.weight(1f))
+        }
+    }
+    adjusting?.let { AdjustSheet(it, config, onConfig) { adjusting = null } }
+}
+
+/** What a tap on a tile of the [PrepareCard] changes. */
+private enum class PrepareAdjustment { GRIND, TEMPERATURE }
+
+/** Grind or temperature with the same controls as on the Brew tab, over the live screen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AdjustSheet(kind: PrepareAdjustment, config: BrewConfig, onConfig: (BrewConfig) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            when (kind) {
+                PrepareAdjustment.GRIND -> {
+                    Text(tr("Grind"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    GrindInput(config.grinder?.grinder, config.grindValue, { onConfig(config.copy(grindValue = it)) },
+                        config.grindText, { onConfig(config.copy(grindText = it)) }, recommendation = null)
+                }
+                PrepareAdjustment.TEMPERATURE -> StepperRow(tr("Temperature"), "${config.waterTemp.toInt()} °C", Icons.Filled.Thermostat,
+                    onMinus = { onConfig(config.copy(waterTemp = maxOf(70.0, config.waterTemp - 1))) },
+                    onPlus = { onConfig(config.copy(waterTemp = minOf(100.0, config.waterTemp + 1))) })
+            }
         }
     }
 }
@@ -104,9 +152,32 @@ private fun hint(config: BrewConfig, session: BrewSession, snapshot: BrewSnapsho
 }
 
 @Composable
-private fun Fact(label: String, value: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Fact(label: String, value: String, modifier: Modifier, onClick: (() -> Unit)? = null) = Fact(label, AnnotatedString(value), modifier, onClick)
+
+/** "15.1 /15 g": the beans can be weighed while the water runs through. */
+@Composable
+private fun WeighingFact(weight: Double, dose: Double, modifier: Modifier) {
+    val color = when (BeanDosing.status(weight, dose)) {
+        BeanDosing.Status.ON_TARGET -> GoodGreen
+        BeanDosing.Status.OVER -> WarnOrange
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val planned = if (abs(dose - dose.roundToInt()) < 0.05) dose.grams() else dose.grams1()
+    Fact(tr("Coffee"), buildAnnotatedString {
+        withStyle(SpanStyle(color = color)) { append(weight.scaleReadout()) }
+        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)) { append(" /$planned") }
+    }, modifier)
+}
+
+@Composable
+private fun Fact(label: String, value: AnnotatedString, modifier: Modifier, onClick: (() -> Unit)? = null) {
+    Column(modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
+        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (onClick != null) Icon(Icons.Filled.Edit, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+        }
         Text(value, style = MaterialTheme.typography.titleMedium.merge(digits), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

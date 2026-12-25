@@ -7,14 +7,15 @@ struct BrewConfig: Identifiable {
     /// The dose the recipe was written for; its notes still name those amounts.
     var recipeDose: Double = 0
     let dose: Double
-    let waterTemp: Double
+    /// Can still be changed on the live screen until the pour, like the grind.
+    var waterTemp: Double
     let bean: Bean?
     let brewer: Equipment?
     let grinder: Equipment?
     let filter: Equipment?
     var water: Equipment? = nil
-    let grindValue: Double?
-    let grindText: String
+    var grindValue: Double?
+    var grindText: String
 
     /// The brewer to draw: the chosen one, or the kind the recipe is for.
     var brewerMethod: BrewMethod { brewer?.method ?? recipe.method }

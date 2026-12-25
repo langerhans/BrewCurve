@@ -32,6 +32,19 @@ object BeanDosing {
     fun recipe(recipe: com.brewlog.app.domain.Recipe, dose: Double): com.brewlog.app.domain.Recipe =
         if (kotlin.math.abs(dose - recipe.dose) >= RESCALE_THRESHOLD) recipe.scaled(dose) else recipe
 
+    /** Weighed next to the rinsing: more than this is the brewer or rinse water on the scale, not the beans. */
+    fun couldBeBeans(weight: Double, dose: Double): Boolean = weight.isFinite() && weight < dose * 2
+
+    /**
+     * The dose weighed next to the rinsing, after another settled reading. Only a reading close to the plan counts, as
+     * nobody said that these are the beans. Other amounts of beans drop it; the brewer put on afterwards doesn't.
+     */
+    fun doseWhileRinsing(settled: Double, planned: Double, previous: Double?): Double? = when {
+        kotlin.math.abs(settled - planned) < RESCALE_THRESHOLD -> settled
+        couldBeBeans(settled, planned) -> null
+        else -> previous
+    }
+
     /**
      * A settled reading: the readings of the last second (at least 4) lie within ±0.2 g. Lifting the cup off or
      * still pouring beans in doesn't count, so "Ready" keeps what was actually weighed. [readings]: (ms, grams).

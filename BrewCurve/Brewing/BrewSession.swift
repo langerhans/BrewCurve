@@ -195,12 +195,27 @@ final class BrewSession {
 
     // MARK: Rinsing the paper
 
-    /// Paper rinsed (or skipped): on to weighing the beans if that's switched on.
+    /// The beans on the scale while rinsing, against the plan: what the scale shows, or the dose already weighed once
+    /// they are off it again. Nil without a scale, or with something on it that can't be the beans.
+    var rinsingDose: Double? {
+        guard phase == .rinsing, scale.isReady else { return nil }
+        if BeanDosing.status(weight: weight, dose: plannedDose) != .empty,
+           BeanDosing.couldBeBeans(weight: weight, dose: plannedDose) { return weight }
+        if let settledDose { return settledDose }
+        return BeanDosing.couldBeBeans(weight: weight, dose: plannedDose) ? max(weight, 0) : nil
+    }
+
+    /// Paper rinsed (or skipped): on to weighing the beans if that's switched on and they weren't weighed meanwhile.
     func rinseDone() {
         guard phase == .rinsing else { return }
         phase = .preparing
         Haptics.tap()
-        if AppSettings.weighBeansFirst { weighBeans() }
+        if let settledDose {
+            // Close to the plan (see `BeanDosing.doseWhileRinsing`), so the recipe stays as it is.
+            weighedDose = BeanDosing.acceptedDose(weight: settledDose, planned: plannedDose)
+        } else if AppSettings.weighBeansFirst {
+            weighBeans()
+        }
     }
 
     // MARK: Weighing the beans
@@ -249,6 +264,15 @@ final class BrewSession {
             zeroConfirmed = false
             retareSent = false
             recent.removeAll()
+            Haptics.tap()
+        case .rinsing:
+            // Zeroed with the weighed thing still on the scale: it was the cup. Zeroing the brewer keeps the dose.
+            if let settledDose, abs(weight - settledDose) < BeanDosing.rescaleThreshold {
+                self.settledDose = nil
+                dosePinged = false
+            }
+            recent.removeAll()
+            scale.tare()
             Haptics.tap()
         default:
             scale.tare()
@@ -523,6 +547,16 @@ final class BrewSession {
         flowRate = Self.slope(of: recent, window: 1.2, now: date)
 
         switch phase {
+        case .rinsing:
+            let now = date.timeIntervalSinceReferenceDate
+            guard scale.isReady, let settled = BeanDosing.stableWeight(
+                recent.map { ($0.date.timeIntervalSinceReferenceDate, $0.grams) }, now: now) else { return }
+            settledDose = BeanDosing.doseWhileRinsing(settled: settled, planned: plannedDose, previous: settledDose)
+            // Only once it has settled: rinse water runs past the dose without a ping.
+            if !dosePinged && BeanDosing.status(weight: settled, dose: plannedDose) == .onTarget {
+                dosePinged = true
+                sound.cue(.target)
+            }
         case .armed:
             guard usesScale, let armDate else { return }
             if !zeroConfirmed {

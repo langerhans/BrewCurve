@@ -63,6 +63,8 @@ data class BrewSnapshot(
     /** The bean dose read from the scale, null when the beans weren't weighed. */
     val weighedDose: Double? = null,
     val doseStatus: BeanDosing.Status = BeanDosing.Status.EMPTY,
+    /** The beans on the scale while rinsing, see [BrewSession.rinsingDose]. */
+    val rinsingDose: Double? = null,
     /** Espresso: pressure/temperature/flow recorded during the shot. */
     val machineSamples: List<MachineSample> = emptyList(),
     val liveRatio: Double? = null,
@@ -213,12 +215,26 @@ class BrewSession(
         }
     }
 
-    /** Paper rinsed (or skipped): on to weighing the beans if that's switched on. */
+    /**
+     * The beans on the scale while rinsing, against the plan: what the scale shows, or the dose already weighed once
+     * they are off it again. Null without a scale, or with something on it that can't be the beans.
+     */
+    private fun rinsingDose(): Double? {
+        if (phase != BrewPhase.RINSING || !scale.isReady) return null
+        val beans = BeanDosing.couldBeBeans(weight, plannedDose)
+        if (beans && BeanDosing.status(weight, plannedDose) != BeanDosing.Status.EMPTY) return weight
+        return settledDose ?: if (beans) maxOf(weight, 0.0) else null
+    }
+
+    /** Paper rinsed (or skipped): on to weighing the beans if that's switched on and they weren't weighed meanwhile. */
     fun rinseDone() {
         if (phase != BrewPhase.RINSING) return
         phase = BrewPhase.PREPARING
+        val weighed = settledDose
+        // Close to the plan (see [BeanDosing.doseWhileRinsing]), so the recipe stays as it is.
+        if (weighed != null) weighedDose = BeanDosing.acceptedDose(weighed, plannedDose)
         publish()
-        if (settings().weighBeansFirst) {
+        if (weighed == null && settings().weighBeansFirst) {
             weighBeans()
         }
     }
@@ -250,7 +266,18 @@ class BrewSession(
                 recent.clear()
                 publish()
             }
-            BrewPhase.RINSING, BrewPhase.PREPARING -> if (scale.isReady) { scale.tare(); publish() }
+            BrewPhase.RINSING -> {
+                if (!scale.isReady) return
+                // Zeroed with the weighed thing still on the scale: it was the cup. Zeroing the brewer keeps the dose.
+                if (settledDose?.let { abs(weight - it) < BeanDosing.RESCALE_THRESHOLD } == true) {
+                    settledDose = null
+                    dosePinged = false
+                }
+                recent.clear()
+                scale.tare()
+                publish()
+            }
+            BrewPhase.PREPARING -> if (scale.isReady) { scale.tare(); publish() }
             BrewPhase.BREWING, BrewPhase.FINISHED -> Unit
         }
     }
@@ -482,6 +509,16 @@ class BrewSession(
         flowRate = slope(recent, 1.2, atMs)
 
         when (phase) {
+            BrewPhase.RINSING -> if (scale.isReady) {
+                BeanDosing.stableWeight(recent, atMs)?.let { settled ->
+                    settledDose = BeanDosing.doseWhileRinsing(settled, plannedDose, settledDose)
+                    // Only once it has settled: rinse water runs past the dose without a ping.
+                    if (!dosePinged && BeanDosing.status(settled, plannedDose) == BeanDosing.Status.ON_TARGET) {
+                        dosePinged = true
+                        onCue(BrewCue.TARGET)
+                    }
+                }
+            }
             BrewPhase.DOSING -> {
                 BeanDosing.stableWeight(recent, atMs)?.let { settledDose = it }
                 // One ping when the dose is reached, so you can stop adding beans without staring at the number.
@@ -778,6 +815,7 @@ class BrewSession(
             flash = flash,
             weighedDose = weighedDose,
             doseStatus = BeanDosing.status(weight, plannedDose),
+            rinsingDose = rinsingDose(),
             machineSamples = machineSamples.toList(),
             liveRatio = liveRatio,
             firstDropsTime = firstDropsTime,

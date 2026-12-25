@@ -131,7 +131,9 @@ fun LiveBrewScreen(nav: NavHostController) {
         LaunchedEffect(Unit) { nav.popBackStack() }
         return
     }
-    val (config, session) = active
+    val session = active.second
+    // Grind and temperature can still be changed until the pour.
+    var config by remember(session) { mutableStateOf(active.first) }
     val snapshot by session.state.collectAsStateWithLifecycle()
     val settings by container.settings.settings.collectAsStateWithLifecycle()
     val scaleReady by container.scale.ready.collectAsStateWithLifecycle()
@@ -286,7 +288,17 @@ fun LiveBrewScreen(nav: NavHostController) {
     val readouts: @Composable (large: Boolean) -> Unit = { large ->
         if (snapshot.phase.isPreparing) {
             // Nothing to time yet: the brewer and what to do with it take the place of the readouts.
-            PrepareCard(config, session, snapshot, scaleReady, rinses = settings.rinsePaper, weighsBeans = settings.weighBeansFirst)
+            PrepareCard(config, session, snapshot, scaleReady, rinses = settings.rinsePaper, weighsBeans = settings.weighBeansFirst,
+                machineSetsTemperature = session.isEspresso && container.machine.isConnected && container.machine.status.targetTemperature != null,
+                onConfig = { new ->
+                    // Also on the Brew tab, for the next brew.
+                    val setup = if (session.isEspresso) container.espressoSetup else container.setup
+                    if (new.waterTemp != config.waterTemp) setup.waterTemp = new.waterTemp
+                    if (new.grindText != config.grindText) setup.grindText = new.grindText
+                    if (new.grindValue != config.grindValue) setup.setGrind(new.grindValue)
+                    config = new
+                    container.activeBrew = new to session
+                })
         } else if (session.isEspresso) {
             ShotReadouts(snapshot, session.recipe, container.machine, container.pressure,
                 focus = session.pressureFocus, fromSensor = session.pressureFromSensor)
