@@ -35,7 +35,7 @@ afterEach(() => {
 })
 
 /** The live screen without its looks: ticks, passes the scale on and saves what the session finishes. */
-function setUp({ scaleReady = true, kind = 'gaggimate' as MachineKind } = {}) {
+function setUp({ scaleReady = true, kind = 'gaggimate' as MachineKind, stopLag = 0 } = {}) {
   const scale: ScaleCommands & { tares: number } = {
     isReady: scaleReady, tares: 0, tare() { this.tares++ }, prepareForBrew: () => undefined, prepareForDosing: () => undefined,
     dosingFinished: () => undefined, brewStarted: () => undefined, brewFinished: () => undefined,
@@ -43,7 +43,7 @@ function setUp({ scaleReady = true, kind = 'gaggimate' as MachineKind } = {}) {
   const machine = new MachineManager(kind, 'gaggimate.local', () => undefined)
   if (kind !== 'none') machine.start()
   const saved: { time: number; weight: number; usedScale: boolean }[] = []
-  const session = new BrewSession(recipe, scale, () => settings, () => undefined, undefined, machine)
+  const session = new BrewSession(recipe, scale, () => ({ ...settings, shotStopLag: stopLag }), () => undefined, undefined, machine)
   session.onAutoFinish = () => {
     session.finish()
     saved.push({ time: session.elapsed, weight: session.finalWeight, usedScale: session.usesScale })
@@ -258,5 +258,58 @@ describe('the end of a shot', () => {
     expect(saved).toEqual([])
     run(5)
     expect(saved[0].weight).toBeCloseTo(40, 0)
+  })
+
+  it('with only a scale comes when the cup is taken away after "Stop now"', () => {
+    const { run, weigh, saved, session } = setUp({ kind: 'none' })
+    session.ready()
+    run(1)
+    weigh((t) => t * 1.5)
+    run(24)
+    expect(session.stopRequested).toBe(true)
+    weigh(-182)
+    run(2)
+    expect(saved).toHaveLength(1)
+    expect(saved[0].weight).toBeGreaterThan(33)
+    expect(saved[0].time).toBeLessThan(25)
+  })
+
+  it('with only a scale also comes when the cup stays short of the yield', () => {
+    const { run, weigh, saved, session } = setUp({ kind: 'none', stopLag: 1 })
+    session.ready()
+    run(1)
+    // Fast enough for "Stop now", then nothing more comes.
+    weigh((t) => Math.min(t * 6, 31))
+    run(20)
+    expect(session.stopRequested).toBe(true)
+    expect(saved).toHaveLength(1)
+    expect(saved[0].weight).toBeCloseTo(31, 0)
+    expect(saved[0].time).toBeLessThan(8)
+  })
+
+  it('comes 30 s after the last change when the machine stays away', () => {
+    const { session, run, weigh, pump, drop, saved } = setUp()
+    session.ready()
+    run(1)
+    pump(true)
+    weigh((t) => Math.min(t, 20))
+    run(20)
+    drop()
+    run(28)
+    expect(saved).toEqual([])
+    run(6)
+    expect(saved).toHaveLength(1)
+    expect(saved[0].time).toBeGreaterThan(18)
+    expect(saved[0].time).toBeLessThan(21)
+  })
+
+  it('stops the pump when the shot is discarded', () => {
+    const { session, run, pump } = setUp()
+    session.ready()
+    run(1)
+    pump(true)
+    run(5)
+    session.discard()
+    expect(FakeSocket.last.sent).toContain('req:process:deactivate')
   })
 })
