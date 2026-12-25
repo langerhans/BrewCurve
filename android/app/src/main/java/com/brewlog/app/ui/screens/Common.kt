@@ -209,33 +209,36 @@ fun StepperRow(label: String, value: String, icon: ImageVector? = null, onMinus:
     }
 }
 
-/** Decimal text field that accepts "," and "." and reports parsed, clamped values. */
+/** Decimal text field that accepts "," and "." and reports parsed, clamped values. Without a [label] it needs a title next to it. */
 @Composable
 fun NumberField(
-    label: String,
+    label: String?,
     value: Double?,
     onValue: (Double?) -> Unit,
     modifier: Modifier = Modifier,
     range: ClosedFloatingPointRange<Double> = 0.0..100_000.0,
     decimals: Int = 1,
+    unit: String? = null,
 ) {
     var text by remember { mutableStateOf(value?.let { formatNumber(it, decimals) } ?: "") }
-    LaunchedEffect(value) {
-        val parsed = parseNumber(text)
-        if (value != parsed) text = value?.let { formatNumber(it, decimals) } ?: ""
-    }
+    LaunchedEffect(value) { text = numberText(text, value, decimals) }
     OutlinedTextField(
         value = text,
         onValueChange = { input ->
             text = input.filter { it.isDigit() || it == '.' || it == ',' }.take(10)
             onValue(parseNumber(text)?.clamped(range.start, range.endInclusive))
         },
-        label = { Text(label) },
+        label = label?.let { { Text(it) } },
+        suffix = unit?.let { { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier,
     )
 }
+
+/** What a number field shows for [value]: what is being typed ("18.") stays as it is while it means the same number. */
+fun numberText(typed: String, value: Double?, decimals: Int): String =
+    if (parseNumber(typed) == value) typed else value?.let { formatNumber(it, decimals) } ?: ""
 
 /** A word that starts with a capital as a label, inside a line: "clicks". Other languages keep their own capitals. */
 fun String.inSentence(): String = if (Lang.language == "en") lowercase() else this

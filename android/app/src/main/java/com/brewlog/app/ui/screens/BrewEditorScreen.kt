@@ -32,7 +32,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -83,12 +82,13 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
 
     var dateMillis by remember { mutableLongStateOf(brew.date) }
     var selectedRecipeId by remember { mutableStateOf(brew.recipeId) }
-    var dose by remember { mutableDoubleStateOf(brew.dose) }
-    var finalWeight by remember { mutableDoubleStateOf(brew.finalWeight) }
+    // Empty when the brew has no value; left empty, the brew keeps the one it had.
+    var dose by remember { mutableStateOf(brew.dose.takeIf { it > 0 }) }
+    var finalWeight by remember { mutableStateOf(brew.finalWeight.takeIf { it > 0 }) }
     val totalSec = com.brewlog.app.domain.roundHalfAway(brew.totalTime).toInt()
     var minutes by remember { mutableIntStateOf(totalSec / 60) }
     var seconds by remember { mutableIntStateOf(totalSec % 60) }
-    var waterTemp by remember { mutableDoubleStateOf(brew.waterTemp) }
+    var waterTemp by remember { mutableStateOf(brew.waterTemp.takeIf { it > 0 }) }
     var brewerId by remember { mutableStateOf(brew.brewerId) }
     var grinderId by remember { mutableStateOf(brew.grinderId) }
     var filterId by remember { mutableStateOf(brew.filterId) }
@@ -130,10 +130,10 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
                 Icon(androidx.compose.material.icons.Icons.Filled.Delete, tr("Delete brew"), tint = androidx.compose.ui.graphics.Color(0xFFD32F2F))
             }
             TextButton(onClick = {
-                val newDose = dose.coerceIn(0.0, InputLimits.MAX_DOSE)
+                val newDose = (dose ?: brew.dose).coerceIn(0.0, InputLimits.MAX_DOSE)
                 val oldDose = brew.dose
-                val clampedWater = finalWeight.coerceIn(0.0, InputLimits.MAX_WATER)
-                val clampedTemp = waterTemp.coerceIn(0.0, 100.0)
+                val clampedWater = (finalWeight ?: brew.finalWeight).coerceIn(0.0, InputLimits.MAX_WATER)
+                val clampedTemp = (waterTemp ?: brew.waterTemp).coerceIn(0.0, 100.0)
                 val clampedTime = (maxOf(minutes, 0) * 60 + maxOf(seconds, 0)).toDouble()
                     .coerceIn(0.0, InputLimits.MAX_BREW_SECONDS)
 
@@ -237,11 +237,11 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
                 SectionHeader(tr("Amounts & Time"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
-                    NumberRow(tr("Coffee dose"), dose, "g", Icons.Filled.Coffee) { dose = it }
+                    NumberRow(tr("Coffee dose"), dose, "g", Icons.Filled.Coffee, InputLimits.MAX_DOSE) { dose = it }
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                    NumberRow(tr("Water in the cup"), finalWeight, "g", Icons.Filled.WaterDrop) { finalWeight = it }
+                    NumberRow(tr("Water in the cup"), finalWeight, "g", Icons.Filled.WaterDrop, InputLimits.MAX_WATER) { finalWeight = it }
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                    NumberRow(tr("Water temp"), waterTemp, "°C", Icons.Filled.Thermostat) { waterTemp = it }
+                    NumberRow(tr("Water temp"), waterTemp, "°C", Icons.Filled.Thermostat, 100.0) { waterTemp = it }
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -280,9 +280,9 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
                     MenuPickerRow(tr("Grinder"), Icons.Filled.Build, grinderOptions, grinderId) { grinderId = it }
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                     if (grinderSpec != null) {
-                        NumberRow(tr("Grind size"), grindValue ?: 0.0,
+                        NumberRow(tr("Grind size"), grindValue,
                             grinderSpec.unit.suffix.ifEmpty { tr(if (grinderSpec.unit == GrindUnit.DIAL) "dial" else "numbers") },
-                            Icons.Filled.Tune) { grindValue = it }
+                            Icons.Filled.Tune, 10_000.0, decimals = 2) { grindValue = it }
                     } else {
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.Icon(Icons.Filled.Tune, null, Modifier.padding(end = 8.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -337,29 +337,19 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
 @Composable
 private fun NumberRow(
     title: String,
-    value: Double,
+    value: Double?,
     unit: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onChange: (Double) -> Unit,
+    max: Double,
+    decimals: Int = 1,
+    onChange: (Double?) -> Unit,
 ) {
-    var text by remember(value) { mutableStateOf(if (value > 0) String.format(java.util.Locale.US, "%.1f", value) else "") }
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.material3.Icon(icon, null, Modifier.padding(end = 8.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(title, Modifier.weight(1f))
-        OutlinedTextField(
-            value = text,
-            onValueChange = { newText ->
-                text = newText
-                val parsed = newText.replace(',', '.').toDoubleOrNull()
-                if (parsed != null && parsed >= 0) onChange(parsed)
-            },
-            modifier = Modifier.width(90.dp),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            trailingIcon = { Text(unit, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-        )
+        NumberField(null, value, onChange, Modifier.width(120.dp), 0.0..max, decimals, unit)
     }
 }
