@@ -5,9 +5,11 @@ struct BeanListView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Bean.createdAt, order: .reverse) private var beans: [Bean]
     @State private var showNew = false
-    /// The bean just marked finished by a swipe, with what it had left, for the Undo banner.
-    @State private var undo: (bean: Bean, remaining: Double)?
+    /// What the Undo banner takes back.
+    @State private var undo: BeanUndo?
     @State private var undoTask: Task<Void, Never>?
+    /// The bean to delete, while asking.
+    @State private var deletingID: UUID?
     @AppStorage(SettingsKey.beansAsTiles) private var asTiles = true
     @AppStorage(SettingsKey.finishedBeansFolded) private var finishedFolded = false
     @Namespace private var cards
@@ -31,7 +33,7 @@ struct BeanListView: View {
             }
             .seasonTitle(tr("Beans"))
             .overlay(alignment: .bottom) { undoBanner }
-            .animation(.spring(response: 0.4, dampingFraction: 0.75), value: undo?.bean.id)
+            .animation(.spring(response: 0.4, dampingFraction: 0.75), value: undo?.id)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -65,8 +67,9 @@ struct BeanListView: View {
                                 Button { finish(bean) } label: { Label(tr("Finished"), systemImage: "checkmark.circle") }
                                     .tint(.green)
                             }
+                            .swipeActions { deleteButton(bean).tint(.red) }
+                            .confirmsBeanDeletion(of: bean.id, asking: $deletingID) { delete(bean) }
                     }
-                    .onDelete { delete(active, $0) }
                 } header: {
                     ShelfHeader(title: tr("On the shelf"), count: active.count).textCase(nil)
                 }
@@ -80,8 +83,9 @@ struct BeanListView: View {
                                     Button { restore(bean) } label: { Label(tr("Restore"), systemImage: "arrow.uturn.backward.circle") }
                                         .tint(.accentColor)
                                 }
+                                .swipeActions { deleteButton(bean).tint(.red) }
+                                .confirmsBeanDeletion(of: bean.id, asking: $deletingID) { delete(bean) }
                         }
-                        .onDelete { delete(archived, $0) }
                     }
                 } header: {
                     finishedHeader(archived.count).textCase(nil)
@@ -145,45 +149,69 @@ struct BeanListView: View {
                         } else {
                             Button(tr("Finished"), systemImage: "checkmark.circle") { finish(bean) }
                         }
-                        Button(tr("Delete"), systemImage: "trash", role: .destructive) {
-                            context.delete(bean)
-                            try? context.save()
-                        }
+                        Button(tr("Delete"), systemImage: "trash", role: .destructive) { deletingID = bean.id }
                     }
+                    .confirmsBeanDeletion(of: bean.id, asking: $deletingID) { delete(bean) }
                     .riseIn(index)
             }
         }
     }
 
-    /// "Blackberry Dust finished · Undo" for a few seconds after a swipe.
+    /// Not `.destructive`: that would slide the row away before the question is answered.
+    private func deleteButton(_ bean: Bean) -> some View {
+        Button(tr("Delete"), systemImage: "trash") { deletingID = bean.id }
+    }
+
+    /// "Blackberry Dust finished · Undo" for a few seconds after a swipe, the same for deleted beans.
     @ViewBuilder
     private var undoBanner: some View {
         if let undo {
-            UndoBanner(symbol: "checkmark.circle.fill", tint: .green, text: tr("{name} finished", ["name": undo.bean.name])) { undoFinish() }
+            switch undo.change {
+            case .finished(let bean, _):
+                UndoBanner(symbol: "checkmark.circle.fill", tint: .green, text: tr("{name} finished", ["name": bean.name])) { undoLast() }
+            case .deleted(let bean):
+                UndoBanner(symbol: "trash.fill", tint: .red, text: tr("{name} deleted", ["name": bean.name])) { undoLast() }
+            }
         }
     }
 
     /// Swipe right: the bag is empty. Remaining goes to 0 and the bean moves to Finished; Undo puts both back.
     private func finish(_ bean: Bean) {
-        undo = (bean, bean.remaining)
+        offerUndo(.finished(bean, remaining: bean.remaining), seconds: 5)
         withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
             bean.remaining = 0
             bean.isArchived = true
         }
         try? context.save()
         Haptics.tap()
+    }
+
+    private func delete(_ bean: Bean) {
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
+            offerUndo(.deleted(DeletedBean(deleting: bean, from: context)), seconds: 8)
+        }
+        Haptics.tap()
+    }
+
+    private func offerUndo(_ change: BeanUndo.Change, seconds: Double) {
+        undo = BeanUndo(change: change)
         undoTask?.cancel()
         undoTask = Task {
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: .seconds(seconds))
             if !Task.isCancelled { undo = nil }
         }
     }
 
-    private func undoFinish() {
+    private func undoLast() {
         guard let undo else { return }
-        undo.bean.remaining = undo.remaining
-        undo.bean.isArchived = false
-        try? context.save()
+        switch undo.change {
+        case .finished(let bean, let remaining):
+            bean.remaining = remaining
+            bean.isArchived = false
+            try? context.save()
+        case .deleted(let bean):
+            bean.restore(into: context)
+        }
         undoTask?.cancel()
         self.undo = nil
     }
@@ -193,10 +221,30 @@ struct BeanListView: View {
         try? context.save()
         Haptics.tap()
     }
+}
 
-    private func delete(_ list: [Bean], _ offsets: IndexSet) {
-        for index in offsets { context.delete(list[index]) }
-        try? context.save()
+private struct BeanUndo: Identifiable {
+    enum Change {
+        /// Marked finished, with what the bag had left.
+        case finished(Bean, remaining: Double)
+        case deleted(DeletedBean)
+    }
+
+    let id = UUID()
+    let change: Change
+}
+
+private extension View {
+    /// Asks right at the bean before it is deleted.
+    func confirmsBeanDeletion(of id: UUID, asking: Binding<UUID?>, delete: @escaping () -> Void) -> some View {
+        confirmationDialog(tr("Delete these beans?"),
+                           isPresented: Binding(get: { asking.wrappedValue == id }, set: { if !$0 { asking.wrappedValue = nil } }),
+                           titleVisibility: .visible) {
+            Button(tr("Delete"), role: .destructive, action: delete)
+            Button(tr("Cancel"), role: .cancel) {}
+        } message: {
+            Text(tr("Brews keep their data but lose the link to these beans."))
+        }
     }
 }
 
