@@ -229,6 +229,34 @@ extension BrewSetup {
     }
 }
 
+extension BrewSetup {
+    /// Your own recipes changed (edited, or updated by an import): a setup holds a copy of its recipe, so the selected
+    /// one is taken over here. Both are the stored recipes by id, before and after.
+    static func refresh(_ setups: [BrewSetup], from old: [String: Data], to new: [String: Data]) {
+        for setup in setups {
+            let id = setup.recipe.id
+            guard new[id] != old[id], let recipe = new[id].flatMap(SavedRecipe.decode) else { continue }
+            // Saving the same recipe again (Git sync) can change the order in the data, but nothing in the recipe.
+            let previous = old[id].flatMap(SavedRecipe.decode)
+            if recipe != previous { setup.refresh(recipe, replacing: previous ?? setup.recipe) }
+        }
+    }
+
+    /// Dose, temperature and milk follow the recipe unless they were changed by hand.
+    private func refresh(_ new: Recipe, replacing old: Recipe) {
+        guard new.method.isEspresso == (scope == .espresso) else {
+            // Now a recipe for the other mode, where it can be picked.
+            if let preset = RecipeLibrary.presets.first(where: { $0.method.isEspresso == (scope == .espresso) }) { select(preset) }
+            return
+        }
+        let (dose, waterTemp, milk) = (self.dose, self.waterTemp, self.milk)
+        select(new)
+        if dose != old.dose { self.dose = dose }
+        if waterTemp != old.temperature { self.waterTemp = waterTemp }
+        if milk != old.milk ?? 0 { self.milk = milk }
+    }
+}
+
 /// Which brew setup: pour-over keeps today's `setup.*` keys, espresso has its own `espresso.*` keys.
 enum SetupScope {
     case pourOver, espresso
