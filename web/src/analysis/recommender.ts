@@ -4,6 +4,7 @@ import { Extraction } from '../domain/extraction'
 import { PRESET_RECIPES } from '../domain/library'
 import type { Recipe } from '../domain/recipe'
 import { type AnalysisInput, type BrewAnalysis, type GrinderContext, analyze } from './analyzer'
+import { despiked } from './weightCleanup'
 
 // Port of BrewAnalysis+Brew.swift / GrindRecommender.kt.
 
@@ -26,7 +27,7 @@ export function analysisInput(brew: Brew, allBrews: Brew[], bean: Bean | null, s
     ? { name: brew.grinderName || tr('grinder'), spec: brew.grinderSpec, currentValue: brew.grindValue }
     : null
   return {
-    recipe: brew.recipe, samples, usedScale: brew.usedScale, totalTime: brew.totalTime, finalWeight: brew.finalWeight,
+    recipe: brew.recipe, samples: despiked(samples), usedScale: brew.usedScale, totalTime: brew.totalTime, finalWeight: brew.finalWeight,
     dose: brew.dose, waterTemp: brew.waterTemp, roastLevel: bean?.roastLevel ?? null, daysOffRoast: brewDaysOffRoast(brew, bean),
     filterName: brew.filterName, filterFlow: brew.filterFlow, filterIdealRoast: brew.filterIdealRoast, grinder,
     feedback: brew.feedback,
