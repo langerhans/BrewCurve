@@ -1,0 +1,14 @@
+{
+  "base": "/data/brewcurve-build",
+  "room_mb": {"/data": 10240},
+  "min_free_gb": 20,
+  "quiet_hours": [["03:00", "05:00"]],
+  "wait_for_scripts": [],
+  "wait_for_video": false,
+  "notify": [],
+  "checkouts": {"ios": "src-ios", "android": "src", "tests": "src-sim"},
+  "work_dir": "/home/me/publish-work",
+  "token_file": "/home/me/private/github-token",
+  "key_dir": "/home/me/private/android-key",
+  "signing_tools": "/home/me/signing-tools"
+}
