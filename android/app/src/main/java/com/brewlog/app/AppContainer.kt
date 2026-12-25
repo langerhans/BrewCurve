@@ -183,8 +183,21 @@ class AppContainer(context: Context) {
     /** Set when a shot is done and Settings → After the shot is "Ask": AppRoot asks to switch the machine to steam. */
     val steamPrompt = mutableStateOf(false)
 
-    /** The live brew survives configuration changes because it lives here, not in the UI. */
-    var activeBrew: Pair<BrewConfig, BrewSession>? = null
+    /** The live brew lives here, not in the UI, so it goes on without the screen. */
+    var activeBrew by mutableStateOf<com.brewlog.app.brewing.LiveBrew?>(null)
+        private set
+    /** The brew just saved: the live screen goes on to its rating, also when it only opens again later. */
+    var finishedBrew: String? = null
+
+    fun startBrew(config: BrewConfig, session: BrewSession) {
+        finishedBrew = null
+        activeBrew = com.brewlog.app.brewing.LiveBrew(config, session, this, appContext).also { it.start() }
+    }
+
+    fun brewEnded(savedAs: String?) {
+        finishedBrew = savedAs
+        activeBrew = null
+    }
 
     /** "Brew this" on a recipe: the Brew tab starts the brew as soon as it shows. */
     var startBrewRequested by mutableStateOf(false)

@@ -120,6 +120,7 @@ class PressureMonitorUnitTest {
         val emitted = mutableListOf<Double>()
         val monitor = com.brewlog.app.scale.DemoPressureMonitor(
             scope = this,
+            clock = { System.nanoTime() / 1_000_000 },
             onPressure = { emitted.add(it) },
         )
 
@@ -137,6 +138,7 @@ class PressureMonitorUnitTest {
         val emitted = mutableListOf<Double>()
         val monitor = com.brewlog.app.scale.DemoPressureMonitor(
             scope = this,
+            clock = { System.nanoTime() / 1_000_000 },
             onPressure = { emitted.add(it) },
         )
 

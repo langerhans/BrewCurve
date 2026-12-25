@@ -176,6 +176,10 @@ fun AppRoot() {
             },
         )
     }
+    // Closed and opened again during a brew: back to it, or to its rating if it is done.
+    LaunchedEffect(Unit) {
+        if ((container.activeBrew != null || container.finishedBrew != null) && nav.currentDestination?.route != Routes.LIVE) nav.navigate(Routes.LIVE)
+    }
     // Widgets open the app with brewlog://brew, …/weigh, …/journal or …/beans.
     val link by container.pendingLink.collectAsState()
     LaunchedEffect(link) {
