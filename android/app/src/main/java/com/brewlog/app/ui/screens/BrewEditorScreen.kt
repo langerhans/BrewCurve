@@ -50,6 +50,7 @@ import com.brewlog.app.analysis.analyze
 import com.brewlog.app.domain.EquipmentType
 import com.brewlog.app.domain.GrindUnit
 import com.brewlog.app.domain.InputLimits
+import com.brewlog.app.domain.PickerDate
 import com.brewlog.app.domain.Recipe
 import com.brewlog.app.domain.formatDate
 import com.brewlog.app.domain.tr
@@ -84,7 +85,7 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
     var selectedRecipeId by remember { mutableStateOf(brew.recipeId) }
     var dose by remember { mutableDoubleStateOf(brew.dose) }
     var finalWeight by remember { mutableDoubleStateOf(brew.finalWeight) }
-    val totalSec = brew.totalTime.toInt()
+    val totalSec = com.brewlog.app.domain.roundHalfAway(brew.totalTime).toInt()
     var minutes by remember { mutableIntStateOf(totalSec / 60) }
     var seconds by remember { mutableIntStateOf(totalSec % 60) }
     var waterTemp by remember { mutableDoubleStateOf(brew.waterTemp) }
@@ -100,7 +101,7 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var showDatePicker by remember { mutableStateOf(false) }
 
-    val datePickerState = rememberDatePickerState(initialSelectedDateMillis = dateMillis)
+    val datePickerState = rememberDatePickerState(initialSelectedDateMillis = PickerDate.toPicker(dateMillis))
 
     var confirmDelete by remember { mutableStateOf(false) }
     if (confirmDelete) {
@@ -162,10 +163,6 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
                     updatedTargetWater = brew.targetWater
                 }
 
-                val brewerItem = data.equipment.firstOrNull { it.id == brewerId }
-                val grinderItem = data.equipment.firstOrNull { it.id == grinderId }
-                val filterItem = data.equipment.firstOrNull { it.id == filterId }
-
                 repo.update { current ->
                     // Adjust bean remaining if dose changed
                     val beans = if (newDose != oldDose && brew.beanId != null) {
@@ -179,7 +176,7 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
 
                     val updatedBrews = current.brews.map { b ->
                         if (b.id == brew.id) {
-                            val modified = b.copy(
+                            val modified = b.withGear(brewerId, grinderId, filterId, current.equipment).copy(
                                 date = minOf(dateMillis, System.currentTimeMillis()),
                                 recipeId = updatedRecipeId,
                                 recipeName = updatedRecipeName,
@@ -189,17 +186,8 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
                                 finalWeight = clampedWater,
                                 waterTemp = clampedTemp,
                                 totalTime = clampedTime,
-                                brewerId = brewerItem?.id ?: if (brewerId == null) null else b.brewerId,
-                                brewerName = brewerItem?.name ?: b.brewerName,
-                                grinderId = grinderItem?.id ?: if (grinderId == null) null else b.grinderId,
-                                grinderName = grinderItem?.name ?: b.grinderName,
-                                grinderSpec = grinderItem?.grinder ?: b.grinderSpec,
                                 grindValue = if (grinderSpec != null) grindValue?.coerceIn(0.0, 10_000.0) else null,
                                 grindSetting = if (grinderSpec == null) grindText.take(120) else b.grindSetting,
-                                filterId = filterItem?.id ?: if (filterId == null) null else b.filterId,
-                                filterName = filterItem?.name ?: b.filterName,
-                                filterFlow = filterItem?.filterFlow ?: b.filterFlow,
-                                filterIdealRoast = filterItem?.idealRoast ?: b.filterIdealRoast,
                             )
                             val samples = repo.samples(brew.id)
                             val analysis = modified.analyze(current.brews, current.beans.firstOrNull { it.id == modified.beanId }, samples, container.presets, repo.machineSamples(brew.id))
@@ -288,7 +276,7 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     val grinders = data.equipment.filter { it.type == EquipmentType.GRINDER }
-                    val grinderOptions = listOf(PickerOption("", tr("None"))) + grinders.map { PickerOption(it.id, it.name) }
+                    val grinderOptions = grinders.map { PickerOption(it.id, it.name) }
                     MenuPickerRow(tr("Grinder"), Icons.Filled.Build, grinderOptions, grinderId) { grinderId = it }
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                     if (grinderSpec != null) {
@@ -312,12 +300,12 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     val brewers = data.equipment.filter { it.type == EquipmentType.BREWER }
-                    val brewerOptions = listOf(PickerOption("", tr("None"))) + brewers.map { PickerOption(it.id, it.name) }
+                    val brewerOptions = brewers.map { PickerOption(it.id, it.name) }
                     MenuPickerRow(tr("Brewer"), Icons.Filled.Coffee, brewerOptions, brewerId) { brewerId = it }
 
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                     val filters = data.equipment.filter { it.type == EquipmentType.FILTER }
-                    val filterOptions = listOf(PickerOption("", tr("None"))) + filters.map { PickerOption(it.id, it.name) }
+                    val filterOptions = filters.map { PickerOption(it.id, it.name) }
                     MenuPickerRow(tr("Filter"), FilterIcon, filterOptions, filterId) { filterId = it }
                 }
             }
@@ -329,7 +317,7 @@ fun BrewEditorScreen(nav: NavHostController, brewId: String) {
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { dateMillis = it }
+                    datePickerState.selectedDateMillis?.let { dateMillis = PickerDate.fromPicker(it, keepTimeOf = dateMillis) }
                     showDatePicker = false
                 }) {
                     Text(tr("OK"))

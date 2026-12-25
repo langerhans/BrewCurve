@@ -10,6 +10,7 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
@@ -64,6 +65,8 @@ class DecentConnection(
     private var active = false
     private var machineState: Int? = null
     private var receiverRegistered = false
+    /** Android runs one request at a time per connection and drops the others, so the setup goes step by step. */
+    private val setupSteps = ArrayDeque<() -> Boolean>()
 
     val isInEspressoState: Boolean get() = machineState == DecentProtocol.State.ESPRESSO.value
 
@@ -129,12 +132,12 @@ class DecentConnection(
         if (!hasPermissions() || !BluetoothAdapter.checkBluetoothAddress(address)) return
         val device = adapter?.getRemoteDevice(address) ?: return
         stopScan()
-        if (gatt != null && gatt?.device?.address != address) {
-            userInitiatedDisconnect = true
-            gatt?.disconnect()
-            gatt?.close()
-            gatt = null
-        }
+        // A closed connection reports nothing any more, so its end isn't mistaken for the new one's.
+        gatt?.disconnect()
+        gatt?.close()
+        userInitiatedDisconnect = false
+        requestCharacteristic = null
+        setupSteps.clear()
         savedAddress = address
         _state.value = ScaleConnectionState.CONNECTING
         gatt = device.connectGatt(ctx, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
@@ -150,6 +153,7 @@ class DecentConnection(
             gatt = null
         }
         requestCharacteristic = null
+        setupSteps.clear()
         status = MachineStatus()
         machineState = null
         _connectedName.value = null
@@ -203,17 +207,19 @@ class DecentConnection(
             main.post {
                 if (status != BluetoothGatt.GATT_SUCCESS) return@post
                 val service = g.getService(DecentProtocol.SERVICE_UUID) ?: return@post
-                for (c in service.characteristics) {
-                    when (c.uuid) {
-                        DecentProtocol.REQUESTED_STATE_UUID -> requestCharacteristic = c
-                        DecentProtocol.SHOT_SAMPLE_UUID -> enableNotifications(g, c)
-                        DecentProtocol.STATE_INFO_UUID -> {
-                            enableNotifications(g, c)
-                            g.readCharacteristic(c)
-                        }
-                    }
+                requestCharacteristic = service.getCharacteristic(DecentProtocol.REQUESTED_STATE_UUID)
+                setupSteps.clear()
+                service.getCharacteristic(DecentProtocol.STATE_INFO_UUID)?.let { c ->
+                    setupSteps += { enableNotifications(g, c) }
+                    setupSteps += { g.readCharacteristic(c) }
                 }
+                service.getCharacteristic(DecentProtocol.SHOT_SAMPLE_UUID)?.let { c -> setupSteps += { enableNotifications(g, c) } }
+                nextSetupStep()
             }
+        }
+
+        override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
+            main.post { if (g === gatt) nextSetupStep() }
         }
 
         @Deprecated("Deprecated in Java")
@@ -228,10 +234,12 @@ class DecentConnection(
         @Deprecated("Deprecated in Java")
         override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
             if (status == BluetoothGatt.GATT_SUCCESS) handleCharacteristic(c.uuid, c.value)
+            main.post { if (g === gatt) nextSetupStep() }
         }
 
         override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
             if (status == BluetoothGatt.GATT_SUCCESS) handleCharacteristic(c.uuid, value)
+            main.post { if (g === gatt) nextSetupStep() }
         }
     }
 
@@ -255,7 +263,16 @@ class DecentConnection(
         }
     }
 
+    /** The next step the connection accepts; the answer to it starts the one after. */
+    private fun nextSetupStep() {
+        while (true) {
+            val step = setupSteps.removeFirstOrNull() ?: return
+            if (step()) return
+        }
+    }
+
     private fun handleDisconnect(g: BluetoothGatt) {
+        if (g !== gatt) return
         requestCharacteristic = null
         status = MachineStatus()
         machineState = null
@@ -267,7 +284,7 @@ class DecentConnection(
         _state.value = ScaleConnectionState.CONNECTING
         onDisconnect?.invoke()
         main.postDelayed({
-            if (active && _state.value != ScaleConnectionState.CONNECTED) {
+            if (active && g === gatt && _state.value != ScaleConnectionState.CONNECTED) {
                 connect(g.device.address)
             }
         }, 5000)
@@ -319,11 +336,11 @@ class DecentConnection(
     }
 
     @Suppress("DEPRECATION")
-    private fun enableNotifications(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
+    private fun enableNotifications(g: BluetoothGatt, c: BluetoothGattCharacteristic): Boolean {
         g.setCharacteristicNotification(c, true)
-        val cccd = c.getDescriptor(BookooProtocol.CCCD_UUID) ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            g.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+        val cccd = c.getDescriptor(BookooProtocol.CCCD_UUID) ?: return false
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            g.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothStatusCodes.SUCCESS
         } else {
             cccd.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
             g.writeDescriptor(cccd)

@@ -151,24 +151,38 @@ class ScaleManager(
     fun startScan() {
         if (_isDemo.value) return
         refreshState()
-        if (_state.value != ScaleConnectionState.IDLE) return
+        // Waiting for the saved scale (off, out of range, sold) never ends by itself: another one can be searched meanwhile.
+        if (_state.value != ScaleConnectionState.IDLE && _state.value != ScaleConnectionState.CONNECTING) return
         val scanner = adapter?.bluetoothLeScanner ?: return
         _discovered.value = emptyList()
         _state.value = ScaleConnectionState.SCANNING
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
         runCatching { scanner.startScan(null, settings, scanCallback) }
-            .onFailure { _state.value = ScaleConnectionState.IDLE }
-        main.postDelayed({ stopScan() }, SCAN_TIMEOUT_MS)
+            .onFailure { _state.value = stateWithoutScan }
+        main.removeCallbacks(scanTimeout)
+        main.postDelayed(scanTimeout, SCAN_TIMEOUT_MS)
     }
 
+    private val scanTimeout = Runnable { stopScan() }
+
+    /** Not connected: still waiting for the saved scale, or for nothing. */
+    private val stateWithoutScan: ScaleConnectionState
+        get() = if (gatt != null) ScaleConnectionState.CONNECTING else ScaleConnectionState.IDLE
+
     fun stopScan() {
+        main.removeCallbacks(scanTimeout)
         if (hasPermissions()) runCatching { adapter?.bluetoothLeScanner?.stopScan(scanCallback) }
-        if (_state.value == ScaleConnectionState.SCANNING) _state.value = ScaleConnectionState.IDLE
+        if (_state.value == ScaleConnectionState.SCANNING) _state.value = stateWithoutScan
     }
 
     fun connect(address: String, autoConnect: Boolean = false) {
         if (!hasPermissions() || !BluetoothAdapter.checkBluetoothAddress(address)) return
         val device = adapter?.getRemoteDevice(address) ?: return
+        if (!adapter.isEnabled) {
+            // Connects as soon as Bluetooth is back on (see registerBluetoothReceiver).
+            _state.value = ScaleConnectionState.BLUETOOTH_OFF
+            return
+        }
         stopScan()
         userInitiatedDisconnect = false
         validator.reset()
@@ -300,9 +314,11 @@ class ScaleManager(
             context,
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
-                    val wasOff = _state.value == ScaleConnectionState.BLUETOOTH_OFF
+                    if (_isDemo.value) return
                     refreshState()
-                    if (wasOff && _state.value == ScaleConnectionState.IDLE && !_isDemo.value) reconnectSaved()
+                    // Switching Bluetooth off ended every connection, also one still waited for.
+                    val on = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR) == BluetoothAdapter.STATE_ON
+                    if (on) reconnectSaved()
                 }
             },
             IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
@@ -338,7 +354,7 @@ class ScaleManager(
         }
 
         override fun onScanFailed(errorCode: Int) {
-            _state.value = ScaleConnectionState.IDLE
+            if (_state.value == ScaleConnectionState.SCANNING) _state.value = stateWithoutScan
         }
     }
 
@@ -358,7 +374,8 @@ class ScaleManager(
                         _state.value = ScaleConnectionState.CONNECTING
                         val address = g.device.address
                         main.postDelayed({
-                            if (!userInitiatedDisconnect && !_isDemo.value) connect(address, autoConnect = true)
+                            // Not when another scale was chosen meanwhile.
+                            if (g === gatt && !userInitiatedDisconnect && !_isDemo.value) connect(address, autoConnect = true)
                         }, 1_000)
                     }
                 }

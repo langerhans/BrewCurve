@@ -1,5 +1,7 @@
 package com.brewlog.app.domain
 
+import platform.Foundation.NSCalendar
+import platform.Foundation.NSCalendarUnitDay
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSDateFormatterMediumStyle
@@ -23,6 +25,12 @@ actual fun formatDate(millis: Long, withTime: Boolean): String {
         if (withTime) timeStyle = NSDateFormatterShortStyle
     }
     return formatter.stringFromDate(date)
+}
+
+actual fun calendarDays(from: Long, to: Long): Int {
+    val calendar = NSCalendar.currentCalendar
+    fun day(millis: Long) = calendar.startOfDayForDate(NSDate(timeIntervalSinceReferenceDate = (millis / 1000.0) - 978307200.0))
+    return calendar.components(NSCalendarUnitDay, fromDate = day(from), toDate = day(to), options = 0u).day.toInt()
 }
 
 actual fun currentTimeMillis(): Long = kotlin.time.Clock.System.now().toEpochMilliseconds()

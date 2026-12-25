@@ -36,4 +36,7 @@ expect fun newId(): String
 
 expect fun formatDate(millis: Long, withTime: Boolean = false): String
 
+/** Days on the calendar between two moments, so the count changes at midnight. */
+expect fun calendarDays(from: Long, to: Long): Int
+
 expect fun currentTimeMillis(): Long

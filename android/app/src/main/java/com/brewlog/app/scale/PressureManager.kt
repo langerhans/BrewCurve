@@ -119,14 +119,9 @@ class PressureManager(
     private val demo = DemoPressureMonitor(scope) { bar -> handle(bar, 100) }
 
     init {
+        // Nothing connects from here: [gattCallback] below doesn't exist yet and connectGatt throws without one.
+        // AppContainer calls [setEnabled] right after, which reconnects.
         registerBluetoothReceiver()
-        if (_isEnabled.value) {
-            if (_isDemo.value) {
-                demo.start()
-            } else {
-                reconnectSaved()
-            }
-        }
     }
 
     fun hasPermissions(): Boolean {
@@ -143,7 +138,7 @@ class PressureManager(
         _isEnabled.value = enabled
         prefs.edit().putBoolean(KEY_ENABLED, enabled).apply()
         if (!enabled) {
-            disconnect()
+            disconnect(forget = false)
             demo.stop()
         } else {
             if (_isDemo.value) {
@@ -158,7 +153,7 @@ class PressureManager(
         _isDemo.value = enabled
         prefs.edit().putBoolean(KEY_DEMO, enabled).apply()
         if (enabled) {
-            disconnect()
+            disconnect(forget = false)
             demo.start()
         } else {
             demo.stop()
@@ -175,11 +170,12 @@ class PressureManager(
             _state.value = PressureConnectionState.NO_PERMISSION
             return
         }
-        val scanner = adapter?.bluetoothLeScanner ?: run {
+        if (adapter == null) {
             _state.value = PressureConnectionState.UNSUPPORTED
             return
         }
-        if (!adapter.isEnabled) {
+        // There is no scanner while Bluetooth is off.
+        val scanner = adapter.bluetoothLeScanner?.takeIf { adapter.isEnabled } ?: run {
             _state.value = PressureConnectionState.BLUETOOTH_OFF
             return
         }
@@ -187,13 +183,27 @@ class PressureManager(
         _state.value = PressureConnectionState.SCANNING
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
         scanner.startScan(null, settings, scanCallback)
-        main.postDelayed({ stopScan() }, SCAN_TIMEOUT_MS)
+        main.removeCallbacks(scanTimeout)
+        main.postDelayed(scanTimeout, SCAN_TIMEOUT_MS)
     }
 
+    private val scanTimeout = Runnable { stopScan() }
+
+    /** The sensor answered. A gatt alone only says that it is waited for. */
+    @Volatile private var linkUp = false
+
+    private val stateWithoutScan: PressureConnectionState
+        get() = when {
+            linkUp -> PressureConnectionState.CONNECTED
+            gatt != null -> PressureConnectionState.CONNECTING
+            else -> PressureConnectionState.IDLE
+        }
+
     fun stopScan() {
-        if (_state.value != PressureConnectionState.SCANNING) return
+        main.removeCallbacks(scanTimeout)
+        // Also when the sensor connected meanwhile: the search would go on in the background.
         if (hasPermissions()) runCatching { adapter?.bluetoothLeScanner?.stopScan(scanCallback) }
-        _state.value = if (gatt != null) PressureConnectionState.CONNECTED else PressureConnectionState.IDLE
+        if (_state.value == PressureConnectionState.SCANNING) _state.value = stateWithoutScan
     }
 
     fun connect(address: String, autoConnect: Boolean = false) {
@@ -203,7 +213,13 @@ class PressureManager(
             return
         }
         val device = runCatching { adapter?.getRemoteDevice(address) }.getOrNull() ?: return
+        if (adapter?.isEnabled != true) {
+            // Connects as soon as Bluetooth is back on (see registerBluetoothReceiver).
+            _state.value = PressureConnectionState.BLUETOOTH_OFF
+            return
+        }
         userInitiatedDisconnect = false
+        linkUp = false
         stopScan()
         _state.value = PressureConnectionState.CONNECTING
         prefs.edit().putString(KEY_ADDRESS, address).apply()
@@ -215,9 +231,11 @@ class PressureManager(
         }
     }
 
-    fun disconnect() {
+    /** [forget]: don't reconnect to this sensor next time either. */
+    fun disconnect(forget: Boolean) {
         userInitiatedDisconnect = true
-        prefs.edit().remove(KEY_ADDRESS).apply()
+        linkUp = false
+        if (forget) prefs.edit().remove(KEY_ADDRESS).apply()
         gatt?.let {
             it.disconnect()
             it.close()
@@ -286,11 +304,10 @@ class PressureManager(
             context,
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
-                    val wasOff = _state.value == PressureConnectionState.BLUETOOTH_OFF
                     refreshState()
-                    if (wasOff && _state.value == PressureConnectionState.IDLE && !_isDemo.value && _isEnabled.value) {
-                        reconnectSaved()
-                    }
+                    // Switching Bluetooth off ended every connection, also one still waited for.
+                    val on = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR) == BluetoothAdapter.STATE_ON
+                    if (on && !_isDemo.value && _isEnabled.value) reconnectSaved()
                 }
             },
             IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
@@ -304,9 +321,8 @@ class PressureManager(
         _state.value = when {
             a == null -> PressureConnectionState.UNSUPPORTED
             !hasPermissions() -> PressureConnectionState.NO_PERMISSION
-            !a.isEnabled -> PressureConnectionState.BLUETOOTH_OFF
-            gatt != null -> PressureConnectionState.CONNECTED
-            else -> PressureConnectionState.IDLE
+            !a.isEnabled -> { linkUp = false; PressureConnectionState.BLUETOOTH_OFF }
+            else -> stateWithoutScan
         }
     }
 
@@ -338,7 +354,7 @@ class PressureManager(
         }
 
         override fun onScanFailed(errorCode: Int) {
-            _state.value = PressureConnectionState.IDLE
+            if (_state.value == PressureConnectionState.SCANNING) _state.value = stateWithoutScan
         }
     }
 
@@ -351,13 +367,15 @@ class PressureManager(
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     commandCharacteristic = null
+                    linkUp = false
                     if (userInitiatedDisconnect || _isDemo.value) {
                         _state.value = PressureConnectionState.IDLE
                     } else {
                         _state.value = PressureConnectionState.CONNECTING
                         val address = g.device.address
                         main.postDelayed({
-                            if (!userInitiatedDisconnect && !_isDemo.value && _isEnabled.value) {
+                            // Not when another sensor was chosen meanwhile.
+                            if (g === gatt && !userInitiatedDisconnect && !_isDemo.value && _isEnabled.value) {
                                 connect(address, autoConnect = true)
                             }
                         }, 1_000)
@@ -375,6 +393,7 @@ class PressureManager(
 
         override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
             if (status == BluetoothGatt.GATT_SUCCESS && !_isDemo.value) {
+                linkUp = true
                 _state.value = PressureConnectionState.CONNECTED
                 // The sensor only streams after the start command.
                 main.post { send(BookooPressureProtocol.Command.START_MONITOR) }
@@ -398,6 +417,7 @@ class PressureManager(
         if (characteristic.uuid != BookooPressureProtocol.PRESSURE_CHAR_UUID) return
         val reading = validator.accept(value) ?: return
         if (_state.value != PressureConnectionState.CONNECTED && !_isDemo.value) {
+            linkUp = true
             _state.value = PressureConnectionState.CONNECTED
         }
         handle(reading.bar, reading.batteryPercent)
