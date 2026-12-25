@@ -4,8 +4,6 @@ import com.brewlog.app.analysis.WeightCleanup
 import com.brewlog.app.domain.AppSettings
 import com.brewlog.app.domain.InputLimits
 import com.brewlog.app.domain.MachineSample
-import com.brewlog.app.machine.GaggiMateStatus
-import com.brewlog.app.machine.MachineManager
 import com.brewlog.app.machine.MachineStatus
 import com.brewlog.app.domain.PingLeadMode
 import com.brewlog.app.domain.Recipe
@@ -86,7 +84,7 @@ class BrewSession(
     private val settings: () -> AppSettings,
     private val onCue: (BrewCue) -> Unit,
     private val clock: () -> Long = ::monotonicMillis,
-    private val machine: MachineManager? = null,
+    private val machine: ShotMachine? = null,
     /** Live pressure from the BOOKOO Espresso Monitor is available (readings arrive via [monitorReading]). */
     private val monitorReady: () -> Boolean = { false },
     private val prepareMonitor: (Recipe) -> Unit = {},
@@ -108,6 +106,22 @@ class BrewSession(
 
     /** Espresso with live pressure, from the BOOKOO Espresso Monitor or the machine. */
     val hasPressure: Boolean get() = isEspresso && (monitorReady() || (machine?.isConnected == true && machine.status.hasPressure != false))
+
+    /** What the machine was set to when the shot started; null without a machine that says so. */
+    var machineTargetTemperature: Double? = null
+        private set
+    var machineTargetPressure: Double? = null
+        private set
+
+    /** The brew temperature to save with a shot (see [ShotMonitor.shotTemperature]). */
+    fun shotTemperature(planned: Double): Double {
+        val measured = machineSamples.mapNotNull { it.c }
+        return ShotMonitor.shotTemperature(planned, machineTargetTemperature, if (measured.isEmpty()) null else measured.average())
+    }
+
+    /** The recipe to save with the brew: a shot is judged against the pressure the machine was set to. */
+    val judgedRecipe: Recipe
+        get() = if (isEspresso) recipe.copy(pressure = ShotMonitor.targetPressure(recipe.pressure, machineTargetPressure)) else recipe
 
     private var shotMonitor: ShotMonitor? = null
     var stopRequested: Boolean = false
@@ -274,6 +288,8 @@ class BrewSession(
     fun stepBack() {
         if (phase != BrewPhase.ARMED) return
         scale.dosingFinished()
+        // The demo machine would pull its planned shot while the beans are weighed.
+        if (isEspresso) machine?.cancelShot()
         phase = BrewPhase.PREPARING
         zeroConfirmed = false
         retareSent = false
@@ -320,9 +336,9 @@ class BrewSession(
         publish()
     }
 
-    /** Espresso: starts the shot on the machine if it is connected, otherwise just the timer. */
+    /** Espresso: starts the shot on the machine if BrewCurve can, otherwise just the timer. */
     fun startShot() {
-        if (followsMachine) machine?.startShot() else startManually()
+        if (isEspresso && machine?.canControl == true) machine.startShot() else startManually()
     }
 
     private fun machineShot(started: Boolean, atMs: Long) {
@@ -484,7 +500,7 @@ class BrewSession(
                         if (weighsViaMachine) machine?.tareScale() else scale.tare()
                         retareSent = true
                     }
-                } else if (grams >= settings().autoStartThreshold && !followsMachine) {
+                } else if (grams >= settings().autoStartThreshold && !machineStartsShot) {
                     // Backdate the start to when the weight first left zero.
                     var onset = atMs
                     for ((time, value) in recent.reversed()) {
@@ -512,11 +528,9 @@ class BrewSession(
                 maxWeight = max(maxWeight, grams)
                 val t = (atMs - start) / 1000.0
                 appendSample(t, grams, force = false)
-                if (isEspresso) {
-                    checkShot(grams, t)
-                } else {
-                    checkTargetPing()
-                }
+                if (isEspresso) checkShot(grams, t)
+                // With auto stop the stop itself is the cue at the yield.
+                if (shotMonitor?.let { it.autoStop && it.yield > 0 } != true) checkTargetPing()
             }
             else -> Unit
         }
@@ -594,6 +608,8 @@ class BrewSession(
             peakPressure = 0.0
             currentPressure = null
             stopRequested = false
+            machineTargetTemperature = machine?.takeIf { it.isConnected }?.status?.targetTemperature
+            machineTargetPressure = machine?.takeIf { it.isConnected }?.status?.targetPressure
         }
         if (usesScale && !weighsViaMachine) scale.brewStarted()
         // The first step at 0:00 is silent; just mark it as started.

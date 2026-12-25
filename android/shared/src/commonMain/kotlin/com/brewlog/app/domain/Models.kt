@@ -287,9 +287,9 @@ data class Bean(
 
     val isFrozen: Boolean get() = frozenAt != null
 
-    /** Null without a roast date, and once the beans are in the freezer: they hardly age there. */
+    /** Whole days on the calendar. Null without a roast date, and once the beans are in the freezer: they hardly age there. */
     fun daysOffRoast(now: Long = currentTimeMillis()): Int? =
-        roastDate?.takeIf { frozenAt == null || now < frozenAt }?.let { ((now - it) / 86_400_000L).toInt() }
+        roastDate?.takeIf { frozenAt == null || now < frozenAt }?.let { calendarDays(it, now) }
 
     /** "Frozen", "Ready in 9 days" or "16 d off roast"; null without a roast date. */
     val ageText: String? get() = if (isFrozen) tr("Frozen") else daysOffRoast()?.let(BeanAge::text)
@@ -313,6 +313,8 @@ data class Equipment(
     val waterAlkalinity: Double? = null,
     /** Grinders only: adjustment scale. */
     val grinder: GrinderSpec = GrinderSpec(),
+    /** Set on iPhone and kept here, so a sync doesn't lose it. */
+    val isFavorite: Boolean? = null,
     val externalId: String? = null,
     @EncodeDefault val createdAt: Long = currentTimeMillis(),
 ) {
@@ -376,6 +378,8 @@ data class Brew(
     val tds: Double? = null,
     /** Weighed drink in grams, optional (estimated from the water otherwise). */
     val beverageWeight: Double? = null,
+    /** Milk drink: the milk weighed after the shot, in grams. Set on iPhone and kept here, so a sync doesn't lose it. */
+    val milkWeight: Double? = null,
     /** Hario Switch: the coffee was poured back into the brewer and drawn through the bed a second time. */
     val recirculated: Boolean = false,
     /** Water profile used (gear of type water). */
@@ -400,6 +404,24 @@ data class Brew(
 
     /** The exact rating, 0 = not rated. */
     val score: Double get() = StarScore.score(rating, stars)
+
+    /** The gear chosen while editing. Its name and details follow; null = none. Unchanged gear stays, also when it was deleted since. */
+    fun withGear(brewerId: String?, grinderId: String?, filterId: String?, gear: List<Equipment>): Brew {
+        var brew = this
+        if (brewerId != this.brewerId) {
+            val item = gear.firstOrNull { it.id == brewerId }
+            brew = brew.copy(brewerId = item?.id, brewerName = item?.name ?: "")
+        }
+        if (grinderId != this.grinderId) {
+            val item = gear.firstOrNull { it.id == grinderId }
+            brew = brew.copy(grinderId = item?.id, grinderName = item?.name ?: "", grinderSpec = item?.grinder)
+        }
+        if (filterId != this.filterId) {
+            val item = gear.firstOrNull { it.id == filterId }
+            brew = brew.copy(filterId = item?.id, filterName = item?.name ?: "", filterFlow = item?.filterFlow, filterIdealRoast = item?.idealRoast)
+        }
+        return brew
+    }
 
     fun withScore(value: Double): Brew {
         val snapped = StarScore.snapped(value)
