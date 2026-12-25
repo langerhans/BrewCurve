@@ -23,7 +23,8 @@ Settings → Secrets and variables → Actions → New repository secret:
 | `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` | only if they are not `brewcurve` |
 
 [`scripts/android-signing.sh`](../scripts/android-signing.sh) checks the key against the fingerprint before the build and
-the APK after it. Without the secret, a pull request still builds an APK for testing, but nothing is released.
+the APK after it. Without the secret nothing is released. Pull requests and other branches always build without it: their
+APK is for testing and can't update an installed app.
 
 A new key, for example for a fork:
 
@@ -113,10 +114,9 @@ The signed `.aab` file will be generated at:
 
 ## 5. Automated CI/CD via GitHub Actions
 
-When you push code or tags to GitHub, `.github/workflows/android.yml` automatically:
-1. Validates code and executes all unit tests.
-2. Builds the debug APK and release bundle.
-3. Automatically publishes releases and attaches `BrewCurve-debug.apk` and `BrewCurve.aab` to GitHub Releases whenever a Git tag is pushed (e.g. `git tag v1.0.1 && git push origin v1.0.1`).
+`.github/workflows/android.yml` runs the unit tests on every pull request and builds the minified release APK. Started by
+hand on `main`, it signs that APK and attaches it to the GitHub release of its version. It doesn't build an `.aab`; do that
+yourself for the Play Store (section 2).
 
 ### Optional: Automating Signed Builds in GitHub Actions
 To produce signed APKs and bundles in GitHub Actions, add these repository secrets in **GitHub > Settings > Secrets and variables > Actions**:

@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   RELEASE_REPO: ${{ vars.RELEASE_REPO || github.repository }}
@@ -35,6 +35,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -57,10 +59,11 @@ jobs:
         id: version
         env:
           GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           # One version for iOS and Android: semantic versioning from the merged commits (scripts/next-version.sh).
           # The version is shared with iOS; versionCode follows from it (scripts/version-code.sh).
-          version="${{ inputs.version }}"
+          version="$INPUT_VERSION"
           if [ -z "$version" ]; then version=$(scripts/next-version.sh); fi
           build=$(scripts/version-code.sh "$version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -87,22 +90,23 @@ jobs:
           fi
           exit $status
 
-      # One key for all releases, or Android refuses the update. A release without the key stops here.
+      - name: Script tests
+        run: |
+          bash scripts/test-android-signing.sh
+          bash scripts/test-release-notes.sh
+          bash scripts/test-version-code.sh
+
+      # One key for all releases, or Android refuses the update. A release without the key stops here. Pull requests
+      # and other branches build without it: their APK is for trying things out, not for updating.
       - name: Signing key
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          REQUIRE_KEY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-        run: |
-          bash scripts/test-android-signing.sh
-          bash scripts/android-signing.sh setup
-
-      - name: Release notes and version tests
-        run: |
-          bash scripts/test-release-notes.sh
-          bash scripts/test-version-code.sh
+          REQUIRE_KEY: "true"
+        run: bash scripts/android-signing.sh setup
 
       - name: Build APK
         env:
@@ -112,8 +116,8 @@ jobs:
         run: |
           mkdir -p build
           apk="build/BrewCurve-${{ steps.version.outputs.version }}.apk"
-          ./android/gradlew -p android assembleDebug
-          cp android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          ./android/gradlew -p android assembleRelease
+          cp android/app/build/outputs/apk/release/app-release.apk "$apk"
           if [ -f android/keystore.properties ]; then bash scripts/android-signing.sh check "$apk"; fi
 
       - name: Clean up Keystore
@@ -126,42 +130,38 @@ jobs:
           path: build/*.apk
           retention-days: 14
 
-      - name: Commit APK to repository
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: |
-          cp "build/BrewCurve-${{ steps.version.outputs.version }}.apk" BrewCurve.apk
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add BrewCurve.apk
-          if git diff --staged --quiet; then
-            echo "No change in BrewCurve.apk"
-          else
-            git commit -m "build(android): update BrewCurve.apk to v${{ steps.version.outputs.version }} [skip ci]"
-            # main may have moved on while the APK was built.
-            for i in 1 2 3; do
-              git push origin HEAD:main && exit 0
-              git pull --rebase origin main
-            done
-            exit 1
-          fi
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 100
 
-      - name: Publish Release APK
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - uses: actions/download-artifact@v6
+        with:
+          name: BrewCurve-android-${{ needs.build.outputs.version }}
+          path: build
+
+      - name: Publish release APK
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
-          tag="v${{ steps.version.outputs.version }}"
-          apk_file="build/BrewCurve-${{ steps.version.outputs.version }}.apk"
-          
-          # Create or update GitHub release with the APK asset
-          # Notes of the merged commit, not of the APK commit pushed above. iOS publishes the same version into the
-          # same release; whichever is second (or loses the race to create it) uploads into it.
+          tag="v$VERSION"
+          # iOS publishes the same version into the same release; whichever is second (or loses the race to create it)
+          # uploads into it.
           notes=$(scripts/release-notes.sh "$GITHUB_SHA")
           if ! gh release view "$tag" --repo "${RELEASE_REPO}" >/dev/null 2>&1; then
             gh release create "$tag" \
-              --title "BrewCurve ${{ steps.version.outputs.version }}" \
+              --title "BrewCurve $VERSION" \
               --notes "$notes"$'\n\n'"<!-- commit: $GITHUB_SHA -->" \
               --target "$GITHUB_SHA" \
               --repo "${RELEASE_REPO}" || true
           fi
-          gh release upload "$tag" "$apk_file" --clobber --repo "${RELEASE_REPO}"
+          gh release upload "$tag" "build/BrewCurve-$VERSION.apk" --clobber --repo "${RELEASE_REPO}"

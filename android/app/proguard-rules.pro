@@ -17,3 +17,9 @@
 -dontwarn java.lang.reflect.AnnotatedParameterizedType
 -dontwarn java.lang.reflect.AnnotatedType
 -dontwarn com.github.victools.**
+
+# WorkManager (used by the widgets) creates its database, workers and input mergers by name, through their constructors.
+# R8 removes those: the app then crashes at launch, or the widgets stay empty.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class * extends androidx.work.InputMerger { <init>(); }
+-keep class * extends androidx.work.ListenableWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }

@@ -14,9 +14,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -55,7 +58,8 @@ object AppUpdater {
     suspend fun checkForUpdates(currentVersion: String = BuildConfig.VERSION_NAME): UpdateInfo? = withContext(Dispatchers.IO) {
         _updateState.value = UpdateState.Checking
         try {
-            val url = URL("https://api.github.com/repos/$GITHUB_REPO/releases/latest")
+            // Not "/releases/latest": a release can be iPhone only, the newest APK is then in an older one.
+            val url = URL("https://api.github.com/repos/$GITHUB_REPO/releases?per_page=30")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 10_000
@@ -67,49 +71,11 @@ object AppUpdater {
             val body = conn.inputStream.use { it.readBytes().decodeToString() }
             conn.disconnect()
 
-            val root = json.parseToJsonElement(body).jsonObject
-            val tag = root["tag_name"]?.jsonPrimitive?.content.orEmpty()
-            val title = root["name"]?.jsonPrimitive?.content ?: tag
-            val notes = root["body"]?.jsonPrimitive?.content.orEmpty()
-
-            val remoteVersion = tag.removePrefix("v").removePrefix("V")
-            val cleanCurrent = currentVersion.removePrefix("v").removePrefix("V")
-
-            if (!isNewer(cleanCurrent, remoteVersion)) {
+            val info = newestUpdate(body, currentVersion)
+            if (info == null) {
                 _updateState.value = UpdateState.UpToDate
                 return@withContext null
             }
-
-            val assets = root["assets"]?.jsonArray ?: emptyList()
-            var apkUrl = ""
-            var apkName = "BrewCurve-$remoteVersion.apk"
-            var apkSize = 0L
-
-            for (item in assets) {
-                val obj = item.jsonObject
-                val name = obj["name"]?.jsonPrimitive?.content.orEmpty()
-                if (name.endsWith(".apk", ignoreCase = true)) {
-                    apkUrl = obj["browser_download_url"]?.jsonPrimitive?.content.orEmpty()
-                    apkName = name
-                    apkSize = obj["size"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L
-                    break
-                }
-            }
-
-            if (apkUrl.isEmpty()) {
-                _updateState.value = UpdateState.UpToDate
-                return@withContext null
-            }
-
-            val info = UpdateInfo(
-                tagName = tag,
-                versionName = remoteVersion,
-                title = title,
-                notes = notes,
-                apkUrl = apkUrl,
-                apkFileName = apkName,
-                apkSize = apkSize,
-            )
             _updateState.value = UpdateState.Available(info)
             info
         } catch (e: Exception) {
@@ -118,12 +84,35 @@ object AppUpdater {
         }
     }
 
+    /** The newest release with an APK in GitHub's list of releases, null if it isn't newer than [currentVersion]. */
+    fun newestUpdate(releases: String, currentVersion: String): UpdateInfo? {
+        var newest: UpdateInfo? = null
+        for (release in json.parseToJsonElement(releases).jsonArray.map { it.jsonObject }) {
+            if (release["draft"]?.jsonPrimitive?.booleanOrNull == true || release["prerelease"]?.jsonPrimitive?.booleanOrNull == true) continue
+            val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: continue
+            val version = tag.removePrefix("v").removePrefix("V")
+            if (!isNewer(newest?.versionName ?: currentVersion.removePrefix("v").removePrefix("V"), version)) continue
+            val apk = release["assets"]?.jsonArray?.map { it.jsonObject }
+                ?.firstOrNull { it["name"]?.jsonPrimitive?.contentOrNull?.endsWith(".apk", ignoreCase = true) == true } ?: continue
+            newest = UpdateInfo(
+                tagName = tag,
+                versionName = version,
+                title = release["name"]?.jsonPrimitive?.contentOrNull ?: tag,
+                notes = release["body"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                apkUrl = apk["browser_download_url"]?.jsonPrimitive?.contentOrNull ?: continue,
+                apkFileName = apk.getValue("name").jsonPrimitive.content,
+                apkSize = apk["size"]?.jsonPrimitive?.longOrNull ?: 0L,
+            )
+        }
+        return newest
+    }
+
     suspend fun downloadAndInstall(context: Context, info: UpdateInfo) = withContext(Dispatchers.IO) {
         _updateState.value = UpdateState.Downloading(0f)
         try {
+            deleteDownloads(context)
             val updateDir = File(context.filesDir, "updates").apply { mkdirs() }
             val targetFile = File(updateDir, info.apkFileName)
-            if (targetFile.exists()) targetFile.delete()
 
             val url = URL(info.apkUrl)
             val conn = (url.openConnection() as HttpURLConnection).apply {
@@ -158,6 +147,11 @@ object AppUpdater {
         } catch (e: Exception) {
             _updateState.value = UpdateState.Error(e.localizedMessage ?: tr("Download failed"))
         }
+    }
+
+    /** The APKs of earlier updates, about 40 MB each. */
+    fun deleteDownloads(context: Context, olderThan: Long = Long.MAX_VALUE) {
+        File(context.filesDir, "updates").listFiles()?.forEach { if (it.lastModified() < olderThan) it.delete() }
     }
 
     fun installApk(context: Context, apkFile: File) {
