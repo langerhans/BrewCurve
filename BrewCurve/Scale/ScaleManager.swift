@@ -140,8 +140,8 @@ final class ScaleManager: NSObject {
         guard let central, let target = peripherals[id] else { return }
         central.stopScan()
         if let peripheral, peripheral.identifier != id {
-            userInitiatedDisconnect = true
             central.cancelPeripheralConnection(peripheral)
+            commandCharacteristic = nil
         }
         userInitiatedDisconnect = false
         peripheral = target
@@ -252,6 +252,7 @@ final class ScaleManager: NSObject {
             peripherals[id] = known
             peripheral = known
             known.delegate = self
+            userInitiatedDisconnect = false
             state = .connecting
             // A pending connect never times out, so the scale reconnects as soon as it is switched on.
             central.connect(known, options: nil)
@@ -324,10 +325,13 @@ extension ScaleManager: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        guard peripheral.identifier == self.peripheral?.identifier else { return }
         state = .idle
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        // A device that was replaced by another one ends too: that says nothing about the current one.
+        guard peripheral.identifier == self.peripheral?.identifier else { return }
         commandCharacteristic = nil
         guard !isDemo else { return }
         if userInitiatedDisconnect {
@@ -345,6 +349,7 @@ extension ScaleManager: CBCentralManagerDelegate {
 
 extension ScaleManager: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        guard peripheral.identifier == self.peripheral?.identifier else { return }
         guard let service = peripheral.services?.first(where: { $0.uuid == model.serviceUUID }) else {
             // Not the scale it advertised to be (e.g. another device with "dot" in its name): let it go.
             if error == nil {
@@ -369,7 +374,8 @@ extension ScaleManager: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
-        guard error == nil, characteristic.uuid == model.notifyUUID, let data = characteristic.value else { return }
+        guard error == nil, peripheral.identifier == self.peripheral?.identifier,
+              characteristic.uuid == model.notifyUUID, let data = characteristic.value else { return }
         if model == .timemoreDot {
             for event in dotParser.feed(data) {
                 switch event {
