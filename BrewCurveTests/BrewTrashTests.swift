@@ -82,4 +82,22 @@ final class BrewTrashTests: XCTestCase {
         XCTAssertTrue(BrewTrash(folder: folder, now: now.addingTimeInterval(30.5 * 86_400)).entries.isEmpty)
         XCTAssertTrue(BrewTrash(folder: folder, now: now).entries.isEmpty, "gone for good")
     }
+
+    func testABrewIsKeptWhenTheTrashCannotBeWritten() throws {
+        let (brew, bean) = try makeBrew()
+        // A file where the folder should be: nothing can be written there.
+        try Data().write(to: folder)
+        let trash = BrewTrash(folder: folder)
+        trash.delete([brew], from: context, putBack: true)
+        XCTAssertEqual(try brews().map(\.id), [brew.id])
+        XCTAssertEqual(bean.remaining, 100, "nothing was discarded")
+        XCTAssertTrue(trash.entries.isEmpty)
+        XCTAssertTrue(trash.justDeleted.isEmpty)
+        XCTAssertTrue(trash.deleteFailed)
+
+        try FileManager.default.removeItem(at: folder)
+        trash.delete([brew], from: context)
+        XCTAssertTrue(try brews().isEmpty)
+        XCTAssertFalse(trash.deleteFailed)
+    }
 }
