@@ -157,6 +157,9 @@ data class WidgetSnapshot(
     }
 
     /** Stats as of [now] (null when the app hasn't shared any activity yet). */
+    /** Whether the widgets would look the same; [updated] differs every time. */
+    fun showsSameAs(other: WidgetSnapshot?): Boolean = other != null && copy(updated = other.updated) == other
+
     fun stats(now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): Stats? =
         activity?.let { Stats.compute(it, now, zone) }
 

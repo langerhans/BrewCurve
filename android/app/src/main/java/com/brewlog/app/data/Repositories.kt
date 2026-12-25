@@ -149,6 +149,8 @@ class BrewRepository(private val directory: File, private val scope: CoroutineSc
     /** Bumped whenever a photo changes, so screens reload thumbnails. */
     val photoVersion: StateFlow<Int> = _photoVersion.asStateFlow()
     private val writeLock = Mutex()
+    /** The state in the file. Only used under [writeLock]. */
+    private var written: AppData? = null
     private val samplesCache = mutableMapOf<String, List<WeightSample>>()
     private val machineCache = mutableMapOf<String, List<MachineSample>>()
 
@@ -187,13 +189,17 @@ class BrewRepository(private val directory: File, private val scope: CoroutineSc
         scope.launch(Dispatchers.IO) {
             writeLock.withLock {
                 // Always write the latest state, even if writes were queued out of order.
-                val text = json.encodeToString(AppData.serializer(), _data.value)
+                val latest = _data.value
+                // Several changes in a row (sliding a rating): the first write that got its turn saved them all.
+                if (latest === written) return@withLock
+                val text = json.encodeToString(AppData.serializer(), latest)
                 val temp = File(directory, "brewlog.json.tmp")
                 temp.writeText(text)
                 if (!temp.renameTo(dataFile)) {
                     dataFile.delete()
                     temp.renameTo(dataFile)
                 }
+                written = latest
             }
         }
     }

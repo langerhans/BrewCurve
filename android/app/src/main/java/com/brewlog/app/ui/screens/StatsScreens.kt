@@ -89,7 +89,7 @@ fun StatsContent(
     val since = if (rangeDays > 0) now - rangeDays * 86_400_000L else null
 
     val entries = remember(brews, espresso, since) {
-        brews.map { brew ->
+        brews.filter { since == null || it.date >= since }.map { brew ->
             val bean = brew.beanId?.let { beans[it] }
             val (samples, machineSamples) = if (espresso && brew.isEspresso) {
                 repo.samples(brew.id) to repo.machineSamples(brew.id)

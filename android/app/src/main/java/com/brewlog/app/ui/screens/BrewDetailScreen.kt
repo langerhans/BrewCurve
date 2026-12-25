@@ -142,7 +142,11 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean, inP
         } ?: emptyList()
     }
     val bean = data.beans.firstOrNull { it.id == brew.beanId }
-    val analysis = brew.analyze(data.brews, bean, samples, container.presets, machineSamples)
+    val presets = container.presets
+    val analysis = remember(brew, data.brews, bean, samples, presets, machineSamples) {
+        brew.analyze(data.brews, bean, samples, presets, machineSamples)
+    }
+    val pressure = remember(machineSamples) { machineSamples.map { PressureSample(it.t, it.p) } }
 
     // Remember the grind the analysis suggests, so the next brew of this bean starts there.
     LaunchedEffect(analysis?.suggestedGrind) {
@@ -202,7 +206,7 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean, inP
                 item {
                     SectionHeader(tr("Pour curve"), icon = Icons.AutoMirrored.Filled.ShowChart)
                     Spacer(Modifier.height(8.dp))
-                    BrewCard { BrewChart(samples, brew.recipe, height = 230.dp, showFlowRange = true, pressureSamples = machineSamples.map { PressureSample(it.t, it.p) }, reference = bestCurve) }
+                    BrewCard { BrewChart(samples, brew.recipe, height = 230.dp, showFlowRange = true, pressureSamples = pressure, reference = bestCurve) }
                 }
             }
             if (brew.recipe?.method == BrewMethod.HYBRID) item { RecirculationCard(brew) }

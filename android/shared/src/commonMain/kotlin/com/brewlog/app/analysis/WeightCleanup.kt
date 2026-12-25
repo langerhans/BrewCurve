@@ -82,8 +82,11 @@ object WeightCleanup {
     }
 
     /** Flow for the chart: from the despiked curve over a 2 s window, then averaged over five readings. */
-    fun smoothedFlows(samples: List<WeightSample>): List<Double> {
-        val flows = BrewAnalyzer.centeredFlows(despiked(samples), window = 2.0)
+    fun smoothedFlows(samples: List<WeightSample>): List<Double> = flowsOfDespiked(despiked(samples))
+
+    /** [smoothedFlows] for a curve that is despiked already: the chart needs both and shouldn't clean up twice. */
+    fun flowsOfDespiked(cleaned: List<WeightSample>): List<Double> {
+        val flows = BrewAnalyzer.centeredFlows(cleaned, window = 2.0)
         if (flows.size < 5) return flows
         return flows.indices.map { i ->
             val window = flows.subList(max(i - 2, 0), min(i + 2, flows.lastIndex) + 1)
