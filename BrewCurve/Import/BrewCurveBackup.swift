@@ -117,6 +117,8 @@ extension BrewCurveBackup {
         var buyAgain: BuyAgain?
         /// Left out when not frozen.
         var frozenAt: Date?
+        /// Left out when not entered.
+        var price: Double?
     }
 
     struct GearRecord: Codable, Equatable {
@@ -255,6 +257,7 @@ extension BrewCurveBackup.BeanRecord {
         verdict = c.lenient(BeanVerdict.self, .verdict)
         buyAgain = c.lenient(BuyAgain.self, .buyAgain)
         frozenAt = c.date(.frozenAt).map { min($0, Date()) }
+        price = c.optionalNumber(.price, 0, InputLimits.maxPrice).flatMap { $0 > 0 ? $0 : nil }
     }
 }
 

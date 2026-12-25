@@ -86,6 +86,8 @@ struct BrewChart: View {
     var showFlowRange = false
     /// An earlier brew to compare with (`BestCup`), as a green line.
     var reference: [WeightSample] = []
+    /// What the green line is called in the legend; nil = "Best cup".
+    var referenceTitle: String?
 
     @AppStorage(SettingsKey.chartShowsFlow) private var flowVisible = true
 
@@ -219,7 +221,7 @@ struct BrewChart: View {
                 }
             }
             if !reference.isEmpty {
-                legendItem(tr("Best cup")) {
+                legendItem(referenceTitle ?? tr("Best cup")) {
                     Capsule().fill(Color.green.opacity(0.8)).frame(width: 14, height: 3)
                 }
             }

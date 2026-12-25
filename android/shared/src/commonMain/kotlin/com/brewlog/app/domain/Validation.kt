@@ -17,6 +17,7 @@ object InputLimits {
     const val MAX_DOSE = 150.0
     const val MAX_WATER = 3_000.0
     const val MAX_BAG_WEIGHT = 10_000.0
+    const val MAX_PRICE = 100_000.0
 }
 
 /** Removes control/format characters (keeps newlines), trims whitespace and limits the length. */

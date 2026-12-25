@@ -26,3 +26,11 @@ actual fun formatDate(millis: Long, withTime: Boolean): String {
 }
 
 actual fun currentTimeMillis(): Long = System.currentTimeMillis()
+
+/** A price in the currency of the device's region ("€0.90", "0,90 €"); just the number when the region is unknown. */
+fun money(value: Double, locale: Locale = appLocale()): String =
+    if (locale.country.isEmpty()) num(fmtDecimals(value, 2)) else java.text.NumberFormat.getCurrencyInstance(locale).format(value)
+
+/** "€", or nothing when the region is unknown. */
+fun currencySymbol(locale: Locale = appLocale()): String =
+    if (locale.country.isEmpty()) "" else java.util.Currency.getInstance(locale)?.getSymbol(locale).orEmpty()
