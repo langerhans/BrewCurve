@@ -7,7 +7,7 @@ import { SettingsStore } from './data/settings'
 import { BrewSetup } from './data/setup'
 import { RecipeFeed } from './data/recipeFeed'
 import type { Equipment } from './domain/models'
-import type { Recipe } from './domain/recipe'
+import type { BrewMethod, Recipe } from './domain/recipe'
 import { MachineManager } from './machine/machineManager'
 import { PressureMonitor } from './scale/pressure'
 import { ScaleManager } from './scale/scaleManager'
@@ -52,6 +52,11 @@ export const showsRefractometer = (): boolean =>
   settings.get().refractometer ?? repository.data.get().brews.some((b) => b.tds != null)
 
 export const activeSetup = (): BrewSetup => (settings.get().brewMode === 'espresso' ? espressoSetup : setup)
+/** The setup for this method; the Brew tab switches to it. */
+export function openSetup(method: BrewMethod | null | undefined): BrewSetup {
+  settings.change((s) => ({ ...s, brewMode: method === 'espresso' ? 'espresso' : 'filter' }))
+  return activeSetup()
+}
 
 /** The live brew survives re-renders and navigation because it lives here. */
 export const live: { brew: { config: BrewConfig; session: BrewSession } | null } = { brew: null }

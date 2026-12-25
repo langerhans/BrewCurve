@@ -1,6 +1,6 @@
 import { ChartLine, Check, ChevronLeft, Circle, CircleCheck, Coffee, Droplet, FileText, Gauge, Leaf, Scale, SlidersHorizontal, Sparkles, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
-import { espressoSetup, machine, navigate, repository, scale, settings, setup, showsRefractometer } from '../app'
+import { activeSetup, espressoSetup, machine, navigate, openSetup, repository, scale, settings, setup, showsRefractometer } from '../app'
 import { useStore } from '../data/store'
 import { tr } from '../domain/lang'
 import { BREWER_PRESETS, FILTER_PRESETS, GRINDER_PRESETS, makeEquipment, specFor, type EquipmentPreset } from '../domain/library'
@@ -48,6 +48,7 @@ export function Onboarding() {
     }
     const brewer = brewers.map((n) => BREWER_PRESETS.find((p) => p.name === n)).filter((p): p is EquipmentPreset => !!p).map(ensure)[0]
     if (brewer) {
+      openSetup(brewer.method)
       if (brewer.method === 'espresso') {
         espressoSetup.patch({ brewerId: brewer.id })
         const suggested = suggestMachineKind(brewer.name)
@@ -73,15 +74,16 @@ export function Onboarding() {
       const preset = GRINDER_PRESETS.find((p) => p.name === grinder)
       if (preset) grinderItem = ensure(preset)
     }
-    if (grinderItem) setup.patch({ grinderId: grinderItem.id })
+    const setups = [setup, espressoSetup]
+    if (grinderItem) for (const s of setups) s.selectGrinder(grinderItem.id, grinderItem, repository.data.get().brews)
     const name = sanitized(beanName, LIMITS.maxNameLength)
     if (name) {
       const bean = newBean({ name, roaster: sanitized(roaster, LIMITS.maxNameLength), roastLevel })
       repository.upsertBean(bean)
-      setup.patch({ beanId: bean.id })
+      for (const s of setups) s.patch({ beanId: bean.id })
     }
     // Pin after bean + grinder are set, so the typed setting isn't replaced by a history recommendation.
-    if (grinderItem && grindValue != null) setup.pinGrind(grindValue)
+    if (grinderItem && grindValue != null) activeSetup().pinGrind(grindValue)
     settings.change((s) => ({ ...s, onboardingDone: true }))
     navigate('/brew', true)
   }
