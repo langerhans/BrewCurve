@@ -235,6 +235,9 @@ private struct Lossy<T: Decodable>: Decodable {
 
 private func newID() -> String { BrewCurveBackup.idString(UUID()) }
 
+/// Names the web app used in its backups up to 3.7.
+private enum OldWebKeys: String, CodingKey { case waterProfile, hardness, alkalinity, drinkWeight }
+
 extension BrewCurveBackup.BeanRecord {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -275,6 +278,10 @@ extension BrewCurveBackup.GearRecord {
         grinder = c.lenient(LenientGrinderSpec.self, .grinder)?.spec ?? GrinderSpec()
         waterHardness = c.optionalNumber(.waterHardness, 0, WaterChemistry.Limits.maxPPM)
         waterAlkalinity = c.optionalNumber(.waterAlkalinity, 0, WaterChemistry.Limits.maxPPM)
+        if let old = try? decoder.container(keyedBy: OldWebKeys.self).nestedContainer(keyedBy: OldWebKeys.self, forKey: .waterProfile) {
+            waterHardness = waterHardness ?? old.optionalNumber(.hardness, 0, WaterChemistry.Limits.maxPPM)
+            waterAlkalinity = waterAlkalinity ?? old.optionalNumber(.alkalinity, 0, WaterChemistry.Limits.maxPPM)
+        }
         isFavorite = c.lenient(Bool.self, .isFavorite)
         createdAt = c.date(.createdAt) ?? Date()
         externalId = c.externalID(.externalId)
@@ -309,7 +316,9 @@ extension BrewCurveBackup.BrewRecord {
         beanId = c.id(.beanId)
         usedScale = c.lenient(Bool.self, .usedScale) ?? false
         tds = c.optionalNumber(.tds, 0, Extraction.Limits.maxTDS).flatMap { $0 > 0 ? $0 : nil }
-        beverageWeight = c.optionalNumber(.beverageWeight, 0, InputLimits.maxWater * 2).flatMap { $0 > 0 ? $0 : nil }
+        let old = try decoder.container(keyedBy: OldWebKeys.self)
+        beverageWeight = (c.optionalNumber(.beverageWeight, 0, InputLimits.maxWater * 2)
+            ?? old.optionalNumber(.drinkWeight, 0, InputLimits.maxWater * 2)).flatMap { $0 > 0 ? $0 : nil }
         milkWeight = c.optionalNumber(.milkWeight, 0, InputLimits.maxWater).flatMap { $0 > 0 ? $0 : nil }
         recirculated = c.lenient(Bool.self, .recirculated) == true ? true : nil
         waterId = c.id(.waterId)
@@ -423,9 +432,10 @@ private struct Envelope: Decodable {
         let c = try decoder.container(keyedBy: Keys.self)
         // The current format wraps the app data, Android exports (so far) the bare app data.
         let wrapped = c.lenient(String.self, .app) == "BrewLog"
-        let data: AppData? = try wrapped ? c.lenient(AppData.self, .data) : AppData(from: decoder)
-        backup = BrewCurveBackup(beans: data?.beans ?? [], equipment: data?.equipment ?? [],
-                               brews: data?.brews ?? [], customRecipes: data?.customRecipes ?? [])
+        // Without readable data it is an error, not an empty backup: Git sync writes the file back afterwards.
+        let data = try wrapped ? c.decode(AppData.self, forKey: .data) : AppData(from: decoder)
+        backup = BrewCurveBackup(beans: data.beans, equipment: data.equipment,
+                               brews: data.brews, customRecipes: data.customRecipes)
         guard wrapped else { return }
 
         let limit = BrewCurveBackup.Limits.maxSamples

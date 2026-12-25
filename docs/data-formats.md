@@ -1,7 +1,7 @@
 # Data formats
 
-Shared by the iOS, Android and web apps, so files can move between them. iOS and web implement everything below;
-Android's gaps are listed in the checklist at the end.
+Shared by the iOS, Android and web apps, so files can move between them. `samples/backups/` holds backups that the
+tests of all three apps read: a new field goes into `everything.json`, and every app has to keep it, shown or not.
 
 ## Recipe files
 
@@ -28,7 +28,7 @@ recipe. All values are validated and clamped on import (see `RecipeValidation.sw
 
 | Field | Default | Notes |
 |---|---|---|
-| `id` | new `custom-<uuid>` | A file can't replace a built-in recipe: a built-in id becomes a copy. Same id as one of your recipes = update it |
+| `id` | new `custom-<uuid>` | A file can't replace a built-in recipe: a built-in id becomes a copy. Same id as one of your recipes = update it (a recipe file only; a backup leaves your recipes alone) |
 | `method` | `universal` | `v60`, `switch`, `kalita`, `universal`, `espresso` |
 | `dose`, `temperature` | 15 g, 94 °C | |
 | `water` | last pour target | |
@@ -40,6 +40,7 @@ recipe. All values are validated and clamped on import (see `RecipeValidation.sw
 | `steps[].valve` | – | `open` / `closed` (Hario Switch) |
 | `steps[].pour` | – | `circular` / `straight`: how to pour, shown as an animation. Without it the note decides ("center pour", "slow circles"), otherwise circular |
 | `pressure` | – | Espresso only: peak pressure in bar (e.g. 9, turbo shots 6) |
+| `milk` | – | Espresso only: grams of milk for the drink |
 
 **Espresso recipes** use `"method": "espresso"`, `water` = yield in the cup, `targetTime` = shot time,
 `flowMin`/`flowMax` = g/s in the cup, and two steps: `preinfuse` at 0 s, then `extract` with the yield as target
@@ -51,9 +52,10 @@ Export (iOS): a recipe's **⋯ → Share as file**, or **Recipes → + → Share
 
 ## BrewCurve backup
 
-One JSON file with everything: **Settings → Backup & import → Export backup** (iOS, web). Importing it on any
-device merges: what isn't there yet (by `id`) is added, nothing is replaced or deleted, so importing the same file
-twice adds nothing. The same **Import** also reads recipe files and Beanconqueror backups (detected by content).
+One JSON file with everything: **Settings → Backup & import → Export backup**. Importing it on any
+device merges: what isn't there yet (by `id`) is added, nothing is replaced or deleted (your own recipes included), so
+importing the same file twice adds nothing. A file that says `"app": "BrewLog"` but has no readable `data` is an error,
+never a recipe. The same **Import** also reads recipe files and Beanconqueror backups (detected by content).
 
 ```json
 {
@@ -98,6 +100,8 @@ twice adds nothing. The same **Import** also reads recipe files and Beanconquero
 - Deleted brews stay restorable in the app for 30 days, but are never written to a backup.
 - Android writes the same wrapped format (with `samples` and `machine`, without `photos`); a bare `data` object
   (older Android exports) is read too.
+- The web app wrote `drinkWeight` (now `beverageWeight`) and an object `waterProfile` in water gear (now `waterHardness` /
+  `waterAlkalinity`) up to 3.7. All apps still read them, nobody writes them.
 - The file is untrusted: every field is optional with the defaults of a new item, text is sanitized and limited,
   numbers are clamped (e.g. dose ≤ 150 g, water ≤ 3000 g, time ≤ 30 min), unknown fields and enum values are
   ignored, a broken entry (e.g. a bean without a name) only drops itself. Limits: 1000 beans, 1000 gear,
@@ -273,25 +277,10 @@ Imported items remember their Beanconqueror id (`externalID = "beanconqueror:<uu
 backup again only adds what's new. Gear with the same name as existing gear is reused. Brews have no recipe and
 no pour curve; choosing a recipe via **Edit** enables the analysis.
 
-## Porting checklist (Android, web)
+## What the web app doesn't have
 
-Android still needs:
+Bean photos, Git backup, Ask Claude, the label scan and home screen widgets are on iOS and Android only. The web app
+ignores `photos` in a backup. Milk (`milk`, `milkWeight`) can be entered on iOS only, the other two keep it.
 
-- [ ] BrewCurve backup in the wrapped format above: export with `samples`/`machine`, import that detects
-  `"app": "BrewLog"` (today Android exports and reads only the bare `data` object, without curves)
-- [ ] Espresso: shot screen, espresso analysis, GaggiMate (started on branch `wip/android-espresso-parity`)
-
-Android and web still need the iOS tools (logic and test cases to port: `BrewCurve/Tools/*.swift`,
-`BrewCurve/Audio/StepAnnouncement.swift`, `BrewCurveTests/ToolsTests.swift`):
-
-- [ ] TDS / extraction yield on a brew (`tds`, `beverageWeight`) and the extraction calculator with control chart
-- [ ] Water recipes calculator, water profiles (`waterHardness`, `waterAlkalinity`) and `waterId` / `waterName` on brews
-- [ ] Grind converter, `micronsPerStep` in the grinder settings, recipe grind size on the selected grinder
-- [ ] Spoken step prompts (Android: `TextToSpeech`, web: `speechSynthesis`)
-- [ ] Recipe filter by brewer type, valve countdown before Switch valve steps (`Recipe.valveChange`)
-- [ ] Home screen widgets (Android: Glance), Git backup (same file and APIs as above), Ask Claude
-- [ ] Bean photos (`photos` in the backup) and the label scan (Android: ML Kit text recognition on the device;
-  web: photo only, no on-device text recognition)
-
-Test data: `BrewCurveTests/ImportTests.swift` (`backupJSON`, ZIP fixtures) and `BrewCurveTests/BackupTests.swift`
+Test data: `samples/backups/` (read by the tests of all three apps), `BrewCurveTests/ImportTests.swift` (`backupJSON`, ZIP fixtures) and `BrewCurveTests/BackupTests.swift`
 (`webBackupJSON`, a web backup with broken entries) can be reused as fixtures.

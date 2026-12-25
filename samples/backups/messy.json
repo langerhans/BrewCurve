@@ -1,0 +1,148 @@
+{
+  "app": "BrewLog",
+  "format": 1,
+  "exportedAt": "2026-12-24T03:00:00.000Z",
+  "data": {
+    "version": 1,
+    "somethingNew": {
+      "a": 1
+    },
+    "beans": [
+      {
+        "id": "bean-a",
+        "name": "House blend",
+        "process": "carbonic",
+        "roastLevel": null,
+        "roaster": null,
+        "roastDate": null,
+        "bagWeight": "a lot",
+        "unknownField": 1
+      },
+      {
+        "id": "bean-b",
+        "name": "  "
+      },
+      "not a bean",
+      {
+        "id": "bean-a",
+        "name": "Same id again"
+      }
+    ],
+    "equipment": [
+      {
+        "id": "id-mz3k1-abc123",
+        "name": "V60",
+        "type": "brewer",
+        "method": "v60",
+        "grinder": "broken"
+      },
+      {
+        "id": "kettle",
+        "name": "Kettle",
+        "type": "spaceship"
+      },
+      {
+        "id": "water",
+        "name": "Soft",
+        "type": "water",
+        "waterProfile": {
+          "id": "x",
+          "name": "Soft",
+          "hardness": 60,
+          "alkalinity": 30
+        }
+      }
+    ],
+    "brews": [
+      {
+        "id": "id-mz3k2-def456",
+        "date": 1759200000000,
+        "recipeName": "V60",
+        "recipe": null,
+        "dose": 18,
+        "finalWeight": 250,
+        "totalTime": 180,
+        "beanId": "bean-a",
+        "rating": 4,
+        "stars": null,
+        "tasteScores": null,
+        "waterId": null,
+        "waterName": null,
+        "drinkWeight": 214,
+        "feedback": [
+          "sour",
+          "teleport",
+          "weak"
+        ],
+        "notes": null
+      },
+      {
+        "id": "brew-b",
+        "date": 1759300000000,
+        "recipeName": "From the future",
+        "dose": 999,
+        "waterTemp": "hot",
+        "recipe": {
+          "name": "Zero gravity",
+          "steps": [
+            {
+              "kind": "levitate",
+              "time": 0
+            }
+          ]
+        },
+        "tasteScores": {
+          "aroma": 4,
+          "smoke": 3,
+          "body": null
+        }
+      },
+      null
+    ],
+    "customRecipes": [
+      {
+        "id": "custom-1",
+        "name": "Only a name and steps",
+        "steps": [
+          {
+            "kind": "bloom",
+            "time": 0,
+            "target": 45
+          },
+          {
+            "kind": "pour",
+            "time": 45,
+            "target": 300
+          }
+        ]
+      },
+      {
+        "id": "custom-2",
+        "name": "From the future",
+        "steps": [
+          {
+            "kind": "levitate",
+            "time": 0
+          }
+        ]
+      }
+    ]
+  },
+  "samples": {
+    "id-mz3k2-def456": [
+      [
+        0,
+        0
+      ],
+      [
+        "bad"
+      ],
+      {
+        "t": 3,
+        "w": 40
+      }
+    ],
+    "brew-b": "nope"
+  },
+  "machine": {}
+}

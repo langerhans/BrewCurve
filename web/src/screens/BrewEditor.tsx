@@ -30,7 +30,7 @@ export function BrewEditor({ brewId }: { brewId: string }) {
   const [waterTemp, setWaterTemp] = useState<number | null>(brew?.waterTemp ?? null)
   const [time, setTime] = useState(() => (brew ? `${Math.floor(brew.totalTime / 60)}:${String(Math.round(brew.totalTime % 60)).padStart(2, '0')}` : ''))
   const [tds, setTds] = useState<number | null>(brew?.tds ?? null)
-  const [drinkWeight, setDrinkWeight] = useState<number | null>(brew?.drinkWeight ?? null)
+  const [drinkWeight, setDrinkWeight] = useState<number | null>(brew?.beverageWeight ?? null)
   const [brewerId, setBrewerId] = useState(brew?.brewerId ?? null)
   const [grinderId, setGrinderId] = useState(brew?.grinderId ?? null)
   const [filterId, setFilterId] = useState(brew?.filterId ?? null)
@@ -62,7 +62,7 @@ export function BrewEditor({ brewId }: { brewId: string }) {
       totalTime: parseTime(),
       dose: newDose,
       tds: tds != null && tds > 0 ? clamped(tds, 0, 30) : null,
-      drinkWeight: drinkWeight != null && drinkWeight > 0 ? clamped(drinkWeight, 0, LIMITS.maxWater) : null,
+      beverageWeight: drinkWeight != null && drinkWeight > 0 ? clamped(drinkWeight, 0, LIMITS.maxWater) : null,
     }
     const chosen = recipes.find((r) => r.id === recipeId)
     if (recipeId !== (brew.recipe ? brew.recipeId : '') && chosen) {

@@ -103,18 +103,21 @@ class GitSync(
                 val (_, file) = load(raw, allow404 = false)
                 if (file.size > DataImporter.MAX_FILE_SIZE) throw SyncException(TOO_LARGE)
                 val summary = DataImporter.importData(file, repo, presets())
+                // An iPhone keeps the bean photos in here: write them back too.
+                prefs.edit().putBoolean(KEY_PHOTOS, summary.hasPhotos).apply()
                 imported = summary.brews + summary.beans + summary.grinders + summary.brewers + summary.recipesAdded
             }
         }
 
         // 2. Commit this device's state if it changed since the last sync.
-        val stable = DataImporter.exportBackup(repo, Instant.EPOCH, includePhotos = false).toByteArray()
+        val photos = prefs.getBoolean(KEY_PHOTOS, false)
+        val stable = DataImporter.exportBackup(repo, Instant.EPOCH, includePhotos = photos).toByteArray()
         val hash = GitRemote.fnv1a(stable)
         if (sha != null && sha == prefs.getString(KEY_SHA, null) && hash == prefs.getString(KEY_HASH, null)) {
             return if (imported > 0) tr(if (imported == 1) "Added {n} item from the repository." else "Added {n} items from the repository.", "n" to imported)
                 else tr("Up to date.")
         }
-        val content = DataImporter.exportBackup(repo, includePhotos = false).toByteArray()
+        val content = DataImporter.exportBackup(repo, includePhotos = photos).toByteArray()
         // The file APIs take files up to about 100 MB, base64 makes them a third larger.
         if (content.size > 70_000_000) throw SyncException(TOO_LARGE)
         val brews = repo.data.value.brews.size
@@ -160,6 +163,7 @@ class GitSync(
         private const val KEY_AUTO = "git.auto"
         private const val KEY_LAST_SYNC = "git.lastSync"
         private const val KEY_SHA = "git.lastSHA"
+        private const val KEY_PHOTOS = "git.photos"
         private const val KEY_HASH = "git.lastHash"
     }
 }

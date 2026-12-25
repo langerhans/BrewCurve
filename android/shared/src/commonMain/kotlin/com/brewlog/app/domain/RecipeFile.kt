@@ -1,10 +1,14 @@
 package com.brewlog.app.domain
 
-import kotlinx.serialization.Serializable
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.descriptors.elementNames
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 
 /**
  * Reading and writing recipe files.
@@ -14,42 +18,57 @@ object RecipeFile {
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
+        coerceInputValues = true
         prettyPrint = true
+        // iOS and web fill in their own defaults for what is missing, so everything is written.
+        encodeDefaults = true
+        explicitNulls = false
     }
 
-    @Serializable
-    private data class Wrapper(val recipes: List<Recipe> = emptyList())
+    private val stepKinds = StepKind.serializer().descriptor.elementNames.toSet()
 
     @Throws(Exception::class)
     fun decode(bytes: ByteArray): List<Recipe> = decode(bytes.decodeToString())
 
+    /** A recipe this version can't read (e.g. a step kind from a newer one) is skipped, the others stay. */
     @Throws(Exception::class)
     fun decode(text: String): List<Recipe> {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) throw IllegalArgumentException(tr("Recipe file is empty."))
 
-        val parsed: List<Recipe> = try {
-            val element = json.parseToJsonElement(trimmed)
-            when {
-                element is kotlinx.serialization.json.JsonArray -> {
-                    json.decodeFromJsonElement<List<Recipe>>(element)
-                }
-                element is kotlinx.serialization.json.JsonObject && element.containsKey("recipes") -> {
-                    json.decodeFromJsonElement<Wrapper>(element).recipes
-                }
-                element is kotlinx.serialization.json.JsonObject -> {
-                    listOf(json.decodeFromJsonElement<Recipe>(element))
-                }
-                else -> emptyList()
-            }
+        val element = try {
+            json.parseToJsonElement(trimmed)
         } catch (e: Exception) {
             throw IllegalArgumentException(tr("No recipes found. A recipe file needs valid JSON with at least \"name\" and \"steps\"."), e)
         }
-
-        if (parsed.isEmpty()) {
-            throw IllegalArgumentException(tr("No recipes found in file."))
+        val entries = when (element) {
+            is JsonArray -> element
+            is JsonObject -> if ("recipes" in element) element["recipes"] as? JsonArray ?: emptyList() else listOf(element)
+            else -> emptyList()
         }
-        return parsed.take(200).map { it.validated() }
+        val parsed = entries.asSequence().mapNotNull(::recipe).take(200).toList()
+        if (parsed.isEmpty()) {
+            throw IllegalArgumentException(tr("No recipes found. A recipe file needs valid JSON with at least \"name\" and \"steps\"."))
+        }
+        return parsed
+    }
+
+    /** One recipe, or null. Only `name` and `steps` are required, the defaults are the ones in docs/data-formats.md. */
+    fun recipe(element: JsonElement): Recipe? {
+        val fields = (element as? JsonObject)?.filterValues { it !is JsonNull } ?: return null
+        val steps = (fields["steps"] as? JsonArray)?.map { it as? JsonObject ?: return null } ?: return null
+        if ((fields["name"] as? JsonPrimitive)?.isString != true) return null
+        if (steps.any { step -> step["kind"]?.let { (it as? JsonPrimitive)?.content !in stepKinds } == true }) return null
+        fun numbers(vararg keys: String) = steps.mapNotNull { step -> keys.firstNotNullOfOrNull { (step[it] as? JsonPrimitive)?.doubleOrNull } }
+        val defaults = mapOf(
+            "id" to JsonPrimitive("custom-" + newId()),
+            "temperature" to JsonPrimitive(94.0),
+            "water" to JsonPrimitive(numbers("target", "water").maxOrNull()?.takeIf { it > 0 } ?: 250.0),
+            "targetTime" to JsonPrimitive((numbers("time").maxOrNull() ?: 0.0) + 60),
+            "flowMin" to JsonPrimitive(3.0),
+            "flowMax" to JsonPrimitive(8.0),
+        )
+        return json.decodeLeniently(Recipe.serializer(), JsonObject(defaults + fields), keep = setOf("steps"))?.validated()
     }
 
     fun encode(recipes: List<Recipe>): String {
@@ -120,4 +139,18 @@ object RecipeFile {
         val cleaned = base.filter { it.isLetterOrDigit() || it in " -_" }.trim()
         return (if (cleaned.isEmpty()) "Recipe" else cleaned) + ".json"
     }
+}
+
+/**
+ * Reads what can be read: a field of the wrong type or from a newer version gets its default instead of failing everything.
+ * Null when a required field, or one of [keep], is broken.
+ */
+fun <T> Json.decodeLeniently(type: DeserializationStrategy<T>, fields: JsonObject, keep: Set<String> = emptySet()): T? {
+    fun read(some: Map<String, JsonElement>): T? = try { decodeFromJsonElement(type, JsonObject(some)) } catch (_: Exception) { null }
+    read(fields)?.let { return it }
+    val needed = fields.filterKeys { key ->
+        val index = type.descriptor.getElementIndex(key)
+        key in keep || (index >= 0 && !type.descriptor.isElementOptional(index))
+    }
+    return read(needed + fields.filter { (key, value) -> key !in needed && read(needed + (key to value)) != null })
 }

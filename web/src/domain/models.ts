@@ -224,6 +224,8 @@ export interface Equipment {
   grinder: GrinderSpec
   /** Water gear only: water minerals profile. */
   waterProfile?: WaterProfile | null
+  /** Set on iPhone and kept here, so a backup doesn't lose it. */
+  isFavorite?: boolean | null
   createdAt: number
   /** Where imported gear came from, e.g. "beanconqueror:<uuid>". */
   externalId?: string | null
@@ -296,7 +298,11 @@ export interface Brew {
   /** Refractometer reading: total dissolved solids (%). */
   tds?: number | null
   /** Actual weight of liquid in the cup (g) when weighed, else null. */
-  drinkWeight?: number | null
+  beverageWeight?: number | null
+  /** Milk weighed after the shot (g). Set on iPhone and kept here, so a backup doesn't lose it. */
+  milkWeight?: number | null
+  /** Hario Switch: poured back and drawn through the bed again. Set in the other apps and kept here. */
+  recirculated?: boolean
   /** Water profile (gear of type water), optional. */
   waterId?: string | null
   waterName?: string | null

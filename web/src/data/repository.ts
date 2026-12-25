@@ -1,6 +1,7 @@
 import { type AppData, type Bean, type Brew, type Equipment, type MachineSample, type WeightSample, emptyAppData } from '../domain/models'
+import { withPresetGrind } from '../domain/library'
 import type { Recipe } from '../domain/recipe'
-import { LIMITS, parseAppData, parseMachineSamples, parseSamples, validatedRecipe } from '../domain/validation'
+import { LIMITS, parseAppData, parseMachineSamples, parseSamples, sharedAppData, validatedRecipe } from '../domain/validation'
 import { type ImportSummary, type ParsedImport, importBeanconqueror, importRecipes, mergeAppData } from '../import/importer'
 import { dbDelete, dbGet, dbKeys, dbSet } from './db'
 import { expiredBrews, restoreBrew, trashBrew } from '../domain/trash'
@@ -24,7 +25,8 @@ export class Repository {
   async load(): Promise<void> {
     try {
       // Stored data is re-validated before use.
-      this.data.set(parseAppData(await dbGet(DATA_KEY)))
+      const stored = parseAppData(await dbGet(DATA_KEY))
+      this.data.set({ ...stored, equipment: stored.equipment.map(withPresetGrind) })
     } catch {
       this.data.set(emptyAppData())
     }
@@ -169,8 +171,8 @@ export class Repository {
    */
   async exportBackup(): Promise<string> {
     this.flush()
-    const { deletedBrews, ...data } = this.data.get()
-    const deleted = new Set(deletedBrews.map((d) => d.brew.id))
+    const current = this.data.get()
+    const deleted = new Set(current.deletedBrews.map((d) => d.brew.id))
     const samples: Record<string, [number, number][]> = {}
     for (const key of await dbKeys(SAMPLES_PREFIX)) {
       const id = key.slice(SAMPLES_PREFIX.length)
@@ -182,7 +184,7 @@ export class Repository {
       const id = key.slice(MACHINE_PREFIX.length)
       if (!deleted.has(id)) machine[id] = parseMachineSamples(await dbGet(key))
     }
-    return JSON.stringify({ app: 'BrewLog', format: 1, exportedAt: new Date().toISOString(), data, samples, machine })
+    return JSON.stringify({ app: 'BrewLog', format: 1, exportedAt: new Date().toISOString(), data: sharedAppData(current), samples, machine })
   }
 
   /**

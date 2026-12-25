@@ -65,6 +65,62 @@ final class DataImporterTests: XCTestCase {
         XCTAssertEqual(saved.compactMap(\.recipe).map(\.name), ["Shared recipe v2"])
     }
 
+    /// samples/backups is read by the tests of all three apps: what one writes, the others have to understand.
+    func testKeepsEveryFieldOfTheSharedBackup() throws {
+        let file = try ToolsTests.repositoryFile("samples/backups/everything.json")
+        _ = try DataImporter.importData(file, into: context)
+        let original = try XCTUnwrap(JSONSerialization.jsonObject(with: file) as? [String: Any])
+        let written = try XCTUnwrap(JSONSerialization.jsonObject(with: DataImporter.exportBackup(from: context)) as? [String: Any])
+        for part in ["data", "samples", "machine"] { assertKept(original[part], written[part], part) }
+    }
+
+    /// Every value of `expected` is in `actual`; more is fine.
+    private func assertKept(_ expected: Any?, _ actual: Any?, _ path: String) {
+        if let object = expected as? [String: Any] {
+            for (key, value) in object { assertKept(value, (actual as? [String: Any])?[key], "\(path).\(key)") }
+        } else if let list = expected as? [Any] {
+            let other = actual as? [Any] ?? []
+            XCTAssertEqual(list.count, other.count, "\(path): entries")
+            for (i, value) in list.enumerated() where i < other.count { assertKept(value, other[i], "\(path)[\(i)]") }
+        } else if let number = expected as? Double {
+            XCTAssertEqual(number, actual as? Double ?? .nan, accuracy: 1e-6, path)
+        } else {
+            XCTAssertEqual(expected as? String, actual as? String, path)
+        }
+    }
+
+    func testReadsWhatItCanFromTheMessyBackup() throws {
+        let backup = try BrewCurveBackup.decode(ToolsTests.repositoryFile("samples/backups/messy.json"))
+        XCTAssertEqual(backup.beans.first?.name, "House blend")
+        XCTAssertEqual(backup.equipment.map(\.name), ["V60", "Kettle", "Soft"])
+        XCTAssertEqual(backup.equipment.last?.waterHardness, 60)
+        XCTAssertEqual(backup.brews.count, 2)
+        XCTAssertEqual(backup.brews[0].beverageWeight, 214)
+        XCTAssertEqual(backup.brews[0].feedback, [.sour, .weak])
+        XCTAssertEqual(backup.brews[1].dose, InputLimits.maxDose)
+        XCTAssertNil(backup.brews[1].recipe)
+        let recipe = try XCTUnwrap(backup.customRecipes.first)
+        XCTAssertEqual(backup.customRecipes.count, 1)
+        XCTAssertEqual([recipe.water, recipe.temperature, recipe.targetTime, recipe.flowMin, recipe.flowMax], [300, 94, 105, 3, 8])
+    }
+
+    func testABackupNeverReplacesYourOwnRecipe() throws {
+        let file = try ToolsTests.repositoryFile("samples/backups/everything.json")
+        _ = try DataImporter.importData(file, into: context)
+        for item in try context.fetch(FetchDescriptor<SavedRecipe>()) {
+            var recipe = try XCTUnwrap(item.recipe)
+            recipe.name = "newer edit"
+            item.recipe = recipe
+        }
+        let again = try DataImporter.importData(file, into: context)
+        XCTAssertEqual(again.recipesAdded + again.recipesUpdated, 0)
+        XCTAssertEqual(try context.fetch(FetchDescriptor<SavedRecipe>()).compactMap(\.recipe).map(\.name), ["newer edit", "newer edit"])
+    }
+
+    func testABackupWithoutDataIsAnError() {
+        XCTAssertThrowsError(try DataImporter.importData(Data(#"{"app": "BrewLog", "format": 1}"#.utf8), into: context))
+    }
+
     func testImportedPresetBecomesACopy() throws {
         let preset = try XCTUnwrap(RecipeLibrary.presets.first)
         _ = try DataImporter.importData(RecipeFile.encode([preset]), into: context)

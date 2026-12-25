@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -281,8 +282,7 @@ data class BeanconquerorBackup(
         }
 
         private fun string(element: JsonElement?): String {
-            if (element == null) return ""
-            return element.jsonPrimitive.content.trim()
+            return element?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
         }
 
         private fun number(element: JsonElement?): Double? {
