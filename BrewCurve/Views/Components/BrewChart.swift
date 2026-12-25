@@ -28,8 +28,7 @@ private struct BrewChartModel {
 
     init(samples: [WeightSample], recipe: Recipe?, currentTime: Double?, reference: [WeightSample]) {
         // Lone spikes (a bump on the scale) are taken out, and the flow is smoothed, so the curve shows the pour.
-        let flows = WeightCleanup.smoothedFlows(samples)
-        let cleaned = WeightCleanup.despiked(samples)
+        let (cleaned, flows) = WeightCleanup.chartCurves(samples)
         let lastT = cleaned.last?.t ?? 0
         let maxT = max((recipe?.targetTime ?? 0) + 15, lastT + 5, (reference.last?.t ?? 0) + 5, currentTime ?? 0, 30)
         let maxW = max((recipe?.water ?? 0) * 1.08, (cleaned.map(\.w).max() ?? 0) * 1.05,
@@ -86,6 +85,8 @@ struct BrewChart: View {
     var showFlowRange = false
     /// An earlier brew to compare with (`BestCup`), as a green line.
     var reference: [WeightSample] = []
+    /// What the green line is called in the legend; nil = "Best cup".
+    var referenceTitle: String?
 
     @AppStorage(SettingsKey.chartShowsFlow) private var flowVisible = true
 
@@ -219,7 +220,7 @@ struct BrewChart: View {
                 }
             }
             if !reference.isEmpty {
-                legendItem(tr("Best cup")) {
+                legendItem(referenceTitle ?? tr("Best cup")) {
                     Capsule().fill(Color.green.opacity(0.8)).frame(width: 14, height: 3)
                 }
             }

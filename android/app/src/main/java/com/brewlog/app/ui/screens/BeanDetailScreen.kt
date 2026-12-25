@@ -23,10 +23,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,16 +49,21 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.brewlog.app.LocalContainer
+import com.brewlog.app.analysis.BeanCost
+import com.brewlog.app.analysis.BestGrind
 import com.brewlog.app.domain.Bean
 import com.brewlog.app.domain.BrewMethod
 import com.brewlog.app.domain.formatDate
 import com.brewlog.app.domain.grams
+import com.brewlog.app.domain.grams1
 import com.brewlog.app.domain.mmss
+import com.brewlog.app.domain.money
 import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.Routes
 import com.brewlog.app.ui.components.BeanPhotoViewer
 import com.brewlog.app.ui.components.BeanPicture
 import com.brewlog.app.ui.components.BeanVerdictChips
+import com.brewlog.app.ui.components.BestGrindBlock
 import com.brewlog.app.ui.components.BrewCard
 import com.brewlog.app.ui.components.BrewerTile
 import com.brewlog.app.ui.components.Palette
@@ -80,6 +87,7 @@ fun BeanDetailScreen(nav: NavHostController, beanId: String, inPane: Boolean = f
         return
     }
     val brews = data.brews.filter { it.beanId == beanId }.sortedByDescending { it.date }
+    val bestGrinds = remember(brews) { BestGrind.results(brews) }
     val photo = rememberBeanPhoto(beanId)
     var showPhoto by remember { mutableStateOf(false) }
     fun change(transform: (Bean) -> Bean) {
@@ -110,7 +118,7 @@ fun BeanDetailScreen(nav: NavHostController, beanId: String, inPane: Boolean = f
                     Modifier.fillMaxWidth().height(if (photo == null) 190.dp else 320.dp).clip(RoundedCornerShape(26.dp))
                         .then(if (photo == null) Modifier else Modifier.clickable(onClickLabel = tr("Show photo")) { showPhoto = true }))
             }
-            item { Box(Modifier.riseIn(1)) { AboutCard(bean, brews.map { it.score }) } }
+            item { Box(Modifier.riseIn(1)) { AboutCard(bean, brews.map { it.score }, brews.firstOrNull()?.dose) } }
             item {
                 Column(Modifier.riseIn(2)) {
                     SectionHeader(tr("Your verdict"), icon = Icons.Filled.Favorite)
@@ -129,6 +137,18 @@ fun BeanDetailScreen(nav: NavHostController, beanId: String, inPane: Boolean = f
                     BrewCard {
                         if (bean.tastingNotes.isNotEmpty()) Text(bean.tastingNotes, fontWeight = FontWeight.Medium)
                         if (bean.notes.isNotEmpty()) Text(bean.notes, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            if (bestGrinds.isNotEmpty()) {
+                item {
+                    SectionHeader(tr("Best grind so far"), icon = Icons.Filled.EmojiEvents)
+                    Spacer(Modifier.height(8.dp))
+                    BrewCard {
+                        bestGrinds.forEachIndexed { index, result ->
+                            if (index > 0) HorizontalDivider(Modifier.padding(vertical = 14.dp))
+                            BestGrindBlock(result)
+                        }
                     }
                 }
             }
@@ -166,7 +186,7 @@ fun BeanDetailScreen(nav: NavHostController, beanId: String, inPane: Boolean = f
 }
 
 @Composable
-private fun AboutCard(bean: Bean, ratings: List<Double>) {
+private fun AboutCard(bean: Bean, ratings: List<Double>, lastDose: Double?) {
     BrewCard {
         Text(bean.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         val place = listOf(bean.roaster, bean.origin, bean.varietal).filter { it.isNotEmpty() }.joinToString(" · ")
@@ -190,6 +210,13 @@ private fun AboutCard(bean: Bean, ratings: List<Double>) {
             bean.roastDate?.takeIf { !bean.isFrozen }?.let { RestLine(it); Spacer(Modifier.height(12.dp)) }
         }
         BeanRatingLine(ratings)
+        // What a cup costs, with the dose brewed last.
+        val dose = lastDose?.takeIf { it > 0 } ?: BeanCost.USUAL_DOSE
+        BeanCost.of(dose, bean)?.let { cost ->
+            Spacer(Modifier.height(8.dp))
+            Text(tr("About {cost} per cup with {dose}", "cost" to money(cost), "dose" to dose.grams1()),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

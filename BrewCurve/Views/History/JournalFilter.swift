@@ -94,12 +94,23 @@ enum JournalSections {
         if days <= 0 { return tr("Today") }
         if days == 1 { return tr("Yesterday") }
         if days < 7 { return tr("Last 7 days") }
+        let thisYear = calendar.isDate(date, equalTo: now, toGranularity: .year)
+        return formatter(thisYear ? "MMMM" : "MMMM yyyy", calendar: calendar).string(from: date)
+    }
+
+    private static let formatters = NSCache<NSString, DateFormatter>()
+
+    /// Kept: making one for every brew took most of the time the journal needs to show.
+    private static func formatter(_ format: String, calendar: Calendar) -> DateFormatter {
+        let key = "\(format)|\(Lang.locale.identifier)|\(calendar.identifier)|\(calendar.timeZone.identifier)" as NSString
+        if let known = formatters.object(forKey: key) { return known }
         let formatter = DateFormatter()
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         formatter.locale = Lang.locale
-        formatter.dateFormat = calendar.isDate(date, equalTo: now, toGranularity: .year) ? "MMMM" : "MMMM yyyy"
-        return formatter.string(from: date)
+        formatter.dateFormat = format
+        formatters.setObject(formatter, forKey: key)
+        return formatter
     }
 }
 

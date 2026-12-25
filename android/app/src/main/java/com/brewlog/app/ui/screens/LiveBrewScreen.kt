@@ -721,19 +721,19 @@ private fun HalfCard(title: String, value: String, unit: String, detail: String,
 @Composable
 private fun LiveCharts(snapshot: BrewSnapshot, session: BrewSession, height: androidx.compose.ui.unit.Dp,
                        bestCup: List<com.brewlog.app.domain.WeightSample>) {
-    val pressure = snapshot.machineSamples.map { PressureSample(it.t, it.p) }
+    val pressure = remember(snapshot.machineSamples) { snapshot.machineSamples.map { PressureSample(it.t, it.p) } }
     val chrome = 44.dp
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when {
             session.pressureFocus && session.pressureFromSensor ->
-                PressureChart(pressure, session.recipe.pressure, currentTime = snapshot.elapsed,
+                PressureChart(pressure, session.recipe.pressure, currentTime = snapshot.chartTime,
                     height = maxOf(height - chrome, 60.dp), emphasis = true)
             session.pressureFocus -> {
                 val plots = maxOf(height - chrome * 2, 100.dp)
-                PressureChart(pressure, session.recipe.pressure, currentTime = snapshot.elapsed, height = plots * 0.55f, emphasis = true)
-                BrewChart(snapshot.samples, session.recipe, currentTime = snapshot.elapsed, height = plots * 0.45f, reference = bestCup)
+                PressureChart(pressure, session.recipe.pressure, currentTime = snapshot.chartTime, height = plots * 0.55f, emphasis = true)
+                BrewChart(snapshot.samples, session.recipe, currentTime = snapshot.chartTime, height = plots * 0.45f, reference = bestCup)
             }
-            else -> BrewChart(snapshot.samples, session.recipe, currentTime = snapshot.elapsed,
+            else -> BrewChart(snapshot.samples, session.recipe, currentTime = snapshot.chartTime,
                 height = minOf(maxOf(height - chrome, 60.dp), 320.dp), pressureSamples = pressure, reference = bestCup)
         }
     }
@@ -818,16 +818,16 @@ private fun NumbersAndCharts(
                 if (session.hasPressure) BigNumber(tr("PRESSURE"), pressure?.let { "${num1(maxOf(it, 0.0))} bar" } ?: "–", zone.color(), fontSize)
             }
             Box(Modifier.weight(1f).fillMaxSize()) {
-                val samples = snapshot.machineSamples.map { PressureSample(it.t, it.p) }
+                val samples = remember(snapshot.machineSamples) { snapshot.machineSamples.map { PressureSample(it.t, it.p) } }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (session.hasPressure) {
                         val plots = maxOf(h - 100.dp, 120.dp)
-                        PressureChart(samples, session.recipe.pressure, currentTime = snapshot.elapsed,
+                        PressureChart(samples, session.recipe.pressure, currentTime = snapshot.chartTime,
                             height = plots * (if (session.pressureFocus) 0.6f else 0.4f), emphasis = session.pressureFocus)
-                        BrewChart(snapshot.samples, session.recipe, currentTime = snapshot.elapsed,
+                        BrewChart(snapshot.samples, session.recipe, currentTime = snapshot.chartTime,
                             height = plots * (if (session.pressureFocus) 0.4f else 0.6f), reference = bestCup)
                     } else {
-                        BrewChart(snapshot.samples, session.recipe, currentTime = snapshot.elapsed, height = maxOf(h - 50.dp, 100.dp), reference = bestCup)
+                        BrewChart(snapshot.samples, session.recipe, currentTime = snapshot.chartTime, height = maxOf(h - 50.dp, 100.dp), reference = bestCup)
                     }
                 }
             }

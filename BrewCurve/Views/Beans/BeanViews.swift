@@ -559,6 +559,8 @@ struct BeanDetailView: View {
                 }
                 .riseIn(2)
                 if !bean.tastingNotes.isEmpty || !bean.notes.isEmpty { notes.riseIn(3) }
+                let best = BestGrind.results(brews.compactMap(\.grindCup))
+                if !best.isEmpty { bestGrind(best).riseIn(4) }
                 if !brews.isEmpty { brewLog(brews).riseIn(4) }
                 if !bean.isArchived { brewButton }
             }
@@ -625,6 +627,25 @@ struct BeanDetailView: View {
                     if !bean.isFrozen, let roastDate = bean.roastDate { RestLine(roastDate: roastDate) }
                 }
                 BeanRatingLine(bean: bean)
+                if let costLine { Text(costLine).font(.subheadline).foregroundStyle(.secondary) }
+            }
+        }
+    }
+
+    /// What a cup costs, with the dose brewed last.
+    private var costLine: String? {
+        let dose = brews.first.flatMap { $0.dose > 0 ? $0.dose : nil } ?? BeanCost.usualDose
+        return BeanCost.of(dose: dose, price: bean.price, bagWeight: bean.bagWeight)
+            .map { tr("About {cost} per cup with {dose}", ["cost": BeanCost.text($0), "dose": dose.grams1]) }
+    }
+
+    private func bestGrind(_ results: [BestGrind.Result]) -> some View {
+        section(tr("Best grind so far"), "trophy.fill") {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(results) { result in
+                    if result.id != results.first?.id { Divider() }
+                    BestGrindView(result: result)
+                }
             }
         }
     }
@@ -720,6 +741,7 @@ struct BeanEditorView: View {
     @State private var notes = ""
     @State private var bagWeight: Double = 250
     @State private var remaining: Double = 250
+    @State private var price: Double?
     @State private var isArchived = false
     @State private var isFrozen = false
     @State private var verdict: BeanVerdict?
@@ -813,6 +835,17 @@ struct BeanEditorView: View {
             Section(tr("Bag")) {
                 gramsRow(tr("Bag weight"), value: $bagWeight)
                 gramsRow(tr("Remaining"), value: $remaining)
+                HStack {
+                    Text(tr("Price of the bag"))
+                    Spacer()
+                    TextField("–", value: $price, format: .number.precision(.fractionLength(0...2)))
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 80)
+                        .accessibilityLabel(tr("Price of the bag"))
+                        .accessibilityIdentifier("bean.price")
+                    Text(BeanCost.symbol()).foregroundStyle(.secondary)
+                }
                 Toggle(tr("Finished / archived"), isOn: $isArchived)
             }
             if bean != nil {
@@ -910,6 +943,7 @@ struct BeanEditorView: View {
         notes = bean.notes
         bagWeight = bean.bagWeight
         remaining = bean.remaining
+        price = bean.price
         isArchived = bean.isArchived
         isFrozen = bean.isFrozen
         verdict = bean.verdict
@@ -952,6 +986,7 @@ struct BeanEditorView: View {
         target.notes = notes.sanitized(maxLength: InputLimits.maxLongText)
         target.bagWeight = bagWeight.clamped(0, InputLimits.maxBagWeight)
         target.remaining = remaining.clamped(0, InputLimits.maxBagWeight)
+        target.price = price.flatMap { $0 > 0 ? $0.clamped(0, InputLimits.maxPrice) : nil }
         target.isArchived = isArchived
         target.frozenAt = isFrozen ? target.frozenAt ?? Date() : nil
         target.verdict = verdict

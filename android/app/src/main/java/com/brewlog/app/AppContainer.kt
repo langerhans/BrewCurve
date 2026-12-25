@@ -33,6 +33,8 @@ import com.brewlog.app.ui.AppRoot
 import com.brewlog.app.ui.theme.BrewCurveTheme
 import com.brewlog.app.ui.theme.BrewCurveTypography
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -85,7 +87,7 @@ class AppContainer(context: Context) {
         prefs.edit().putString("language", language).apply()
         loadLanguage(language)
         _language.value = Lang.language
-        updateWidgets()
+        updateWidgets(force = true)
     }
 
     private fun loadLanguage(language: String) = Lang.load(language) { name ->
@@ -144,14 +146,14 @@ class AppContainer(context: Context) {
         updateWidgets()
     }
 
-    fun updateWidgets() {
+    fun updateWidgets(force: Boolean = false) {
         val s = activeSetup
         val setupInfo = com.brewlog.app.domain.WidgetSnapshot.Setup(
             recipeName = s.recipe.name,
             dose = s.dose,
         )
         scope.launch {
-            com.brewlog.app.widget.WidgetSync.update(appContext, repository.data.value, s.beanId, setupInfo)
+            com.brewlog.app.widget.WidgetSync.update(appContext, repository.data.value, s.beanId, setupInfo, force)
         }
     }
 
@@ -170,7 +172,9 @@ class AppContainer(context: Context) {
         }
         machine.start()
         scope.launch {
-            repository.data.collect {
+            // Once it is quiet: sliding a rating changes the data many times a second.
+            repository.data.collectLatest {
+                delay(1_000)
                 updateWidgets()
             }
         }

@@ -1,6 +1,7 @@
 package com.brewlog.app.ui.screens
 
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -49,6 +50,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.brewlog.app.analysis.BeanCost
 import com.brewlog.app.analysis.BrewStats
 import com.brewlog.app.analysis.statsEntry
 import com.brewlog.app.data.BrewRepository
@@ -56,6 +58,7 @@ import com.brewlog.app.domain.Bean
 import com.brewlog.app.domain.Brew
 import com.brewlog.app.domain.appLocale
 import com.brewlog.app.domain.mmss
+import com.brewlog.app.domain.money
 import com.brewlog.app.domain.num
 import com.brewlog.app.domain.tr
 import com.brewlog.app.ui.components.BrewCard
@@ -88,8 +91,8 @@ fun StatsContent(
     val now = remember { System.currentTimeMillis() }
     val since = if (rangeDays > 0) now - rangeDays * 86_400_000L else null
 
-    val entries = remember(brews, espresso, since) {
-        brews.map { brew ->
+    val entries = remember(brews, beans, espresso, since) {
+        brews.filter { since == null || it.date >= since }.map { brew ->
             val bean = brew.beanId?.let { beans[it] }
             val (samples, machineSamples) = if (espresso && brew.isEspresso) {
                 repo.samples(brew.id) to repo.machineSamples(brew.id)
@@ -98,6 +101,7 @@ fun StatsContent(
                 beanName = bean?.name ?: "",
                 samples = samples,
                 machineSamples = machineSamples,
+                cost = BeanCost.of(brew.dose, bean),
             )
         }
     }
@@ -183,6 +187,21 @@ fun StatsContent(
                     EspressoStatsRows(summary)
                 } else {
                     PourOverStatsRows(summary)
+                }
+            }
+        }
+
+        // Section: Cost, once a bag has a price
+        val averageCost = summary.averageCost
+        if (averageCost != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader(tr("Cost"), icon = Icons.Filled.Payments)
+                BrewCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StatRow(tr("Coffee per cup"), money(averageCost),
+                            detail = tr("{n} of {total} brews with a price", "n" to summary.costCount, "total" to summary.brews))
+                        StatRow(tr("Coffee in total"), money(summary.totalCost))
+                    }
                 }
             }
         }

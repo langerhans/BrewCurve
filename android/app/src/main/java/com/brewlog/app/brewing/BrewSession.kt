@@ -47,7 +47,13 @@ data class BrewSnapshot(
     val elapsed: Double = 0.0,
     val weight: Double = 0.0,
     val flowRate: Double = 0.0,
+    /**
+     * The curves and the time for the charts. Drawing them is by far the most expensive part of the live screen, and a
+     * fifth of a second is about a point on it: so they follow at that pace ([BrewSession.CHART_INTERVAL]), not at that
+     * of the timer and the scale. In between the lists are the same objects, so the charts aren't drawn again.
+     */
     val samples: List<WeightSample> = emptyList(),
+    val chartTime: Double = 0.0,
     val zeroConfirmed: Boolean = false,
     val currentStepIndex: Int? = null,
     val nextStepIndex: Int? = null,
@@ -65,7 +71,7 @@ data class BrewSnapshot(
     val doseStatus: BeanDosing.Status = BeanDosing.Status.EMPTY,
     /** The beans on the scale while rinsing, see [BrewSession.rinsingDose]. */
     val rinsingDose: Double? = null,
-    /** Espresso: pressure/temperature/flow recorded during the shot. */
+    /** Espresso: pressure/temperature/flow recorded during the shot, at the pace of [samples]. */
     val machineSamples: List<MachineSample> = emptyList(),
     val liveRatio: Double? = null,
     val firstDropsTime: Double? = null,
@@ -155,6 +161,10 @@ class BrewSession(
     private var weight = 0.0
     private var flowRate = 0.0
     private val samples = ArrayList<WeightSample>()
+    // What the charts show, see [BrewSnapshot.samples].
+    private var chartSamples: List<WeightSample> = emptyList()
+    private var chartMachineSamples: List<MachineSample> = emptyList()
+    private var chartTime = 0.0
     private var maxWeight = 0.0
     private val targetPinged = HashSet<Int>()
     private val startPinged = HashSet<Int>()
@@ -344,6 +354,7 @@ class BrewSession(
         elapsed = 0.0
         samples.clear()
         machineSamples.clear()
+        refreshChart()
         maxWeight = 0.0
         targetPinged.clear()
         startPinged.clear()
@@ -519,6 +530,7 @@ class BrewSession(
             appendSample(elapsed, weight, force = true)
             if (!weighsViaMachine) scale.brewFinished()
         }
+        refreshChart()
         learnStopLag()
         // Ending the brew by hand also stops the pump if the machine is still pulling the shot.
         if (followsMachine && machine?.status?.isPullingShot == true) machine.stopShot()
@@ -639,6 +651,7 @@ class BrewSession(
         if (phase == BrewPhase.BREWING) {
             val start = startMs ?: return
             elapsed = (now - start) / 1000.0
+            if (elapsed - chartTime >= CHART_INTERVAL) refreshChart()
             val stop = stopRequestedAt
             if (elapsed >= InputLimits.MAX_BREW_SECONDS || (stop != null && now - stop >= 3_000)) {
                 stopRequestedAt = null
@@ -663,6 +676,7 @@ class BrewSession(
         lastSampleT = 0.0
         machineSamples.clear()
         lastMachineSampleT = -1.0
+        refreshChart()
         stopRequestedAt = null
         machineStopSentAt = null
         focusLatched = livePressureFocus
@@ -828,6 +842,12 @@ class BrewSession(
         }
     }
 
+    private fun refreshChart() {
+        chartSamples = samples.toList()
+        chartMachineSamples = machineSamples.toList()
+        chartTime = elapsed
+    }
+
     private fun publish() {
         _state.value = BrewSnapshot(
             phase = phase,
@@ -835,7 +855,8 @@ class BrewSession(
             elapsed = elapsed,
             weight = weight,
             flowRate = flowRate,
-            samples = samples.toList(),
+            samples = chartSamples,
+            chartTime = chartTime,
             zeroConfirmed = zeroConfirmed,
             currentStepIndex = currentStepIndex(),
             nextStepIndex = nextStepIndex(),
@@ -850,7 +871,7 @@ class BrewSession(
             weighedDose = weighedDose,
             doseStatus = BeanDosing.status(weight, plannedDose),
             rinsingDose = rinsingDose(),
-            machineSamples = machineSamples.toList(),
+            machineSamples = chartMachineSamples,
             liveRatio = liveRatio,
             firstDropsTime = firstDropsTime,
             peakPressure = peakPressure,
@@ -865,6 +886,8 @@ class BrewSession(
         const val JUST_STARTED_SECONDS = 15.0
         /** Hard limits so a forgotten brew or a misbehaving device can't grow memory without bound. */
         const val MAX_RECENT_READINGS = 120
+        /** Seconds between two updates of the live charts. */
+        const val CHART_INTERVAL = 0.2
         /** A shot that started before the scale was zeroed: tare again after this long without a zero reading. */
         const val SHOT_TARE_WAIT_MS = 2_000L
         val MAX_SAMPLES = (InputLimits.MAX_BREW_SECONDS * 10).toInt() + 10

@@ -191,6 +191,7 @@ final class RinsingDoseTests: XCTestCase {
         XCTAssertEqual(session.elapsed, 0)
         XCTAssertFalse(session.justStarted)
         XCTAssertTrue(session.samples.isEmpty)
+        XCTAssertTrue(session.chart.samples.isEmpty)
         XCTAssertTrue(session.liveActivityState().isWaiting)
         session.ready()
         session.startManually()

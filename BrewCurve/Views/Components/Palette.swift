@@ -15,7 +15,7 @@ extension Palette {
         "externaldrive": slate, "wrench.and.screwdriver.fill": slate, "list.bullet": slate,
         "timer": plum, "calendar": plum, "paintpalette": plum, "hand.point.up.left.fill": plum,
         "bell": rose, "heart.fill": rose, "speaker.wave.2": rose,
-        "star.fill": honey, "wand.and.stars": honey, "lightbulb": honey, "lightbulb.fill": honey, "sparkles": honey,
+        "star.fill": honey, "trophy.fill": honey, "banknote.fill": leaf, "wand.and.stars": honey, "lightbulb": honey, "lightbulb.fill": honey, "sparkles": honey,
         "book.closed": lagoon, "book.closed.fill": lagoon, "arrow.left.arrow.right": lagoon,
         "chart.xyaxis.line": sky, "chart.bar.fill": sky, "list.number": plum, "square.and.pencil": slate,
     ]

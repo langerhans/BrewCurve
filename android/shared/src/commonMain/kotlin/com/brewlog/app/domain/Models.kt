@@ -103,8 +103,11 @@ data class GrinderSpec(
 
     private val decimals: Int get() = if (step < 1) (if (step < 0.1) 2 else 1) else 0
 
+    /** "24" or "7.5", without the unit. */
+    fun number(value: Double): String = num(fmtDecimals(value, decimals))
+
     fun format(value: Double): String {
-        val number = num(fmtDecimals(value, decimals))
+        val number = number(value)
         return if (unit.suffix.isEmpty()) number else "$number ${unit.suffix}"
     }
 
@@ -269,6 +272,8 @@ data class Bean(
     val notes: String = "",
     val bagWeight: Double = 250.0,
     val remaining: Double = 250.0,
+    /** What the bag cost, in your own currency; null = not entered. */
+    val price: Double? = null,
     val isArchived: Boolean = false,
     /** In the freezer since then: the roast date no longer counts. */
     val frozenAt: Long? = null,

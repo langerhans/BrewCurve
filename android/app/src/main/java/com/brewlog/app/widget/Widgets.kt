@@ -36,6 +36,8 @@ import com.brewlog.app.domain.AppData
 import com.brewlog.app.domain.WidgetSnapshot
 import com.brewlog.app.domain.num1
 import com.brewlog.app.domain.tr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 
@@ -48,15 +50,19 @@ object WidgetSync {
     fun load(context: Context): WidgetSnapshot? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         .getString(KEY, null)?.let { runCatching { json.decodeFromString(WidgetSnapshot.serializer(), it) }.getOrNull() }
 
-    /** After a brew is saved, beans change or the app goes to the background. Only redraws when something changed. */
+    /**
+     * After a brew is saved, beans change or the app goes to the background. Only redraws when something changed;
+     * [force] redraws anyway: the language isn't part of the snapshot.
+     */
     suspend fun update(
         context: Context,
         data: AppData,
         selectedBeanId: String?,
         setup: WidgetSnapshot.Setup? = null,
-    ) {
+        force: Boolean = false,
+    ) = withContext(Dispatchers.Default) {
         val snapshot = WidgetSnapshot.from(data, selectedBeanId, setup)
-        if (snapshot == load(context)) return
+        if (!force && snapshot.showsSameAs(load(context))) return@withContext
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY, json.encodeToString(WidgetSnapshot.serializer(), snapshot)).apply()
         runCatching { StatusWidget().updateAll(context) }

@@ -20,6 +20,8 @@ enum BrewStats {
         var firstDrops: Double?
         var peakPressure: Double?
         var suddenDrop: Double?
+        /// What the coffee cost; nil without a price on the bag.
+        var cost: Double?
     }
 
     struct Week: Equatable {
@@ -74,6 +76,10 @@ enum BrewStats {
         var averagePeakPressure: Double?
         var pressureCount: Int
         var channelingShots: Int
+        /// Over the brews whose bag has a price.
+        var averageCost: Double?
+        var totalCost: Double
+        var costCount: Int
         var beans: [Group]
         var recipes: [Group]
         var points: [Point]
@@ -102,6 +108,7 @@ enum BrewStats {
         let extractions: [Double] = selected.compactMap { $0.extractionYield }
         let firstDrops: [Double] = selected.compactMap { $0.firstDrops }
         let peaks: [Double] = selected.compactMap { $0.peakPressure }
+        let costs: [Double] = selected.compactMap { $0.cost }
         let beans = groups(selected) { entry -> (id: String, name: String) in
             guard let id = entry.beanID else { return ("no-bean", noBeanName) }
             return (id.uuidString, entry.beanName.isEmpty ? noBeanName : entry.beanName)
@@ -128,6 +135,9 @@ enum BrewStats {
             averagePeakPressure: average(peaks),
             pressureCount: peaks.count,
             channelingShots: channeling,
+            averageCost: average(costs),
+            totalCost: costs.reduce(0, +),
+            costCount: costs.count,
             beans: beans,
             recipes: recipes,
             points: points

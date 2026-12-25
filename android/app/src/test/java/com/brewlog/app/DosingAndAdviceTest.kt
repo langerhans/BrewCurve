@@ -281,6 +281,7 @@ class DosingAndAdviceTest {
         assertEquals(16.0, session.recipe.dose, 0.0)
         assertEquals(0.0, session.elapsed, 0.0)
         assertTrue(session.recordedSamples().isEmpty())
+        assertTrue(session.state.value.samples.isEmpty())
         assertEquals("stop", scale.commands.last())
         // Nothing starts by itself until Ready.
         hold(60.0)

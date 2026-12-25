@@ -84,6 +84,7 @@ import com.brewlog.app.Features
 import com.brewlog.app.LocalContainer
 import com.brewlog.app.domain.Bean
 import com.brewlog.app.domain.InputLimits
+import com.brewlog.app.domain.currencySymbol
 import com.brewlog.app.domain.PickerDate
 import com.brewlog.app.domain.ProcessMethod
 import com.brewlog.app.domain.RoastLevel
@@ -293,7 +294,7 @@ private fun BeanTile(bean: Bean, ratings: List<Double>, modifier: Modifier, onCl
                 .then(if (bean.isFrozen && !bean.isArchived) Modifier.iceFrame() else Modifier),
         ) {
             Box {
-                BeanPicture(bean.id, bean.roastLevel, bean.process, Modifier.fillMaxWidth().height(128.dp).alpha(if (bean.isArchived) 0.7f else 1f))
+                BeanPicture(bean.id, bean.roastLevel, bean.process, Modifier.fillMaxWidth().height(128.dp).alpha(if (bean.isArchived) 0.7f else 1f), size = 200.dp)
                 if (bean.verdict == com.brewlog.app.domain.BeanVerdict.STANDOUT ||
                     (bean.buyAgain != null && bean.buyAgain != com.brewlog.app.domain.BuyAgain.MAYBE)) {
                     Box(Modifier.align(Alignment.TopEnd).padding(8.dp).clip(CircleShape)
@@ -386,6 +387,7 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var bagWeight by remember { mutableStateOf<Double?>(existing?.bagWeight ?: 250.0) }
     var remaining by remember { mutableStateOf<Double?>(existing?.remaining ?: 250.0) }
+    var price by remember { mutableStateOf(existing?.price) }
     var archived by remember { mutableStateOf(existing?.isArchived ?: false) }
     var frozen by remember { mutableStateOf(existing?.isFrozen ?: false) }
     var verdict by remember { mutableStateOf(existing?.verdict) }
@@ -410,6 +412,7 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
             notes = notes.sanitized(InputLimits.MAX_LONG_TEXT),
             bagWeight = (bagWeight ?: 0.0).clamped(0.0, InputLimits.MAX_BAG_WEIGHT),
             remaining = (remaining ?: 0.0).clamped(0.0, InputLimits.MAX_BAG_WEIGHT),
+            price = price?.clamped(0.0, InputLimits.MAX_PRICE)?.takeIf { it > 0 },
             isArchived = archived,
             frozenAt = if (frozen) base.frozenAt ?: System.currentTimeMillis() else null,
             verdict = verdict,
@@ -512,6 +515,8 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
                         NumberField(tr("Bag weight g"), bagWeight, { bagWeight = it }, Modifier.weight(1f), 0.0..10_000.0, decimals = 0)
                         NumberField(tr("Remaining g"), remaining, { remaining = it }, Modifier.weight(1f), 0.0..10_000.0, decimals = 0)
                     }
+                    NumberField(listOf(tr("Price of the bag"), currencySymbol()).filter { it.isNotEmpty() }.joinToString(" "), price, { price = it },
+                        Modifier.fillMaxWidth(), 0.0..InputLimits.MAX_PRICE, decimals = 2)
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("Finished / archived"), Modifier.weight(1f))

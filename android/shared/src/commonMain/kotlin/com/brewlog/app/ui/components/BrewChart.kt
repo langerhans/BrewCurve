@@ -78,8 +78,8 @@ class ChartModel(
     val pressureTicks: List<Double> = listOf(3.0, 6.0, 9.0, 12.0)
 
     init {
-        val flows = WeightCleanup.smoothedFlows(samples)
         val cleaned = WeightCleanup.despiked(samples)
+        val flows = WeightCleanup.flowsOfDespiked(cleaned)
         val lastT = maxOf(cleaned.lastOrNull()?.t ?: 0.0, pressureSamples.lastOrNull()?.t ?: 0.0)
         maxT = maxOf((recipe?.targetTime ?: 0.0) + 15, lastT + 5, (reference.lastOrNull()?.t ?: 0.0) + 5, currentTime ?: 0.0, 30.0)
         maxW = maxOf((recipe?.water ?: 0.0) * 1.08, (cleaned.maxOfOrNull { it.w } ?: 0.0) * 1.05,
@@ -142,6 +142,8 @@ fun PureBrewChart(
     onToggleFlow: (() -> Unit)? = null,
     /** An earlier brew to compare with (`BestCup`), as a green line. */
     reference: List<WeightSample> = emptyList(),
+    /** What the green line is called in the legend. */
+    referenceTitle: String = tr("Best cup"),
 ) {
     val model = remember(samples, recipe, currentTime, pressureSamples, reference) {
         ChartModel(samples, recipe, currentTime, pressureSamples, reference)
@@ -241,7 +243,7 @@ fun PureBrewChart(
             }
         }
         Spacer(Modifier.height(6.dp))
-        Legend(hasRecipe = recipe != null, flowVisible = flowVisible, hasPressure = hasPressure, hasBestCup = reference.size > 1, accent = accent, recipeColor = recipeColor) {
+        Legend(hasRecipe = recipe != null, flowVisible = flowVisible, hasPressure = hasPressure, referenceTitle = referenceTitle.takeIf { reference.size > 1 }, accent = accent, recipeColor = recipeColor) {
             onToggleFlow?.invoke()
         }
         if (flowVisible && showFlowRange && recipe != null) {
@@ -288,7 +290,7 @@ private fun Legend(
     hasRecipe: Boolean,
     flowVisible: Boolean,
     hasPressure: Boolean,
-    hasBestCup: Boolean,
+    referenceTitle: String?,
     accent: Color,
     recipeColor: Color,
     onToggleFlow: () -> Unit,
@@ -305,9 +307,9 @@ private fun Legend(
                 }
             }
         }
-        if (hasBestCup) {
+        if (referenceTitle != null) {
             Spacer(Modifier.width(14.dp))
-            LegendItem(tr("Best cup")) { Box(Modifier.width(14.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(BestCupGreen)) }
+            LegendItem(referenceTitle) { Box(Modifier.width(14.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(BestCupGreen)) }
         }
         if (hasPressure) {
             Spacer(Modifier.width(14.dp))

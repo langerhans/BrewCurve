@@ -29,6 +29,8 @@ final class BrewSession {
     private(set) var weight: Double = 0
     private(set) var flowRate: Double = 0
     private(set) var samples: [WeightSample] = []
+    /// What the live charts show, see `ChartFrame`.
+    private(set) var chart = ChartFrame()
     private(set) var maxWeight: Double = 0
     private(set) var targetPinged: Set<Int> = []
     private(set) var startPinged: Set<Int> = []
@@ -96,6 +98,19 @@ final class BrewSession {
         self.monitor = monitor
         self.usesScale = scale.isReady || (recipe.method.isEspresso && machine.isConnected && machine.status.hasWeight)
         self.pourIndices = recipe.steps.indices.filter { recipe.steps[$0].kind.isPour && recipe.steps[$0].target != nil }
+    }
+
+    /// The curves and the time for the live charts. Drawing them is by far the most expensive part of the screen, and
+    /// a fifth of a second is about a point on it: so they follow at that pace, not at that of the timer and the scale.
+    struct ChartFrame {
+        static let interval: TimeInterval = 0.2
+        var samples: [WeightSample] = []
+        var machineSamples: [MachineSample] = []
+        var time: TimeInterval = 0
+    }
+
+    private func refreshChart() {
+        chart = ChartFrame(samples: samples, machineSamples: machineSamples, time: elapsed)
     }
 
     // MARK: Lifecycle
@@ -370,6 +385,7 @@ final class BrewSession {
         justStarted = false
         samples = []
         machineSamples = []
+        refreshChart()
         maxWeight = 0
         targetPinged = []
         startPinged = []
@@ -482,6 +498,7 @@ final class BrewSession {
             appendSample(t: elapsed, grams: weight, force: true)
             if !weighsViaMachine { scale.brewFinished() }
         }
+        refreshChart()
         learnStopLag()
         // Ending the session by hand also stops the pump if the machine is still pulling the shot.
         if followsMachine && machine.status.isPullingShot { machine.stopShot() }
@@ -659,6 +676,7 @@ final class BrewSession {
         if usesScale && !weighsViaMachine { scale.brewStarted() }
         machineSamples = []
         lastMachineSampleT = -1
+        refreshChart()
         if isEspresso {
             // Measured by a scale: the monitor stops at the yield and ends the shot once the cup has settled.
             shotMonitor = usesScale ? ShotMonitor(yield: recipe.water, dose: dose, stopLag: stopLag,
@@ -697,6 +715,7 @@ final class BrewSession {
         }
         elapsed = Date().timeIntervalSince(startDate)
         if justStarted && elapsed >= Self.justStartedSeconds { justStarted = false }
+        if elapsed - chart.time >= ChartFrame.interval { refreshChart() }
         if elapsed >= InputLimits.maxBrewSeconds {
             onAutoFinish?()
             return
