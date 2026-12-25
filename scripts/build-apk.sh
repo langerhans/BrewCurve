@@ -57,6 +57,10 @@ if [ "$BUILD_TYPE" == "Release" ]; then
     cp "android/app/build/outputs/apk/release/app-release.apk" "build/BrewCurve-${VERSION}.apk"
     cp "android/app/build/outputs/apk/release/app-release.apk" "BrewCurve.apk"
     echo "==> Successfully built: $(pwd)/build/BrewCurve-${VERSION}.apk and $(pwd)/BrewCurve.apk"
+    if [ ! -f "android/keystore.properties" ]; then
+      echo "WARNING: signed with this computer's debug key, because android/keystore.properties is missing." >&2
+      echo "         It doesn't install over the published app. Don't publish it." >&2
+    fi
   elif [ -f "android/app/build/outputs/apk/release/app-release-unsigned.apk" ]; then
     cp "android/app/build/outputs/apk/release/app-release-unsigned.apk" "build/BrewCurve-${VERSION}-release-unsigned.apk"
     cp "android/app/build/outputs/apk/release/app-release-unsigned.apk" "BrewCurve.apk"
