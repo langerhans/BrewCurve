@@ -1,6 +1,6 @@
 # BrewCurve
 
-BrewCurve is a pour-over and espresso companion: it guides the brew, records it, and tells you what to change next time. It runs on iPhone, [Android](android/README.md) and the [web](web/README.md). It reads BOOKOO Themis Mini and Timemore Black Mirror Dot scales and the BOOKOO Espresso Monitor, and connects to Decent DE1, La Marzocco and GaggiMate machines. Manual machines work with just a scale.
+BrewCurve is a pour-over and espresso companion: it guides the brew, records it, and tells you what to change next time. It runs on iPhone, [Android](android/README.md) and the [web](web/README.md). It reads BOOKOO Themis Mini and Timemore Black Mirror Dot scales and the BOOKOO Espresso Monitor, and connects to Decent DE1, La Marzocco and GaggiMate machines. Manual machines work with just a scale. The app speaks English and German.
 
 | Getting ready | Brewing | What to try next |
 | :---: | :---: | :---: |
@@ -61,6 +61,7 @@ BrewCurve is a pour-over and espresso companion: it guides the brew, records it,
 
 ### Extras
 
+- Two-column layout on unfolded foldables and tablets (Android).
 - Water recipes, a grind converter and an optional extraction calculator.
 - Home screen widgets (iOS, Android) and lock screen widgets (iOS).
 - A review reminder after brewing (iOS, Android).
@@ -109,7 +110,7 @@ xcodebuild test -project BrewCurve.xcodeproj -scheme BrewCurve \
 
 #### On Linux, in the simulator
 
-[simbox](https://github.com/anshpay/simbox) builds the app, including the Kotlin framework, and runs it in an iOS simulator on x86-64 Linux. This is for local checks; releases are built on a Mac. Apple licenses Xcode and its simulators for Apple computers only, so read [simbox's notice](https://github.com/anshpay/simbox/blob/main/NOTICE.md#apple-licensing-risks) first.
+[simbox](https://github.com/anshpay/simbox) builds the app, including the Kotlin framework, and runs it in an iOS simulator on x86-64 Linux. Apple licenses Xcode and its simulators for Apple computers only, so read [simbox's notice](https://github.com/anshpay/simbox/blob/main/NOTICE.md#apple-licensing-risks) first.
 
 Needs a JDK, the Android SDK, [uv](https://docs.astral.sh/uv/), about 45 GB of free disk space and `Xcode.xip` from Apple in `~/Downloads`.
 
@@ -155,7 +156,7 @@ npm run build      # output in web/dist
 | `BrewCurve*/`, `ActivityShared/` | iOS app, widgets, Live Activity, tests |
 | `android/` | Android app; `android/shared/` is Kotlin code also used by iOS |
 | `web/` | Web app |
-| `Shared/` | Recipes and brew tip weights used by all three apps |
+| `Shared/` | Recipes, brew tips and [app texts](docs/languages.md) used by all three apps |
 | `project.yml`, `Config/` | XcodeGen spec and build settings |
 | `scripts/`, `.github/workflows/` | Build and release automation |
 
@@ -170,9 +171,9 @@ Before porting a change, read the [parity guide](docs/ai-parity-guide.md). File 
 
 ## Releases
 
-A merge to `main` that changes the iOS or Android app publishes a GitHub release with the `.ipa` (and updates the AltStore source), the `.apk`, or both. The web app is not built by these workflows; `wrangler.json` serves `web/dist` on Cloudflare.
+A merge to `main` that changes the iOS or Android app is built and tested on a home server, which publishes a GitHub release with the `.ipa` (and updates the AltStore source), the `.apk`, or both. If the server can't, start the iOS or Android workflow by hand on `main`. The web app is separate: `wrangler.json` serves `web/dist` on Cloudflare.
 
-Commit messages set the version: `feat` is a minor release, a breaking change major, anything else a patch. For hand-written release notes, change [RELEASE_NOTES.md](RELEASE_NOTES.md) in the same merge, with lines grouped under `iOS`, `Android` and `Web`. Otherwise the notes are the `feat`, `fix` and `perf` commit subjects. The apps show them after updating.
+Commit messages set the version: `feat` is a minor release, a breaking change major, anything else a patch. For hand-written release notes, change [RELEASE_NOTES.md](RELEASE_NOTES.md) in the same merge, with lines grouped under `iOS`, `Android` and `Web`. Otherwise the notes are the `feat`, `fix` and `perf` commit subjects. The iOS and Android apps show them after updating.
 
 Pull requests run the iOS and Android tests, not the web tests.
 
