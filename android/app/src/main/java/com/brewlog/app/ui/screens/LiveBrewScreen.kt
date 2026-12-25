@@ -130,7 +130,8 @@ fun LiveBrewScreen(nav: NavHostController) {
     val container = LocalContainer.current
     val active = container.activeBrew
     if (active == null) {
-        LaunchedEffect(Unit) { nav.popBackStack() }
+        // Only from here: after a discard this screen is already closing, and going back again would leave none.
+        LaunchedEffect(Unit) { if (nav.currentDestination?.route == Routes.LIVE) nav.popBackStack() }
         return
     }
     val session = active.second
