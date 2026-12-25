@@ -274,6 +274,24 @@ class MachineShotTest {
         assertEquals(19.0, session.elapsed, 0.001)
     }
 
+    /** Discarded in the seconds of the last drops: the screen still ticks while it closes. */
+    @Test fun aDiscardedShotIsNeverFinished() {
+        val machine = FakeMachine(MachineKind.GAGGIMATE)
+        val stopped = runningShot(machine)
+        stopped.run(5.0) { 0.0 }
+        machine.pump(false, now)
+        stopped.discard()
+        stopped.run(5.0) { 0.0 }
+        assertEquals(0, finishes)
+
+        val lost = runningShot(machine, withScale = false)
+        lost.run(5.0)
+        machine.lose(now)
+        lost.discard()
+        lost.run(40.0)
+        assertEquals(0, finishes)
+    }
+
     @Test fun backToPreparationCancelsThePendingFinish() {
         val machine = FakeMachine(MachineKind.GAGGIMATE)
         val session = runningShot(machine)

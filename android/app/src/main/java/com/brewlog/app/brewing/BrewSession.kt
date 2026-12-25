@@ -592,8 +592,10 @@ class BrewSession(
     /** The time of the brew: up to now, or until the machine's pump stopped. */
     private fun shotSeconds(start: Long, now: Long): Double = max(((pumpStoppedAt ?: now) - start) / 1000.0, 0.0)
 
-    /** Brew discarded mid-way: stop the scale timer / demo simulation too. */
+    /** Brew discarded mid-way: stop the scale timer / demo simulation too. Nothing may finish (and save) it any more. */
     fun discard() {
+        onAutoFinish = null
+        cancelPendingFinish()
         if (phase == BrewPhase.DOSING) scale.dosingFinished()
         if (usesScale && !weighsViaMachine && (phase == BrewPhase.ARMED || phase == BrewPhase.BREWING)) scale.brewFinished()
         if (isEspresso) machine?.cancelShot()

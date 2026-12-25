@@ -169,7 +169,10 @@ struct BrewSessionView: View {
             .accessibilityIdentifier("brew.close")
             // On the button: from iOS 26 on the question points at the view it belongs to.
             .confirmationDialog(tr("Discard this brew?"), isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button(tr("Discard"), role: .destructive) { dismiss() }
+                Button(tr("Discard"), role: .destructive) {
+                    session.discard()
+                    dismiss()
+                }
                 Button(tr("Back to preparation")) { session.undoStart() }
                 Button(tr("Keep brewing"), role: .cancel) {}
             }

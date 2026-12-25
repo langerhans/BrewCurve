@@ -113,6 +113,24 @@ final class MachineShotTests: XCTestCase {
         XCTAssertEqual(session.elapsed, 25, accuracy: 0.2)
     }
 
+    func testADiscardedShotIsNeverFinished() throws {
+        let session = try runningShot(startedAgo: 5)
+        machine.onShot?(false, Date())
+        session.discard()
+        wait(3.5)
+        XCTAssertEqual(finishes, 0)
+    }
+
+    /// The screen that closes only calls `deactivate()`.
+    func testAClosedShotIsNeverFinished() throws {
+        let session = try runningShot(startedAgo: 5)
+        machine.onShot?(false, Date())
+        session.deactivate()
+        wait(3.5)
+        XCTAssertEqual(finishes, 0)
+        XCTAssertNil(session.onAutoFinish)
+    }
+
     func testBackToPreparationCancelsThePendingFinish() throws {
         let session = try runningShot(startedAgo: 5)
         machine.onShot?(false, Date())

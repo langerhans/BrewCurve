@@ -151,9 +151,19 @@ final class BrewSession {
         showLiveActivity()
     }
 
+    /// The brew is thrown away: nothing may finish (and save) it any more, also not while the screen still closes.
+    func discard() {
+        onAutoFinish = nil
+        cancelPendingFinish()
+        timer?.invalidate()
+        timer = nil
+    }
+
     func deactivate() {
         timer?.invalidate()
         timer = nil
+        // Holds the view, which holds this session.
+        onAutoFinish = nil
         scale.onWeight = nil
         if isEspresso {
             machine.onShot = nil
