@@ -61,7 +61,7 @@ final class ShotBeforeTareTests: XCTestCase {
         let scale = ScaleManager()
         scale.isDemo = true
         let recipe = try XCTUnwrap(RecipeLibrary.presets.first { $0.method.isEspresso })
-        let session = BrewSession(recipe: recipe, scale: scale, machine: MachineManager())
+        let session = BrewSession(recipe: recipe, scale: scale, machine: MachineManager(), quiet: true)
         session.activate()
         defer { session.deactivate() }
         session.ready()

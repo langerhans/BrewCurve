@@ -75,7 +75,7 @@ final class LiveActivityStateTests: XCTestCase {
         scale.isDemo = true
         var recipe = RecipeLibrary.blankRecipe()
         recipe.method = .hybrid
-        let session = BrewSession(recipe: recipe, brewerName: "Hario Switch 02", scale: scale, machine: MachineManager())
+        let session = BrewSession(recipe: recipe, brewerName: "Hario Switch 02", scale: scale, machine: MachineManager(), quiet: true)
         session.activate()
         defer { session.deactivate() }
 
@@ -132,7 +132,7 @@ final class RinsingDoseTests: XCTestCase {
         scale.isDemo = true
         var recipe = RecipeLibrary.blankRecipe()
         recipe.dose = 15
-        let session = BrewSession(recipe: recipe, scale: scale, machine: MachineManager())
+        let session = BrewSession(recipe: recipe, scale: scale, machine: MachineManager(), quiet: true)
         session.activate()
         for grams in weights { hold(grams, on: scale) }
         return (session, scale)
