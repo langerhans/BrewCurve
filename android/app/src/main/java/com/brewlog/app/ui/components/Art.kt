@@ -140,7 +140,7 @@ object Palette {
 
 val BrewMethod.tint: Color
     @Composable get() = when (this) {
-        BrewMethod.V60 -> Palette.honey
+        BrewMethod.V60 -> Palette.plum
         BrewMethod.HYBRID -> Palette.lagoon
         BrewMethod.KALITA -> Palette.rose
         BrewMethod.UNIVERSAL -> Palette.sky
