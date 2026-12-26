@@ -137,7 +137,7 @@ extension DecentConnection: CBCentralManagerDelegate {
         }
     }
 
-    /// Bluetooth went off: iOS drops the connection without calling didDisconnect. Tell the manager (ends a
+    /// Bluetooth went off: iOS drops the connection without calling didDisconnect. Tell the manager (and a
     /// running shot) and forget the peripheral object, so it is reconnected when Bluetooth is back on.
     private func dropConnection() {
         guard peripheral != nil else { return }
@@ -200,7 +200,7 @@ extension DecentConnection: CBCentralManagerDelegate {
             userInitiatedDisconnect = false
             return
         }
-        // Switched off or out of range: tell the manager (ends a running shot) and keep trying.
+        // Switched off or out of range: tell the manager and keep trying.
         state = .connecting
         onDisconnect?()
         central.connect(peripheral, options: nil)

@@ -154,6 +154,7 @@ class MachineManager(
     private var socket: WebSocket? = null
     private var lastMessage = 0L
     private val shotListeners = mutableSetOf<(Boolean, Long) -> Unit>()
+    private val lostListeners = mutableSetOf<(Long) -> Unit>()
     private val readingListeners = mutableSetOf<(GaggiMateStatus, Long) -> Unit>()
     private val pending = mutableMapOf<String, (JsonObject?) -> Unit>()
     private var nextRequest = 0
@@ -188,6 +189,11 @@ class MachineManager(
         return { shotListeners -= listener }
     }
 
+    override fun onConnectionLost(listener: (Long) -> Unit): () -> Unit {
+        lostListeners += listener
+        return { lostListeners -= listener }
+    }
+
     override fun onReading(listener: (GaggiMateStatus, Long) -> Unit): () -> Unit {
         readingListeners += listener
         return { readingListeners -= listener }
@@ -203,6 +209,8 @@ class MachineManager(
 
     /** Demo machine: simulate a shot for this recipe (a real machine is started by hand or with [startShot]). */
     override fun prepareForShot(recipe: Recipe) {
+        // From here on the live screen shows it: only what concerns this shot.
+        _state.update { it.copy(notice = null) }
         if (_state.value.kind == MachineKind.DEMO) demo.simulateShot(recipe)
     }
 
@@ -227,7 +235,7 @@ class MachineManager(
     }
 
     override fun startShot(ignoreWarnings: Boolean) {
-        _state.update { it.copy(startBlockedBy = emptyList()) }
+        _state.update { it.copy(startBlockedBy = emptyList(), notice = null) }
         if (_state.value.kind == MachineKind.DEMO) return demo.startShotNow()
         if (_state.value.kind == MachineKind.LA_MARZOCCO) {
             _state.update { it.copy(notice = tr("Start the shot on the machine.")) }
@@ -460,7 +468,7 @@ class MachineManager(
     private fun machineLost() {
         val wasBrewing = status.isBrewing
         _state.update { it.copy(connection = MachineConnection.UNREACHABLE, status = MachineStatus()) }
-        if (wasBrewing) shotListeners.toList().forEach { it(false, monotonicMillis()) }
+        if (wasBrewing) lostListeners.toList().forEach { it(monotonicMillis()) }
     }
 
     private fun restart() {
@@ -549,13 +557,14 @@ class MachineManager(
         val wasBrewing = status.isBrewing
         disconnect()
         _state.update { it.copy(connection = MachineConnection.UNREACHABLE, status = GaggiMateStatus(), profilesLoading = false) }
-        if (wasBrewing) shotListeners.toList().forEach { it(false, monotonicMillis()) }
+        if (wasBrewing) lostListeners.toList().forEach { it(monotonicMillis()) }
         main.postDelayed(retry, 5_000)
     }
 
     private fun apply(newStatus: GaggiMateStatus, telemetry: Boolean) {
         val wasBrewing = status.isBrewing
-        _state.update { it.copy(status = newStatus, connection = MachineConnection.CONNECTED) }
+        // Back again: a message about the lost connection is out of date.
+        _state.update { it.copy(status = newStatus, connection = MachineConnection.CONNECTED, notice = it.notice.takeIf { _ -> it.isConnected }) }
         val now = monotonicMillis()
         if (telemetry) readingListeners.toList().forEach { it(newStatus, now) }
         if (newStatus.isBrewing != wasBrewing) shotListeners.toList().forEach { it(newStatus.isBrewing, now) }

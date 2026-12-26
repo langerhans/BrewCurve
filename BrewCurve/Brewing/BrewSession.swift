@@ -109,8 +109,9 @@ final class BrewSession {
         var time: TimeInterval = 0
     }
 
-    private func refreshChart() {
-        chart = ChartFrame(samples: samples, machineSamples: machineSamples, time: elapsed)
+    /// `time`: the recording goes on for the last drops after `elapsed` stopped.
+    private func refreshChart(time: TimeInterval? = nil) {
+        chart = ChartFrame(samples: samples, machineSamples: machineSamples, time: time ?? elapsed)
     }
 
     // MARK: Lifecycle
@@ -123,6 +124,7 @@ final class BrewSession {
         }
         if isEspresso {
             machine.onShot = { [weak self] started, date in self?.machineShot(started: started, at: date) }
+            machine.onConnectionLost = { [weak self] date in self?.machineLost(at: date) }
             machine.onReading = { [weak self] status, date in self?.machineReading(status, at: date) }
             monitor.onPressure = { [weak self] bar, date in self?.monitorReading(bar, at: date) }
         }
@@ -149,12 +151,25 @@ final class BrewSession {
         showLiveActivity()
     }
 
+    /// The brew is thrown away: nothing may finish (and save) it any more, also not while the screen still closes.
+    /// The machine's pump stops too.
+    func discard() {
+        if phase == .brewing && followsMachine && machine.status.isPullingShot { machine.stopShot() }
+        onAutoFinish = nil
+        cancelPendingFinish()
+        timer?.invalidate()
+        timer = nil
+    }
+
     func deactivate() {
         timer?.invalidate()
         timer = nil
+        // Holds the view, which holds this session.
+        onAutoFinish = nil
         scale.onWeight = nil
         if isEspresso {
             machine.onShot = nil
+            machine.onConnectionLost = nil
             machine.onReading = nil
             machine.cancelShot()
             monitor.onPressure = nil
@@ -210,12 +225,27 @@ final class BrewSession {
 
     // MARK: Rinsing the paper
 
-    /// Paper rinsed (or skipped): on to weighing the beans if that's switched on.
+    /// The beans on the scale while rinsing, against the plan: what the scale shows, or the dose already weighed once
+    /// they are off it again. Nil without a scale, or with something on it that can't be the beans.
+    var rinsingDose: Double? {
+        guard phase == .rinsing, scale.isReady else { return nil }
+        if BeanDosing.status(weight: weight, dose: plannedDose) != .empty,
+           BeanDosing.couldBeBeans(weight: weight, dose: plannedDose) { return weight }
+        if let settledDose { return settledDose }
+        return BeanDosing.couldBeBeans(weight: weight, dose: plannedDose) ? max(weight, 0) : nil
+    }
+
+    /// Paper rinsed (or skipped): on to weighing the beans if that's switched on and they weren't weighed meanwhile.
     func rinseDone() {
         guard phase == .rinsing else { return }
         phase = .preparing
         Haptics.tap()
-        if AppSettings.weighBeansFirst { weighBeans() }
+        if let settledDose {
+            // Close to the plan (see `BeanDosing.doseWhileRinsing`), so the recipe stays as it is.
+            weighedDose = BeanDosing.acceptedDose(weight: settledDose, planned: plannedDose)
+        } else if AppSettings.weighBeansFirst {
+            weighBeans()
+        }
     }
 
     // MARK: Weighing the beans
@@ -264,6 +294,15 @@ final class BrewSession {
             zeroConfirmed = false
             retareSent = false
             recent.removeAll()
+            Haptics.tap()
+        case .rinsing:
+            // Zeroed with the weighed thing still on the scale: it was the cup. Zeroing the brewer keeps the dose.
+            if let settledDose, abs(weight - settledDose) < BeanDosing.rescaleThreshold {
+                self.settledDose = nil
+                dosePinged = false
+            }
+            recent.removeAll()
+            scale.tare()
             Haptics.tap()
         default:
             scale.tare()
@@ -340,6 +379,46 @@ final class BrewSession {
         if hadWeighed { weighBeans() }
     }
 
+    /// The first seconds of a brew: the live screen offers "Back", in case it was started by accident.
+    private(set) var justStarted = false
+    static let justStartedSeconds: TimeInterval = 15
+
+    /// Started by accident (a tap, a bumped scale): back to Ready without closing the brew. The timer and everything
+    /// recorded are dropped; the weighed dose, the recipe scaled to it and the gear stay.
+    func undoStart() {
+        guard phase == .brewing else { return }
+        if usesScale && !weighsViaMachine { scale.brewFinished() }
+        if isEspresso {
+            if followsMachine && machine.status.isPullingShot { machine.stopShot() }
+            machine.cancelShot()
+            monitor.shotFinished()
+        }
+        voice.stop()
+        phase = .preparing
+        startDate = nil
+        elapsed = 0
+        justStarted = false
+        samples = []
+        machineSamples = []
+        refreshChart()
+        maxWeight = 0
+        targetPinged = []
+        startPinged = []
+        previewed = []
+        finishPinged = false
+        lastTickSecond = nil
+        flash = nil
+        shotMonitor = nil
+        stopRequested = false
+        cancelPendingFinish()
+        focusLatch = PressureFocusLatch()
+        zeroConfirmed = false
+        retareSent = false
+        recent.removeAll()
+        Haptics.tap()
+        showLiveActivity()
+    }
+
     // MARK: Espresso machine
 
     var isEspresso: Bool { recipe.method.isEspresso }
@@ -377,16 +456,84 @@ final class BrewSession {
                 begin(at: date)
             case .armed:
                 begin(at: date)
-            default:
+            case .brewing:
+                // Running on after a pause or a lost connection.
+                cancelPendingFinish()
+            case .finished:
                 break
             }
         } else if phase == .brewing {
-            // The pump stopped. Give the last drops a few seconds, then finish.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-                guard let self, self.phase == .brewing else { return }
-                self.onAutoFinish?()
-            }
+            pumpStopped(at: date)
         }
+    }
+
+    /// When the machine stopped the pump: the shot's time, although the brew only finishes at `finishAt` (see `tick`).
+    @ObservationIgnored private var pumpStoppedAt: Date?
+    @ObservationIgnored private var finishAt: Date?
+    /// When the connection to the machine was lost during the shot.
+    @ObservationIgnored private var machineLostAt: Date?
+    /// The weight in the cup and when it last changed: a scale nothing happens on keeps sending too.
+    @ObservationIgnored private var changedWeight = 0.0
+    @ObservationIgnored private var weightChangedAt = Date.distantPast
+    /// The cup has settled at the yield while the machine still reported the shot.
+    @ObservationIgnored private var cupSettled = false
+
+    /// The pump stopped: so long the last drops still count for the weight, not for the time.
+    static let lastDropsWait: TimeInterval = 3
+    /// A shot whose machine is gone ends after this long without a change in the cup.
+    static let machineLostWait: TimeInterval = 30
+    /// After "Stop now", a cup that doesn't change for this long is done, even far from the yield.
+    static let stopNowWait: TimeInterval = 5
+
+    /// The shot's time ends with the pump. Give the last drops a few seconds, then finish.
+    private func pumpStopped(at date: Date, wait: TimeInterval = lastDropsWait) {
+        pumpStoppedAt = date
+        finishAt = Date().addingTimeInterval(wait)
+        machineLostAt = nil
+    }
+
+    /// A lost connection says nothing about the pump: keep recording. See `checkMachineLost`.
+    private func machineLost(at date: Date) {
+        guard phase == .brewing else { return }
+        if cupSettled { pumpStopped(at: date) } else { machineLostAt = date }
+    }
+
+    /// After a lost connection the settled cup or the user ends the shot (see `checkShot`). Otherwise it is over when
+    /// the machine comes back idle, or when nothing has happened for `machineLostWait`: no machine, and no change in the cup.
+    private func checkMachineLost(now: Date) {
+        guard let lost = machineLostAt else { return }
+        if machine.isConnected && !machine.status.isBrewing {
+            pumpStopped(at: max(lost, cupFilledAt ?? lost))
+        } else if now.timeIntervalSince(max(lost, weightChangedAt)) >= Self.machineLostWait {
+            pumpStopped(at: max(lost, cupFilledAt ?? lost), wait: 0)
+        }
+    }
+
+    /// After "Stop now" the settled cup ends the shot (see `checkShot`). One that was taken away, or that stays short of the
+    /// yield, never settles near it: the shot is over then too.
+    private func checkStoppedByHand(now: Date) {
+        guard stopRequested, !machineStartsShot, pumpStoppedAt == nil, machineLostAt == nil else { return }
+        if weight < maxWeight / 2 || now.timeIntervalSince(weightChangedAt) >= Self.stopNowWait {
+            pumpStopped(at: cupFilledAt ?? now, wait: 0)
+        }
+    }
+
+    /// When the last gram fell into the cup, nil without a scale. Taking the cup away afterwards doesn't count.
+    private var cupFilledAt: Date? {
+        guard usesScale, zeroConfirmed, let startDate else { return nil }
+        let filled = finalWeight - 1
+        return WeightCleanup.despiked(samples).first { $0.w >= filled }.map { startDate.addingTimeInterval($0.t) }
+    }
+
+    private func cancelPendingFinish() {
+        pumpStoppedAt = nil
+        finishAt = nil
+        machineLostAt = nil
+    }
+
+    /// The time of the brew: up to now, or until the machine's pump stopped.
+    private func shotSeconds(from start: Date, now: Date) -> TimeInterval {
+        max((pumpStoppedAt ?? now).timeIntervalSince(start), 0)
     }
 
     private func machineReading(_ status: MachineStatus, at date: Date) {
@@ -412,7 +559,8 @@ final class BrewSession {
             currentPressure = bar
             peakPressure = max(peakPressure, bar)
         }
-        guard machineSamples.count < Self.maxSamples else { return }
+        // The analysis takes the end of the curve for the end of the shot: 0 bar after it would look like channeling.
+        guard pumpStoppedAt == nil, machineSamples.count < Self.maxSamples else { return }
         let t = date.timeIntervalSince(startDate)
         guard t - lastMachineSampleT >= 0.2 else { return }
         lastMachineSampleT = t
@@ -428,13 +576,19 @@ final class BrewSession {
 
     func finish() {
         guard phase == .brewing, let startDate else { return }
-        elapsed = Date().timeIntervalSince(startDate)
+        let now = Date()
+        let running = now.timeIntervalSince(startDate)
+        // Nobody heard the pump stop: the cup knows best how long the shot was.
+        if let lost = machineLostAt { pumpStoppedAt = cupFilledAt.map { max(lost, $0) } }
+        elapsed = shotSeconds(from: startDate, now: now)
+        cancelPendingFinish()
         phase = .finished
         if usesScale {
-            appendSample(t: elapsed, grams: weight, force: true)
             if !weighsViaMachine { scale.brewFinished() }
+            // Never at zero: all it showed was the cup, so the brew counts as one without a scale.
+            if zeroConfirmed { appendSample(t: running, grams: weight, force: true) } else { usesScale = false }
         }
-        refreshChart()
+        refreshChart(time: running)
         learnStopLag()
         // Ending the session by hand also stops the pump if the machine is still pulling the shot.
         if followsMachine && machine.status.isPullingShot { machine.stopShot() }
@@ -539,8 +693,25 @@ final class BrewSession {
         flowRate = Self.slope(of: recent, window: 1.2, now: date)
 
         switch phase {
+        case .rinsing:
+            let now = date.timeIntervalSinceReferenceDate
+            guard scale.isReady, let settled = BeanDosing.stableWeight(
+                recent.map { ($0.date.timeIntervalSinceReferenceDate, $0.grams) }, now: now) else { return }
+            settledDose = BeanDosing.doseWhileRinsing(settled: settled, planned: plannedDose, previous: settledDose)
+            // Only once it has settled: rinse water runs past the dose without a ping.
+            if !dosePinged && BeanDosing.status(weight: settled, dose: plannedDose) == .onTarget {
+                dosePinged = true
+                sound.cue(.target)
+            }
         case .armed:
-            guard usesScale, let armDate else { return }
+            guard usesScale else { return }
+            // The pump starts the shot, so any weight before it is a cup put on after Ready.
+            if machineStartsShot && zeroConfirmed && grams >= 1 {
+                zeroConfirmed = false
+                retareSent = false
+                armDate = date
+            }
+            guard let armDate else { return }
             if !zeroConfirmed {
                 if abs(grams) < 1.0 && date.timeIntervalSince(armDate) > 0.25 {
                     zeroConfirmed = true
@@ -583,6 +754,10 @@ final class BrewSession {
                 }
             }
             maxWeight = max(maxWeight, grams)
+            if abs(grams - changedWeight) >= 0.5 {
+                changedWeight = grams
+                weightChangedAt = date
+            }
             appendSample(t: date.timeIntervalSince(startDate), grams: grams, force: false)
             checkShot(grams: grams, at: date.timeIntervalSince(startDate))
             // Auto stop cues the yield itself; without it the recipe's yield ping stays.
@@ -596,6 +771,7 @@ final class BrewSession {
         startDate = date
         elapsed = max(Date().timeIntervalSince(date), 0)
         phase = .brewing
+        justStarted = true
         samples = [WeightSample(t: 0, w: 0)]
         lastSampleT = 0
         if usesScale && !weighsViaMachine { scale.brewStarted() }
@@ -609,6 +785,11 @@ final class BrewSession {
             peakPressure = 0
             currentPressure = nil
             stopRequested = false
+            cancelPendingFinish()
+            cupSettled = false
+            if !zeroConfirmed { retareSent = false }
+            changedWeight = 0
+            weightChangedAt = .distantPast
             focusLatch.latch(livePressureFocus)
             if machine.isConnected {
                 machineTargetTemperature = machine.status.targetTemperature
@@ -630,7 +811,7 @@ final class BrewSession {
         liveActivity.show(recipe: recipe, brewerName: brewerName, brewerShape: brewerShape, state: liveActivityState())
     }
 
-    /// Called when a brew runs past the maximum duration (e.g. the user walked away).
+    /// Called when the shot is over, or when a brew runs past the maximum duration (e.g. the user walked away).
     @ObservationIgnored var onAutoFinish: (() -> Void)?
 
     private func tick() {
@@ -638,9 +819,15 @@ final class BrewSession {
             if startDate == nil { liveActivity.update(liveActivityState()) }
             return
         }
-        elapsed = Date().timeIntervalSince(startDate)
-        if elapsed - chart.time >= ChartFrame.interval { refreshChart() }
-        if elapsed >= InputLimits.maxBrewSeconds {
+        let now = Date()
+        let running = now.timeIntervalSince(startDate)
+        checkMachineLost(now: now)
+        checkStoppedByHand(now: now)
+        elapsed = shotSeconds(from: startDate, now: now)
+        if justStarted && elapsed >= Self.justStartedSeconds { justStarted = false }
+        if running - chart.time >= ChartFrame.interval { refreshChart(time: running) }
+        if running >= InputLimits.maxBrewSeconds || finishAt.map({ now >= $0 }) == true {
+            finishAt = nil
             onAutoFinish?()
             return
         }
@@ -798,7 +985,7 @@ final class BrewSession {
 
     /// Only shots the app stopped on the machine teach the lead: a stop by hand or by the machine has its own delay.
     private func learnStopLag() {
-        guard AppSettings.shotStopLearn, appStopsShot, let shot = shotMonitor, shot.stopped,
+        guard AppSettings.shotStopLearn, appStopsShot, !stopRequested, let shot = shotMonitor, shot.stopped,
               let weightAtStop = shot.weightAtStop, let flowAtStop = shot.flowAtStop else { return }
         learnedStopLag = StopLagLearner.record(key: stopLagKey, start: shot.stopLag, weightAtStop: weightAtStop,
                                                flowAtStop: flowAtStop, finalWeight: finalWeight)
@@ -828,7 +1015,7 @@ final class BrewSession {
         case .finish:
             // With a machine that reports its pump live, the pump stopping ends the shot (see `machineShot`).
             // La Marzocco's cloud can miss or delay that, so there the settled cup ends it too.
-            if !machineStartsShot { onAutoFinish?() }
+            if machineStartsShot { cupSettled = true } else { onAutoFinish?() }
         case .none:
             break
         }

@@ -30,6 +30,18 @@ enum BeanDosing {
 }
 
 extension BeanDosing {
+    /// Weighed next to the rinsing: more than this is the brewer or rinse water on the scale, not the beans.
+    static func couldBeBeans(weight: Double, dose: Double) -> Bool {
+        weight.isFinite && weight < dose * 2
+    }
+
+    /// The dose weighed next to the rinsing, after another settled reading. Only a reading close to the plan counts, as
+    /// nobody said that these are the beans. Other amounts of beans drop it; the brewer put on afterwards doesn't.
+    static func doseWhileRinsing(settled: Double, planned: Double, previous: Double?) -> Double? {
+        if abs(settled - planned) < rescaleThreshold { return settled }
+        return couldBeBeans(weight: settled, dose: planned) ? nil : previous
+    }
+
     /// Below this difference the recipe stays as planned; from here on it is scaled to the weighed dose.
     static let rescaleThreshold = 0.5
 

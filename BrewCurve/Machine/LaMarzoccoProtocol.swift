@@ -53,6 +53,15 @@ enum LaMarzoccoProtocol {
         expiresAt.timeIntervalSince(now) < refreshMargin
     }
 
+    /// So many quick attempts to connect; after them it goes on slowly, and only while the app is in front.
+    static let quickAttempts = 6
+
+    /// The pause before the next attempt (5 s, 10 s, 20 s … up to 5 min), nil for none.
+    static func retryDelay(failures: Int, inFront: Bool) -> TimeInterval? {
+        guard failures < quickAttempts || inFront else { return nil }
+        return min(5 * pow(2, Double(min(max(failures - 1, 0), 6))), 300)
+    }
+
     // MARK: Dashboard
 
     /// Applies a dashboard (REST or WebSocket message) to the status. Returns whether the machine is online (nil when

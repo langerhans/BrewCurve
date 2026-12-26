@@ -177,4 +177,12 @@ final class LaMarzoccoTests: XCTestCase {
         XCTAssertTrue(LaMarzoccoProtocol.needsRefresh(expiresAt: now.addingTimeInterval(9 * 60), now: now))
         XCTAssertTrue(LaMarzoccoProtocol.needsRefresh(expiresAt: now.addingTimeInterval(-60), now: now))
     }
+
+    /// A few minutes without internet must not leave the machine offline for good.
+    func testRetriesGoOnWhileTheAppIsInFront() {
+        XCTAssertEqual((1...8).map { LaMarzoccoProtocol.retryDelay(failures: $0, inFront: true) }, [5, 10, 20, 40, 80, 160, 300, 300])
+        XCTAssertEqual(LaMarzoccoProtocol.retryDelay(failures: 500, inFront: true), 300)
+        XCTAssertEqual(LaMarzoccoProtocol.retryDelay(failures: 5, inFront: false), 80)
+        XCTAssertNil(LaMarzoccoProtocol.retryDelay(failures: 6, inFront: false))
+    }
 }

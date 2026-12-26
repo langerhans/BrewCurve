@@ -106,11 +106,13 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
             if phase == .background {
+                MachineManager.shared.laMarzocco.appInFront(false)
                 WidgetSync.update(context: context, pourOver: setup, espresso: espressoSetup)
                 GitSync.shared.syncIfEnabled(context: context)
                 return
             }
             guard phase == .active else { return }
+            MachineManager.shared.laMarzocco.appInFront(true)
             Task { await RecipeFeed.shared.syncIfNeeded() }
         }
         // Widgets open the app with brewlog://brew, …/start, …/weigh, …/journal or …/beans.

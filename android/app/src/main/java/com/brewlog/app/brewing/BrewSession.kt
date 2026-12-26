@@ -69,6 +69,8 @@ data class BrewSnapshot(
     /** The bean dose read from the scale, null when the beans weren't weighed. */
     val weighedDose: Double? = null,
     val doseStatus: BeanDosing.Status = BeanDosing.Status.EMPTY,
+    /** The beans on the scale while rinsing, see [BrewSession.rinsingDose]. */
+    val rinsingDose: Double? = null,
     /** Espresso: pressure/temperature/flow recorded during the shot, at the pace of [samples]. */
     val machineSamples: List<MachineSample> = emptyList(),
     val liveRatio: Double? = null,
@@ -223,12 +225,26 @@ class BrewSession(
         }
     }
 
-    /** Paper rinsed (or skipped): on to weighing the beans if that's switched on. */
+    /**
+     * The beans on the scale while rinsing, against the plan: what the scale shows, or the dose already weighed once
+     * they are off it again. Null without a scale, or with something on it that can't be the beans.
+     */
+    private fun rinsingDose(): Double? {
+        if (phase != BrewPhase.RINSING || !scale.isReady) return null
+        val beans = BeanDosing.couldBeBeans(weight, plannedDose)
+        if (beans && BeanDosing.status(weight, plannedDose) != BeanDosing.Status.EMPTY) return weight
+        return settledDose ?: if (beans) maxOf(weight, 0.0) else null
+    }
+
+    /** Paper rinsed (or skipped): on to weighing the beans if that's switched on and they weren't weighed meanwhile. */
     fun rinseDone() {
         if (phase != BrewPhase.RINSING) return
         phase = BrewPhase.PREPARING
+        val weighed = settledDose
+        // Close to the plan (see [BeanDosing.doseWhileRinsing]), so the recipe stays as it is.
+        if (weighed != null) weighedDose = BeanDosing.acceptedDose(weighed, plannedDose)
         publish()
-        if (settings().weighBeansFirst) {
+        if (weighed == null && settings().weighBeansFirst) {
             weighBeans()
         }
     }
@@ -260,7 +276,18 @@ class BrewSession(
                 recent.clear()
                 publish()
             }
-            BrewPhase.RINSING, BrewPhase.PREPARING -> if (scale.isReady) { scale.tare(); publish() }
+            BrewPhase.RINSING -> {
+                if (!scale.isReady) return
+                // Zeroed with the weighed thing still on the scale: it was the cup. Zeroing the brewer keeps the dose.
+                if (settledDose?.let { abs(weight - it) < BeanDosing.RESCALE_THRESHOLD } == true) {
+                    settledDose = null
+                    dosePinged = false
+                }
+                recent.clear()
+                scale.tare()
+                publish()
+            }
+            BrewPhase.PREPARING -> if (scale.isReady) { scale.tare(); publish() }
             BrewPhase.BREWING, BrewPhase.FINISHED -> Unit
         }
     }
@@ -311,6 +338,41 @@ class BrewSession(
         if (hadWeighed) weighBeans()
     }
 
+    /**
+     * Started by accident (a tap, a bumped scale): back to Ready without closing the brew. The timer and everything
+     * recorded are dropped; the weighed dose, the recipe scaled to it and the gear stay.
+     */
+    fun undoStart() {
+        if (phase != BrewPhase.BREWING) return
+        if (usesScale && !weighsViaMachine) scale.brewFinished()
+        if (isEspresso) {
+            if (followsMachine && machine?.status?.isPullingShot == true) machine.stopShot()
+            machine?.cancelShot()
+        }
+        phase = BrewPhase.PREPARING
+        startMs = null
+        elapsed = 0.0
+        samples.clear()
+        machineSamples.clear()
+        refreshChart()
+        maxWeight = 0.0
+        targetPinged.clear()
+        startPinged.clear()
+        previewed.clear()
+        finishPinged = false
+        lastTickSecond = null
+        flash = null
+        shotMonitor = null
+        stopRequested = false
+        cancelPendingFinish()
+        machineStopSentAt = null
+        focusLatched = null
+        zeroConfirmed = false
+        retareSent = false
+        recent.clear()
+        publish()
+    }
+
     /** Optional: brew with the planned dose without weighing. */
     fun skipDosing() {
         if (phase != BrewPhase.DOSING) return
@@ -326,8 +388,9 @@ class BrewSession(
         val m = machine
         if (!isEspresso || m == null) return {}
         val offShot = m.onShot { started, at -> machineShot(started, at) }
+        val offLost = m.onConnectionLost { at -> machineLost(at) }
         val offReading = m.onReading { status, at -> machineReading(status, at) }
-        return { offShot(); offReading() }
+        return { offShot(); offLost(); offReading() }
     }
 
     /** "Ready": tare the scale and wait for the first pour. While weighing it keeps the weighed dose first. */
@@ -356,12 +419,62 @@ class BrewSession(
             when (phase) {
                 BrewPhase.RINSING, BrewPhase.DOSING, BrewPhase.PREPARING -> { ready(); begin(atMs) }
                 BrewPhase.ARMED -> begin(atMs)
-                else -> Unit
+                // Running on after a pause or a lost connection.
+                BrewPhase.BREWING -> cancelPendingFinish()
+                BrewPhase.FINISHED -> Unit
             }
         } else if (phase == BrewPhase.BREWING) {
-            // The pump stopped. Give the last drops a few seconds, then finish.
-            stopRequestedAt = clock()
+            pumpStopped(atMs)
         }
+    }
+
+    /** The shot's time ends with the pump. Give the last drops a few seconds, then finish. */
+    private fun pumpStopped(atMs: Long, wait: Long = LAST_DROPS_MS) {
+        pumpStoppedAt = atMs
+        finishAt = clock() + wait
+        machineLostAt = null
+    }
+
+    /** A lost connection says nothing about the pump: keep recording. See [checkMachineLost]. */
+    private fun machineLost(atMs: Long) {
+        if (phase != BrewPhase.BREWING) return
+        if (cupSettled) pumpStopped(atMs) else machineLostAt = atMs
+    }
+
+    /**
+     * After a lost connection the settled cup or the user ends the shot (see [checkShot]). Otherwise it is over when the
+     * machine comes back idle, or when nothing has happened for [MACHINE_LOST_MS]: no machine, and no change in the cup.
+     */
+    private fun checkMachineLost(now: Long) {
+        val lost = machineLostAt ?: return
+        if (machine?.isConnected == true && !machine.status.isBrewing) {
+            pumpStopped(max(lost, cupFilledAt() ?: lost))
+        } else if (now - max(lost, weightChangedAt) >= MACHINE_LOST_MS) {
+            pumpStopped(max(lost, cupFilledAt() ?: lost), wait = 0)
+        }
+    }
+
+    /**
+     * After "Stop now" the settled cup ends the shot (see [checkShot]). One that was taken away, or that stays short of the
+     * yield, never settles near it: the shot is over then too.
+     */
+    private fun checkStoppedByHand(now: Long) {
+        if (!stopRequested || machineStartsShot || pumpStoppedAt != null || machineLostAt != null) return
+        if (weight < maxWeight / 2 || now - weightChangedAt >= STOP_NOW_MS) pumpStopped(cupFilledAt() ?: now, wait = 0)
+    }
+
+    /** When the last gram fell into the cup, null without a scale. Taking the cup away afterwards doesn't count. */
+    private fun cupFilledAt(): Long? {
+        val start = startMs ?: return null
+        if (!usesScale || !zeroConfirmed) return null
+        val filled = finalWeight - 1
+        return WeightCleanup.despiked(samples).firstOrNull { it.w >= filled }?.let { start + (it.t * 1000).toLong() }
+    }
+
+    private fun cancelPendingFinish() {
+        pumpStoppedAt = null
+        finishAt = null
+        machineLostAt = null
     }
 
     private val usesSensor: Boolean get() = monitorReady() && (machine == null || !machine.readsPressure)
@@ -398,6 +511,8 @@ class BrewSession(
         if (bar > peakPressure) peakPressure = bar
         if (temperature != null) currentTemperature = temperature
         if (phase != BrewPhase.BREWING || machineSamples.size >= MAX_SAMPLES) return
+        // The analysis takes the end of the curve for the end of the shot: 0 bar after it would look like channeling.
+        if (pumpStoppedAt != null) return
         val start = startMs ?: return
         val t = (atMs - start) / 1000.0
         if (t - lastMachineSampleT < 0.2) return
@@ -408,8 +523,16 @@ class BrewSession(
         ))
     }
 
-    /** Set when the machine stopped the pump; the brew finishes 3 s later (see [tick]). */
-    private var stopRequestedAt: Long? = null
+    /** When the machine stopped the pump: the shot's time, although the brew only finishes at [finishAt] (see [tick]). */
+    private var pumpStoppedAt: Long? = null
+    private var finishAt: Long? = null
+    /** When the connection to the machine was lost during the shot. */
+    private var machineLostAt: Long? = null
+    /** The weight in the cup and when it last changed: a scale nothing happens on keeps sending too. */
+    private var changedWeight = 0.0
+    private var weightChangedAt = 0L
+    /** The cup has settled at the yield while the machine still reported the shot. */
+    private var cupSettled = false
     /** When the app last told the machine to stop at the yield; see [checkMachineStop]. */
     private var machineStopSentAt: Long? = null
     private var machineStopRetries = 0
@@ -428,7 +551,7 @@ class BrewSession(
     private fun learnStopLag() {
         val store = stopLags ?: return
         val shot = shotMonitor ?: return
-        if (!settings().shotStopLearn || !appStopsShot || !shot.stopped) return
+        if (!settings().shotStopLearn || !appStopsShot || !shot.stopped || stopRequested) return
         val next = StopLagLearner.next(store.get(stopLagKey), shot.stopLag, shot.weightAtStop ?: return,
             shot.flowAtStop ?: return, finalWeight) ?: return
         store.put(stopLagKey, next)
@@ -462,24 +585,38 @@ class BrewSession(
     fun finish() {
         if (phase != BrewPhase.BREWING) return
         val start = startMs ?: return
-        elapsed = (clock() - start) / 1000.0
+        val now = clock()
+        val running = (now - start) / 1000.0
+        // Nobody heard the pump stop: the cup knows best how long the shot was.
+        machineLostAt?.let { lost -> pumpStoppedAt = cupFilledAt()?.let { max(lost, it) } }
+        elapsed = shotSeconds(start, now)
+        cancelPendingFinish()
         phase = BrewPhase.FINISHED
         if (usesScale) {
-            appendSample(elapsed, weight, force = true)
             if (!weighsViaMachine) scale.brewFinished()
+            // Never at zero: all it showed was the cup, so the brew counts as one without a scale.
+            if (zeroConfirmed) appendSample(running, weight, force = true) else usesScale = false
         }
-        refreshChart()
+        refreshChart(running)
         learnStopLag()
         // Ending the brew by hand also stops the pump if the machine is still pulling the shot.
         if (followsMachine && machine?.status?.isPullingShot == true) machine.stopShot()
         publish()
     }
 
-    /** Brew discarded mid-way: stop the scale timer / demo simulation too. */
+    /** The time of the brew: up to now, or until the machine's pump stopped. */
+    private fun shotSeconds(start: Long, now: Long): Double = max(((pumpStoppedAt ?: now) - start) / 1000.0, 0.0)
+
+    /** Brew discarded mid-way: stop the machine's pump and the scale timer / demo simulation too. Nothing may finish (and save) it any more. */
     fun discard() {
+        onAutoFinish = null
+        cancelPendingFinish()
         if (phase == BrewPhase.DOSING) scale.dosingFinished()
         if (usesScale && !weighsViaMachine && (phase == BrewPhase.ARMED || phase == BrewPhase.BREWING)) scale.brewFinished()
-        if (isEspresso) machine?.cancelShot()
+        if (isEspresso) {
+            if (phase == BrewPhase.BREWING && followsMachine && machine?.status?.isPullingShot == true) machine.stopShot()
+            machine?.cancelShot()
+        }
     }
 
     // MARK: Engine
@@ -493,6 +630,16 @@ class BrewSession(
         flowRate = slope(recent, 1.2, atMs)
 
         when (phase) {
+            BrewPhase.RINSING -> if (scale.isReady) {
+                BeanDosing.stableWeight(recent, atMs)?.let { settled ->
+                    settledDose = BeanDosing.doseWhileRinsing(settled, plannedDose, settledDose)
+                    // Only once it has settled: rinse water runs past the dose without a ping.
+                    if (!dosePinged && BeanDosing.status(settled, plannedDose) == BeanDosing.Status.ON_TARGET) {
+                        dosePinged = true
+                        onCue(BrewCue.TARGET)
+                    }
+                }
+            }
             BrewPhase.DOSING -> {
                 BeanDosing.stableWeight(recent, atMs)?.let { settledDose = it }
                 // One ping when the dose is reached, so you can stop adding beans without staring at the number.
@@ -503,6 +650,12 @@ class BrewSession(
             }
             BrewPhase.ARMED -> {
                 if (!usesScale) return
+                // The pump starts the shot, so any weight before it is a cup put on after Ready.
+                if (machineStartsShot && zeroConfirmed && grams >= 1.0) {
+                    zeroConfirmed = false
+                    retareSent = false
+                    armMs = atMs
+                }
                 val arm = armMs ?: return
                 if (!zeroConfirmed) {
                     if (abs(grams) < 1.0 && atMs - arm > 250) {
@@ -537,6 +690,10 @@ class BrewSession(
                     }
                 }
                 maxWeight = max(maxWeight, grams)
+                if (abs(grams - changedWeight) >= 0.5) {
+                    changedWeight = grams
+                    weightChangedAt = atMs
+                }
                 val t = (atMs - start) / 1000.0
                 appendSample(t, grams, force = false)
                 if (isEspresso) checkShot(grams, t)
@@ -565,9 +722,7 @@ class BrewSession(
                 }
             }
             ShotMonitor.Action.FINISH -> {
-                if (!machineStartsShot) {
-                    onAutoFinish?.invoke()
-                }
+                if (machineStartsShot) cupSettled = true else onAutoFinish?.invoke()
             }
             ShotMonitor.Action.NONE -> Unit
         }
@@ -578,11 +733,13 @@ class BrewSession(
         if (flash != null && now >= flashUntil) flash = null
         if (phase == BrewPhase.BREWING) {
             val start = startMs ?: return
-            elapsed = (now - start) / 1000.0
-            if (elapsed - chartTime >= CHART_INTERVAL) refreshChart()
-            val stop = stopRequestedAt
-            if (elapsed >= InputLimits.MAX_BREW_SECONDS || (stop != null && now - stop >= 3_000)) {
-                stopRequestedAt = null
+            val running = (now - start) / 1000.0
+            checkMachineLost(now)
+            checkStoppedByHand(now)
+            elapsed = shotSeconds(start, now)
+            if (running - chartTime >= CHART_INTERVAL) refreshChart(running)
+            if (running >= InputLimits.MAX_BREW_SECONDS || finishAt?.let { now >= it } == true) {
+                finishAt = null
                 onAutoFinish?.invoke()
                 return
             }
@@ -605,11 +762,15 @@ class BrewSession(
         machineSamples.clear()
         lastMachineSampleT = -1.0
         refreshChart()
-        stopRequestedAt = null
+        cancelPendingFinish()
+        cupSettled = false
+        changedWeight = 0.0
+        weightChangedAt = 0
         machineStopSentAt = null
         focusLatched = livePressureFocus
         if (isEspresso) {
             val s = settings()
+            if (!zeroConfirmed) retareSent = false
             shotMonitor = if (usesScale) {
                 ShotMonitor(
                     yield = recipe.water,
@@ -770,10 +931,11 @@ class BrewSession(
         }
     }
 
-    private fun refreshChart() {
+    /** [time]: the recording goes on for the last drops after [elapsed] stopped. */
+    private fun refreshChart(time: Double = elapsed) {
         chartSamples = samples.toList()
         chartMachineSamples = machineSamples.toList()
-        chartTime = elapsed
+        chartTime = time
     }
 
     private fun publish() {
@@ -798,6 +960,7 @@ class BrewSession(
             flash = flash,
             weighedDose = weighedDose,
             doseStatus = BeanDosing.status(weight, plannedDose),
+            rinsingDose = rinsingDose(),
             machineSamples = chartMachineSamples,
             liveRatio = liveRatio,
             firstDropsTime = firstDropsTime,
@@ -809,12 +972,20 @@ class BrewSession(
     }
 
     companion object {
+        /** So long after the start the live screen offers "Back", in case it was started by accident. */
+        const val JUST_STARTED_SECONDS = 15.0
         /** Hard limits so a forgotten brew or a misbehaving device can't grow memory without bound. */
         const val MAX_RECENT_READINGS = 120
         /** Seconds between two updates of the live charts. */
         const val CHART_INTERVAL = 0.2
         /** A shot that started before the scale was zeroed: tare again after this long without a zero reading. */
         const val SHOT_TARE_WAIT_MS = 2_000L
+        /** The pump stopped: so long the last drops still count for the weight, not for the time. */
+        const val LAST_DROPS_MS = 3_000L
+        /** A shot whose machine is gone ends after this long without a change in the cup. */
+        const val MACHINE_LOST_MS = 30_000L
+        /** After "Stop now", a cup that doesn't change for this long is done, even far from the yield. */
+        const val STOP_NOW_MS = 5_000L
         val MAX_SAMPLES = (InputLimits.MAX_BREW_SECONDS * 10).toInt() + 10
 
         /** Least-squares slope (g/s) over the last [window] seconds. */

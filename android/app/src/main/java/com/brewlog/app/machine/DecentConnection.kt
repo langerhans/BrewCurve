@@ -95,12 +95,9 @@ class DecentConnection(
     fun reconnectRemembered() {
         active = true
         registerReceiver()
-        val address = savedAddress
-        if (address != null && adapter?.isEnabled == true && hasPermissions()) {
-            connect(address)
-        } else {
-            startScan()
-        }
+        // Without a saved machine there is nothing to look for until "Find machine" searches.
+        val address = savedAddress ?: return
+        if (adapter?.isEnabled == true && hasPermissions()) connect(address) else refreshState()
     }
 
     fun startScan() {
@@ -118,9 +115,14 @@ class DecentConnection(
         runCatching {
             adapter?.bluetoothLeScanner?.startScan(null, settings, scanCallback)
         }
+        main.removeCallbacks(scanTimeout)
+        main.postDelayed(scanTimeout, SCAN_TIMEOUT_MS)
     }
 
+    private val scanTimeout = Runnable { stopScan() }
+
     fun stopScan() {
+        main.removeCallbacks(scanTimeout)
         if (hasPermissions()) {
             runCatching { adapter?.bluetoothLeScanner?.stopScan(scanCallback) }
         }
@@ -360,5 +362,6 @@ class DecentConnection(
 
     companion object {
         private const val KEY_DECENT_ADDRESS = "machine.decent.id"
+        private const val SCAN_TIMEOUT_MS = 15_000L
     }
 }

@@ -220,8 +220,14 @@ class MainActivity : ComponentActivity() {
         handleLink(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        container.machine.laMarzocco.appInFront(true)
+    }
+
     override fun onStop() {
         super.onStop()
+        container.machine.laMarzocco.appInFront(false)
         container.updateWidgets()
     }
 
