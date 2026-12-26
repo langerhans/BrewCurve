@@ -59,6 +59,7 @@ final class BrewSession {
     private(set) var machineTargetPressure: Double?
     private var shotMonitor: ShotMonitor?
 
+    @ObservationIgnored private let clock: () -> Date
     @ObservationIgnored private let scale: ScaleManager
     @ObservationIgnored private let sound: SoundPlayer
     @ObservationIgnored private let voice = VoicePrompter.shared
@@ -87,7 +88,9 @@ final class BrewSession {
     @ObservationIgnored private var milkComesFirst = false
 
     init(recipe: Recipe, brewerName: String? = nil, brewerShape: BrewerShape? = nil, scale: ScaleManager = .shared,
-         sound: SoundPlayer = .shared, machine: MachineManager = .shared, monitor: PressureMonitor = .shared) {
+         sound: SoundPlayer = .shared, machine: MachineManager = .shared, monitor: PressureMonitor = .shared,
+         clock: @escaping () -> Date = { Date() }) {
+        self.clock = clock
         self.plannedRecipe = recipe
         self.brewerName = brewerName
         self.brewerShape = brewerShape ?? recipe.method.shape
@@ -290,7 +293,7 @@ final class BrewSession {
             tareDose()
         case .armed:
             if weighsViaMachine { machine.tareScale() } else { scale.tare() }
-            armDate = Date()
+            armDate = clock()
             zeroConfirmed = false
             retareSent = false
             recent.removeAll()
@@ -347,7 +350,7 @@ final class BrewSession {
         weighsViaMachine = !scale.isReady && isEspresso && machine.isConnected && machine.status.hasWeight
         usesScale = scale.isReady || weighsViaMachine
         phase = .armed
-        armDate = Date()
+        armDate = clock()
         zeroConfirmed = false
         retareSent = false
         recent.removeAll()
@@ -488,7 +491,7 @@ final class BrewSession {
     /// The shot's time ends with the pump. Give the last drops a few seconds, then finish.
     private func pumpStopped(at date: Date, wait: TimeInterval = lastDropsWait) {
         pumpStoppedAt = date
-        finishAt = Date().addingTimeInterval(wait)
+        finishAt = clock().addingTimeInterval(wait)
         machineLostAt = nil
     }
 
@@ -571,12 +574,12 @@ final class BrewSession {
     }
 
     func startManually() {
-        begin(at: Date())
+        begin(at: clock())
     }
 
     func finish() {
         guard phase == .brewing, let startDate else { return }
-        let now = Date()
+        let now = clock()
         let running = now.timeIntervalSince(startDate)
         // Nobody heard the pump stop: the cup knows best how long the shot was.
         if let lost = machineLostAt { pumpStoppedAt = cupFilledAt.map { max(lost, $0) } }
@@ -769,7 +772,7 @@ final class BrewSession {
 
     private func begin(at date: Date) {
         startDate = date
-        elapsed = max(Date().timeIntervalSince(date), 0)
+        elapsed = max(clock().timeIntervalSince(date), 0)
         phase = .brewing
         justStarted = true
         samples = [WeightSample(t: 0, w: 0)]
@@ -814,12 +817,13 @@ final class BrewSession {
     /// Called when the shot is over, or when a brew runs past the maximum duration (e.g. the user walked away).
     @ObservationIgnored var onAutoFinish: (() -> Void)?
 
-    private func tick() {
+    /// Every 0.05 s, from the timer. Tests call it themselves and move `clock` instead of waiting.
+    func tick() {
         guard phase == .brewing, let startDate else {
             if startDate == nil { liveActivity.update(liveActivityState()) }
             return
         }
-        let now = Date()
+        let now = clock()
         let running = now.timeIntervalSince(startDate)
         checkMachineLost(now: now)
         checkStoppedByHand(now: now)

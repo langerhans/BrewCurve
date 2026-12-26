@@ -154,13 +154,15 @@ final class MachineManager {
     @ObservationIgnored private var lastMessage = Date.distantPast
     @ObservationIgnored private var watchdog: Timer?
     @ObservationIgnored private var retry: DispatchWorkItem?
-    @ObservationIgnored private let demo = DemoMachine()
+    @ObservationIgnored private let demo: DemoMachine
     @ObservationIgnored private var pending: [String: ([String: Any]?) -> Void] = [:]
     @ObservationIgnored private var nextRequest = 0
     /// La Marzocco: the temperature last sent and when, so quick taps add up.
     @ObservationIgnored private var pendingTarget: (value: Double, at: Date)?
 
-    init() {
+    /// `clock`: the time for the demo machine's simulated shot.
+    init(clock: @escaping () -> Date = { Date() }) {
+        demo = DemoMachine(clock: clock)
         demo.onStatus = { [weak self] status, frameIsTelemetry in
             self?.apply(status: status, telemetry: frameIsTelemetry)
         }
@@ -682,12 +684,17 @@ final class MachineManager {
 private final class DemoMachine {
     var onStatus: ((MachineStatus, Bool) -> Void)?
 
+    private let clock: () -> Date
     private var timer: Timer?
     private var status = MachineStatus()
     private var shotStart: Date?
     private var preinfusion: Double = 7
     private var peak: Double = 9
     private var duration: Double = 28
+
+    init(clock: @escaping () -> Date) {
+        self.clock = clock
+    }
 
     func start() {
         status = MachineStatus()
@@ -713,12 +720,12 @@ private final class DemoMachine {
 
     /// Starts a simulated shot 2.5 s from now (the same delay the demo scale uses before the first drops).
     func simulateShot(recipe: Recipe) {
-        if let shotStart, Date() >= shotStart { return }  // a shot is already running
+        if let shotStart, clock() >= shotStart { return }  // a shot is already running
         let extract = recipe.steps.first { $0.kind == .extract }?.time ?? 6
         preinfusion = max(extract - 1, 2)
         peak = recipe.pressure ?? 9
         duration = recipe.targetTime + Double.random(in: -1.5...2)
-        shotStart = Date().addingTimeInterval(2.5)
+        shotStart = clock().addingTimeInterval(2.5)
     }
 
     func stopShot() {
@@ -729,7 +736,7 @@ private final class DemoMachine {
     }
 
     func startShotNow() {
-        if shotStart == nil { shotStart = Date() }
+        if shotStart == nil { shotStart = clock() }
     }
 
     private var flushEnd: Date?
@@ -737,7 +744,7 @@ private final class DemoMachine {
     /// A 5 s flush: a utility process, never a shot.
     func flush() {
         guard shotStart == nil else { return }
-        flushEnd = Date().addingTimeInterval(5)
+        flushEnd = clock().addingTimeInterval(5)
         status.processActive = true
         status.processIsUtility = true
         status.processKind = "brew"
@@ -791,10 +798,10 @@ private final class DemoMachine {
     }
 
     private func tick() {
-        if let flushEnd, Date() >= flushEnd { stopFlush() }
+        if let flushEnd, clock() >= flushEnd { stopFlush() }
         let target = status.targetTemperature ?? 93
-        if let shotStart, Date() >= shotStart {
-            let t = Date().timeIntervalSince(shotStart)
+        if let shotStart, clock() >= shotStart {
+            let t = clock().timeIntervalSince(shotStart)
             if t >= duration {
                 stopShot()
                 status.processLabel = "Finished"
