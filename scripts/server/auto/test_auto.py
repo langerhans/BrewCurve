@@ -226,6 +226,17 @@ class Auto(unittest.TestCase):
         self.assertEqual([(c.args[0]["commit"], c.args[0]["platform"], c.args[2]) for c in calls], [(merge, "android", 1000), (merge, "ios", 1001)])
         self.assertEqual((state["queue"], state["seen"], state["next_build"], self.said), ([], merge, 1002, []))
 
+    def test_merge_of_an_old_branch_is_no_app_change(self):
+        """The app moved on after the branch began: that is no change of this merge (it once made a release without anything new)."""
+        self.git("checkout", "-q", "-b", "old")
+        self.commit("chore: scripts", "scripts/server/a.sh")
+        self.git("checkout", "-q", "main")
+        self.commit("feat: a", "BrewCurve/a", "android/app/a.kt")
+        self.git("merge", "-q", "--no-ff", "-m", "Merge old", "old")
+        merge = self.git("rev-parse", "HEAD")
+        self.assertEqual(auto.changes(merge), ["scripts/server/a.sh"])
+        self.assertEqual((auto.platforms(merge), auto.releasable(merge, "ios"), auto.releasable(merge, "android")), ([], False, False))
+
     def test_first_run_builds_nothing(self):
         calls, state = self.rounds([], {})
         self.assertEqual((calls, state["seen"]), ([], self.first))
