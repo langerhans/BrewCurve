@@ -27,6 +27,13 @@
     <!-- Brewing timer lock screen & status notification (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Spoken steps: from Android 11 on, an app only sees the text-to-speech engines it asks for. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:name=".BrewCurveApplication"
         android:allowBackup="false"

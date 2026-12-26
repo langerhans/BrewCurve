@@ -379,7 +379,7 @@ private fun CupRatingCard(brew: Brew) {
         Spacer(Modifier.height(14.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TasteFeedback.entries.filter { it != TasteFeedback.PERFECT }.forEach { item ->
-                PillChip(item.title, item in brew.feedback, item.icon, tint = item.tint) { toggle(item) }
+                PillChip(item.title, item in brew.feedback, item.icon, tint = item.tint, optional = true) { toggle(item) }
             }
         }
         val only = brew.feedback.singleOrNull()

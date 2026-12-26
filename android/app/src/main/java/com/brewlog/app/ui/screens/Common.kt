@@ -45,9 +45,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -209,32 +211,42 @@ fun StepperRow(label: String, value: String, icon: ImageVector? = null, onMinus:
     }
 }
 
-/** Decimal text field that accepts "," and "." and reports parsed, clamped values. */
+/** Decimal text field that accepts "," and "." and reports parsed, clamped values. Without a [label] it needs a title next to it. */
 @Composable
 fun NumberField(
-    label: String,
+    label: String?,
     value: Double?,
     onValue: (Double?) -> Unit,
     modifier: Modifier = Modifier,
     range: ClosedFloatingPointRange<Double> = 0.0..100_000.0,
     decimals: Int = 1,
+    unit: String? = null,
 ) {
-    var text by remember { mutableStateOf(value?.let { formatNumber(it, decimals) } ?: "") }
-    LaunchedEffect(value) {
-        val parsed = parseNumber(text)
-        if (value != parsed) text = value?.let { formatNumber(it, decimals) } ?: ""
-    }
+    var text by rememberSaveable { mutableStateOf(value?.let { formatNumber(it, decimals) } ?: "") }
+    LaunchedEffect(value) { text = numberText(text, value, decimals, range.start) }
     OutlinedTextField(
         value = text,
         onValueChange = { input ->
             text = input.filter { it.isDigit() || it == '.' || it == ',' }.take(10)
             onValue(parseNumber(text)?.clamped(range.start, range.endInclusive))
         },
-        label = { Text(label) },
+        label = label?.let { { Text(it) } },
+        suffix = unit?.let { { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = modifier,
+        // Done typing: a number below the range becomes the smallest one allowed.
+        modifier = modifier.onFocusChanged { if (!it.isFocused) text = numberText(text, value, decimals) },
     )
+}
+
+/**
+ * What a number field shows for [value]: what is being typed ("18.") stays as it is while it means the same number. While
+ * typing also a start below the range's [min], where [value] is [min] already: the "0" of "0.25", the "2" of "250".
+ */
+fun numberText(typed: String, value: Double?, decimals: Int, min: Double? = null): String {
+    val parsed = parseNumber(typed)
+    val keep = parsed == value || (parsed != null && min != null && parsed < min && value == min)
+    return if (keep) typed else value?.let { formatNumber(it, decimals) } ?: ""
 }
 
 /** A word that starts with a capital as a label, inside a line: "clicks". Other languages keep their own capitals. */
