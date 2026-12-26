@@ -40,7 +40,6 @@ keystore.properties
 captures/
 .cxx/
 *.apk
-!BrewCurve.apk
 *.aab
 *.hprof
 # Android Studio / IntelliJ / VSCode
