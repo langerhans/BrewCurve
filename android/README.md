@@ -1,6 +1,6 @@
 # BrewCurve for Android
 
-The Android version of BrewCurve: native **Kotlin + Jetpack Compose**, with the same features and the same analysis rules as the iOS app. It shares the recipes in `Shared/` with the other apps.
+The Android version of BrewCurve: native **Kotlin + Jetpack Compose**, with the same features and the same analysis rules as the iOS app. It shares the recipes, brew tips and [texts](../docs/languages.md) (English, German) in `Shared/` with the other apps.
 
 - Bluetooth scales (BOOKOO Themis Mini, Timemore Black Mirror Dot) over Bluetooth LE, or the built-in demo scale
 - Guided brewing: auto-start on the first pour, a soft ping just before each target, a chime when each step starts, and a countdown ring
@@ -18,7 +18,7 @@ The Android version of BrewCurve: native **Kotlin + Jetpack Compose**, with the 
 - **Data Importer**: Import Beanconqueror backups (`.json` or `.zip`) and custom recipe JSON files with automatic deduplication
 - **Online Recipe Feed**: Automatically fetch and merge curated community and new brewer recipes from GitHub
 - **In-App Updater & Sideloading**: Direct APK update check against GitHub Releases with secure `FileProvider` package installation
-- **Google Play Store Ready**: R8-minified App Bundle (`.aab`) generation and automated CI pipeline
+- **Google Play Store Ready**: R8-minified App Bundle (`.aab`), built with Gradle (see below)
 
 ## One-Command Build Script
 
@@ -31,12 +31,13 @@ You can run the full test suite and build the APK in one command:
 # Build release APK (R8-minified)
 ./scripts/build-apk.sh --release
 ```
-The resulting APK is copied to `build/BrewCurve-debug.apk` (or `build/BrewCurve.apk`).
+The resulting APK is copied to `build/BrewCurve-<version>-debug.apk` (release: `build/BrewCurve-<version>.apk`, or `…-release-unsigned.apk` without a signing key).
 
-## Continuous Integration via GitHub Actions
+## Checks and releases
 
 Pull requests run the unit tests and build a test APK (`.github/workflows/android.yml`). A merge to `main` that changes the app
-builds the APK, signs it with the permanent key and publishes it as a GitHub release.
+is built and tested on the home server, which signs the APK with the permanent key and publishes it as a GitHub release.
+If the server can't, start that workflow by hand on `main`.
 
 ## Documentation & Parity Guides
 
@@ -66,6 +67,7 @@ builds the APK, signs it with the permanent key and publishes it as a GitHub rel
 - **Network access is strictly scoped.** Used exclusively for:
   1. The optional online recipe feed sync (`Settings > Online recipe updates`).
   2. In-app GitHub release checks (`Settings > About & Updates`).
+  3. What you set up yourself: an espresso machine (GaggiMate in your Wi-Fi, La Marzocco through your account) and Git backup.
 - **All brew data stays on your device**, stored in private app storage.
 - **Bluetooth input is strictly validated.** Packets are header-, length- and checksum-checked.
 - **Minified release builds (R8)**; debug logging only in debug builds.
