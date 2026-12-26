@@ -47,7 +47,8 @@ Only `main` is built. Pull requests and forks are not. `[skip ci]` in a commit m
 
 If the commit has `scripts/build-release-apk.sh`, `bin/android-build.sh` runs it after the unit tests and takes the one APK it leaves in `build/`.
 Otherwise it runs `assembleDebug`. The script gets `VERSION_CODE`, `VERSION_NAME`, `RELEASE_REPO` and `GRADLE_OPTS` from the environment and has no key.
-Afterwards the APK is signed outside the container. Package name, version, `minSdk` and certificate must match before anything is uploaded, and a
+Before it starts, the Gradle and Kotlin processes of the unit tests are ended: together with R8 they took 6.6 GB instead of 5.5 GB. An Android build waits
+until 7 GB of memory are free (`ANDROID_MEMORY_MB`), so that the watchdog doesn't stop it in the middle. Afterwards the APK is signed outside the container. Package name, version, `minSdk` and certificate must match before anything is uploaded, and a
 debuggable APK is refused when the script exists.
 
 ## Setting it up

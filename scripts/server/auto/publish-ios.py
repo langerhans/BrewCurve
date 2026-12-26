@@ -221,10 +221,6 @@ def simulator(name, *script):
     return code, log.read_text(encoding="utf-8", errors="replace") if log.exists() else "", log
 
 
-def free_memory_mb():
-    return int(re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text(encoding="ascii"))[1]) // 1024
-
-
 def unit_tests(commit):
     """Builds the app and its unit tests from this commit and runs them on the simulated iPhone."""
     folder = auto.BASE / TEST_CHECKOUT
@@ -238,7 +234,7 @@ def unit_tests(commit):
     if code or "TESTBUILD DONE" not in text:
         raise Stop(f"the unit tests could not be built (exit code {code}), see {log}:\n" + "\n".join(text.strip().splitlines()[-15:]))
     for _ in range(180):
-        if free_memory_mb() >= TEST_MEMORY_MB:
+        if auto.free_memory_mb() >= TEST_MEMORY_MB:
             break
         time.sleep(10)
     else:
