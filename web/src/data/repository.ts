@@ -4,7 +4,7 @@ import type { Recipe } from '../domain/recipe'
 import { LIMITS, clamped, parseAppData, parseMachineSamples, parseSamples, sharedAppData, validatedRecipe } from '../domain/validation'
 import { type ImportSummary, type ParsedImport, importBeanconqueror, importRecipes, mergeAppData } from '../import/importer'
 import { dbChange, dbGet, dbKeys, isMemoryOnly, isStorageFull } from './db'
-import { forgetLastWords, keepLastWords, readLastWords } from './lastWords'
+import { type Word, editsOf, forgetLastWords, keepLastWords, readLastWords, withEdits } from './lastWords'
 import { newId } from '../domain/format'
 import { tr } from '../domain/lang'
 import { expiredBrews, restoreBrew, trashBrew } from '../domain/trash'
@@ -24,6 +24,8 @@ interface Change {
   /** Brews deleted for good: their curves go too. */
   purged?: string[]
 }
+/** A change on its way to the journal, numbered by the copy of the app it was made in: each is stored once, whoever stores it. */
+interface PendingChange extends Change { copy: string; seq: number }
 
 /** Why changes aren't kept: the storage is full, writing failed, or the browser offers no storage. */
 export type SaveProblem = 'full' | 'failed' | 'memory'
@@ -49,17 +51,15 @@ export class Repository {
   private saved = emptyAppData()
   private revision: string | null = null
   /** Changes that aren't stored yet, oldest first. */
-  private pending: Change[] = []
+  private pending: PendingChange[] = []
   /** Reads and writes of the journal run one after the other. */
   private last: Promise<unknown> = Promise.resolve()
   private channel: BroadcastChannel | null = null
-  /** The revision the next write gives the journal. */
-  private nextRevision = newId()
-  /** The stored revisions this copy has built on. Last words with one of them were stored after all. */
-  private readonly seen = new Set<string | null>()
-  /** This copy's last words, and those of closed copies taken over from here. They go once everything is stored. */
-  private ownWords: string | null = null
-  private readonly takenOver = new Set<string>()
+  /** This copy of the app, and how many changes were made in it. */
+  private readonly copy = newId()
+  private changeCount = 0
+  /** The last change of each copy that is in the stored journal. */
+  private stored: ReadonlyMap<string, number> = new Map()
 
   /** Rejects if the journal can't be read; then nothing is written until a later call succeeds. */
   async load(): Promise<void> {
@@ -84,16 +84,24 @@ export class Repository {
     this.takeOverLastWords()
   }
 
-  /** Changes a copy of the app made just before it was closed, and couldn't store any more. */
+  /** Changes a copy of the app wrote down before it was closed, or can't store. */
   private takeOverLastWords(): void {
-    for (const { key, revision, apply, curves, purged } of readLastWords()) {
-      if (key === this.ownWords || this.takenOver.has(key)) continue
-      if (this.seen.has(revision)) {
-        forgetLastWords([key])
-        continue
+    for (const { copy, words } of readLastWords()) {
+      if (copy === this.copy) continue
+      for (const { seq, edits, curves, purged } of words) {
+        if (seq <= (this.stored.get(copy) ?? 0) || this.pending.some((c) => c.copy === copy && c.seq === seq)) continue
+        this.change({ apply: (d) => withEdits(d, edits), curves: new Map(curves), purged }, copy, seq)
       }
-      this.takenOver.add(key)
-      this.change({ apply, curves, purged })
+    }
+    this.tidyLastWords()
+  }
+
+  /** Removes the notes whose changes are all stored. */
+  private tidyLastWords(): void {
+    for (const { copy, words } of readLastWords()) {
+      // Without storage, those of others were only taken over for now.
+      if (copy !== this.copy && this.saveProblem.get() === 'memory') continue
+      if (words.every((w) => w.seq <= (this.stored.get(copy) ?? 0))) forgetLastWords(copy)
     }
   }
 
@@ -105,6 +113,8 @@ export class Repository {
       if (next === this.saved) return
       this.saved = next
       this.revision = revisionOf(stored)
+      this.stored = storedChanges(stored) ?? this.stored
+      this.pending = this.pending.filter(notIn(this.stored))
       this.data.set(applied(next, this.pending))
     })
   }
@@ -115,7 +125,6 @@ export class Repository {
     if (stored === undefined) return this.saved
     if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) throw new Error(tr('The stored journal is damaged.'))
     const revision = revisionOf(stored)
-    this.seen.add(revision)
     if (revision !== null && revision === this.revision) return this.saved
     const journal = parseAppData(stored)
     return { ...journal, equipment: journal.equipment.map(withPresetGrind) }
@@ -132,10 +141,11 @@ export class Repository {
     this.change({ apply: transform })
   }
 
-  private change(change: Change): void {
+  private change(change: Change, copy = this.copy, seq = this.changeCount + 1): void {
     const next = change.apply(this.data.get())
     if (Object.is(next, this.data.get()) && !change.curves && !change.purged) return
-    this.pending.push(change)
+    if (copy === this.copy) this.changeCount = seq
+    this.pending.push({ ...change, copy, seq })
     this.data.set(next)
     // The first change is saved right away, the ones that follow (typing) after a short pause.
     if (this.saveTimer) clearTimeout(this.saveTimer)
@@ -150,29 +160,29 @@ export class Repository {
   flush(): void {
     if (this.saveTimer) clearTimeout(this.saveTimer)
     this.saveTimer = null
-    if (this.loaded && this.pending.length) {
-      const curves = new Map(this.pending.flatMap((c) => [...(c.curves ?? [])]))
-      // A new key each time: another copy may be done with the old one and remove it.
-      if (this.ownWords) forgetLastWords([this.ownWords])
-      this.ownWords = newId()
-      keepLastWords(this.ownWords, this.nextRevision, this.saved, this.data.get(), curves, this.pending.flatMap((c) => c.purged ?? []))
-    }
+    this.writeDownLastWords()
     void this.save()
+  }
+
+  private writeDownLastWords(): void {
+    if (!this.loaded || !this.pending.some((c) => c.copy === this.copy)) return
+    const words: Word[] = []
+    let data = this.saved
+    for (const { apply, curves, purged, copy, seq } of this.pending) {
+      const next = apply(data)
+      // The ones taken over are still in the note they came from.
+      if (copy === this.copy) words.push({ seq, edits: editsOf(data, next), curves: [...(curves ?? [])], purged: purged ?? [] })
+      data = next
+    }
+    keepLastWords({ copy: this.copy, at: Date.now(), words })
   }
 
   /** Stores the pending changes. If that fails they stay pending, `saveProblem` says why, and the next save tries again. */
   save(): Promise<void> {
     return this.inOrder(async () => {
-      if (!this.loaded) return
+      if (!this.loaded || !this.pending.length) return
       try {
-        if (this.pending.length) await this.write()
-        if (this.pending.length) return
-        if (this.ownWords) forgetLastWords([this.ownWords])
-        this.ownWords = null
-        // Without storage they were only taken over for now.
-        if (this.saveProblem.get() === 'memory') return
-        forgetLastWords(this.takenOver)
-        this.takenOver.clear()
+        await this.write()
       } catch (error) {
         this.saveProblem.set(isStorageFull(error) ? 'full' : 'failed')
       }
@@ -182,18 +192,22 @@ export class Repository {
   /** Applies the pending changes, and `extra` after them, to the stored journal. Only call it `inOrder`. */
   private async write(extra?: (data: AppData) => Omit<Change, 'apply'> & { data: AppData }): Promise<void> {
     const changes = [...this.pending]
-    const revision = this.nextRevision
-    this.nextRevision = newId()
+    const revision = newId()
+    let inJournal = this.stored
     let base = this.saved
     let next = base
     await dbChange(DATA_KEY, (stored) => {
       base = this.journalIn(stored)
-      next = applied(base, changes)
+      const before = storedChanges(stored) ?? this.stored
+      // Another copy may have taken over some of them from this copy's last words.
+      const missing = changes.filter(notIn(before))
+      inJournal = withChanges(before, missing)
+      next = applied(base, missing)
       const added = extra?.(next)
       if (added) next = added.data
-      const writes = new Map<string, unknown>([[DATA_KEY, { ...next, revision }]])
+      const writes = new Map<string, unknown>([[DATA_KEY, { ...next, revision, changes: Object.fromEntries(inJournal) }]])
       const kept = new Set([...next.brews, ...next.deletedBrews.map((d) => d.brew)].map((b) => b.id))
-      for (const { curves, purged } of added ? [...changes, added] : changes) {
+      for (const { curves, purged } of added ? [...missing, added] : missing) {
         for (const [key, curve] of curves ?? []) writes.set(key, curve)
         // Another copy may have restored the brew.
         for (const id of purged ?? []) if (SAFE_ID.test(id) && !kept.has(id)) writes.set(SAMPLES_PREFIX + id, undefined).set(MACHINE_PREFIX + id, undefined)
@@ -203,9 +217,11 @@ export class Repository {
     const news = base !== this.saved || extra !== undefined
     this.saved = next
     this.revision = revision
+    this.stored = inJournal
     this.pending = this.pending.filter((c) => !changes.includes(c))
     if (news) this.data.set(applied(next, this.pending))
     if (this.saveProblem.get() !== 'memory') this.saveProblem.set(null)
+    this.tidyLastWords()
     this.channel?.postMessage(revision)
   }
 
@@ -442,6 +458,29 @@ const revisionOf = (stored: unknown): string | null => {
   const revision = (stored as { revision?: unknown } | undefined)?.revision
   return typeof revision === 'string' ? revision : null
 }
+
+/** The journal says which changes it has: the number of the last one by copy, the most recent copies last. Null if there is no journal. */
+function storedChanges(stored: unknown): Map<string, number> | null {
+  if (stored === undefined) return null
+  const { changes } = stored as { changes?: unknown }
+  if (typeof changes !== 'object' || changes === null) return new Map()
+  return new Map(Object.entries(changes).filter((entry): entry is [string, number] => Number.isSafeInteger(entry[1])))
+}
+
+/** Copies that saved long ago have no last words left. */
+const MAX_COPIES = 100
+
+function withChanges(stored: ReadonlyMap<string, number>, changes: PendingChange[]): Map<string, number> {
+  const next = new Map(stored)
+  for (const { copy, seq } of changes) {
+    const last = Math.max(seq, next.get(copy) ?? 0)
+    next.delete(copy)
+    next.set(copy, last)
+  }
+  return new Map([...next].slice(-MAX_COPIES))
+}
+
+const notIn = (stored: ReadonlyMap<string, number>) => ({ copy, seq }: PendingChange) => seq > (stored.get(copy) ?? 0)
 
 /** Edits a brew, also one that was deleted meanwhile: restoring it brings the edit back too. */
 const withBrew = (data: AppData, id: string, edit: (brew: Brew) => Brew): AppData => ({
