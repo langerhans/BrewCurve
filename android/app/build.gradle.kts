@@ -46,15 +46,16 @@ android {
 
     buildTypes {
         debug {
-            // The APK on GitHub is this build. Without the permanent key every build machine signs with its own debug key,
-            // and Android then refuses the update (scripts/android-signing.sh).
+            // With the permanent key if there is one, so a debug build installs over the released app.
             if (!keystoreProperties.isEmpty) signingConfig = signingConfigs.getByName("release")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (!keystoreProperties.isEmpty) signingConfig = signingConfigs.getByName("release")
+            // The APK on GitHub is this build. Without the permanent key it gets the debug key of this machine: good
+            // enough to try it, but it can't update an installed app (scripts/android-signing.sh).
+            signingConfig = signingConfigs.getByName(if (keystoreProperties.isEmpty) "debug" else "release")
         }
     }
 
