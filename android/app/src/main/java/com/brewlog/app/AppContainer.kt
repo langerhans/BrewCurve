@@ -20,6 +20,7 @@ import com.brewlog.app.audio.Haptics
 import com.brewlog.app.audio.SoundPlayer
 import com.brewlog.app.brewing.BrewCue
 import com.brewlog.app.brewing.BrewSession
+import com.brewlog.app.data.AppUpdater
 import com.brewlog.app.data.BrewRepository
 import com.brewlog.app.data.BrewSetupState
 import com.brewlog.app.data.SetupScope
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlin.concurrent.thread
 
 /** Everything the brew needs, frozen when "Start brew" is pressed. */
 data class BrewConfig(
@@ -207,6 +209,8 @@ class BrewCurveApplication : Application() {
         super.onCreate()
         container = AppContainer(this)
         container.recipeFeed.syncIfNeeded()
+        // Not right away: the installer may still be reading the last one.
+        thread(name = "old updates") { AppUpdater.deleteDownloads(this, olderThan = System.currentTimeMillis() - 86_400_000) }
     }
 }
 
