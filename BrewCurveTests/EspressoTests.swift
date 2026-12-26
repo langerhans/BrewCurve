@@ -40,14 +40,6 @@ final class EspressoTests: XCTestCase {
         XCTAssertEqual(try classic().steps.last?.headline, "Extract to 36 g")
     }
 
-    func testUnknownStepKindOnlySkipsThatRecipe() throws {
-        let json = """
-        [ { "name": "Known", "steps": [ { "kind": "pour", "time": 0, "target": 200 } ] },
-          { "name": "From the future", "steps": [ { "kind": "teleport", "time": 0 } ] } ]
-        """
-        XCTAssertEqual(try RecipeFile.decode(Data(json.utf8)).map(\.name), ["Known"])
-    }
-
     // MARK: Analysis
 
     func testOnTimeShotIsBalanced() throws {
@@ -57,33 +49,6 @@ final class EspressoTests: XCTestCase {
         XCTAssertTrue(analysis.findings.contains { $0.title == "Shot time 0:28" })
         XCTAssertTrue(analysis.findings.contains { $0.title == "First drops at 0:07" })
         XCTAssertNil(analysis.suggestedGrind)
-    }
-
-    func testFastSourShotGrindsFiner() throws {
-        let analysis = BrewAnalyzer.analyze(input(try classic(), time: 19, yield: 36, drops: 4, feedback: [.sour]))
-        XCTAssertEqual(analysis.lean, .under)
-        XCTAssertEqual(analysis.suggestions.first?.key, "grind")
-        XCTAssertEqual(analysis.suggestedGrind, 10, "9 s too fast → double step finer")
-    }
-
-    func testSlowBitterShotGrindsCoarser() throws {
-        let analysis = BrewAnalyzer.analyze(input(try classic(), time: 34, yield: 36, feedback: [.bitter]))
-        XCTAssertEqual(analysis.lean, .over)
-        XCTAssertEqual(analysis.suggestedGrind, 13)
-        XCTAssertTrue(analysis.suggestions.contains { $0.key == "temp-down" })
-    }
-
-    func testSourAtGoodTimeRunsLonger() throws {
-        let analysis = BrewAnalyzer.analyze(input(try classic(), time: 28, yield: 36, feedback: [.sour]))
-        let first = try XCTUnwrap(analysis.suggestions.first)
-        XCTAssertEqual(first.key, "ratio")
-        XCTAssertTrue(first.title.contains("1:2.3"), first.title)
-        XCTAssertNil(analysis.suggestedGrind, "the grind is fine, change the ratio")
-    }
-
-    func testStoppedShortIsCalledOut() throws {
-        let analysis = BrewAnalyzer.analyze(input(try classic(), time: 27, yield: 29, feedback: [.sour]))
-        XCTAssertEqual(analysis.suggestions.first?.title, "Let it run to 36 g")
     }
 
     func testPressureDropMeansChanneling() throws {
@@ -108,12 +73,6 @@ final class EspressoTests: XCTestCase {
         }
         XCTAssertLessThan(try XCTUnwrap(EspressoAnalyzer.pressureSummary(machine)).suddenDrop, 2)
         XCTAssertEqual(BrewAnalyzer.analyze(input(try classic(), time: 28, yield: 36, machine: machine)).lean, .balanced)
-    }
-
-    func testPerfectShotIsTheReference() throws {
-        let analysis = BrewAnalyzer.analyze(input(try classic(), time: 28, yield: 36, feedback: [.perfect]))
-        XCTAssertEqual(analysis.suggestions.map(\.key), ["repeat"])
-        XCTAssertEqual(analysis.suggestedGrind, 12)
     }
 
     // MARK: GaggiMate
@@ -145,25 +104,16 @@ final class EspressoTests: XCTestCase {
         XCTAssertNil(status.processKind)
     }
 
-    func testFlushAndGrindAreNotShots() throws {
-        var status = MachineStatus()
-        status.merge(try XCTUnwrap(MachineStatus.statusFrame(#"{"tp":"evt:status","pr":9,"process":{"a":1,"s":"brew","u":1}}"#)))
-        XCTAssertFalse(status.isBrewing)
-        status.merge(try XCTUnwrap(MachineStatus.statusFrame(#"{"tp":"evt:status","pr":0,"process":{"a":1,"s":"grind"}}"#)))
-        XCTAssertFalse(status.isBrewing)
-    }
-
     /// The app stops the shot at the yield in any phase of the profile, but never a flush or the grinder.
-    func testPullingShotCoversEveryPhase() throws {
+    func testFlushAndGrindAreNotShots() throws {
         var status = MachineStatus()
         status.merge(try XCTUnwrap(MachineStatus.statusFrame(#"{"tp":"evt:status","pr":3,"process":{"a":1,"s":"preinfusion","l":"Compressing"}}"#)))
         XCTAssertTrue(status.isPullingShot)
-        status.merge(try XCTUnwrap(MachineStatus.statusFrame(#"{"tp":"evt:status","pr":9,"process":{"a":1,"s":"brew","u":1}}"#)))
-        XCTAssertFalse(status.isPullingShot)
-        status.merge(try XCTUnwrap(MachineStatus.statusFrame(#"{"tp":"evt:status","pr":0,"process":{"a":1,"s":"grind"}}"#)))
-        XCTAssertFalse(status.isPullingShot)
-        status.merge(try XCTUnwrap(MachineStatus.statusFrame(#"{"tp":"evt:status","pr":0,"process":{"a":0,"s":"brew"}}"#)))
-        XCTAssertFalse(status.isPullingShot)
+        for process in [#"{"a":1,"s":"brew","u":1}"#, #"{"a":1,"s":"grind"}"#, #"{"a":0,"s":"brew"}"#] {
+            status.merge(try XCTUnwrap(MachineStatus.statusFrame(#"{"tp":"evt:status","pr":9,"process":\#(process)}"#)))
+            XCTAssertFalse(status.isPullingShot, process)
+            XCTAssertFalse(status.isBrewing, process)
+        }
     }
 
     func testIgnoresOtherMessagesAndClamps() throws {
@@ -203,7 +153,6 @@ final class EspressoTests: XCTestCase {
 
     func testMonitorCommandsAndNames() {
         XCTAssertEqual(BookooMonitorProtocol.checksum(BookooMonitorProtocol.startCommand), BookooMonitorProtocol.startCommand.last)
-        XCTAssertEqual(BookooMonitorProtocol.checksum(BookooMonitorProtocol.stopCommand), BookooMonitorProtocol.stopCommand.last)
         XCTAssertTrue(BookooMonitorProtocol.isMonitor(name: "BOOKOO_EM 0A12"))
         XCTAssertFalse(BookooMonitorProtocol.isMonitor(name: "BOOKOO_SC 77F1"), "the scale")
         XCTAssertFalse(BookooMonitorProtocol.isMonitor(name: nil))

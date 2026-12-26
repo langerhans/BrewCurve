@@ -14,6 +14,8 @@ final class ShotMonitorTests: XCTestCase {
         XCTAssertEqual(m.ingest(grams: 35.9, flow: -5, at: 20), .none)   // bump: negative flow counts as 0
         XCTAssertEqual(m.ingest(grams: 36.0, flow: 1.5, at: 20.1), .stop)
         XCTAssertEqual(m.ingest(grams: 37.0, flow: 1.5, at: 20.2), .none)  // only once
+        XCTAssertEqual(m.weightAtStop, 36, "what StopLagLearner learns from")
+        XCTAssertEqual(m.flowAtStop, 1.5)
     }
 
     func testFinishesWhenSettledAfterNinetyPercent() {

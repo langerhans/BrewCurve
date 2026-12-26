@@ -23,11 +23,13 @@ final class BrewSetupScopeTests: XCTestCase {
         XCTAssertEqual(espressoAgain.beanID, bean)
     }
 
-    func testPourOverKeepsTodaysKeys() {
+    /// Other keys would lose what is stored on people's phones.
+    func testReadsTheStoredKeys() {
         let defaults = freshDefaults()
         defaults.set("rao-v60", forKey: "setup.recipeID")
-        let setup = BrewSetup(scope: .pourOver, defaults: defaults)
-        XCTAssertEqual(setup.recipe.id, "rao-v60")
+        defaults.set("espresso-ristretto", forKey: "espresso.recipeID")
+        XCTAssertEqual(BrewSetup(scope: .pourOver, defaults: defaults).recipe.id, "rao-v60")
+        XCTAssertEqual(BrewSetup(scope: .espresso, defaults: defaults).recipe.id, "espresso-ristretto")
     }
 
     func testDefaultsPerScope() {
@@ -36,15 +38,8 @@ final class BrewSetupScopeTests: XCTestCase {
         XCTAssertFalse(BrewSetup(scope: .pourOver, defaults: defaults).recipe.method.isEspresso)
     }
 
-    func testKeyPrefixes() {
-        XCTAssertEqual(SetupScope.pourOver.keyPrefix, "setup.")
-        XCTAssertEqual(SetupScope.espresso.keyPrefix, "espresso.")
-    }
-}
-
-final class BrewSetupMigrationTests: XCTestCase {
     func testEspressoRecipeInPourOverSetupMovesOver() throws {
-        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let defaults = freshDefaults()
         let shot = try XCTUnwrap(RecipeLibrary.presets.first { $0.method.isEspresso })
         let grinder = UUID()
         // Before the switch existed, an espresso recipe lived in the one (pour-over) setup.
@@ -58,5 +53,42 @@ final class BrewSetupMigrationTests: XCTestCase {
         XCTAssertEqual(espresso.grinderID, grinder)
         XCTAssertFalse(pourOver.recipe.method.isEspresso)
         XCTAssertFalse(BrewSetup.moveEspressoRecipe(from: pourOver, to: espresso))
+    }
+
+    func testExplicitGrindIsPinnedUntilBeanOrGrinderChanges() {
+        let setup = BrewSetup(defaults: freshDefaults())
+        setup.beanID = UUID()
+        setup.grinderID = UUID()
+        setup.pinGrind(24)
+        XCTAssertEqual(setup.grindValue, 24)
+        XCTAssertTrue(setup.isGrindPinned, "recommendations must not overwrite an explicitly set grind")
+        setup.beanID = UUID()
+        XCTAssertFalse(setup.isGrindPinned, "a different bean gets its own recommendation again")
+    }
+
+    func testSwitchingGrindersNeverCarriesTheNumberOver() {
+        let setup = BrewSetup(defaults: freshDefaults())
+        setup.select(RecipeLibrary.blankRecipe())
+        let comandante = EquipmentPreset.grinders[0].makeEquipment()
+        let kUltra = EquipmentPreset.grinders[1].makeEquipment()
+        XCTAssertEqual(kUltra.grinderSpec.defaultGrind, 7.5, "the preset's starting value is stored with the grinder")
+
+        setup.grinderID = comandante.id
+        setup.restoreGrind(for: comandante, recommendation: nil, lastBrew: nil)
+        XCTAssertEqual(setup.grindValue, 24, "starts at the preset's starting value")
+        setup.grindValue = 26
+        setup.rememberGrind()
+
+        setup.grinderID = kUltra.id
+        setup.restoreGrind(for: kUltra, recommendation: nil, lastBrew: nil)
+        XCTAssertEqual(setup.grindValue, 7.5, "26 clicks mean nothing on the K-Ultra")
+
+        setup.grinderID = comandante.id
+        setup.restoreGrind(for: comandante, recommendation: GrindRecommendation(value: 22, reason: ""), lastBrew: .distantPast)
+        XCTAssertEqual(setup.grindValue, 26, "the setting made by hand comes back")
+
+        setup.grinderID = nil
+        setup.restoreGrind(for: nil, recommendation: nil, lastBrew: nil)
+        XCTAssertNil(setup.grindValue)
     }
 }

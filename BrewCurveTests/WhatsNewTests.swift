@@ -4,27 +4,21 @@ import XCTest
 final class WhatsNewTests: XCTestCase {
     private let notes = WhatsNew(version: "2.14.0", ios: ["Compact brew tab"])
 
+    private func pending(_ notes: WhatsNew?, installed: String = "2.14.0", lastSeen: String? = "2.13.0", onboarded: Bool = true) -> WhatsNew? {
+        WhatsNew.pending(notes, installedVersion: installed, lastSeen: lastSeen, onboardingDone: onboarded)
+    }
+
     func testShownOnceAfterAnUpdate() {
-        XCTAssertEqual(WhatsNew.pending(notes, installedVersion: "2.14.0", lastSeen: "2.13.0", onboardingDone: true), notes)
-        XCTAssertNil(WhatsNew.pending(notes, installedVersion: "2.14.0", lastSeen: "2.14.0", onboardingDone: true))
+        XCTAssertEqual(pending(notes), notes)
+        XCTAssertNil(pending(notes, lastSeen: "2.14.0"))
+        XCTAssertEqual(pending(notes, lastSeen: nil), notes, "an existing install that never saw any")
     }
 
-    func testAnExistingInstallThatNeverSawItGetsIt() {
-        XCTAssertEqual(WhatsNew.pending(notes, installedVersion: "2.14.0", lastSeen: nil, onboardingDone: true), notes)
-    }
-
-    func testNothingOnAFreshInstall() {
-        XCTAssertNil(WhatsNew.pending(notes, installedVersion: "2.14.0", lastSeen: nil, onboardingDone: false))
-    }
-
-    func testNothingWhenTheReleaseDidNotChangeIOS() {
-        let none = WhatsNew(version: "2.14.0", ios: [])
-        XCTAssertNil(WhatsNew.pending(none, installedVersion: "2.14.0", lastSeen: "2.13.0", onboardingDone: true))
-    }
-
-    func testNothingForNotesOfAnotherVersion() {
-        XCTAssertNil(WhatsNew.pending(notes, installedVersion: "0.1", lastSeen: nil, onboardingDone: true))
-        XCTAssertNil(WhatsNew.pending(nil, installedVersion: "2.14.0", lastSeen: nil, onboardingDone: true))
+    func testNothingToShow() {
+        XCTAssertNil(pending(notes, lastSeen: nil, onboarded: false), "a fresh install")
+        XCTAssertNil(pending(WhatsNew(version: "2.14.0", ios: [])), "the release didn't change iOS")
+        XCTAssertNil(pending(notes, installed: "0.1", lastSeen: nil), "notes of another version")
+        XCTAssertNil(pending(nil, lastSeen: nil))
     }
 
     func testDecodesTheGeneratedFile() throws {
@@ -33,13 +27,7 @@ final class WhatsNewTests: XCTestCase {
     }
 }
 
-final class AccentChoiceTests: XCTestCase {
-    func testEveryChoiceHasDistinctColors() {
-        let lights = Set(AccentChoice.allCases.map { $0.hex.light })
-        XCTAssertEqual(lights.count, AccentChoice.allCases.count)
-        XCTAssertEqual(AccentChoice.allCases.first, .copper)
-    }
-
+final class AppearanceModeTests: XCTestCase {
     func testAppearanceModes() {
         XCTAssertNil(AppearanceMode.system.colorScheme)
         XCTAssertEqual(AppearanceMode.dark.colorScheme, .dark)

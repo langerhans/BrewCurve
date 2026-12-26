@@ -4,17 +4,11 @@ import XCTest
 /// Settings → Pressure view: when the shot screen shows the big pressure number and graph, and its colours.
 final class PressureFocusTests: XCTestCase {
 
-    func testAutomaticFollowsTheSensor() {
+    func testAutomaticFollowsTheSensorAndAlwaysNeedsAPressure() {
         XCTAssertTrue(PressureFocus.isActive(mode: .automatic, sensorIsSource: true, hasPressure: true))
         XCTAssertFalse(PressureFocus.isActive(mode: .automatic, sensorIsSource: false, hasPressure: true))
-    }
-
-    func testAlwaysNeedsAPressureSource() {
         XCTAssertTrue(PressureFocus.isActive(mode: .always, sensorIsSource: false, hasPressure: true))
         XCTAssertFalse(PressureFocus.isActive(mode: .always, sensorIsSource: false, hasPressure: false))
-    }
-
-    func testOffNeverFocuses() {
         XCTAssertFalse(PressureFocus.isActive(mode: .off, sensorIsSource: true, hasPressure: true))
     }
 
@@ -22,9 +16,7 @@ final class PressureFocusTests: XCTestCase {
         XCTAssertEqual(PressureFocus.zone(pressure: 7.9, target: 9), .low)
         XCTAssertEqual(PressureFocus.zone(pressure: 9.2, target: 9), .onTarget)
         XCTAssertEqual(PressureFocus.zone(pressure: 10.1, target: 9), .high)
-    }
-
-    func testZoneBoundariesAreOnTarget() {
+        // The limits are on target.
         XCTAssertEqual(PressureFocus.zone(pressure: 8.5, target: 9), .onTarget)
         XCTAssertEqual(PressureFocus.zone(pressure: 9.5, target: 9), .onTarget)
         XCTAssertEqual(PressureFocus.zone(pressure: 5.6, target: 6.1), .onTarget)
@@ -37,8 +29,11 @@ final class PressureFocusTests: XCTestCase {
     }
 
     func testUnknownStoredModeFallsBackToAutomatic() {
-        XCTAssertEqual(PressureFocusMode(rawValue: "bogus") ?? .automatic, .automatic)
-        XCTAssertEqual(PressureFocusMode(rawValue: "always"), .always)
+        restoreSettings(SettingsKey.pressureFocus)
+        UserDefaults.standard.set("bogus", forKey: SettingsKey.pressureFocus)
+        XCTAssertEqual(PressureFocusMode.current, .automatic)
+        UserDefaults.standard.set("always", forKey: SettingsKey.pressureFocus)
+        XCTAssertEqual(PressureFocusMode.current, .always)
     }
 
     func testFocusIsLatchedForTheShot() {

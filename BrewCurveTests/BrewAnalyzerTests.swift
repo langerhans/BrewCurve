@@ -40,14 +40,6 @@ final class BrewAnalyzerTests: XCTestCase {
 
     private func kasuya() throws -> Recipe { try XCTUnwrap(RecipeLibrary.preset(id: "kasuya-46")) }
 
-    /// 4:6 with a 3:50 target: finishing at 3:25 is "fast" while still leaving a measurable drawdown
-    /// (the last 4:6 pour ends at ~3:10).
-    private func fastCase() throws -> Recipe {
-        var recipe = try kasuya()
-        recipe.targetTime = 230
-        return recipe
-    }
-
     // MARK: Pour detection
 
     func testDetectsEveryPourOfFourSix() throws {
@@ -63,6 +55,7 @@ final class BrewAnalyzerTests: XCTestCase {
         let pours = BrewAnalyzer.matchPours(recipe: recipe, segments: segments)
         XCTAssertEqual(pours.count, 5)
         XCTAssertTrue(pours.allSatisfy(\.detected))
+        XCTAssertEqual(pours.map(\.number), [0, 1, 2, 3, 4], "numbered after the bloom")
         XCTAssertEqual(pours[2].averageFlow ?? 0, 6, accuracy: 0.5)
     }
 
@@ -99,7 +92,7 @@ final class BrewAnalyzerTests: XCTestCase {
         XCTAssertEqual(analysis.pours[2].actualStart ?? 0, 75, accuracy: 1.5)
     }
 
-    // MARK: Suggestions
+    // MARK: Findings (the tips are checked by AdviceTests)
 
     func testOnPlanBrewIsBalanced() throws {
         let recipe = try kasuya()
@@ -108,113 +101,13 @@ final class BrewAnalyzerTests: XCTestCase {
         XCTAssertFalse(analysis.findings.contains { $0.level == .warning }, "\(analysis.findings.map(\.title))")
     }
 
-    func testSourAndFastSuggestsConcreteFinerGrind() throws {
-        let recipe = try fastCase()
-        let grinder = GrinderContext(name: "Comandante C40", spec: comandante, currentValue: 24)
-        let analysis = BrewAnalyzer.analyze(input(recipe, samples: simulate(recipe, until: 205), totalTime: 205,
-                                                  grinder: grinder, feedback: [.sour]))
-        let top = try XCTUnwrap(analysis.suggestions.first)
-        XCTAssertEqual(top.key, "grind")
-        XCTAssertEqual(top.grindTarget, 22)
-        XCTAssertTrue(top.title.contains("22 clicks"))
-        XCTAssertFalse(top.evidence.isEmpty, "should cite the fast brew time")
-        XCTAssertEqual(analysis.suggestedGrind, 22)
-        XCTAssertEqual(analysis.lean, .under)
-    }
-
-    func testVeryFastBrewSuggestsBiggerStep() throws {
-        var recipe = try kasuya()
-        recipe.targetTime = 270
-        let grinder = GrinderContext(name: "Comandante C40", spec: comandante, currentValue: 24)
-        let analysis = BrewAnalyzer.analyze(input(recipe, samples: simulate(recipe, until: 200), totalTime: 200,
-                                                  grinder: grinder, feedback: [.sour]))
-        XCTAssertEqual(analysis.suggestedGrind, 20, "70 s too fast → two adjustment steps finer")
-    }
-
-    func testBitterAndSlowSuggestsCoarser() throws {
-        let recipe = try kasuya()
-        let grinder = GrinderContext(name: "Comandante C40", spec: comandante, currentValue: 24)
-        let analysis = BrewAnalyzer.analyze(input(recipe, samples: simulate(recipe, until: 240), totalTime: 240,
-                                                  grinder: grinder, feedback: [.bitter]))
-        XCTAssertEqual(analysis.suggestions.first?.key, "grind")
-        XCTAssertEqual(analysis.suggestedGrind, 26)
-        XCTAssertEqual(analysis.lean, .over)
-    }
-
-    func testHistoryBracketsTheGrind() throws {
-        let recipe = try fastCase()
-        let grinder = GrinderContext(name: "Comandante C40", spec: comandante, currentValue: 24)
-        let history = [PastBrew(date: Date().addingTimeInterval(-86_400), recipeID: recipe.id, grindValue: 18,
-                                rating: 2, feedback: [.bitter], totalTime: 240)]
-        let analysis = BrewAnalyzer.analyze(input(recipe, samples: simulate(recipe, until: 205), totalTime: 205,
-                                                  grinder: grinder, feedback: [.sour], history: history))
-        XCTAssertEqual(analysis.suggestedGrind, 21, "18 was bitter, 24 sour → split the difference")
-    }
-
-    func testSourPlusBitterMeansUnevenExtraction() throws {
+    func testFindsWhatDoesNotFitTheRecipeAndTheBeans() throws {
         let recipe = try kasuya()
         let analysis = BrewAnalyzer.analyze(input(recipe, samples: simulate(recipe, until: 210), totalTime: 210,
-                                                  feedback: [.sour, .bitter]))
-        XCTAssertEqual(analysis.lean, .uneven)
-        XCTAssertEqual(analysis.suggestions.first?.key, "evenness")
-    }
-
-    func testPerfectKeepsSettings() throws {
-        let recipe = try kasuya()
-        let grinder = GrinderContext(name: "Comandante C40", spec: comandante, currentValue: 23)
-        let analysis = BrewAnalyzer.analyze(input(recipe, samples: simulate(recipe, until: 210), totalTime: 210,
-                                                  grinder: grinder, feedback: [.perfect]))
-        XCTAssertEqual(analysis.suggestions.map(\.key), ["repeat"])
-        XCTAssertEqual(analysis.suggestedGrind, 23)
-    }
-
-    func testColdWaterOnLightRoastSuggestsHotter() throws {
-        let recipe = try kasuya()
-        let analysis = BrewAnalyzer.analyze(input(recipe, samples: simulate(recipe, until: 210), totalTime: 210,
-                                                  temp: 86, roast: .light, feedback: [.sour]))
-        XCTAssertTrue(analysis.suggestions.contains { $0.key == "temp-up" && !$0.evidence.isEmpty })
-        XCTAssertTrue(analysis.findings.contains { $0.title.contains("Cool water") })
-    }
-
-    func testWithoutGrinderGivesGenericAdviceAndNudgesToLog() throws {
-        let recipe = try fastCase()
-        let analysis = BrewAnalyzer.analyze(input(recipe, samples: simulate(recipe, until: 205), totalTime: 205,
-                                                  grinder: nil, feedback: [.sour]))
-        let grind = try XCTUnwrap(analysis.suggestions.first { $0.key == "grind" })
-        XCTAssertNil(grind.grindTarget)
-        XCTAssertNil(analysis.suggestedGrind)
-        XCTAssertTrue(analysis.findings.contains { $0.title == "No grinder selected" })
-    }
-
-    func testDarkRoastPaperWithLightRoastIsFlagged() throws {
-        let recipe = try kasuya()
-        let analysis = BrewAnalyzer.analyze(input(recipe, samples: simulate(recipe, until: 210), totalTime: 210,
-                                                  roast: .light, filterIdealRoast: .dark))
-        XCTAssertTrue(analysis.findings.contains { $0.title.contains("Dark-roast paper") })
-    }
-
-    func testWeakWithTooMuchWaterBlamesRatio() throws {
-        let recipe = try kasuya()
-        let samples = simulate(recipe, overshoot: [0, 0, 0, 0, 30], until: 215)
-        let analysis = BrewAnalyzer.analyze(input(recipe, samples: samples, totalTime: 215, finalWeight: 330,
-                                                  feedback: [.weak]))
-        XCTAssertEqual(analysis.suggestions.first?.key, "ratio-strength")
-    }
-
-    func testFourSixSpecificTipWhenSour() throws {
-        let recipe = try kasuya()
-        let analysis = BrewAnalyzer.analyze(input(recipe, samples: simulate(recipe, until: 210), totalTime: 210,
-                                                  feedback: [.sour]))
-        XCTAssertTrue(analysis.suggestions.contains { $0.key == "46-sweet" })
-    }
-
-    func testManualBrewWithoutScaleStillAnalyses() throws {
-        let recipe = try kasuya()
-        var manual = input(recipe, samples: [], totalTime: 260, finalWeight: recipe.water, feedback: [.bitter])
-        manual.usedScale = false
-        let analysis = BrewAnalyzer.analyze(manual)
-        XCTAssertTrue(analysis.pours.isEmpty)
-        XCTAssertEqual(analysis.suggestions.first?.key, "grind")
+                                                  temp: 86, roast: .light, filterIdealRoast: .dark))
+        for title in ["Cool water", "Dark-roast paper", "No grinder selected"] {
+            XCTAssertTrue(analysis.findings.contains { $0.title.contains(title) }, "\(title): \(analysis.findings.map(\.title))")
+        }
     }
 
     func testFinishingRightAfterLastPourDoesNotCountAsFast() throws {
@@ -227,28 +120,6 @@ final class BrewAnalyzerTests: XCTestCase {
         XCTAssertFalse(analysis.findings.contains { $0.title.contains("finished fast") })
         XCTAssertTrue(analysis.suggestions.first { $0.key == "grind" }?.evidence.isEmpty ?? true,
                       "no time-based evidence when the time is unreliable")
-    }
-
-    func testPourNumberingStartsAfterBloom() throws {
-        let recipe = try kasuya()
-        let analysis = BrewAnalyzer.analyze(input(recipe, samples: simulate(recipe, until: 210), totalTime: 210))
-        XCTAssertEqual(analysis.pours.map(\.number), [0, 1, 2, 3, 4])
-    }
-
-    func testCenteredFlowsFollowThePour() {
-        // 10 s ramp at 6 g/s, then 5 s flat, sampled at 10 Hz
-        let samples = (0...150).map { i -> WeightSample in
-            let t = Double(i) / 10
-            return WeightSample(t: t, w: min(t, 10) * 6)
-        }
-        let flows = BrewAnalyzer.centeredFlows(samples)
-        XCTAssertEqual(flows.count, samples.count)
-        XCTAssertEqual(flows[50], 6, accuracy: 0.01, "mid-pour")
-        XCTAssertEqual(flows[140], 0, accuracy: 0.01, "after the pour")
-        XCTAssertGreaterThan(flows[100], 1, "transition at the end of the pour is centred, not lagging")
-        XCTAssertLessThan(flows[100], 5)
-        XCTAssertEqual(BrewAnalyzer.centeredFlows([]), [])
-        XCTAssertEqual(BrewAnalyzer.centeredFlows([WeightSample(t: 0, w: 1)]), [0])
     }
 
     func testSlopeEstimatesFlowRate() {

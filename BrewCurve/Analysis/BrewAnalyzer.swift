@@ -168,25 +168,6 @@ enum BrewAnalyzer {
         return result
     }
 
-    /// Flow (g/s) centred on each sample (±half the window). Lines up with the weight curve, so it's used for charts.
-    /// At the start and end of the data the window is one-sided.
-    static func centeredFlows(_ samples: [WeightSample], window: Double = 1.0) -> [Double] {
-        guard samples.count > 1 else { return Array(repeating: 0, count: samples.count) }
-        let half = window / 2
-        var result = [Double](repeating: 0, count: samples.count)
-        var lo = 0
-        var hi = 0
-        for i in samples.indices {
-            let t = samples[i].t
-            while lo < i && samples[lo].t < t - half { lo += 1 }
-            if hi < i { hi = i }
-            while hi + 1 < samples.count && samples[hi + 1].t <= t + half { hi += 1 }
-            let dt = samples[hi].t - samples[lo].t
-            result[i] = dt >= 0.3 ? (samples[hi].w - samples[lo].w) / dt : 0
-        }
-        return result
-    }
-
     /// Splits the weight curve into pour segments (periods where weight rises).
     static func detectSegments(_ samples: [WeightSample]) -> [Segment] {
         guard samples.count > 5 else { return [] }

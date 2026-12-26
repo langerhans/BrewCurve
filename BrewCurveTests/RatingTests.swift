@@ -1,5 +1,4 @@
 import XCTest
-import SwiftData
 @testable import BrewLog
 
 final class RatingTests: XCTestCase {
@@ -63,42 +62,5 @@ final class RatingTests: XCTestCase {
         XCTAssertEqual(backup.beans.map(\.buyAgain), [.no, nil, nil])
         XCTAssertEqual(backup.brews.map(\.stars), [4.5, nil, nil])
         XCTAssertEqual(backup.brews[0].tasteScores, ["body": 3])
-    }
-
-    @MainActor
-    func testBackupRoundTrip() throws {
-        func container() throws -> ModelContainer {
-            try ModelContainer(for: Bean.self, Equipment.self, Brew.self, SavedRecipe.self,
-                               configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-        }
-        let source = try container()
-        let bean = Bean(name: "Guji")
-        bean.verdict = .standout
-        bean.buyAgain = .yes
-        bean.roastDate = Date(timeIntervalSinceNow: -60 * 86_400)
-        bean.frozenAt = Date(timeIntervalSinceNow: -30 * 86_400)
-        source.mainContext.insert(bean)
-        let brew = Brew()
-        source.mainContext.insert(brew)
-        brew.bean = bean
-        brew.score = 3.5
-        brew.tasteScores = [.sweetness: 4]
-        try source.mainContext.save()
-
-        let target = try container()
-        let data = try DataImporter.exportBackup(from: source.mainContext)
-        _ = try DataImporter.importBackup(BrewCurveBackup.decode(data), into: target.mainContext)
-        let copy = try XCTUnwrap(target.mainContext.fetch(FetchDescriptor<Brew>()).first)
-        XCTAssertEqual(copy.score, 3.5)
-        XCTAssertEqual(copy.rating, 3)
-        XCTAssertEqual(copy.tasteScores, [.sweetness: 4])
-        XCTAssertEqual(copy.bean?.verdict, .standout)
-        XCTAssertEqual(copy.bean?.buyAgain, .yes)
-        // Frozen: the roast date no longer counts, cups from before keep the age of the beans.
-        XCTAssertEqual(copy.bean?.ageText, "Frozen")
-        XCTAssertNil(copy.bean?.daysOffRoast)
-        XCTAssertEqual(copy.bean?.daysOffRoast(at: Date(timeIntervalSinceNow: -31 * 86_400)), 29)
-        copy.bean?.frozenAt = nil
-        XCTAssertEqual(copy.bean?.ageText, "60 d off roast")
     }
 }

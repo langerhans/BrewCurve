@@ -1,3 +1,4 @@
+import SwiftData
 import XCTest
 @testable import BrewLog
 
@@ -29,8 +30,14 @@ final class GearMigrationsTests: XCTestCase {
         XCTAssertFalse(GearMigrations.isZP6("1Zpresso J-Max"))
     }
 
-    func testTheZP6PresetStartsAt5point5() {
-        let preset = EquipmentPreset.grinders.first { $0.name == "1Zpresso ZP6 Special" }
-        XCTAssertEqual(preset?.grinder?.defaultGrind, 5.5)
+    func testOnlyTheOldPresetValueIsCorrected() throws {
+        let store = try memoryStore()
+        let context = ModelContext(store)
+        let grinders = [("1Zpresso ZP6 Special", 4.5), ("My ZP6", 5), ("Ode", 4.5)].map { name, start in
+            Equipment(name: name, type: .grinder, grinder: GrinderSpec(unit: .numbers, defaultGrind: start))
+        }
+        grinders.forEach(context.insert)
+        GearMigrations.apply(context: context, defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        XCTAssertEqual(grinders.map(\.grindDefault), [5.5, 5, 4.5])
     }
 }

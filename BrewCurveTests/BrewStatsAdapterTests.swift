@@ -7,8 +7,7 @@ final class BrewStatsAdapterTests: XCTestCase {
     private var context: ModelContext!
 
     override func setUpWithError() throws {
-        container = try ModelContainer(for: Bean.self, Equipment.self, Brew.self, SavedRecipe.self,
-                                       configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        container = try memoryStore()
         context = ModelContext(container)
     }
 
@@ -33,6 +32,7 @@ final class BrewStatsAdapterTests: XCTestCase {
             MachineSample(t: Double(i), p: i == 10 ? 9.0 : 8.0, c: 93, f: 2)
         }
         let bean = Bean(name: "Kenya")
+        bean.price = 12.5
         context.insert(bean)
         brew.bean = bean
 
@@ -43,6 +43,7 @@ final class BrewStatsAdapterTests: XCTestCase {
         XCTAssertEqual(entry.yield, 36)
         XCTAssertEqual(entry.time, 28)
         XCTAssertEqual(entry.beanName, "Kenya")
+        XCTAssertEqual(try XCTUnwrap(entry.cost), 0.9, accuracy: 1e-9)
         XCTAssertEqual(entry.beanID, bean.id)
         XCTAssertEqual(entry.targetTime, shot.targetTime)
     }

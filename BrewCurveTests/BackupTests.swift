@@ -106,6 +106,11 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(machine[0], MachineSample(t: 0, p: 1.5, c: 92.5, f: nil))
         XCTAssertEqual(machine[1].p, 20)
         XCTAssertEqual(machine[1].f, 2.1)
+
+        // Not in backups from before these fields existed.
+        XCTAssertTrue(backup.photos.isEmpty)
+        XCTAssertNil(brew.tds)
+        XCTAssertEqual(brew.waterName, "")
     }
 
     /// Android exports (so far) the bare app data without the wrapper.
@@ -177,6 +182,25 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(brew.beanId, Self.beanID)
         XCTAssertEqual(brew.feedback, ["bitter", "flat"])
         XCTAssertEqual(file.data.customRecipes.map(\.name), ["Saved"])
+    }
+
+    func testBackupDropsBadPhotosAndValues() throws {
+        let json = """
+        {"app": "BrewLog", "format": 1, "data": {"version": 1,
+          "beans": [{"id": "b1", "name": "A"}],
+          "equipment": [{"id": "w1", "name": "W", "type": "water", "waterHardness": 99999, "waterAlkalinity": "x"}],
+          "brews": [{"id": "r1", "tds": -3, "beverageWeight": 0}, {"id": "r2", "tds": 400}]},
+         "photos": {"b1": "PHNjcmlwdD4=", "b2": 12, "b3": "/9j/4AAQSkZJRg=="}}
+        """
+        let backup = try BrewCurveBackup.decode(Data(json.utf8))
+        XCTAssertNil(backup.photos["b1"]) // not an image
+        XCTAssertNil(backup.photos["b2"])
+        XCTAssertNotNil(backup.photos["b3"]) // JPEG header
+        XCTAssertEqual(backup.equipment.first?.waterHardness, WaterChemistry.Limits.maxPPM)
+        XCTAssertNil(backup.equipment.first?.waterAlkalinity)
+        XCTAssertNil(backup.brews.first?.tds)
+        XCTAssertNil(backup.brews.first?.beverageWeight)
+        XCTAssertEqual(backup.brews.last?.tds, Extraction.Limits.maxTDS)
     }
 
     func testIDsMapToStableUUIDs() {

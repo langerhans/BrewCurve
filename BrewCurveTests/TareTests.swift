@@ -1,19 +1,8 @@
 import XCTest
 @testable import BrewLog
 
-/// Where the live brew screen offers Tare: whenever the scale shows a weight before the pour.
 final class TareTests: XCTestCase {
-    private var demoWasOn = false
-
-    override func setUp() {
-        super.setUp()
-        demoWasOn = UserDefaults.standard.bool(forKey: SettingsKey.demoScale)
-    }
-
-    override func tearDown() {
-        UserDefaults.standard.set(demoWasOn, forKey: SettingsKey.demoScale)
-        super.tearDown()
-    }
+    override func setUp() { restoreSettings(SettingsKey.demoScale, SettingsKey.autoStopShot) }
 
     private func session(demoScale: Bool) -> BrewSession {
         let scale = ScaleManager()
@@ -21,43 +10,18 @@ final class TareTests: XCTestCase {
         return BrewSession(recipe: RecipeLibrary.blankRecipe(), scale: scale)
     }
 
+    /// The live brew screen offers Tare whenever the scale shows a weight before the pour.
     func testTareIsOfferedWithAScaleBeforeTheBrew() {
         let withScale = session(demoScale: true)
         XCTAssertEqual(withScale.phase, .preparing)
         XCTAssertTrue(withScale.canTare)
-    }
-
-    func testNoTareWithoutAScale() {
         XCTAssertFalse(session(demoScale: false).canTare)
     }
 
-    func testTareDoesNothingWithoutAScale() {
-        let noScale = session(demoScale: false)
-        noScale.tare()
-        XCTAssertEqual(noScale.phase, .preparing)
-    }
-}
-
-/// "Start shot" right after Ready: the tare hasn't reached the scale yet, so it still shows the cup. That weight
-/// must not count as the shot (it stopped the machine after a second).
-final class ShotBeforeTareTests: XCTestCase {
-    private var demoWasOn = false
-    private var autoStopWas = true
-
-    override func setUp() {
-        super.setUp()
-        demoWasOn = UserDefaults.standard.bool(forKey: SettingsKey.demoScale)
-        autoStopWas = UserDefaults.standard.bool(forKey: SettingsKey.autoStopShot)
-        UserDefaults.standard.set(true, forKey: SettingsKey.autoStopShot)
-    }
-
-    override func tearDown() {
-        UserDefaults.standard.set(demoWasOn, forKey: SettingsKey.demoScale)
-        UserDefaults.standard.set(autoStopWas, forKey: SettingsKey.autoStopShot)
-        super.tearDown()
-    }
-
+    /// "Start shot" right after Ready: the tare hasn't reached the scale yet, so it still shows the cup. That weight
+    /// must not count as the shot (it stopped the machine after a second).
     func testTheCupBeforeTheTareDoesNotStopTheShot() throws {
+        UserDefaults.standard.set(true, forKey: SettingsKey.autoStopShot)
         let scale = ScaleManager()
         scale.isDemo = true
         let recipe = try XCTUnwrap(RecipeLibrary.presets.first { $0.method.isEspresso })
@@ -83,27 +47,19 @@ final class ShotBeforeTareTests: XCTestCase {
         weigh(recipe.water + 1, at: 25)
         XCTAssertTrue(session.stopRequested)
     }
-}
 
-/// "Back" from the armed screen returns to Ready, so the beans can be weighed again.
-final class StepBackTests: XCTestCase {
-    func testBackFromArmedReturnsToReady() {
-        let scale = ScaleManager()
-        scale.isDemo = true
-        let session = BrewSession(recipe: RecipeLibrary.blankRecipe(), scale: scale)
+    /// So the beans can be weighed again.
+    func testBackFromTheArmedScreenReturnsToReady() {
+        let session = session(demoScale: true)
         session.ready()
         XCTAssertEqual(session.phase, .armed)
         session.stepBack()
         XCTAssertEqual(session.phase, .preparing)
         XCTAssertNil(session.weighedDose)
-    }
 
-    func testBackDoesNothingOutsideTheArmedScreen() {
-        let scale = ScaleManager()
-        scale.isDemo = true
-        let session = BrewSession(recipe: RecipeLibrary.blankRecipe(), scale: scale)
-        XCTAssertEqual(session.phase, .preparing)
+        session.ready()
+        session.startManually()
         session.stepBack()
-        XCTAssertEqual(session.phase, .preparing)
+        XCTAssertEqual(session.phase, .brewing, "only from the armed screen")
     }
 }

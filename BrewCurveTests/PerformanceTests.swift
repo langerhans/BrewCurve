@@ -3,17 +3,7 @@ import XCTest
 
 /// Work the app must not do more often than needed.
 final class PerformanceTests: XCTestCase {
-    private var demoWasOn = false
-
-    override func setUp() {
-        super.setUp()
-        demoWasOn = UserDefaults.standard.bool(forKey: SettingsKey.demoScale)
-    }
-
-    override func tearDown() {
-        UserDefaults.standard.set(demoWasOn, forKey: SettingsKey.demoScale)
-        super.tearDown()
-    }
+    override func setUp() { restoreSettings(SettingsKey.demoScale) }
 
     /// New readings reach the charts with the next frame, not one by one; a finished brew shows all of them.
     func testLiveChartsFollowAtTheirOwnPace() {
@@ -34,13 +24,6 @@ final class PerformanceTests: XCTestCase {
         session.finish()
         XCTAssertEqual(session.chart.samples, session.samples)
         XCTAssertEqual(session.chart.time, session.elapsed)
-    }
-
-    func testChartCurvesMatchTheSingleOnes() {
-        let samples = (0..<300).map { WeightSample(t: Double($0) * 0.1, w: $0 == 90 ? 400 : min(Double($0) * 0.8, 180)) }
-        let curves = WeightCleanup.chartCurves(samples)
-        XCTAssertEqual(curves.weight, WeightCleanup.despiked(samples))
-        XCTAssertEqual(curves.flows, WeightCleanup.smoothedFlows(samples))
     }
 
     func testStoredCurvesAreDecodedAgainWhenTheyChange() {

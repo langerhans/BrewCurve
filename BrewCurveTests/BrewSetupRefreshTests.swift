@@ -1,4 +1,3 @@
-import SwiftData
 import XCTest
 @testable import BrewLog
 
@@ -95,23 +94,5 @@ final class BrewSetupRefreshTests: XCTestCase {
         pourOver.select(old)
         refresh(from: stored(old), to: [:])
         XCTAssertEqual(pourOver.recipe, old)
-    }
-
-    func testAnImportedRecipeFileUpdatesTheSetup() throws {
-        let container = try ModelContainer(for: Bean.self, Equipment.self, Brew.self, SavedRecipe.self,
-                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-        let context = container.mainContext
-        func saved() throws -> [String: Data] {
-            Dictionary(uniqueKeysWithValues: try context.fetch(FetchDescriptor<SavedRecipe>()).map { ($0.id, $0.data) })
-        }
-        let old = try recipe()
-        _ = try DataImporter.importData(RecipeFile.encode([old]), into: context)
-        let before = try saved()
-        pourOver.select(old)
-        var new = old
-        new.water = old.water + 40
-        _ = try DataImporter.importData(RecipeFile.encode([new]), into: context)
-        refresh(from: before, to: try saved())
-        XCTAssertEqual(pourOver.recipe.water, old.water + 40)
     }
 }

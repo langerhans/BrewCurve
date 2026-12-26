@@ -105,10 +105,64 @@ final class AdviceTests: XCTestCase {
         }
     }
 
+    /// Written by hand: the table comes from the web app, and a wrong direction would only be written into it.
+    func testSourGoesFinerAndBitterCoarser() throws {
+        for (id, water, fast, slow) in [("everyday-3-pour", 250.0, 135.0, 190.0), ("espresso-classic", 36, 20, 34)] {
+            func after(_ time: Double, _ taste: TasteFeedback) throws -> BrewAnalysis {
+                BrewAnalyzer.analyze(try input(Case(name: id, recipe: id, time: time, water: water, temp: 93, grind: 24, words: [taste],
+                                                    tips: [], headline: "")))
+            }
+            let sour = try after(fast, .sour), bitter = try after(slow, .bitter)
+            XCTAssertEqual(sour.suggestions.first?.key, "grind", id)
+            XCTAssertEqual(sour.suggestedGrind, 22, id)
+            XCTAssertEqual(sour.lean, .under, id)
+            XCTAssertEqual(bitter.suggestions.first?.key, "grind", id)
+            XCTAssertEqual(bitter.suggestedGrind, 26, id)
+            XCTAssertEqual(bitter.lean, .over, id)
+        }
+    }
+
     /// The tips of the table have their own icons.
     func testEveryTipHasASymbol() {
         for key in ["grind", "temp-up", "puck", "bloom", "ratio", "strength", "paper", "steep", "46-sweet", "clean", "water", "history"] {
             XCTAssertNotEqual(Suggestion(key: key, title: "", detail: "", priority: 0, evidence: []).symbol, "cup.and.saucer.fill", key)
         }
+    }
+
+    // MARK: A clearer recipe for a flat cup
+
+    private func preset(_ id: String) throws -> Recipe { try XCTUnwrap(RecipeLibrary.preset(id: id)) }
+
+    func testClearerAlternativeIsClearerAndNeverTheBrewedRecipe() throws {
+        for recipe in RecipeLibrary.presets where !recipe.method.isEspresso {
+            let found = RecipeFilter.clearerAlternative(to: recipe, among: RecipeLibrary.presets)
+            if ["rao-v60", "switch-immersion"].contains(recipe.id) { XCTAssertNotNil(found, recipe.id) }
+            guard let alternative = found else { continue }
+            XCTAssertNotEqual(alternative.id, recipe.id)
+            XCTAssertNotEqual(alternative.name, recipe.name, recipe.id)
+            XCTAssertFalse(alternative.id.hasPrefix("template-"), recipe.id)
+            XCTAssertTrue(RecipeFilter.matches(alternative, method: recipe.method == .universal ? nil : recipe.method), recipe.id)
+            XCTAssertFalse(alternative.method.isEspresso, recipe.id)
+            XCTAssertGreaterThanOrEqual(alternative.taste.clarity, max(recipe.taste.clarity, 4), recipe.id)
+        }
+    }
+
+    func testCopyOfTheSameRecipeIsNotSuggested() throws {
+        var rao = try preset("rao-v60")
+        rao.id = "custom-rao"
+        let candidates = [try preset("rao-v60")]
+        XCTAssertNil(RecipeFilter.clearerAlternative(to: rao, among: candidates))
+    }
+
+    func testEspressoGetsNoPourOverRecipe() throws {
+        XCTAssertNil(RecipeFilter.clearerAlternative(to: try preset("espresso-classic"), among: RecipeLibrary.presets))
+    }
+
+    func testFlatCupWithoutAlternativesOnlySuggestsPaper() throws {
+        let advice = BrewAnalyzer.clarityAdvice(recipe: try preset("rao-v60"), input: AnalysisInput(
+            recipe: try preset("rao-v60"), samples: [], usedScale: false, totalTime: 0, finalWeight: 0, dose: 15,
+            waterTemp: 0, roastLevel: nil, daysOffRoast: nil, filterName: "", filterFlow: .slow, filterIdealRoast: nil,
+            grinder: nil, feedback: [.flat], history: []))
+        XCTAssertEqual(advice?.title, "Try a faster paper")
     }
 }

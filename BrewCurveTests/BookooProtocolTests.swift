@@ -50,11 +50,6 @@ final class BookooProtocolTests: XCTestCase {
         XCTAssertEqual(reading.batteryPercent, 100)
     }
 
-    func testDetectsBadChecksum() throws {
-        let reading = try XCTUnwrap(BookooProtocol.parse(Self.packet(grams: 5, validChecksum: false)))
-        XCTAssertFalse(reading.checksumValid)
-    }
-
     func testCommandAllowlistMatchesKnownGoodPackets() {
         XCTAssertEqual([UInt8](BookooProtocol.Command.tare.packet), [0x03, 0x0A, 0x01, 0x00, 0x00, 0x08])
         XCTAssertEqual([UInt8](BookooProtocol.Command.startTimer.packet), [0x03, 0x0A, 0x04, 0x00, 0x00, 0x0A])

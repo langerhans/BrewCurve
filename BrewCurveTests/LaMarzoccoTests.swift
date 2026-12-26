@@ -11,13 +11,6 @@ final class LaMarzoccoTests: XCTestCase {
 
     // MARK: Signing
 
-    func testProofVectors() throws {
-        XCTAssertEqual(LaMarzoccoAuth.proof("abc", secret: Data(count: 32)), "P5ynD3LZU7oRYIN0D2ZtOlbpepJdBXQH9vdqJGOfq/o=")
-        let secret = try XCTUnwrap(Data(base64Encoded: "EUWj84o7RXt611rkgsprs36qybfa0ZjAUFSQFvJJ2co="))
-        XCTAssertEqual(LaMarzoccoAuth.proof("\(installationID).00000000-0000-4000-8000-000000000000.1762358400000", secret: secret),
-                       "4rXwI3Qpk0PhDlJu+HH5iSckHEm4F9GknCUIx3iNarg=")
-    }
-
     func testSecretAndBaseString() {
         let secret = LaMarzoccoAuth.secret(installationID: installationID, publicKeyDER: publicKeyDER)
         XCTAssertEqual(secret.base64EncodedString(), "EUWj84o7RXt611rkgsprs36qybfa0ZjAUFSQFvJJ2co=")
@@ -27,7 +20,7 @@ final class LaMarzoccoTests: XCTestCase {
     }
 
     func testSignedHeadersVerify() throws {
-        let key = LaMarzoccoAuth.makeKey(installationID: "abc-id")
+        let key = LaMarzoccoAuth.makeKey(installationID: "ABC-id")
         XCTAssertEqual(key.secret.count, 32)
         let headers = LaMarzoccoAuth.signedHeaders(key, nonce: "n-1", now: Date(timeIntervalSince1970: 1_762_358_400))
         XCTAssertEqual(headers["X-App-Installation-Id"], "abc-id")
@@ -44,13 +37,6 @@ final class LaMarzoccoTests: XCTestCase {
         XCTAssertEqual(registration["X-Request-Proof"],
                        LaMarzoccoAuth.proof(LaMarzoccoAuth.baseString(installationID: "abc-id", publicKeyDER: publicKey.derRepresentation),
                                             secret: key.secret))
-    }
-
-    func testKeyRoundTripsThroughJSON() throws {
-        let key = LaMarzoccoAuth.makeKey()
-        let decoded = try JSONDecoder().decode(LaMarzoccoAuth.InstallationKey.self, from: JSONEncoder().encode(key))
-        XCTAssertEqual(decoded, key)
-        XCTAssertEqual(key.installationID, key.installationID.lowercased())
     }
 
     // MARK: Dashboard

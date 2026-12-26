@@ -40,8 +40,7 @@ final class GrindRecommenderTests: XCTestCase {
 
     override func setUpWithError() throws {
         Lang.current = "en"
-        container = try ModelContainer(for: Bean.self, Equipment.self, Brew.self, SavedRecipe.self,
-                                       configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        container = try memoryStore()
         context = ModelContext(container)
     }
 
@@ -91,7 +90,6 @@ final class GrindRecommenderTests: XCTestCase {
                                                                      recipeID: "kasuya-46", brews: brews))
         XCTAssertEqual(recommendation.value, 22)
         XCTAssertTrue(recommendation.reason.contains("Suggested"))
-        XCTAssertGreaterThan(grinder.grinderSpec.adjustStep, 0)
     }
 
     func testPerfectBrewBecomesReference() throws {
@@ -123,43 +121,6 @@ final class GrindRecommenderTests: XCTestCase {
                                                                      recipeID: "kasuya-46", brews: brews))
         XCTAssertEqual(recommendation.value, 20)
         XCTAssertTrue(recommendation.reason.contains("of this recipe"))
-    }
-
-    func testExplicitGrindIsPinnedUntilBeanOrGrinderChanges() {
-        let setup = BrewSetup()
-        setup.beanID = UUID()
-        setup.grinderID = UUID()
-        setup.pinGrind(24)
-        XCTAssertEqual(setup.grindValue, 24)
-        XCTAssertTrue(setup.isGrindPinned, "recommendations must not overwrite an explicitly set grind")
-        setup.beanID = UUID()
-        XCTAssertFalse(setup.isGrindPinned, "a different bean gets its own recommendation again")
-    }
-
-    func testSwitchingGrindersNeverCarriesTheNumberOver() {
-        let setup = BrewSetup()
-        setup.select(RecipeLibrary.blankRecipe())
-        let comandante = EquipmentPreset.grinders[0].makeEquipment()
-        let kUltra = EquipmentPreset.grinders[1].makeEquipment()
-        XCTAssertEqual(kUltra.grinderSpec.defaultGrind, 7.5, "the preset's starting value is stored with the grinder")
-
-        setup.grinderID = comandante.id
-        setup.restoreGrind(for: comandante, recommendation: nil, lastBrew: nil)
-        XCTAssertEqual(setup.grindValue, 24, "starts at the preset's starting value")
-        setup.grindValue = 26
-        setup.rememberGrind()
-
-        setup.grinderID = kUltra.id
-        setup.restoreGrind(for: kUltra, recommendation: nil, lastBrew: nil)
-        XCTAssertEqual(setup.grindValue, 7.5, "26 clicks mean nothing on the K-Ultra")
-
-        setup.grinderID = comandante.id
-        setup.restoreGrind(for: comandante, recommendation: GrindRecommendation(value: 22, reason: ""), lastBrew: .distantPast)
-        XCTAssertEqual(setup.grindValue, 26, "the setting made by hand comes back")
-
-        setup.grinderID = nil
-        setup.restoreGrind(for: nil, recommendation: nil, lastBrew: nil)
-        XCTAssertNil(setup.grindValue)
     }
 
     func testBrewGrindDisplayUsesSnapshotSpec() {

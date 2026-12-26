@@ -39,12 +39,4 @@ final class StopLagLearnerTests: XCTestCase {
         StopLagLearner.reset(store)
         XCTAssertNil(StopLagLearner.learned(for: key, store))
     }
-
-    func testTheMonitorRemembersWeightAndFlowAtTheStop() {
-        var monitor = ShotMonitor(yield: 36, dose: 18, stopLag: 1.0, autoStop: true)
-        XCTAssertEqual(monitor.ingest(grams: 30, flow: 2, at: 20), .none)
-        XCTAssertEqual(monitor.ingest(grams: 34.2, flow: 2, at: 22), .stop)
-        XCTAssertEqual(monitor.weightAtStop, 34.2)
-        XCTAssertEqual(monitor.flowAtStop, 2)
-    }
 }

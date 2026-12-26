@@ -4,29 +4,19 @@ import XCTest
 /// How a shot that follows the machine's pump ends. `MachineManager` reports through its callbacks, called here directly.
 /// The time is the test's own: nothing waits for a shot, so a slow simulator can't change the result.
 final class MachineShotTests: XCTestCase {
-    private let keys = [SettingsKey.demoScale, SettingsKey.machineKind]
-    private var before: [String: Any] = [:]
     private var now = Date()
     private lazy var machine = MachineManager(clock: { [unowned self] in self.now })
     private var finishes = 0
 
     override func setUp() {
-        super.setUp()
-        for key in keys { before[key] = UserDefaults.standard.object(forKey: key) }
+        restoreSettings(SettingsKey.demoScale, SettingsKey.machineKind)
         machine.kind = .none
-        finishes = 0
+        addTeardownBlock { self.machine.kind = .none }
     }
 
-    override func tearDown() {
-        machine.kind = .none
-        for key in keys { UserDefaults.standard.set(before[key], forKey: key) }
-        super.tearDown()
-    }
-
-    /// A shot the machine started `seconds` ago.
-    private func runningShot(startedAgo seconds: TimeInterval) throws -> BrewSession {
+    private func espresso(demoScale: Bool) throws -> (BrewSession, ScaleManager) {
         let scale = ScaleManager()
-        scale.isDemo = false
+        scale.isDemo = demoScale
         let recipe = try XCTUnwrap(RecipeLibrary.presets.first { $0.method.isEspresso })
         let session = BrewSession(recipe: recipe, scale: scale, machine: machine, clock: { [unowned self] in self.now }, quiet: true)
         session.onAutoFinish = { [weak self, weak session] in
@@ -35,6 +25,12 @@ final class MachineShotTests: XCTestCase {
         }
         session.activate()
         addTeardownBlock { session.deactivate() }
+        return (session, scale)
+    }
+
+    /// A shot the machine started `seconds` ago.
+    private func runningShot(startedAgo seconds: TimeInterval) throws -> BrewSession {
+        let (session, _) = try espresso(demoScale: false)
         machine.onShot?(true, now.addingTimeInterval(-seconds))
         XCTAssertEqual(session.phase, .brewing)
         return session
@@ -42,13 +38,7 @@ final class MachineShotTests: XCTestCase {
 
     /// A shot with a scale that only sends what the test feeds it.
     private func shotWithReadings(startedAgo seconds: TimeInterval) throws -> (BrewSession, (Double, Date) -> Void) {
-        let scale = ScaleManager()
-        scale.isDemo = true
-        let recipe = try XCTUnwrap(RecipeLibrary.presets.first { $0.method.isEspresso })
-        let session = BrewSession(recipe: recipe, scale: scale, machine: machine, clock: { [unowned self] in self.now }, quiet: true)
-        session.onAutoFinish = { [weak session] in session?.finish() }
-        session.activate()
-        addTeardownBlock { session.deactivate() }
+        let (session, scale) = try espresso(demoScale: true)
         session.ready()
         let feed = try XCTUnwrap(scale.onWeight)
         scale.onWeight = nil
@@ -139,19 +129,14 @@ final class MachineShotTests: XCTestCase {
 
     /// The scale only ever showed the cup: that isn't the yield.
     func testTheCupIsNotSavedAsTheYield() throws {
-        let scale = ScaleManager()
-        scale.isDemo = true
-        let recipe = try XCTUnwrap(RecipeLibrary.presets.first { $0.method.isEspresso })
-        let session = BrewSession(recipe: recipe, scale: scale, machine: machine, clock: { [unowned self] in self.now }, quiet: true)
-        session.activate()
-        addTeardownBlock { session.deactivate() }
+        let (session, scale) = try espresso(demoScale: true)
         session.ready()
         scale.onWeight?(182, now)
         machine.onShot?(true, now)
         scale.onWeight?(182, now)
         session.finish()
         XCTAssertFalse(session.usesScale)
-        XCTAssertEqual(session.finalWeight, recipe.water)
+        XCTAssertEqual(session.finalWeight, session.recipe.water)
     }
 
     /// Without a machine nobody says when the pump stops, and a cup that is gone never settles.

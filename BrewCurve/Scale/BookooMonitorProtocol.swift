@@ -14,7 +14,6 @@ enum BookooMonitorProtocol {
     static let namePrefix = "bookoo_em"
 
     static let startCommand: [UInt8] = [0x02, 0x0C, 0x01, 0x00, 0x00, 0x00, 0x0F]
-    static let stopCommand: [UInt8] = [0x02, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x0E]
 
     struct Reading: Equatable {
         /// Pressure in bar (0.01 resolution).

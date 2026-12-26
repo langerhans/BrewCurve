@@ -62,6 +62,18 @@ final class WidgetStatsTests: XCTestCase {
         XCTAssertEqual(BeanAge.days(from: date(1, 20), to: date(15, 7), calendar: calendar), 14, "whole days, whatever the hour")
     }
 
+    /// Frozen: the roast date no longer counts, cups from before keep the age of the beans.
+    func testFrozenBeansDoNotAge() {
+        let bean = Bean(name: "Guji")
+        bean.roastDate = Date(timeIntervalSinceNow: -60 * 86_400)
+        bean.frozenAt = Date(timeIntervalSinceNow: -30 * 86_400)
+        XCTAssertEqual(bean.ageText, "Frozen")
+        XCTAssertNil(bean.daysOffRoast)
+        XCTAssertEqual(bean.daysOffRoast(at: Date(timeIntervalSinceNow: -31 * 86_400)), 29)
+        bean.frozenAt = nil
+        XCTAssertEqual(bean.ageText, "60 d off roast")
+    }
+
     func testOlderSnapshotsStillDecode() throws {
         // A snapshot written before activity/setup/lastDose existed.
         let json = #"{"brewsThisWeek":3,"updated":0,"bean":{"name":"Guji","roaster":"","remaining":100,"bagWeight":250}}"#

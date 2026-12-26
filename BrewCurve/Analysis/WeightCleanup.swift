@@ -29,9 +29,4 @@ enum WeightCleanup {
         return (cleaned.map { WeightSample(t: $0.t, w: $0.w) },
                 kotlin.flowsOfDespiked(cleaned: cleaned).map(\.doubleValue))
     }
-
-    /// Flow for the chart: from the despiked curve over a 2 s window, then averaged over five readings.
-    static func smoothedFlows(_ samples: [WeightSample]) -> [Double] {
-        kotlin.smoothedFlows(samples: toKotlin(samples)).map(\.doubleValue)
-    }
 }

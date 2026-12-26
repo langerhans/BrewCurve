@@ -197,6 +197,14 @@ final class ImportTests: XCTestCase {
         XCTAssertThrowsError(try RecipeFile.decode(Data("not json".utf8)))
     }
 
+    func testUnknownStepKindOnlySkipsThatRecipe() throws {
+        let json = """
+        [ { "name": "Known", "steps": [ { "kind": "pour", "time": 0, "target": 200 } ] },
+          { "name": "From the future", "steps": [ { "kind": "teleport", "time": 0 } ] } ]
+        """
+        XCTAssertEqual(try RecipeFile.decode(Data(json.utf8)).map(\.name), ["Known"])
+    }
+
     func testRecipeFileValidatesValues() throws {
         let json = """
         { "name": "Broken", "dose": -5, "water": 99999, "temperature": 300,

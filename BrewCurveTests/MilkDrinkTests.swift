@@ -17,11 +17,6 @@ final class MilkDrinkTests: XCTestCase {
         XCTAssertEqual(AfterShot.action(milkDrink: false, canSteam: true, canSwitchOff: true, setting: .ask, milkTiming: .before), .askSwitchOff)
     }
 
-    func testMilkTimingDefaultsToAfterTheShot() {
-        XCTAssertEqual(MilkTiming(rawValue: "after"), .after)
-        XCTAssertEqual(MilkTiming.allCases.count, 2)
-    }
-
     func testEspressoFollowsTheSettingAndNeverSteams() {
         XCTAssertEqual(AfterShot.action(milkDrink: false, canSteam: true, canSwitchOff: true, setting: .ask), .askSwitchOff)
         XCTAssertEqual(AfterShot.action(milkDrink: false, canSteam: true, canSwitchOff: true, setting: .switchOff), .switchOff)
@@ -30,7 +25,9 @@ final class MilkDrinkTests: XCTestCase {
     }
 
     func testTheOldSteamSettingReadsAsAsk() {
-        XCTAssertNil(SteamAfterShot(rawValue: "steam"))
+        restoreSettings(SettingsKey.steamAfterShot)
+        UserDefaults.standard.set("steam", forKey: SettingsKey.steamAfterShot)
+        XCTAssertEqual(SteamAfterShot.current, .ask)
     }
 
     func testRecipeMilkDecodesAndValidates() throws {

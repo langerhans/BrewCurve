@@ -9,8 +9,7 @@ final class DeletedBeanTests: XCTestCase {
     private var context: ModelContext { container.mainContext }
 
     override func setUp() async throws {
-        container = try ModelContainer(for: Bean.self, Equipment.self, Brew.self, SavedRecipe.self,
-                                       configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        container = try memoryStore()
     }
 
     private func makeBean() throws -> Bean {

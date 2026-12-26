@@ -55,19 +55,10 @@ final class PourTests: XCTestCase {
 
 /// What the Lock Screen shows from "Start brew" on, before the timer runs.
 final class LiveActivityStateTests: XCTestCase {
-    private let keys = [SettingsKey.demoScale, SettingsKey.rinsePaper, SettingsKey.weighBeansFirst]
-    private var before: [String: Any?] = [:]
-
     override func setUp() {
-        super.setUp()
-        for key in keys { before[key] = UserDefaults.standard.object(forKey: key) }
+        restoreSettings(SettingsKey.demoScale, SettingsKey.rinsePaper, SettingsKey.weighBeansFirst)
         UserDefaults.standard.set(true, forKey: SettingsKey.rinsePaper)
         UserDefaults.standard.set(true, forKey: SettingsKey.weighBeansFirst)
-    }
-
-    override func tearDown() {
-        for key in keys { UserDefaults.standard.set(before[key] ?? nil, forKey: key) }
-        super.tearDown()
     }
 
     func testEveryStepBeforeThePour() {
@@ -110,20 +101,12 @@ final class LiveActivityStateTests: XCTestCase {
 
 /// The beans on the scale while the paper is rinsed. Same scenarios as DosingAndAdviceTest.kt.
 final class RinsingDoseTests: XCTestCase {
-    private let keys = [SettingsKey.demoScale, SettingsKey.rinsePaper, SettingsKey.weighBeansFirst]
-    private var before: [String: Any?] = [:]
     private var now = Date()
 
     override func setUp() {
-        super.setUp()
-        for key in keys { before[key] = UserDefaults.standard.object(forKey: key) }
+        restoreSettings(SettingsKey.demoScale, SettingsKey.rinsePaper, SettingsKey.weighBeansFirst)
         UserDefaults.standard.set(true, forKey: SettingsKey.rinsePaper)
         UserDefaults.standard.set(true, forKey: SettingsKey.weighBeansFirst)
-    }
-
-    override func tearDown() {
-        for key in keys { UserDefaults.standard.set(before[key] ?? nil, forKey: key) }
-        super.tearDown()
     }
 
     /// A session at the rinsing step, with each of the weights on the scale for more than a second.

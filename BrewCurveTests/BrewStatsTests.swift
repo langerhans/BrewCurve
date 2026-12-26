@@ -129,16 +129,6 @@ final class BrewStatsTests: XCTestCase {
         XCTAssertEqual(names, ["Often", "Unrated", "Once"])
     }
 
-    func testAveragesSkipMissingValues() {
-        let s = summary([entry(daysAgo: 1, espresso: true, dose: 18, yield: 36, time: 28, peak: 9),
-                         entry(daysAgo: 2, espresso: true, dose: 18, yield: 36, time: 28),
-                         entry(daysAgo: 3, espresso: true, dose: 18, yield: 36, time: 28, peak: 8)], espresso: true)
-        XCTAssertEqual(s.averagePeakPressure ?? 0, 8.5, accuracy: 0.001)
-        XCTAssertEqual(s.pressureCount, 2)
-        XCTAssertNil(s.averageFirstDrops)
-        XCTAssertEqual(s.firstDropsCount, 0)
-    }
-
     func testFutureDatesClampToThisWeek() {
         let s = summary([entry(daysAgo: -30, rating: 4)])
         XCTAssertEqual(s.brews, 1)

@@ -10,8 +10,7 @@ final class BrewTrashTests: XCTestCase {
 
     override func setUp() async throws {
         folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
-        container = try ModelContainer(for: Bean.self, Equipment.self, Brew.self, SavedRecipe.self,
-                                       configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        container = try memoryStore()
     }
 
     override func tearDown() async throws {
