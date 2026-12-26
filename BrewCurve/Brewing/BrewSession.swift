@@ -60,9 +60,10 @@ final class BrewSession {
     private var shotMonitor: ShotMonitor?
 
     @ObservationIgnored private let clock: () -> Date
+    @ObservationIgnored private let quiet: Bool
     @ObservationIgnored private let scale: ScaleManager
-    @ObservationIgnored private let sound: SoundPlayer
-    @ObservationIgnored private let voice = VoicePrompter.shared
+    @ObservationIgnored private let sound: SoundPlayer?
+    @ObservationIgnored private let voice: VoicePrompter?
     @ObservationIgnored private var previewed: Set<Int> = []
     @ObservationIgnored private let machine: MachineManager
     @ObservationIgnored private let monitor: PressureMonitor
@@ -80,23 +81,27 @@ final class BrewSession {
     @ObservationIgnored private var prepared = false
     @ObservationIgnored private var lastTickSecond: Int?
     @ObservationIgnored private let pourIndices: [Int]
-    @ObservationIgnored private let liveActivity = BrewLiveActivity()
+    @ObservationIgnored private let liveActivity: BrewLiveActivity?
     /// The brewer to take, for the Live Activity.
     @ObservationIgnored private let brewerName: String?
     @ObservationIgnored private let brewerShape: BrewerShape
     /// The milk is weighed before the shot, on its own screen.
     @ObservationIgnored private var milkComesFirst = false
 
+    /// `quiet`: for tests, which call `tick()` themselves. No timer, sound, voice, haptics or Live Activity.
     init(recipe: Recipe, brewerName: String? = nil, brewerShape: BrewerShape? = nil, scale: ScaleManager = .shared,
          sound: SoundPlayer = .shared, machine: MachineManager = .shared, monitor: PressureMonitor = .shared,
-         clock: @escaping () -> Date = { Date() }) {
+         clock: @escaping () -> Date = { Date() }, quiet: Bool = false) {
         self.clock = clock
+        self.quiet = quiet
+        self.voice = quiet ? nil : VoicePrompter.shared
+        self.liveActivity = quiet ? nil : BrewLiveActivity()
         self.plannedRecipe = recipe
         self.brewerName = brewerName
         self.brewerShape = brewerShape ?? recipe.method.shape
         self.recipe = recipe
         self.scale = scale
-        self.sound = sound
+        self.sound = quiet ? nil : sound
         self.machine = machine
         self.monitor = monitor
         self.usesScale = scale.isReady || (recipe.method.isEspresso && machine.isConnected && machine.status.hasWeight)
@@ -120,7 +125,7 @@ final class BrewSession {
     // MARK: Lifecycle
 
     func activate() {
-        sound.prepare()
+        sound?.prepare()
         scale.onWeight = { [weak self] grams, date in
             guard self?.weighsViaMachine == false else { return }
             self?.ingest(grams, at: date)
@@ -131,9 +136,11 @@ final class BrewSession {
             machine.onReading = { [weak self] status, date in self?.machineReading(status, at: date) }
             monitor.onPressure = { [weak self] bar, date in self?.monitorReading(bar, at: date) }
         }
-        let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in self?.tick() }
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
+        if !quiet {
+            let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in self?.tick() }
+            RunLoop.main.add(timer, forMode: .common)
+            self.timer = timer
+        }
         if AppSettings.keepAwake { UIApplication.shared.isIdleTimerDisabled = true }
         // Only once per brew, so the view appearing again doesn't ask again.
         if !prepared {
@@ -181,9 +188,9 @@ final class BrewSession {
         if phase == .dosing { scale.dosingFinished() }
         // Brew discarded mid-way: stop the scale timer / demo simulation too.
         if usesScale && !weighsViaMachine && (phase == .armed || phase == .brewing) { scale.brewFinished() }
-        liveActivity.end(nil)
-        voice.stop()
-        sound.stop()
+        liveActivity?.end(nil)
+        voice?.stop()
+        sound?.stop()
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
@@ -242,7 +249,7 @@ final class BrewSession {
     func rinseDone() {
         guard phase == .rinsing else { return }
         phase = .preparing
-        Haptics.tap()
+        tapHaptic()
         if let settledDose {
             // Close to the plan (see `BeanDosing.doseWhileRinsing`), so the recipe stays as it is.
             weighedDose = BeanDosing.acceptedDose(weight: settledDose, planned: plannedDose)
@@ -271,7 +278,7 @@ final class BrewSession {
         dosePinged = false
         settledDose = nil
         scale.prepareForDosing(dose: plannedDose)
-        Haptics.tap()
+        tapHaptic()
     }
 
     /// The scale shows a weight that can be zeroed: while rinsing, preparing, weighing the beans and waiting for the
@@ -297,7 +304,7 @@ final class BrewSession {
             zeroConfirmed = false
             retareSent = false
             recent.removeAll()
-            Haptics.tap()
+            tapHaptic()
         case .rinsing:
             // Zeroed with the weighed thing still on the scale: it was the cup. Zeroing the brewer keeps the dose.
             if let settledDose, abs(weight - settledDose) < BeanDosing.rescaleThreshold {
@@ -306,10 +313,10 @@ final class BrewSession {
             }
             recent.removeAll()
             scale.tare()
-            Haptics.tap()
+            tapHaptic()
         default:
             scale.tare()
-            Haptics.tap()
+            tapHaptic()
         }
     }
 
@@ -320,7 +327,7 @@ final class BrewSession {
         settledDose = nil
         dosePinged = false
         recent.removeAll()
-        Haptics.tap()
+        tapHaptic()
     }
 
     /// Ends weighing: keeps the settled (or current) reading as the dose and scales the recipe to it when it is
@@ -361,7 +368,7 @@ final class BrewSession {
         }
         if followsMachine { machine.prepareForShot(recipe: recipe) }
         if isEspresso { monitor.prepareForShot(recipe: recipe) }
-        Haptics.tap()
+        tapHaptic()
     }
 
     /// "Back" while waiting for the pour: one screen back to Ready (tare, put the brewer on) so the beans can be
@@ -378,7 +385,7 @@ final class BrewSession {
         let hadWeighed = weighedDose != nil
         weighedDose = nil
         recipe = plannedRecipe
-        Haptics.tap()
+        tapHaptic()
         if hadWeighed { weighBeans() }
     }
 
@@ -396,7 +403,7 @@ final class BrewSession {
             machine.cancelShot()
             monitor.shotFinished()
         }
-        voice.stop()
+        voice?.stop()
         phase = .preparing
         startDate = nil
         elapsed = 0
@@ -418,7 +425,7 @@ final class BrewSession {
         zeroConfirmed = false
         retareSent = false
         recent.removeAll()
-        Haptics.tap()
+        tapHaptic()
         showLiveActivity()
     }
 
@@ -597,10 +604,10 @@ final class BrewSession {
         if followsMachine && machine.status.isPullingShot { machine.stopShot() }
         timer?.invalidate()
         timer = nil
-        liveActivity.end(liveActivityState(), keepFor: 120)
+        liveActivity?.end(liveActivityState(), keepFor: 120)
         // Let the app suspend in the background again (the audio engine keeps it awake while brewing).
-        sound.stop()
-        Haptics.tap()
+        sound?.stop()
+        tapHaptic()
     }
 
     /// Water poured (or the shot's yield): the weight the scale stayed on longest at the end, so neither a spike
@@ -704,7 +711,7 @@ final class BrewSession {
             // Only once it has settled: rinse water runs past the dose without a ping.
             if !dosePinged && BeanDosing.status(weight: settled, dose: plannedDose) == .onTarget {
                 dosePinged = true
-                sound.cue(.target)
+                sound?.cue(.target)
             }
         case .armed:
             guard usesScale else { return }
@@ -738,7 +745,7 @@ final class BrewSession {
             // One ping when the dose is reached, so you can stop adding beans without staring at the number.
             if !dosePinged && doseStatus == .onTarget {
                 dosePinged = true
-                sound.cue(.target)
+                sound?.cue(.target)
             }
         case .brewing:
             guard let startDate else { return }
@@ -805,13 +812,17 @@ final class BrewSession {
         }
         // Espresso runs silently: the shot is over before announcements would help.
         if !isEspresso, let first = recipe.steps.first(where: { $0.time <= 0 }) {
-            voice.say(StepAnnouncement.text(for: first), delay: 0)
+            voice?.say(StepAnnouncement.text(for: first), delay: 0)
         }
         showLiveActivity()
     }
 
+    private func tapHaptic() {
+        if !quiet { Haptics.tap() }
+    }
+
     private func showLiveActivity() {
-        liveActivity.show(recipe: recipe, brewerName: brewerName, brewerShape: brewerShape, state: liveActivityState())
+        liveActivity?.show(recipe: recipe, brewerName: brewerName, brewerShape: brewerShape, state: liveActivityState())
     }
 
     /// Called when the shot is over, or when a brew runs past the maximum duration (e.g. the user walked away).
@@ -820,7 +831,7 @@ final class BrewSession {
     /// Every 0.05 s, from the timer. Tests call it themselves and move `clock` instead of waiting.
     func tick() {
         guard phase == .brewing, let startDate else {
-            if startDate == nil { liveActivity.update(liveActivityState()) }
+            if startDate == nil { liveActivity?.update(liveActivityState()) }
             return
         }
         let now = clock()
@@ -839,7 +850,7 @@ final class BrewSession {
         checkStepPreview()
         checkCountdownTicks()
         checkFinishPing()
-        liveActivity.update(liveActivityState())
+        liveActivity?.update(liveActivityState())
     }
 
     /// What the Lock Screen / Dynamic Island shows right now.
@@ -910,7 +921,7 @@ final class BrewSession {
             // Don't replay cues that were missed (e.g. app was suspended)
             if elapsed - step.time < 2 {
                 fire(.nextStep)
-                if !isEspresso { voice.say(StepAnnouncement.text(for: step)) }
+                if !isEspresso { voice?.say(StepAnnouncement.text(for: step)) }
             }
         }
     }
@@ -923,7 +934,7 @@ final class BrewSession {
         let previousStart = currentStepIndex.map { recipe.steps[$0].time } ?? 0
         let gap = recipe.steps[next].time - previousStart
         if remaining > StepAnnouncement.leadTime - 1, gap >= StepAnnouncement.leadTime + 6 {
-            voice.say(StepAnnouncement.preview(for: recipe.steps[next]), delay: 0)
+            voice?.say(StepAnnouncement.preview(for: recipe.steps[next]), delay: 0)
         }
     }
 
@@ -937,7 +948,7 @@ final class BrewSession {
             lastTickSecond = second
             guard Double(second) - remaining < 0.2 else { return }
             // Valve ticks also buzz, so you notice them with the kettle in your hand.
-            if valve { sound.cue(.tick) } else { sound.play(.tick) }
+            if valve { sound?.cue(.tick) } else { sound?.play(.tick) }
         }
     }
 
@@ -948,7 +959,7 @@ final class BrewSession {
         if recipe.steps.contains(where: { abs($0.time - recipe.targetTime) < 1.5 }) { return }
         if elapsed - recipe.targetTime < 2 {
             fire(.finish)
-            voice.say(StepAnnouncement.finished)
+            voice?.say(StepAnnouncement.finished)
         }
     }
 
@@ -1029,9 +1040,9 @@ final class BrewSession {
     /// steps, pings and drawdown cues belong to filter brewing.
     private func fire(_ cue: BrewCue, sound playsSound: Bool = false) {
         if isEspresso && !playsSound {
-            Haptics.play(cue)
+            if !quiet { Haptics.play(cue) }
         } else {
-            sound.cue(cue)
+            sound?.cue(cue)
         }
         flash = cue
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in

@@ -423,6 +423,8 @@ final class DemoScale {
     private var pourStart: Date?
     private var endTime: Double = 0
 
+    deinit { timer?.invalidate() }
+
     func start() {
         guard timer == nil else { return }
         let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.tick() }

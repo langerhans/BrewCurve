@@ -696,6 +696,8 @@ private final class DemoMachine {
         self.clock = clock
     }
 
+    deinit { timer?.invalidate() }
+
     func start() {
         status = MachineStatus()
         status.mode = 1
@@ -728,15 +730,19 @@ private final class DemoMachine {
         shotStart = clock().addingTimeInterval(2.5)
     }
 
+    /// Start and stop are reported at once, not with the next tick.
     func stopShot() {
         shotStart = nil
+        guard status.processActive else { return }
         status.processActive = false
         status.pressure = 0
         status.flow = 0
+        onStatus?(status, false)
     }
 
     func startShotNow() {
         if shotStart == nil { shotStart = clock() }
+        tick()
     }
 
     private var flushEnd: Date?
@@ -803,8 +809,8 @@ private final class DemoMachine {
         if let shotStart, clock() >= shotStart {
             let t = clock().timeIntervalSince(shotStart)
             if t >= duration {
-                stopShot()
                 status.processLabel = "Finished"
+                stopShot()
             } else {
                 status.processActive = true
                 status.processKind = t < preinfusion ? "infusion" : "brew"

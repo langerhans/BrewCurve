@@ -19,7 +19,7 @@ final class PerformanceTests: XCTestCase {
     func testLiveChartsFollowAtTheirOwnPace() {
         let scale = ScaleManager()
         scale.isDemo = true
-        let session = BrewSession(recipe: RecipeLibrary.blankRecipe(), scale: scale, machine: MachineManager())
+        let session = BrewSession(recipe: RecipeLibrary.blankRecipe(), scale: scale, machine: MachineManager(), quiet: true)
         session.activate()
         defer { session.deactivate() }
         session.ready()
