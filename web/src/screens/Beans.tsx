@@ -107,7 +107,7 @@ export function BeanEditor({ beanId }: { beanId: string }) {
       remaining: clamped(draft.remaining, 0, LIMITS.maxBagWeight),
     }
     repository.upsertBean(bean, opened)
-    if (!existing) activeSetup().patch({ beanId: bean.id })
+    if (!opened) activeSetup().patch({ beanId: bean.id })
     goBack('/beans')
   }
 

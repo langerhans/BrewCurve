@@ -4,6 +4,7 @@ import type { Recipe } from '../domain/recipe'
 import { LIMITS, clamped, parseAppData, parseMachineSamples, parseSamples, sharedAppData, validatedRecipe } from '../domain/validation'
 import { type ImportSummary, type ParsedImport, importBeanconqueror, importRecipes, mergeAppData } from '../import/importer'
 import { dbChange, dbGet, dbKeys, isMemoryOnly, isStorageFull } from './db'
+import { forgetLastWords, keepLastWords, readLastWords } from './lastWords'
 import { newId } from '../domain/format'
 import { tr } from '../domain/lang'
 import { expiredBrews, restoreBrew, trashBrew } from '../domain/trash'
@@ -52,10 +53,18 @@ export class Repository {
   /** Reads and writes of the journal run one after the other. */
   private last: Promise<unknown> = Promise.resolve()
   private channel: BroadcastChannel | null = null
+  /** The revision the next write gives the journal. */
+  private nextRevision = newId()
+  /** The stored revisions this copy has built on. Last words with one of them were stored after all. */
+  private readonly seen = new Set<string | null>()
+  /** This copy's last words, and those of closed copies taken over from here. They go once everything is stored. */
+  private ownWords: string | null = null
+  private readonly takenOver = new Set<string>()
 
   /** Rejects if the journal can't be read; then nothing is written until a later call succeeds. */
   async load(): Promise<void> {
     await this.read()
+    this.takeOverLastWords()
     if (await isMemoryOnly()) this.saveProblem.set('memory')
     this.purgeBrews(expiredBrews(this.data.get(), Date.now()))
   }
@@ -72,6 +81,20 @@ export class Repository {
     if (!this.loaded) return
     // If it can't be read now, the next write still starts from the stored journal.
     await this.read().catch(() => undefined)
+    this.takeOverLastWords()
+  }
+
+  /** Changes a copy of the app made just before it was closed, and couldn't store any more. */
+  private takeOverLastWords(): void {
+    for (const { key, revision, apply, curves, purged } of readLastWords()) {
+      if (key === this.ownWords || this.takenOver.has(key)) continue
+      if (this.seen.has(revision)) {
+        forgetLastWords([key])
+        continue
+      }
+      this.takenOver.add(key)
+      this.change({ apply, curves, purged })
+    }
   }
 
   private read(): Promise<void> {
@@ -92,6 +115,7 @@ export class Repository {
     if (stored === undefined) return this.saved
     if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) throw new Error(tr('The stored journal is damaged.'))
     const revision = revisionOf(stored)
+    this.seen.add(revision)
     if (revision !== null && revision === this.revision) return this.saved
     const journal = parseAppData(stored)
     return { ...journal, equipment: journal.equipment.map(withPresetGrind) }
@@ -126,15 +150,29 @@ export class Repository {
   flush(): void {
     if (this.saveTimer) clearTimeout(this.saveTimer)
     this.saveTimer = null
+    if (this.loaded && this.pending.length) {
+      const curves = new Map(this.pending.flatMap((c) => [...(c.curves ?? [])]))
+      // A new key each time: another copy may be done with the old one and remove it.
+      if (this.ownWords) forgetLastWords([this.ownWords])
+      this.ownWords = newId()
+      keepLastWords(this.ownWords, this.nextRevision, this.saved, this.data.get(), curves, this.pending.flatMap((c) => c.purged ?? []))
+    }
     void this.save()
   }
 
   /** Stores the pending changes. If that fails they stay pending, `saveProblem` says why, and the next save tries again. */
   save(): Promise<void> {
     return this.inOrder(async () => {
-      if (!this.loaded || !this.pending.length) return
+      if (!this.loaded) return
       try {
-        await this.write()
+        if (this.pending.length) await this.write()
+        if (this.pending.length) return
+        if (this.ownWords) forgetLastWords([this.ownWords])
+        this.ownWords = null
+        // Without storage they were only taken over for now.
+        if (this.saveProblem.get() === 'memory') return
+        forgetLastWords(this.takenOver)
+        this.takenOver.clear()
       } catch (error) {
         this.saveProblem.set(isStorageFull(error) ? 'full' : 'failed')
       }
@@ -144,7 +182,8 @@ export class Repository {
   /** Applies the pending changes, and `extra` after them, to the stored journal. Only call it `inOrder`. */
   private async write(extra?: (data: AppData) => Omit<Change, 'apply'> & { data: AppData }): Promise<void> {
     const changes = [...this.pending]
-    const revision = newId()
+    const revision = this.nextRevision
+    this.nextRevision = newId()
     let base = this.saved
     let next = base
     await dbChange(DATA_KEY, (stored) => {
@@ -302,7 +341,7 @@ export class Repository {
   }
 
   upsertRecipe(recipe: Recipe, before?: Recipe): void {
-    const put = this.putInto(this.data.get().customRecipes, { ...validatedRecipe(recipe), isCustom: true }, before)
+    const put = this.putInto(this.data.get().customRecipes, { ...validatedRecipe(recipe), isCustom: true }, before?.isCustom ? before : undefined)
     this.update((d) => ({ ...d, customRecipes: put(d.customRecipes) }))
   }
 
@@ -310,9 +349,10 @@ export class Repository {
     this.update((d) => ({ ...d, customRecipes: d.customRecipes.filter((r) => r.id !== id) }))
   }
 
-  /** Adds an item that isn't there, otherwise edits it. An item another copy deletes in the meantime stays deleted. */
+  /** Adds an item that isn't there, otherwise edits it. One that was deleted since its form was opened (`before`) stays deleted. */
   private putInto<T extends { id: string }>(list: T[], item: T, before?: T): (list: T[]) => T[] {
     const current = list.find((x) => x.id === item.id)
+    if (!current && before?.id === item.id) return (all) => all
     if (!current) return (all) => (all.some((x) => x.id === item.id) ? all : [...all, item])
     const edits = changedFields(before ?? current, item)
     return (all) => all.map((x) => (x.id === item.id ? { ...x, ...edits } : x))

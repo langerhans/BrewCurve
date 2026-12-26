@@ -5,12 +5,28 @@ import type { Recipe } from '../src/domain/recipe'
 import { parseAppData } from '../src/domain/validation'
 import { FakeIndexedDb } from './fakeIndexedDb'
 
+class FakeLocalStorage {
+  items = new Map<string, string>()
+  full = false
+  get length() { return this.items.size }
+  key(index: number) { return [...this.items.keys()][index] ?? null }
+  getItem(key: string) { return this.items.get(key) ?? null }
+  setItem(key: string, value: string) {
+    if (this.full) throw quota()
+    this.items.set(key, value)
+  }
+  removeItem(key: string) { this.items.delete(key) }
+}
+
 let db: FakeIndexedDb
+let local: FakeLocalStorage
 const open: Repository[] = []
 
 beforeEach(() => {
   db = new FakeIndexedDb()
   vi.stubGlobal('indexedDB', db)
+  local = new FakeLocalStorage()
+  vi.stubGlobal('localStorage', local)
 })
 afterEach(() => {
   for (const repository of open.splice(0)) (repository as unknown as { channel: BroadcastChannel | null }).channel?.close()
@@ -314,5 +330,145 @@ describe('writing fails', () => {
     await a.save()
     expect(a.saveProblem.get()).toBe('memory')
     expect(ids(JSON.parse(await a.exportBackup()).data.beans)).toEqual(['x'])
+  })
+})
+
+describe('last words', () => {
+  /** The page goes away while it still waits for IndexedDB: nothing it does from now on is stored. */
+  function close(copy: Repository) {
+    copy.flush()
+    const gone = db
+    db = new FakeIndexedDb()
+    db.records = new Map(gone.records)
+    vi.stubGlobal('indexedDB', db)
+    gone.failWrites = new DOMException('gone', 'AbortError')
+  }
+
+  it('typed right before closing are there at the next start, once', async () => {
+    seed({ beans: [bean('x')], brews: [brew('1', { notes: 'flo', tds: 1.3 })] })
+    const a = await openCopy()
+    a.updateBrew('1', (b) => ({ ...b, notes: 'floral', tds: null }))
+    a.saveNewBrew(brew('2', { beanId: 'x' }), [{ t: 0, w: 0 }], [{ t: 0, p: 9 }])
+    close(a)
+    expect(stored().brews).toHaveLength(1)
+
+    const b = await openCopy()
+    expect(b.data.get().brews[0]).toMatchObject({ notes: 'floral', tds: null })
+    await b.save()
+    expect(ids(stored().brews)).toEqual(['1', '2'])
+    expect(stored().beans[0].remaining).toBe(235)
+    expect(db.records.has('samples:2') && db.records.has('machine:2')).toBe(true)
+    expect(local.items.size).toBe(0)
+  })
+
+  it('leave nothing behind when the journal was stored in time', async () => {
+    const a = await openCopy()
+    a.upsertBean(bean('x'))
+    a.flush()
+    expect(local.items.size).toBe(1)
+    await a.save()
+    expect(local.items.size).toBe(0)
+  })
+
+  it('that were stored after all do not undo what came later', async () => {
+    const a = await openCopy()
+    a.upsertBean(bean('x'))
+    await a.save()
+    const b = await openCopy()
+    a.upsertBean(bean('x', { notes: 'old' }))
+    await a.save()
+    a.upsertBean(bean('x', { notes: 'last' }))
+    a.flush()
+    const words = new Map(local.items)
+    await a.save()
+    // The page was gone before it could tidy up, and the other copy writes before it looks.
+    local.items = words
+    b.upsertBean(bean('x', { notes: 'newer' }))
+    await b.save()
+    await b.refresh()
+    await b.save()
+    expect(stored().beans[0].notes).toBe('newer')
+    expect(local.items.size).toBe(0)
+  })
+
+  it('only touch what was changed, and leave deleted items deleted', async () => {
+    seed({ beans: [bean('x'), bean('y')], brews: [brew('1')] })
+    const [a, b] = [await openCopy(), await openCopy()]
+    a.upsertBean(bean('x', { notes: 'late' }))
+    a.updateBrew('1', (x) => ({ ...x, notes: 'floral' }))
+    a.deleteBean('y')
+    close(a)
+    const c = await openCopy()
+    expect(b.data.get().beans).toHaveLength(2)
+    await c.save()
+    expect(ids(stored().beans)).toEqual(['x'])
+
+    c.updateBrew('1', (x) => ({ ...x, notes: 'gone soon' }))
+    c.upsertBean(bean('x', { notes: 'gone soon' }))
+    close(c)
+    const words = new Map(local.items)
+    local.items = new Map()
+    const d = await openCopy()
+    d.deleteBean('x')
+    d.updateBrew('1', (x) => ({ ...x, tds: 1.4 }))
+    await d.save()
+    local.items = words
+    await d.refresh()
+    await d.save()
+    expect(stored().beans).toEqual([])
+    expect(stored().brews[0]).toMatchObject({ notes: 'gone soon', tds: 1.4 })
+  })
+
+  it('of a new brew that was deleted since do not list it twice', async () => {
+    const a = await openCopy()
+    a.saveNewBrew(brew('1'), [])
+    a.flush()
+    const words = new Map(local.items)
+    await a.save()
+    a.deleteBrew('1')
+    await a.save()
+    local.items = words
+    const b = await openCopy()
+    await b.save()
+    expect([stored().brews.length, stored().deletedBrews.length]).toEqual([0, 1])
+  })
+
+  it('that are damaged, or do not fit, stop nothing', async () => {
+    local.items.set('brewcurve.lastWords.a', '{"revision":"r","lists":{"beans"')
+    local.items.set('brewcurve.lastWords.b', '{"revision":"r","lists":{}}')
+    local.items.set('other', 'stays')
+    const a = await openCopy()
+    expect([...local.items.keys()]).toEqual(['other'])
+    local.full = true
+    a.upsertBean(bean('x'))
+    a.flush()
+    await a.save()
+    expect(ids(stored().beans)).toEqual(['x'])
+    vi.stubGlobal('localStorage', undefined)
+    a.upsertBean(bean('y'))
+    a.flush()
+    await a.save()
+    expect(ids(stored().beans)).toEqual(['x', 'y'])
+  })
+})
+
+describe('an open form', () => {
+  const recipe = (id: string, more: Partial<Recipe> = {}): Recipe => ({ ...parseAppData({ customRecipes: [{ id, name: 'Mine', method: 'v60', dose: 15, water: 250, steps: [] }] }).customRecipes[0], ...more })
+
+  it('does not bring back what was deleted elsewhere', async () => {
+    seed({ beans: [bean('x')], customRecipes: [recipe('r')] })
+    const [a, b] = [await openCopy(), await openCopy()]
+    const [openedBean, openedRecipe] = [a.data.get().beans[0], a.data.get().customRecipes[0]]
+    b.deleteBean('x')
+    b.deleteRecipe('r')
+    await b.save()
+    await a.refresh()
+    a.upsertBean({ ...openedBean, notes: 'edited' }, openedBean)
+    a.upsertRecipe({ ...openedRecipe, name: 'Edited' }, openedRecipe)
+    a.upsertRecipe({ ...openedRecipe, id: 'copy' }, openedRecipe)
+    a.upsertRecipe(recipe('preset'), { ...recipe('preset'), isCustom: null })
+    await a.save()
+    expect(stored().beans).toEqual([])
+    expect(ids(stored().customRecipes)).toEqual(['copy', 'preset'])
   })
 })

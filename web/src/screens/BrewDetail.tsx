@@ -111,7 +111,11 @@ function Rating({ brew, bean }: { brew: Brew; bean: Bean | null }) {
   const [details, setDetails] = useState(Object.keys(scores).length > 0)
   const score = brewScore(brew)
   const best = brew.feedback.includes('perfect')
-  const toggle = (item: TasteFeedback) => repository.updateBrew(brew.id, (b) => toggleFeedback(b, item))
+  const toggle = (item: TasteFeedback) => {
+    // On or off is decided by what you see: saving repeats the change on the stored brew.
+    const on = !brew.feedback.includes(item)
+    repository.updateBrew(brew.id, (b) => withFeedback(b, item, on))
+  }
   const setAspect = (aspect: TasteAspect, value: number) => repository.updateBrew(brew.id, (b) => {
     const next = { ...b.tasteScores }
     if (!value) delete next[aspect]
@@ -152,7 +156,7 @@ function Rating({ brew, bean }: { brew: Brew; bean: Bean | null }) {
           <SectionHeader title={tr('The coffee')} />
           <Card>
             <div className="title">{bean.name}</div>
-            <BeanVerdictChips bean={bean} onChange={(patch) => repository.upsertBean({ ...bean, ...patch })} />
+            <BeanVerdictChips bean={bean} onChange={(patch) => repository.upsertBean({ ...bean, ...patch }, bean)} />
           </Card>
         </>
       )}
@@ -223,9 +227,9 @@ function BrewExtractionCard({ brew, espresso }: { brew: Brew; espresso: boolean 
   )
 }
 
-function toggleFeedback(brew: Brew, item: TasteFeedback): Brew {
+function withFeedback(brew: Brew, item: TasteFeedback, on: boolean): Brew {
   let set = new Set(brew.feedback)
-  if (set.has(item)) set.delete(item)
+  if (!on) set.delete(item)
   else if (item === 'perfect') set = new Set(['perfect'])
   else {
     set.delete('perfect')
