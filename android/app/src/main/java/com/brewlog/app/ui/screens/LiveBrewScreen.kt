@@ -159,6 +159,24 @@ fun LiveBrewScreen(nav: NavHostController) {
     }
     val context = androidx.compose.ui.platform.LocalContext.current
 
+    // Android 13+: ask once for notifications, before the first brew, so it shows its timer and step while you're elsewhere.
+    val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted && container.activeBrew === brew) {
+            com.brewlog.app.brewing.BrewNotificationManager.show(context, brew.notificationContent(), brew.brewingFor)
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (android.os.Build.VERSION.SDK_INT < 33) return@LaunchedEffect
+        val permission = android.Manifest.permission.POST_NOTIFICATIONS
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!granted && !container.preferences.getBoolean("askedNotifications", false)) {
+            container.preferences.edit().putBoolean("askedNotifications", true).apply()
+            askNotifications.launch(permission)
+        }
+    }
+
     // Turning the phone during a brew opens the charts full screen (Settings → Landscape chart).
     // An unfolded phone has the room for the charts anyway.
     val hinge = rememberTabletopHinge()

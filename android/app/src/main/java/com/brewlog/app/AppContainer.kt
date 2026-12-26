@@ -188,6 +188,8 @@ class AppContainer(context: Context) {
         private set
     /** The brew just saved: the live screen goes on to its rating, also when it only opens again later. */
     var finishedBrew: String? = null
+    /** The app is on the screen. */
+    var inFront = false
 
     fun startBrew(config: BrewConfig, session: BrewSession) {
         finishedBrew = null
@@ -235,11 +237,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        container.inFront = true
         container.machine.laMarzocco.appInFront(true)
     }
 
     override fun onStop() {
         super.onStop()
+        container.inFront = false
         container.machine.laMarzocco.appInFront(false)
         container.updateWidgets()
     }

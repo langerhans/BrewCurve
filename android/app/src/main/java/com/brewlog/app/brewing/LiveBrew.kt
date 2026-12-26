@@ -11,6 +11,7 @@ import com.brewlog.app.domain.Brew
 import com.brewlog.app.domain.InputLimits
 import com.brewlog.app.domain.SteamAfterShot
 import com.brewlog.app.machine.MachineMode
+import com.brewlog.app.scale.monotonicMillis
 import com.brewlog.app.ui.screens.brewerLabel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,10 +36,19 @@ class LiveBrew(config: BrewConfig, val session: BrewSession, private val contain
     private val wakeLock = context.getSystemService(PowerManager::class.java)
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "brewcurve:brew").apply { setReferenceCounted(false) }
 
+    private val forgotten = ForgottenStart()
+
+    /** Discards a brew nobody came back to start. Also asked before each reading: a cup put on much later must not start it. */
+    private fun endIfForgotten(): Boolean {
+        val over = forgotten.isOver(monotonicMillis(), container.inFront, session.phase, session.state.value.weight)
+        if (over) discard()
+        return over
+    }
+
     fun start() {
         session.onAutoFinish = { finish() }
         detach = session.attach()
-        scope.launch { container.scale.readings.collect { session.ingest(it.grams, it.timeMillis) } }
+        scope.launch { container.scale.readings.collect { if (!endIfForgotten()) session.ingest(it.grams, it.timeMillis) } }
         // BOOKOO Espresso Monitor: rising pressure starts the shot timer, the readings make the pressure curve.
         scope.launch {
             container.pressure.ready.collectLatest { ready ->
@@ -47,7 +57,7 @@ class LiveBrew(config: BrewConfig, val session: BrewSession, private val contain
         }
         session.prepare()
         scope.launch {
-            while (isActive) {
+            while (isActive && !endIfForgotten()) {
                 session.tick()
                 keepAwake(session.phase == BrewPhase.BREWING)
                 delay(50)
