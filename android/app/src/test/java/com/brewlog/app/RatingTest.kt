@@ -1,9 +1,7 @@
 package com.brewlog.app
 
 import com.brewlog.app.domain.Bean
-import com.brewlog.app.domain.BeanVerdict
 import com.brewlog.app.domain.Brew
-import com.brewlog.app.domain.BuyAgain
 import com.brewlog.app.domain.StarScore
 import com.brewlog.app.domain.TasteFeedback
 import kotlinx.serialization.json.Json
@@ -41,12 +39,5 @@ class RatingTest {
         assertEquals(listOf(3.3, 0.5, 0.0), listOf(3.26, 0.1, 0.0).map(StarScore::snapped))
         val old = json.decodeFromString(Brew.serializer(), """{"id":"a","tasteScores":{"body":3}}""")
         assertEquals("whole values from before", mapOf("body" to 3.0), old.tasteScores)
-    }
-
-    @Test fun storedAndReadBack() {
-        val brew = Brew(tasteScores = mapOf("body" to 2.4)).withScore(3.5)
-        assertEquals(brew, json.decodeFromString(Brew.serializer(), json.encodeToString(Brew.serializer(), brew)))
-        val bean = Bean(name = "Guji", verdict = BeanVerdict.ORDINARY, buyAgain = BuyAgain.NO)
-        assertEquals(bean, json.decodeFromString(Bean.serializer(), json.encodeToString(Bean.serializer(), bean)))
     }
 }

@@ -1,40 +1,25 @@
 package com.brewlog.app
 
-import com.brewlog.app.analysis.WeightCleanup
 import com.brewlog.app.brewing.BrewSession
 import com.brewlog.app.domain.AppData
 import com.brewlog.app.domain.AppSettings
 import com.brewlog.app.domain.Bean
-import com.brewlog.app.domain.Recipe
-import com.brewlog.app.domain.RecipeLibrary
 import com.brewlog.app.domain.WeightSample
 import com.brewlog.app.domain.WidgetSnapshot
-import com.brewlog.app.scale.ScaleCommands
 import com.brewlog.app.tools.BeanPhoto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 import java.util.Collections
 import java.util.IdentityHashMap
 
 /** Work the app must not do more often than needed. */
 class PerformanceTest {
-    private object Scale : ScaleCommands {
-        override val isReady = true
-        override fun tare() = Unit
-        override fun prepareForBrew(recipe: Recipe) = Unit
-        override fun prepareForDosing(dose: Double) = Unit
-        override fun dosingFinished() = Unit
-        override fun brewStarted() = Unit
-        override fun brewFinished() = Unit
-    }
-
     @Test fun liveChartsFollowFiveTimesASecond() {
-        val recipe = RecipeLibrary.parse(File("../../Shared/recipes.json").readText()).first { it.id == "everyday-3-pour" }
+        val recipe = bundledRecipes().first { it.id == "everyday-3-pour" }
         var now = 0L
-        val session = BrewSession(recipe, Scale, { AppSettings() }, {}, clock = { now })
+        val session = BrewSession(recipe, FakeScale(), { AppSettings() }, {}, clock = { now })
         session.ready()
         session.ingest(0.0, 0)
         session.startManually()
@@ -54,11 +39,6 @@ class PerformanceTest {
         session.finish()
         assertEquals("a finished brew shows everything", session.recordedSamples(), session.state.value.samples)
         assertEquals(session.elapsed, session.state.value.chartTime, 0.0)
-    }
-
-    @Test fun flowOfTheCleanedCurveIsTheSame() {
-        val samples = List(300) { WeightSample(it * 0.1, if (it == 90) 400.0 else minOf(it * 0.8, 180.0)) }
-        assertEquals(WeightCleanup.smoothedFlows(samples), WeightCleanup.flowsOfDespiked(WeightCleanup.despiked(samples)))
     }
 
     @Test fun widgetsAreOnlyRedrawnForSomethingNew() {

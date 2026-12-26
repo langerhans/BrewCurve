@@ -1,13 +1,11 @@
 package com.brewlog.app
 
 import com.brewlog.app.data.RecipeFeed
-import com.brewlog.app.domain.RecipeLibrary
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.io.File
 
 class RecipeFeedSummaryTest {
-    private val presets by lazy { RecipeLibrary.parse(File("../../Shared/recipes.json").readText()) }
+    private val presets by lazy { bundledRecipes() }
 
     @Test fun checkNowSaysWhatItFound() {
         val a = presets[0]

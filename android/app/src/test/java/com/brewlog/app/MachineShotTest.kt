@@ -7,29 +7,16 @@ import com.brewlog.app.brewing.BrewSession
 import com.brewlog.app.brewing.ShotMachine
 import com.brewlog.app.domain.AppSettings
 import com.brewlog.app.domain.Recipe
-import com.brewlog.app.domain.RecipeLibrary
 import com.brewlog.app.machine.MachineCapability
 import com.brewlog.app.machine.MachineKind
 import com.brewlog.app.machine.MachineStatus
-import com.brewlog.app.scale.ScaleCommands
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.io.File
 
 /** Espresso with a connected machine: who starts the timer, and what the brew is judged against. */
 class MachineShotTest {
-    private val recipe: Recipe =
-        RecipeLibrary.parse(File("../../Shared/recipes.json").readText()).first { it.id == "espresso-classic" }
-
-    private class FakeScale(override val isReady: Boolean = true) : ScaleCommands {
-        override fun tare() = Unit
-        override fun prepareForBrew(recipe: Recipe) = Unit
-        override fun prepareForDosing(dose: Double) = Unit
-        override fun dosingFinished() = Unit
-        override fun brewStarted() = Unit
-        override fun brewFinished() = Unit
-    }
+    private val recipe = bundledRecipes().first { it.id == "espresso-classic" }
 
     private class FakeMachine(override val kind: MachineKind, override var status: MachineStatus = MachineStatus()) : ShotMachine {
         val commands = mutableListOf<String>()
@@ -99,24 +86,16 @@ class MachineShotTest {
         assertEquals(listOf("start"), gaggiMate.commands)
     }
 
-    /** Without auto stop the yield still pings, so you know when to stop the shot. */
-    @Test fun theYieldPingsWithoutAutoStop() {
-        val session = session(null, AppSettings(weighBeansFirst = false, autoStopShot = false))
-        session.zeroThenDrip()
-        cues.clear()
-        now += 20_000
-        repeat(5) { now += 100; session.ingest(recipe.water, now) }
-        assertEquals(listOf(BrewCue.TARGET), cues)
-    }
-
-    /** With auto stop the stop itself is the cue: one sound, not two. */
-    @Test fun theYieldPingsOnceWithAutoStop() {
-        val session = session(null, AppSettings(weighBeansFirst = false, autoStopShot = true))
-        session.zeroThenDrip()
-        cues.clear()
-        now += 20_000
-        repeat(5) { now += 100; session.ingest(recipe.water, now) }
-        assertEquals(listOf(BrewCue.TARGET), cues)
+    /** Without auto stop the ping says when to stop the shot; with it the stop itself is the cue: one sound, not two. */
+    @Test fun theYieldPingsOnceWithAndWithoutAutoStop() {
+        for (autoStop in listOf(false, true)) {
+            val session = session(null, AppSettings(weighBeansFirst = false, autoStopShot = autoStop))
+            session.zeroThenDrip()
+            cues.clear()
+            now += 20_000
+            repeat(5) { now += 100; session.ingest(recipe.water, now) }
+            assertEquals("auto stop: $autoStop", listOf(BrewCue.TARGET), cues)
+        }
     }
 
     /** The machine's settings at the start of the shot count, not what it is set to afterwards (steam). */
@@ -311,15 +290,16 @@ class MachineShotTest {
 
     /** The one extra tare is used up: another would come with the first pour already in the brewer. */
     @Test fun aFilterBrewIsNotTaredAgainWithWaterInIt() {
-        val scale = object : ScaleCommands by FakeScale() { var tares = 0; override fun tare() { tares++ } }
-        val filter = RecipeLibrary.parse(File("../../Shared/recipes.json").readText()).first { !it.isEspresso }
+        val scale = FakeScale()
+        fun tares() = scale.commands.count { it == "tare" }
+        val filter = bundledRecipes().first { !it.isEspresso }
         val session = BrewSession(filter, scale, { AppSettings(rinsePaper = false, weighBeansFirst = false) }, {}, clock = { now })
         session.ready()
         session.run(4.0) { 300.0 }
-        assertEquals(1, scale.tares)
+        assertEquals(1, tares())
         session.startManually()
         session.run(5.0) { 300 + it * 5 }
-        assertEquals(1, scale.tares)
+        assertEquals(1, tares())
     }
 
     @Test fun withoutAScaleALostConnectionEndsTheShotAfter30Seconds() {

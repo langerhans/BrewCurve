@@ -14,14 +14,11 @@ class WhatsNewTest {
         assertEquals(notes, WhatsNew.pending(notes, "2.14.0", null, true))
     }
 
-    @Test fun nothingOnAFreshInstall() = assertNull(WhatsNew.pending(notes, "2.14.0", null, false))
-
-    @Test fun nothingWhenAndroidDidNotChange() =
-        assertNull(WhatsNew.pending(WhatsNew("2.14.0", emptyList()), "2.14.0", "2.13.0", true))
-
-    @Test fun nothingForNotesOfAnotherVersion() {
-        assertNull(WhatsNew.pending(notes, "0.1", null, true))
-        assertNull(WhatsNew.pending(null, "2.14.0", null, true))
+    @Test fun nothingToShow() {
+        assertNull("a fresh install", WhatsNew.pending(notes, "2.14.0", null, false))
+        assertNull("Android did not change", WhatsNew.pending(WhatsNew("2.14.0", emptyList()), "2.14.0", "2.13.0", true))
+        assertNull("notes of another version", WhatsNew.pending(notes, "0.1", null, true))
+        assertNull("no notes", WhatsNew.pending(null, "2.14.0", null, true))
     }
 
     @Test fun parsesTheGeneratedFile() {

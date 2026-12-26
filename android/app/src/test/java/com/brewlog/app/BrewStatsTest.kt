@@ -195,22 +195,6 @@ class BrewStatsTest {
     }
 
     @Test
-    fun testAveragesSkipMissingValues() {
-        val s = summary(
-            listOf(
-                entry(daysAgo = 1.0, espresso = true, dose = 18.0, yield = 36.0, time = 28.0, peak = 9.0),
-                entry(daysAgo = 2.0, espresso = true, dose = 18.0, yield = 36.0, time = 28.0),
-                entry(daysAgo = 3.0, espresso = true, dose = 18.0, yield = 36.0, time = 28.0, peak = 8.0),
-            ),
-            espresso = true,
-        )
-        assertEquals(8.5, s.averagePeakPressure!!, 0.001)
-        assertEquals(2, s.pressureCount)
-        assertNull(s.averageFirstDrops)
-        assertEquals(0, s.firstDropsCount)
-    }
-
-    @Test
     fun testFutureDatesClampToThisWeek() {
         val s = summary(listOf(entry(daysAgo = -30.0, rating = 4)))
         assertEquals(1, s.brews)

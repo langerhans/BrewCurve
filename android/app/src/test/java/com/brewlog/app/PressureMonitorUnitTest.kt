@@ -1,12 +1,7 @@
 package com.brewlog.app
 
-import com.brewlog.app.domain.Brew
-import com.brewlog.app.domain.PressureSample
-import com.brewlog.app.domain.Recipe
 import com.brewlog.app.scale.BookooPressurePacketValidator
 import com.brewlog.app.scale.BookooPressureProtocol
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -16,7 +11,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class PressureMonitorUnitTest {
@@ -89,33 +83,6 @@ class PressureMonitorUnitTest {
     }
 
     @Test
-    fun pressureSampleModelSerializationAndBrewIntegration() {
-        val samples = listOf(
-            PressureSample(t = 0.0, bar = 0.0),
-            PressureSample(t = 3.0, bar = 2.8),
-            PressureSample(t = 7.0, bar = 9.0),
-            PressureSample(t = 25.0, bar = 7.2),
-        )
-
-        val brew = Brew(
-            recipeId = "espresso",
-            recipeName = "Classic Espresso",
-            dose = 18.0,
-            targetWater = 36.0,
-            finalWeight = 36.2,
-            totalTime = 28.5,
-            waterTemp = 93.0,
-            grindSetting = "10 clicks",
-            grindValue = 10.0,
-            pressureSamples = samples,
-        )
-
-        assertEquals(4, brew.pressureSamples.size)
-        assertEquals(9.0, brew.pressureSamples[2].bar, 0.001)
-        assertEquals(7.0, brew.pressureSamples[2].t, 0.001)
-    }
-
-    @Test
     fun demoPressureMonitorEmitsRealisticEspressoCurve() = runBlocking {
         val emitted = mutableListOf<Double>()
         val monitor = com.brewlog.app.scale.DemoPressureMonitor(
@@ -129,30 +96,6 @@ class PressureMonitorUnitTest {
         delay(250)
         assertTrue(emitted.isNotEmpty())
 
-        monitor.stop()
-    }
-
-    @Test
-    fun demoPressureMonitorFollowsRecipeTargetTime() = runBlocking {
-        val emitted = mutableListOf<Double>()
-        val monitor = com.brewlog.app.scale.DemoPressureMonitor(
-            scope = this,
-            onPressure = { emitted.add(it) },
-        )
-
-        monitor.start()
-        val recipe = Recipe(
-            id = "espresso-test",
-            name = "Test Espresso",
-            targetTime = 28.0,
-            water = 36.0,
-        )
-        monitor.simulate(recipe)
-
-        delay(200)
-        assertTrue(emitted.isNotEmpty())
-        monitor.tare()
-        monitor.stopSimulation()
         monitor.stop()
     }
 }

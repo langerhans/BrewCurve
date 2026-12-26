@@ -1,5 +1,6 @@
 package com.brewlog.app
 
+import com.anthropic.core.JsonValue
 import com.brewlog.app.ai.BeanAdvisor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,8 +40,13 @@ class BeanAdvisorTest {
     }
 
     @Test fun buildsTheRequest() {
-        // With and without web search; must not throw (fallbacks and the beta header are passed through).
-        BeanAdvisor.params(context, "English", webSearch = true).build()
-        BeanAdvisor.params(context, "English", webSearch = false).build()
+        val request = BeanAdvisor.params(context, "English", webSearch = true).build()
+        assertEquals(BeanAdvisor.MODEL, request.model().asString())
+        assertEquals(BeanAdvisor.prompt(context, "English"), request.messages().single().content().asString())
+        assertEquals(5L, request.tools().get().single().asWebSearchTool20260209().maxUses().get())
+        // A declined request is only run again on another model with both of these.
+        assertEquals(listOf("server-side-fallback-2026-07-01"), request._additionalHeaders().values("anthropic-beta"))
+        assertEquals(JsonValue.from("default"), request._additionalBodyProperties()["fallbacks"])
+        assertFalse(BeanAdvisor.params(context, "English", webSearch = false).build().tools().isPresent)
     }
 }

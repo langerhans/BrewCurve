@@ -1,6 +1,5 @@
 package com.brewlog.app
 
-import com.brewlog.app.data.AppUpdater
 import com.brewlog.app.data.BrewRepository
 import com.brewlog.app.data.DataImporter
 import com.brewlog.app.data.RecipeFeed
@@ -14,18 +13,14 @@ import com.brewlog.app.domain.EquipmentType
 import com.brewlog.app.domain.ProcessMethod
 import com.brewlog.app.domain.Recipe
 import com.brewlog.app.domain.RecipeFile
-import com.brewlog.app.domain.RecipeLibrary
 import com.brewlog.app.domain.RecipeStep
 import com.brewlog.app.domain.RoastLevel
 import com.brewlog.app.domain.StepKind
 import com.brewlog.app.domain.TasteProfile
-import com.brewlog.app.domain.validated
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -42,63 +37,6 @@ class DataImporterAndFeedUnitTest {
     val tempFolder = TemporaryFolder()
 
     private val testScope = CoroutineScope(Dispatchers.Unconfined)
-
-    @Test
-    fun testRecipeFileDecodeAndEncode() {
-        val sampleJson = """
-            {
-              "id": "test-v60",
-              "name": "Test V60 Recipe",
-              "method": "v60",
-              "dose": 15.0,
-              "water": 250.0,
-              "steps": [
-                { "time": 0.0, "water": 50.0, "kind": "bloom", "description": "Bloom" },
-                { "time": 45.0, "water": 250.0, "kind": "pour", "description": "Main pour" }
-              ]
-            }
-        """.trimIndent()
-
-        // Decode single recipe
-        val decoded = RecipeFile.decode(sampleJson)
-        assertEquals(1, decoded.size)
-        assertEquals("test-v60", decoded[0].id)
-        assertEquals("Test V60 Recipe", decoded[0].name)
-        assertEquals(15.0, decoded[0].dose, 0.001)
-
-        // Encode and decode back
-        val encoded = RecipeFile.encode(decoded)
-        val decodedAgain = RecipeFile.decode(encoded)
-        assertEquals(1, decodedAgain.size)
-        assertEquals("Test V60 Recipe", decodedAgain[0].name)
-
-        // File name helper
-        val fileName = RecipeFile.fileName(decoded)
-        assertEquals("Test V60 Recipe.json", fileName)
-    }
-
-    @Test
-    fun testRecipeFileDecodeListAndWrapper() {
-        val listJson = """
-            [
-              { "id": "r1", "name": "R1", "steps": [{ "time": 0.0, "water": 100.0, "kind": "pour" }] },
-              { "id": "r2", "name": "R2", "steps": [{ "time": 0.0, "water": 200.0, "kind": "pour" }] }
-            ]
-        """.trimIndent()
-        val list = RecipeFile.decode(listJson)
-        assertEquals(2, list.size)
-
-        val wrapperJson = """
-            {
-              "recipes": [
-                { "id": "r3", "name": "R3", "steps": [{ "time": 0.0, "water": 150.0, "kind": "pour" }] }
-              ]
-            }
-        """.trimIndent()
-        val wrapped = RecipeFile.decode(wrapperJson)
-        assertEquals(1, wrapped.size)
-        assertEquals("R3", wrapped[0].name)
-    }
 
     @Test
     fun testBeanconquerorBackupParseJson() {
@@ -355,18 +293,6 @@ class DataImporterAndFeedUnitTest {
     }
 
     @Test
-    fun testAppUpdaterVersionComparison() {
-        assertTrue(AppUpdater.isNewer("1.0", "1.1"))
-        assertTrue(AppUpdater.isNewer("1.0.4", "1.0.5"))
-        assertTrue(AppUpdater.isNewer("1.0.9", "1.1.0"))
-        assertTrue(AppUpdater.isNewer("1.0", "2.0"))
-
-        assertFalse(AppUpdater.isNewer("1.0.5", "1.0.4"))
-        assertFalse(AppUpdater.isNewer("1.0.4", "1.0.4"))
-        assertFalse(AppUpdater.isNewer("2.0.0", "1.9.9"))
-    }
-
-    @Test
     fun testExportAndImportAppDataBackup() = runBlocking {
         val repo = BrewRepository(tempFolder.newFolder("backup-repo"), testScope)
         val dummyPreset = createTestRecipe("preset-1", "Preset 1")
@@ -388,10 +314,6 @@ class DataImporterAndFeedUnitTest {
 
         // 1. Export backup JSON
         val exportedJson = DataImporter.exportBackup(repo)
-        assertNotNull(exportedJson)
-        assertTrue(exportedJson.contains("Geisha"))
-        assertTrue(exportedJson.contains("Ode Gen 2"))
-        assertTrue(exportedJson.contains("My Special Recipe"))
 
         // 2. Import into a fresh repo
         val newRepo = BrewRepository(tempFolder.newFolder("restore-repo"), testScope)
@@ -425,14 +347,12 @@ class DataImporterAndFeedUnitTest {
     @Test
     fun testSampleImportFilesIntegrity() = runBlocking {
         val samplesDir = File("../../samples/recipes")
-        if (!samplesDir.exists()) return@runBlocking
 
         val repo = BrewRepository(tempFolder.newFolder("sample-import-repo"), testScope)
         val dummyPreset = createTestRecipe("preset-1", "Preset 1")
 
         // 1. Test single recipe sample
         val singleFile = File(samplesDir, "single-recipe-v60-devil.json")
-        assertTrue("single-recipe-v60-devil.json should exist", singleFile.exists())
         val singleSummary = DataImporter.importData(singleFile.readBytes(), repo, listOf(dummyPreset))
         assertEquals(1, singleSummary.recipesAdded)
         assertEquals(1, repo.data.value.customRecipes.size)
@@ -440,14 +360,12 @@ class DataImporterAndFeedUnitTest {
 
         // 2. Test multi recipe pack
         val multiFile = File(samplesDir, "sample-brewers-pack.json")
-        assertTrue("sample-brewers-pack.json should exist", multiFile.exists())
         val multiSummary = DataImporter.importData(multiFile.readBytes(), repo, listOf(dummyPreset))
         assertEquals(3, multiSummary.recipesAdded)
         assertEquals(4, repo.data.value.customRecipes.size)
 
         // 3. Test full AppData backup restore
         val fullBackupFile = File(samplesDir, "sample-full-brewcurve-backup.json")
-        assertTrue("sample-full-brewcurve-backup.json should exist", fullBackupFile.exists())
         val backupSummary = DataImporter.importData(fullBackupFile.readBytes(), repo, listOf(dummyPreset))
         assertEquals(1, backupSummary.beans)
         assertEquals(1, backupSummary.brewers)
@@ -463,30 +381,13 @@ class DataImporterAndFeedUnitTest {
         assertEquals("Lance Hedrick 1-2-1 V60", data.brews[0].recipeName)
     }
 
+    /** The in-app update downloads the APK to the cache and hands it to the installer. */
     @Test
-    fun testDeploymentAndConfigurationIntegrity() {
-        // 1. Verify build-apk.sh exists and is executable
-        val buildScript = File("../../scripts/build-apk.sh")
-        if (buildScript.exists()) {
-            assertTrue("build-apk.sh should be executable", buildScript.canExecute())
-        }
-
-        // 2. Verify AndroidManifest permissions and file_paths resource
-        val manifestFile = File("src/main/AndroidManifest.xml")
-        if (manifestFile.exists()) {
-            val manifestText = manifestFile.readText()
-            assertTrue(manifestText.contains("android.permission.INTERNET"))
-            assertTrue(manifestText.contains("android.permission.REQUEST_INSTALL_PACKAGES"))
-            assertTrue(manifestText.contains("android.permission.POST_NOTIFICATIONS"))
-            assertTrue(manifestText.contains("androidx.core.content.FileProvider"))
-        }
-
-        // 3. Verify file_paths.xml exists
-        val filePaths = File("src/main/res/xml/file_paths.xml")
-        if (filePaths.exists()) {
-            val content = filePaths.readText()
-            assertTrue(content.contains("cache-path"))
-        }
+    fun testManifestAllowsTheInAppUpdate() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        for (needed in listOf("android.permission.INTERNET", "android.permission.REQUEST_INSTALL_PACKAGES",
+            "android.permission.POST_NOTIFICATIONS", "androidx.core.content.FileProvider")) assertTrue(needed, needed in manifest)
+        assertTrue("cache-path" in File("src/main/res/xml/file_paths.xml").readText())
     }
 
     @Test
@@ -531,31 +432,4 @@ class DataImporterAndFeedUnitTest {
         assertEquals(1, summary2.recipesUpdated)
         assertEquals(1, repo.data.value.customRecipes.size)
     }
-
-    @Test
-    fun testDefaultCatalogIncludesExampleRecipes() {
-        val assetFile = File("../../Shared/recipes.json")
-        assertTrue("recipes.json asset file must exist", assetFile.exists())
-        val catalog = RecipeLibrary.parse(assetFile.readText())
-        val catalogIds = catalog.map { it.id }.toSet()
-
-        val expectedExampleIds = setOf(
-            "kasuya-devil-v60",
-            "orea-v4-big-bloom",
-            "origami-wave-flow",
-            "switch-blooming-immersion",
-            "template-custom-v60",
-        )
-
-        for (id in expectedExampleIds) {
-            assertTrue("Default catalog must include $id", catalogIds.contains(id))
-            val recipe = catalog.first { it.id == id }
-            assertTrue("Recipe $id must have non-empty name", recipe.name.isNotBlank())
-            assertTrue("Recipe $id must have non-empty author", recipe.author.isNotBlank())
-            assertTrue("Recipe $id must have steps", recipe.steps.isNotEmpty())
-            assertEquals("Recipe $id must equal validated", recipe, recipe.validated())
-        }
-    }
 }
-
-

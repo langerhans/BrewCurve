@@ -7,7 +7,6 @@ import com.brewlog.app.domain.Extraction
 import com.brewlog.app.domain.GrindConverter
 import com.brewlog.app.domain.GrindUnit
 import com.brewlog.app.domain.GrinderSpec
-import com.brewlog.app.domain.RecipeLibrary
 import com.brewlog.app.domain.WaterChemistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,7 +14,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** Same scenarios and numbers as ToolsTests.swift (extraction, water, grind conversion). */
 class ToolsTest {
@@ -125,7 +123,7 @@ class ToolsTest {
         assertEquals("≈ 20–25 clicks", GrindConverter.hint("about 600–750 µm", comandante))
         assertEquals("≈ 7.5", GrindConverter.hint("approx. 720 µm", kUltra))
         assertNull(GrindConverter.hint("about 600–750 µm", GrinderSpec()))
-        val recipes = RecipeLibrary.parse(File("../../Shared/recipes.json").readText())
+        val recipes = bundledRecipes()
         for (recipe in recipes.filter { it.method != BrewMethod.ESPRESSO && !it.id.startsWith("template") }) {
             assertNotNull(recipe.id, GrindConverter.micronRange(recipe.grind))
         }

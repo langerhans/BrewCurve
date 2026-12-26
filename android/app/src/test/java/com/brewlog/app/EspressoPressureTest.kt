@@ -3,37 +3,22 @@ package com.brewlog.app
 import com.brewlog.app.brewing.BrewPhase
 import com.brewlog.app.brewing.BrewSession
 import com.brewlog.app.domain.AppSettings
-import com.brewlog.app.domain.Recipe
-import com.brewlog.app.domain.RecipeLibrary
 import com.brewlog.app.machine.MachineCapability
 import com.brewlog.app.machine.MachineConnection
 import com.brewlog.app.machine.MachineKind
 import com.brewlog.app.machine.MachineState
 import com.brewlog.app.machine.MachineStatus
-import com.brewlog.app.scale.ScaleCommands
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** Espresso with the BOOKOO Espresso Monitor (no machine connection): pressure starts the shot and makes the curve. */
 class EspressoPressureTest {
     init { loadAdvice() }
 
-    private val presets by lazy { RecipeLibrary.parse(File("../../Shared/recipes.json").readText()) }
-
-    private class FakeScale : ScaleCommands {
-        val commands = mutableListOf<String>()
-        override val isReady = true
-        override fun tare() { commands += "tare" }
-        override fun prepareForBrew(recipe: Recipe) { commands += "prepare" }
-        override fun prepareForDosing(dose: Double) { commands += "dose" }
-        override fun dosingFinished() { commands += "doseDone" }
-        override fun brewStarted() { commands += "start" }
-        override fun brewFinished() { commands += "stop" }
-    }
+    private val presets by lazy { bundledRecipes() }
 
     @Test fun pressureStartsTheShotAndIsRecorded() {
         val recipe = presets.first { it.id == "espresso-classic" }
@@ -91,30 +76,17 @@ class EspressoPressureTest {
     }
 
     @Test fun testMachineCapabilitiesAndControl() {
+        val gaggiMate = setOf(
+            MachineCapability.PROFILES, MachineCapability.TEMPERATURE_NUDGE, MachineCapability.MACHINE_SCALE, MachineCapability.START_STOP,
+        )
         assertEquals(
-            setOf(
-                MachineCapability.PROFILES,
-                MachineCapability.TEMPERATURE_NUDGE,
-                MachineCapability.MACHINE_SCALE,
-                MachineCapability.START_STOP,
+            mapOf(
+                MachineKind.NONE to emptySet(), MachineKind.GAGGIMATE to gaggiMate, MachineKind.DEMO to gaggiMate,
+                MachineKind.DECENT to setOf(MachineCapability.START_STOP),
+                MachineKind.LA_MARZOCCO to setOf(MachineCapability.POWER, MachineCapability.TEMPERATURE_NUDGE),
             ),
-            MachineKind.GAGGIMATE.capabilities,
+            MachineKind.entries.associateWith { it.capabilities },
         )
-        assertEquals(
-            setOf(
-                MachineCapability.PROFILES,
-                MachineCapability.TEMPERATURE_NUDGE,
-                MachineCapability.MACHINE_SCALE,
-                MachineCapability.START_STOP,
-            ),
-            MachineKind.DEMO.capabilities,
-        )
-        assertEquals(setOf(MachineCapability.START_STOP), MachineKind.DECENT.capabilities)
-        assertEquals(
-            setOf(MachineCapability.POWER, MachineCapability.TEMPERATURE_NUDGE),
-            MachineKind.LA_MARZOCCO.capabilities,
-        )
-        assertEquals(emptySet<MachineCapability>(), MachineKind.NONE.capabilities)
 
         val connectedGaggi = MachineState(kind = MachineKind.GAGGIMATE, connection = MachineConnection.CONNECTED)
         assertTrue(connectedGaggi.canControl)

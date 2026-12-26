@@ -6,23 +6,20 @@ import com.brewlog.app.domain.AppSettings
 import com.brewlog.app.domain.BrewMethod
 import com.brewlog.app.domain.Recipe
 import com.brewlog.app.domain.RecipeFilter
-import com.brewlog.app.domain.RecipeLibrary
 import com.brewlog.app.domain.RecipeStep
 import com.brewlog.app.domain.StepAnnouncement
 import com.brewlog.app.domain.StepKind
 import com.brewlog.app.domain.ValveState
 import com.brewlog.app.domain.valveChange
-import com.brewlog.app.scale.ScaleCommands
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** Same scenarios as testStepAnnouncements / testRecipeFilterByBrewer / testValveChanges in ToolsTests.swift. */
 class VoiceValveFilterTest {
-    private val presets by lazy { RecipeLibrary.parse(File("../../Shared/recipes.json").readText()) }
+    private val presets by lazy { bundledRecipes() }
 
     private fun recipe(id: String, method: BrewMethod, steps: List<RecipeStep> = listOf(RecipeStep(StepKind.BLOOM, 0.0, 45.0))) =
         Recipe(id = id, name = id, method = method, steps = steps)
@@ -74,22 +71,12 @@ class VoiceValveFilterTest {
         }
     }
 
-    private class FakeScale : ScaleCommands {
-        override val isReady = false
-        override fun tare() {}
-        override fun prepareForBrew(recipe: Recipe) {}
-        override fun prepareForDosing(dose: Double) {}
-        override fun dosingFinished() {}
-        override fun brewStarted() {}
-        override fun brewFinished() {}
-    }
-
     /** Runs a brew without a scale from 0 to [until] seconds in 50 ms ticks. */
     private fun run(recipe: Recipe, settings: AppSettings, until: Double): Pair<List<Pair<Long, BrewCue>>, List<String>> {
         var now = 0L
         val cues = mutableListOf<Pair<Long, BrewCue>>()
         val spoken = mutableListOf<String>()
-        val session = BrewSession(recipe, FakeScale(), { settings }, { cues += now to it }, clock = { now }, onSpeak = { spoken += it })
+        val session = BrewSession(recipe, FakeScale(isReady = false), { settings }, { cues += now to it }, clock = { now }, onSpeak = { spoken += it })
         session.ready()
         session.startManually()
         while (now < until * 1000) {

@@ -14,10 +14,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.util.Base64
 
 /** The wrapped backup from iOS / web (docs/data-formats.md, "BrewCurve backup") with weight and pressure curves. */
 class BrewCurveBackupTest {
@@ -48,21 +50,14 @@ class BrewCurveBackupTest {
         }
     """.trimIndent()
 
-    @Test fun parsesCurvesAndDropsJunkPoints() {
-        val backup = BrewCurveBackup.parse(Json.parseToJsonElement(iosBackup) as JsonObject)
-        assertEquals(2, backup.data.brews.size)
-        assertEquals(listOf(WeightSample(0.0, 0.0), WeightSample(5.5, 2.1), WeightSample(28.0, 36.4)), backup.samples["brew-a"])
-        // {t, w} objects are read, negative / out-of-range / non-numeric points are dropped.
-        assertEquals(listOf(WeightSample(0.0, 0.0), WeightSample(30.0, 60.0)), backup.samples["brew-b"])
-        assertEquals(listOf(MachineSample(0.0, 1.5, 92.5, 2.1), MachineSample(1.0, 8.8)), backup.machine["brew-a"])
-    }
-
     @Test fun importsTheWrappedBackupWithCurvesOnce() {
         val repo = BrewRepository(tempFolder.newFolder("repo"), scope)
         val summary = DataImporter.importData(iosBackup.toByteArray(), repo, emptyList())
         assertEquals(1, summary.beans)
         assertEquals(2, summary.brews)
-        assertEquals(3, repo.samples("brew-a").size)
+        assertEquals(listOf(WeightSample(0.0, 0.0), WeightSample(5.5, 2.1), WeightSample(28.0, 36.4)), repo.samples("brew-a"))
+        // {t, w} objects are read, negative / out-of-range / non-numeric points are dropped.
+        assertEquals(listOf(WeightSample(0.0, 0.0), WeightSample(30.0, 60.0)), repo.samples("brew-b"))
         assertEquals(listOf(MachineSample(0.0, 1.5, 92.5, 2.1), MachineSample(1.0, 8.8)), repo.machineSamples("brew-a"))
         // Importing the same file again adds nothing.
         val again = DataImporter.importData(iosBackup.toByteArray(), repo, emptyList())
@@ -111,5 +106,18 @@ class BrewCurveBackupTest {
             assertEquals(140.0, written.brews.single().milkWeight!!, 0.0)
             assertEquals(true, written.equipment.single().isFavorite)
         }
+    }
+
+    @Test fun backupKeepsOnlyRealPhotos() {
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3, 4, 5, 6)
+        assertTrue(BrewCurveBackup.isPhoto(jpeg))
+        assertFalse(BrewCurveBackup.isPhoto("not an image at all".toByteArray()))
+        val b64 = Base64.getEncoder().encodeToString(jpeg)
+        val text = """{"app":"BrewLog","format":1,"data":{"beans":[{"id":"b1","name":"Gesha"}]},
+            "photos":{"b1":"$b64","b2":"bm90IGFuIGltYWdl","b3":42}}"""
+        val backup = BrewCurveBackup.parse(Json.parseToJsonElement(text) as JsonObject)
+        assertEquals(setOf("b1"), backup.photos.keys)
+        val again = BrewCurveBackup.parse(Json.parseToJsonElement(BrewCurveBackup.encode(backup)) as JsonObject)
+        assertTrue(again.photos["b1"]!!.contentEquals(jpeg))
     }
 }

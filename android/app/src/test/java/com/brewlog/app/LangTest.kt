@@ -6,7 +6,6 @@ import com.brewlog.app.analysis.GrinderContext
 import com.brewlog.app.domain.GrindUnit
 import com.brewlog.app.domain.GrinderSpec
 import com.brewlog.app.domain.Lang
-import com.brewlog.app.domain.RecipeLibrary
 import com.brewlog.app.domain.RoastLevel
 import com.brewlog.app.domain.TasteFeedback
 import com.brewlog.app.domain.num
@@ -14,7 +13,6 @@ import com.brewlog.app.domain.tr
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.io.File
 
 /** Shared/lang on Android. web/tests/lang.test.ts checks that the files are complete. */
 class LangTest {
@@ -41,7 +39,7 @@ class LangTest {
 
     @Test fun analysesABrewInGerman() {
         loadLanguage("de")
-        val recipe = RecipeLibrary.parse(File("../../Shared/recipes.json").readText()).first { it.id == "everyday-3-pour" }
+        val recipe = bundledRecipes().first { it.id == "everyday-3-pour" }
         val a = BrewAnalyzer.analyze(AnalysisInput(
             recipe = recipe, samples = emptyList(), usedScale = false, totalTime = 205.0, finalWeight = 250.0, dose = recipe.dose, waterTemp = 94.0,
             roastLevel = RoastLevel.LIGHT, daysOffRoast = 14, filterName = "Paper", filterFlow = null, filterIdealRoast = null,

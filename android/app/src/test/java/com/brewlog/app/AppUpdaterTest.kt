@@ -2,7 +2,9 @@ package com.brewlog.app
 
 import com.brewlog.app.data.AppUpdater
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppUpdaterTest {
@@ -31,5 +33,13 @@ class AppUpdaterTest {
         ).joinToString() + "]"
         assertEquals("3.10.0", AppUpdater.newestUpdate(releases, "3.7.0")?.versionName)
         assertNull(AppUpdater.newestUpdate("[]", "3.7.0"))
+    }
+
+    @Test fun comparesVersionNumbers() {
+        for ((current, newer) in listOf("1.0" to "1.1", "1.0.4" to "1.0.5", "1.0.9" to "1.1.0", "1.0" to "2.0", "1.9.9" to "2.0.0")) {
+            assertTrue("$current to $newer", AppUpdater.isNewer(current, newer))
+            assertFalse("$newer to $current", AppUpdater.isNewer(newer, current))
+        }
+        assertFalse(AppUpdater.isNewer("1.0.4", "1.0.4"))
     }
 }

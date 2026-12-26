@@ -17,24 +17,21 @@ import com.brewlog.app.domain.FilterFlow
 import com.brewlog.app.domain.GrindUnit
 import com.brewlog.app.domain.GrinderSpec
 import com.brewlog.app.domain.Recipe
-import com.brewlog.app.domain.RecipeLibrary
 import com.brewlog.app.domain.RoastLevel
 import com.brewlog.app.domain.TasteFeedback
 import com.brewlog.app.domain.WeightSample
-import com.brewlog.app.scale.ScaleCommands
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 import kotlin.math.min
 
-/** Same scenarios and numbers as BrewAnalyzerTests.swift, so both platforms are guaranteed to agree. */
+/** Same scenarios and numbers as BrewAnalyzerTests.swift: pours and findings. The tips are in AdviceTest. */
 class BrewAnalyzerTest {
     init { loadAdvice() }
 
-    private val presets by lazy { RecipeLibrary.parse(File("../../Shared/recipes.json").readText()) }
+    private val presets by lazy { bundledRecipes() }
     private val comandante = GrinderSpec(GrindUnit.CLICKS, 1.0, 2.0, true)
     private fun kasuya() = presets.first { it.id == "kasuya-46" }
     private fun fastCase() = kasuya().copy(targetTime = 230.0)
@@ -113,54 +110,16 @@ class BrewAnalyzerTest {
         assertFalse(analysis.findings.any { it.level == com.brewlog.app.analysis.FindingLevel.WARNING })
     }
 
-    @Test fun sourAndFastSuggestsConcreteFinerGrind() {
-        val recipe = fastCase()
-        val analysis = BrewAnalyzer.analyze(input(recipe, simulate(recipe, until = 205.0), 205.0,
-            grinder = GrinderContext("Comandante C40", comandante, 24.0), feedback = setOf(TasteFeedback.SOUR)))
-        val top = analysis.suggestions.first()
-        assertEquals("grind", top.key)
-        assertEquals(22.0, top.grindTarget!!, 0.0)
-        assertTrue(top.title.contains("22 clicks"))
-        assertTrue(top.evidence.isNotEmpty())
-        assertEquals(22.0, analysis.suggestedGrind!!, 0.0)
-        assertEquals(ExtractionLean.UNDER, analysis.lean)
-    }
-
-    @Test fun veryFastBrewSuggestsBiggerStep() {
-        val recipe = kasuya().copy(targetTime = 270.0)
-        val analysis = BrewAnalyzer.analyze(input(recipe, simulate(recipe, until = 200.0), 200.0,
-            grinder = GrinderContext("Comandante C40", comandante, 24.0), feedback = setOf(TasteFeedback.SOUR)))
-        assertEquals(20.0, analysis.suggestedGrind!!, 0.0)
-    }
-
-    @Test fun bitterAndSlowSuggestsCoarser() {
-        val analysis = BrewAnalyzer.analyze(input(kasuya(), simulate(kasuya(), until = 240.0), 240.0,
-            grinder = GrinderContext("Comandante C40", comandante, 24.0), feedback = setOf(TasteFeedback.BITTER)))
-        assertEquals("grind", analysis.suggestions.first().key)
-        assertEquals(26.0, analysis.suggestedGrind!!, 0.0)
-        assertEquals(ExtractionLean.OVER, analysis.lean)
-    }
-
-    @Test fun historyBracketsTheGrind() {
-        val recipe = fastCase()
-        val history = listOf(PastBrew(0, recipe.id, 18.0, 2.0, setOf(TasteFeedback.BITTER), 240.0))
-        val analysis = BrewAnalyzer.analyze(input(recipe, simulate(recipe, until = 205.0), 205.0,
-            grinder = GrinderContext("Comandante C40", comandante, 24.0), feedback = setOf(TasteFeedback.SOUR), history = history))
-        assertEquals(21.0, analysis.suggestedGrind!!, 0.0)
-    }
-
-    @Test fun sourPlusBitterMeansUnevenExtraction() {
-        val analysis = BrewAnalyzer.analyze(input(kasuya(), simulate(kasuya(), until = 210.0), 210.0,
-            feedback = setOf(TasteFeedback.SOUR, TasteFeedback.BITTER)))
-        assertEquals(ExtractionLean.UNEVEN, analysis.lean)
-        assertEquals("evenness", analysis.suggestions.first().key)
-    }
-
-    @Test fun perfectKeepsSettings() {
-        val analysis = BrewAnalyzer.analyze(input(kasuya(), simulate(kasuya(), until = 210.0), 210.0,
-            grinder = GrinderContext("Comandante C40", comandante, 23.0), feedback = setOf(TasteFeedback.PERFECT)))
-        assertEquals(listOf("repeat"), analysis.suggestions.map { it.key })
-        assertEquals(23.0, analysis.suggestedGrind!!, 0.0)
+    /** Written by hand: the expected tips of AdviceTest are generated, so a wrong direction could be saved there as correct. */
+    @Test fun sourGoesFinerAndBitterCoarser() {
+        fun after(recipe: Recipe, time: Double, taste: TasteFeedback) = BrewAnalyzer.analyze(input(recipe, simulate(recipe, until = time), time,
+            grinder = GrinderContext("Comandante C40", comandante, 24.0), feedback = setOf(taste)))
+        val sour = after(fastCase(), 205.0, TasteFeedback.SOUR)
+        assertEquals("grind" to 22.0, sour.suggestions.first().let { it.key to it.grindTarget })
+        assertEquals(ExtractionLean.UNDER, sour.lean)
+        val bitter = after(kasuya(), 240.0, TasteFeedback.BITTER)
+        assertEquals("grind" to 26.0, bitter.suggestions.first().let { it.key to it.grindTarget })
+        assertEquals(ExtractionLean.OVER, bitter.lean)
     }
 
     @Test fun coldWaterOnLightRoastSuggestsHotter() {
@@ -181,20 +140,6 @@ class BrewAnalyzerTest {
     @Test fun darkRoastPaperWithLightRoastIsFlagged() {
         val analysis = BrewAnalyzer.analyze(input(kasuya(), simulate(kasuya(), until = 210.0), 210.0, filterIdealRoast = RoastLevel.DARK))
         assertTrue(analysis.findings.any { it.title.contains("Dark-roast paper") })
-    }
-
-    @Test fun weakWithTooMuchWaterBlamesRatio() {
-        val samples = simulate(kasuya(), overshoot = listOf(0.0, 0.0, 0.0, 0.0, 30.0), until = 215.0)
-        val analysis = BrewAnalyzer.analyze(input(kasuya(), samples, 215.0, finalWeight = 330.0, feedback = setOf(TasteFeedback.WEAK)))
-        assertEquals("ratio-strength", analysis.suggestions.first().key)
-    }
-
-    @Test fun fourSixTipAndManualBrew() {
-        val sour = BrewAnalyzer.analyze(input(kasuya(), simulate(kasuya(), until = 210.0), 210.0, feedback = setOf(TasteFeedback.SOUR)))
-        assertTrue(sour.suggestions.any { it.key == "46-sweet" })
-        val manual = BrewAnalyzer.analyze(input(kasuya(), emptyList(), 260.0, finalWeight = 300.0, feedback = setOf(TasteFeedback.BITTER), usedScale = false))
-        assertTrue(manual.pours.isEmpty())
-        assertEquals("grind", manual.suggestions.first().key)
     }
 
     @Test fun finishingRightAfterLastPourIsNotTreatedAsFast() {
@@ -255,19 +200,8 @@ class GrindRecommenderTest {
 
 /** The live engine with a fake clock and a fake scale: auto-start, buffered target ping, step chime. */
 class BrewSessionTest {
-    private class FakeScale : ScaleCommands {
-        val commands = mutableListOf<String>()
-        override val isReady = true
-        override fun tare() { commands += "tare" }
-        override fun prepareForBrew(recipe: Recipe) { commands += "prepare" }
-        override fun prepareForDosing(dose: Double) { commands += "dose" }
-        override fun dosingFinished() { commands += "doseDone" }
-        override fun brewStarted() { commands += "start" }
-        override fun brewFinished() { commands += "stop" }
-    }
-
     @Test fun autoStartsPingsBeforeTargetAndChimesNextStep() {
-        val recipe = RecipeLibrary.parse(File("../../Shared/recipes.json").readText()).first { it.id == "everyday-3-pour" }
+        val recipe = bundledRecipes().first { it.id == "everyday-3-pour" }
         var now = 0L
         val cues = mutableListOf<Pair<Long, BrewCue>>()
         val scale = FakeScale()

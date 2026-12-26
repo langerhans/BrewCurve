@@ -1,14 +1,10 @@
 package com.brewlog.app
 
-import com.brewlog.app.data.BrewCurveBackup
 import com.brewlog.app.domain.LabelParser
 import com.brewlog.app.domain.LabelParser.Line
 import com.brewlog.app.domain.ProcessMethod
 import com.brewlog.app.domain.RoastLevel
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,7 +13,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-/** Same scenarios as the label scan tests in ToolsTests.swift, plus bean photos in the backup. */
+/** Same scenarios as the label scan tests in ToolsTests.swift. */
 class LabelParserTest {
     private val zone: ZoneId = ZoneOffset.UTC
     private val now: Instant = LocalDateTime.of(2026, 10, 19, 12, 0).atZone(zone).toInstant()
@@ -91,18 +87,5 @@ class LabelParserTest {
         assertNull(LabelParser.varietals("Huila, Colombia"))
         assertEquals("Colombia", LabelParser.varietals("Varietal: Colombia"))
         assertEquals("Pink Bourbon", LabelParser.varietals("Pink Bourbon"))
-    }
-
-    @Test fun backupKeepsOnlyRealPhotos() {
-        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3, 4, 5, 6)
-        assertTrue(BrewCurveBackup.isPhoto(jpeg))
-        assertFalse(BrewCurveBackup.isPhoto("not an image at all".toByteArray()))
-        val b64 = java.util.Base64.getEncoder().encodeToString(jpeg)
-        val text = """{"app":"BrewLog","format":1,"data":{"beans":[{"id":"b1","name":"Gesha"}]},
-            "photos":{"b1":"$b64","b2":"bm90IGFuIGltYWdl","b3":42}}"""
-        val backup = BrewCurveBackup.parse(Json.parseToJsonElement(text) as JsonObject)
-        assertEquals(setOf("b1"), backup.photos.keys)
-        val again = BrewCurveBackup.parse(Json.parseToJsonElement(BrewCurveBackup.encode(backup)) as JsonObject)
-        assertTrue(again.photos["b1"]!!.contentEquals(jpeg))
     }
 }

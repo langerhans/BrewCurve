@@ -14,7 +14,6 @@ import com.brewlog.app.domain.RecipeFilter
 import com.brewlog.app.domain.RecipeLibrary
 import com.brewlog.app.domain.RoastLevel
 import com.brewlog.app.domain.TasteFeedback
-import com.brewlog.app.scale.ScaleCommands
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -22,13 +21,12 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
-/** Same scenarios as DosingAndAdviceTests.swift and web/tests/dosing.test.ts. */
+/** Same scenarios as BeanDosingTests.swift and AdviceTests.swift and web/tests/dosing.test.ts. */
 class DosingAndAdviceTest {
     init { loadAdvice() }
 
-    private val presets by lazy { RecipeLibrary.parse(File("../../Shared/recipes.json").readText()) }
+    private val presets by lazy { bundledRecipes() }
     private fun preset(id: String) = presets.first { it.id == id }
 
     // MARK: Weighing the beans
@@ -54,16 +52,6 @@ class DosingAndAdviceTest {
         assertEquals(15.0, BeanDosing.acceptedDose(0.1, 15.0), 0.0)
         assertEquals(15.0, BeanDosing.acceptedDose(900.0, 15.0), 0.0)
         assertEquals(15.0, BeanDosing.acceptedDose(Double.POSITIVE_INFINITY, 15.0), 0.0)
-    }
-
-    private class FakeScale(override var isReady: Boolean = true) : ScaleCommands {
-        val commands = mutableListOf<String>()
-        override fun tare() { commands += "tare" }
-        override fun prepareForBrew(recipe: Recipe) { commands += "prepare" }
-        override fun prepareForDosing(dose: Double) { commands += "dose" }
-        override fun dosingFinished() { commands += "doseDone" }
-        override fun brewStarted() { commands += "start" }
-        override fun brewFinished() { commands += "stop" }
     }
 
     @Test fun startsByWeighingPingsOnceAndSavesTheWeighedDose() {
@@ -326,20 +314,12 @@ class DosingAndAdviceTest {
         assertNull(RecipeFilter.clearerAlternative(preset("rao-v60").copy(id = "custom-rao"), listOf(preset("rao-v60"))))
     }
 
-    private fun flatInput(recipe: Recipe, flow: FilterFlow?, alternatives: List<Recipe> = emptyList()) = AnalysisInput(
+    private fun flatInput(recipe: Recipe, flow: FilterFlow) = AnalysisInput(
         recipe = recipe, samples = emptyList(), usedScale = false, totalTime = recipe.targetTime, finalWeight = recipe.water,
         dose = recipe.dose, waterTemp = recipe.temperature, roastLevel = RoastLevel.LIGHT, daysOffRoast = 14,
         filterName = "Paper", filterFlow = flow, filterIdealRoast = null, grinder = null,
-        feedback = setOf(TasteFeedback.FLAT), history = emptyList(), alternatives = alternatives,
+        feedback = setOf(TasteFeedback.FLAT), history = emptyList(),
     )
-
-    @Test fun flatCupNeverNamesTheBrewedRecipe() {
-        val rao = preset("rao-v60")
-        val clarity = BrewAnalyzer.analyze(flatInput(rao, FilterFlow.FAST, presets)).suggestions.first { it.key == "clarity" }
-        assertFalse(clarity.title.contains(rao.name))
-        assertTrue(clarity.detail, clarity.detail.endsWith("than ${rao.name}."))
-        assertFalse(clarity.detail.contains("CAFEC"))
-    }
 
     @Test fun withoutAlternativesOnlyThePaperIsSuggested() {
         assertEquals("Try a faster paper", BrewAnalyzer.clarityAdvice(preset("rao-v60"), flatInput(preset("rao-v60"), FilterFlow.SLOW))?.first)

@@ -396,8 +396,6 @@ data class Brew(
     val externalId: String? = null,
     /** Weight curve. Stored in a separate file per brew (see BrewRepository), not in the main data file. */
     @Transient val samples: List<WeightSample> = emptyList(),
-    /** Pressure curve in bar (if pressure monitor was connected). */
-    @Transient val pressureSamples: List<PressureSample> = emptyList(),
 ) {
     val ratio: Double get() = if (dose > 0) finalWeight / dose else 0.0
     val isReviewed: Boolean get() = rating > 0 || feedback.isNotEmpty() || tasteScores.isNotEmpty()

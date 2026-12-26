@@ -2,114 +2,61 @@ package com.brewlog.app
 
 import android.content.SharedPreferences
 import com.brewlog.app.data.BrewSetupState
+import com.brewlog.app.data.SetupScope
 import com.brewlog.app.domain.Brew
+import com.brewlog.app.domain.BrewMethod
 import com.brewlog.app.domain.Equipment
 import com.brewlog.app.domain.EquipmentPreset
 import com.brewlog.app.domain.EquipmentType
 import com.brewlog.app.domain.GrindUnit
 import com.brewlog.app.domain.GrinderSpec
-import com.brewlog.app.domain.RecipeLibrary
 import com.brewlog.app.domain.TasteFeedback
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class GrinderSwitchingTest {
 
-    private class FakeEditor(private val data: MutableMap<String, Any?>) : SharedPreferences.Editor {
-        private val pending = mutableMapOf<String, Any?>()
-        private val toRemove = mutableSetOf<String>()
-
-        override fun putString(key: String, value: String?): SharedPreferences.Editor {
-            pending[key] = value
-            toRemove.remove(key)
-            return this
-        }
-
-        override fun putStringSet(key: String, values: Set<String>?): SharedPreferences.Editor = this
-
-        override fun putInt(key: String, value: Int): SharedPreferences.Editor {
-            pending[key] = value
-            return this
-        }
-
-        override fun putLong(key: String, value: Long): SharedPreferences.Editor {
-            pending[key] = value
-            return this
-        }
-
-        override fun putFloat(key: String, value: Float): SharedPreferences.Editor {
-            pending[key] = value
-            return this
-        }
-
-        override fun putBoolean(key: String, value: Boolean): SharedPreferences.Editor {
-            pending[key] = value
-            return this
-        }
-
-        override fun remove(key: String): SharedPreferences.Editor {
-            toRemove.add(key)
-            pending.remove(key)
-            return this
-        }
-
-        override fun clear(): SharedPreferences.Editor {
-            data.clear()
-            pending.clear()
-            return this
-        }
-
-        override fun commit(): Boolean {
-            apply()
-            return true
-        }
-
-        override fun apply() {
-            toRemove.forEach { data.remove(it) }
-            toRemove.clear()
-            data.putAll(pending)
-            pending.clear()
-        }
-    }
-
+    /** Like the real one, an edit only counts once it is applied. */
     private class FakeSharedPreferences : SharedPreferences {
         private val data = mutableMapOf<String, Any?>()
 
+        @Suppress("UNCHECKED_CAST")
+        private fun <T> value(key: String, default: T): T = data[key] as T? ?: default
+
         override fun getAll(): MutableMap<String, *> = data
+        override fun getString(key: String, defValue: String?) = value(key, defValue)
+        override fun getStringSet(key: String, defValues: Set<String>?) = value(key, defValues)
+        override fun getInt(key: String, defValue: Int) = value(key, defValue)
+        override fun getLong(key: String, defValue: Long) = value(key, defValue)
+        override fun getFloat(key: String, defValue: Float) = value(key, defValue)
+        override fun getBoolean(key: String, defValue: Boolean) = value(key, defValue)
+        override fun contains(key: String) = key in data
+        override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+        override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
 
-        override fun getString(key: String, defValue: String?): String? =
-            (data[key] as? String) ?: defValue
+        override fun edit() = object : SharedPreferences.Editor {
+            private val pending = mutableListOf<() -> Unit>()
+            private fun later(change: () -> Unit): SharedPreferences.Editor { pending += change; return this }
 
-        override fun getStringSet(key: String, defValues: Set<String>?): Set<String>? =
-            @Suppress("UNCHECKED_CAST") (data[key] as? Set<String>) ?: defValues
-
-        override fun getInt(key: String, defValue: Int): Int =
-            (data[key] as? Int) ?: defValue
-
-        override fun getLong(key: String, defValue: Long): Long =
-            (data[key] as? Long) ?: defValue
-
-        override fun getFloat(key: String, defValue: Float): Float =
-            (data[key] as? Float) ?: defValue
-
-        override fun getBoolean(key: String, defValue: Boolean): Boolean =
-            (data[key] as? Boolean) ?: defValue
-
-        override fun contains(key: String): Boolean = data.containsKey(key)
-
-        override fun edit(): SharedPreferences.Editor = FakeEditor(data)
-
-        override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
-
-        override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
+            override fun putString(key: String, value: String?) = later { data[key] = value }
+            override fun putStringSet(key: String, values: Set<String>?) = later { data[key] = values }
+            override fun putInt(key: String, value: Int) = later { data[key] = value }
+            override fun putLong(key: String, value: Long) = later { data[key] = value }
+            override fun putFloat(key: String, value: Float) = later { data[key] = value }
+            override fun putBoolean(key: String, value: Boolean) = later { data[key] = value }
+            override fun remove(key: String) = later { data.remove(key) }
+            override fun clear() = later { data.clear() }
+            override fun apply() { pending.forEach { it() }; pending.clear() }
+            override fun commit(): Boolean { apply(); return true }
+        }
     }
 
-    private val presets by lazy { RecipeLibrary.parse(File("../../Shared/recipes.json").readText()) }
+    private fun grinder(id: String, name: String) = Equipment(id = id, name = name, type = EquipmentType.GRINDER,
+        grinder = EquipmentPreset.grinders.first { it.name == name }.grinder!!)
+
+    private val presets by lazy { bundledRecipes() }
 
     @Test
     fun grinderSpecDefaultValuesArePlausible() {
@@ -141,10 +88,8 @@ class GrinderSwitchingTest {
         val prefs = FakeSharedPreferences()
         val setup = BrewSetupState(prefs, presets)
 
-        val comandante = Equipment(id = "c40", name = "Comandante C40", type = EquipmentType.GRINDER,
-            grinder = EquipmentPreset.grinders.first { it.name == "Comandante C40" }.grinder ?: GrinderSpec())
-        val ode = Equipment(id = "ode2", name = "Fellow Ode Gen 2", type = EquipmentType.GRINDER,
-            grinder = EquipmentPreset.grinders.first { it.name == "Fellow Ode Gen 2" }.grinder ?: GrinderSpec())
+        val comandante = grinder("c40", "Comandante C40")
+        val ode = grinder("ode2", "Fellow Ode Gen 2")
 
         // 1. Select Comandante C40: should default to 24.0 clicks
         setup.selectGrinder(comandante.id, comandante, emptyList())
@@ -158,7 +103,6 @@ class GrinderSwitchingTest {
         // 3. User switches to Fellow Ode Gen 2: MUST NOT carry over 26 clicks!
         setup.selectGrinder(ode.id, ode, emptyList())
         assertEquals("ode2", setup.grinderId)
-        assertNotEquals(26.0, setup.grindValue)
         assertEquals(5.0, setup.grindValue!!, 0.0) // Ode's default starting dial
 
         // 4. User adjusts Ode to dial 6.0
@@ -168,13 +112,11 @@ class GrinderSwitchingTest {
         // 5. User switches back to Comandante: should remember 26 clicks, NOT Ode's 6.0!
         setup.selectGrinder(comandante.id, comandante, emptyList())
         assertEquals("c40", setup.grinderId)
-        assertNotEquals(6.0, setup.grindValue)
         assertEquals(26.0, setup.grindValue!!, 0.0)
 
         // 6. User switches back to Ode: should remember 6.0, NOT Comandante's 26.0!
         setup.selectGrinder(ode.id, ode, emptyList())
         assertEquals("ode2", setup.grinderId)
-        assertNotEquals(26.0, setup.grindValue)
         assertEquals(6.0, setup.grindValue!!, 0.0)
 
         // 7. Switching to null (no grinder) clears the numeric value
@@ -188,8 +130,7 @@ class GrinderSwitchingTest {
         val prefs = FakeSharedPreferences()
         val setup = BrewSetupState(prefs, presets)
 
-        val kUltra = Equipment(id = "k-ultra", name = "1Zpresso K-Ultra", type = EquipmentType.GRINDER,
-            grinder = EquipmentPreset.grinders.first { it.name == "1Zpresso K-Ultra" }.grinder ?: GrinderSpec())
+        val kUltra = grinder("k-ultra", "1Zpresso K-Ultra")
 
         val history = listOf(
             Brew(id = "b1", grinderId = "k-ultra", recipeId = setup.recipe.id, grindValue = 7.8,
@@ -205,8 +146,7 @@ class GrinderSwitchingTest {
         assertEquals(8.0, setup.grindValue!!, 0.0)
 
         // Switch away and back -> should remember the explicit 8.0
-        val c40 = Equipment(id = "c40", name = "Comandante C40", type = EquipmentType.GRINDER,
-            grinder = EquipmentPreset.grinders.first { it.name == "Comandante C40" }.grinder ?: GrinderSpec())
+        val c40 = grinder("c40", "Comandante C40")
         setup.selectGrinder(c40.id, c40, history)
         assertEquals(24.0, setup.grindValue!!, 0.0)
 
@@ -219,8 +159,7 @@ class GrinderSwitchingTest {
         val prefs = FakeSharedPreferences()
         val setup1 = BrewSetupState(prefs, presets)
 
-        val ode = Equipment(id = "ode2", name = "Fellow Ode Gen 2", type = EquipmentType.GRINDER,
-            grinder = EquipmentPreset.grinders.first { it.name == "Fellow Ode Gen 2" }.grinder ?: GrinderSpec())
+        val ode = grinder("ode2", "Fellow Ode Gen 2")
 
         setup1.selectGrinder(ode.id, ode, emptyList())
         setup1.setGrind(5.3)
@@ -234,10 +173,10 @@ class GrinderSwitchingTest {
     @Test
     fun testTwoIndependentSetupsAndMoveEspressoRecipe() {
         val prefs = FakeSharedPreferences()
-        val espressoRecipe = presets.first { it.method == com.brewlog.app.domain.BrewMethod.ESPRESSO }
+        val espressoRecipe = presets.first { it.method == BrewMethod.ESPRESSO }
 
-        val pourOver = BrewSetupState(prefs, presets, com.brewlog.app.data.SetupScope.POUR_OVER)
-        val espresso = BrewSetupState(prefs, presets, com.brewlog.app.data.SetupScope.ESPRESSO)
+        val pourOver = BrewSetupState(prefs, presets, SetupScope.POUR_OVER)
+        val espresso = BrewSetupState(prefs, presets, SetupScope.ESPRESSO)
 
         // Put espresso recipe in pour-over setup (simulating legacy state before tab split)
         pourOver.select(espressoRecipe)
@@ -246,7 +185,7 @@ class GrinderSwitchingTest {
         pourOver.pinGrind(3.2)
         pourOver.beanId = "b1"
 
-        assertTrue(pourOver.recipe.method == com.brewlog.app.domain.BrewMethod.ESPRESSO)
+        assertTrue(pourOver.recipe.method == BrewMethod.ESPRESSO)
 
         // Move to espresso setup
         val moved = BrewSetupState.moveEspressoRecipe(pourOver, espresso, presets)
@@ -260,7 +199,7 @@ class GrinderSwitchingTest {
         assertEquals("b1", espresso.beanId)
 
         // Pour-over setup now has a pour-over recipe
-        assertTrue(pourOver.recipe.method != com.brewlog.app.domain.BrewMethod.ESPRESSO)
+        assertTrue(pourOver.recipe.method != BrewMethod.ESPRESSO)
 
         // Independent keys saved to prefs
         assertEquals(espressoRecipe.id, prefs.getString("espresso.recipeID", null))

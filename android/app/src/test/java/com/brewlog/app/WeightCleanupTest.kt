@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * Cleaning up the scale's weight curve: spikes, the settled final weight and the smoothed flow.
- * 1:1 port of BrewCurveTests/WeightCleanupTests.swift.
+ * iOS runs this code too; WeightCleanupTests.swift only checks the way there and back.
  */
 class WeightCleanupTest {
 

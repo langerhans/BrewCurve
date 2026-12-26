@@ -98,13 +98,16 @@ class BookooProtocolTest {
 }
 
 class RecipeTest {
-    private val presets by lazy { RecipeLibrary.parse(File("../../Shared/recipes.json").readText()) }
+    private val presets by lazy { bundledRecipes() }
 
     @Test fun presetsLoadAndAreConsistent() {
         assertTrue(presets.size >= 9)
         assertEquals(presets.size, presets.map { it.id }.toSet().size)
+        // Once missing from the catalog (docs/error-log.md).
+        val examples = listOf("kasuya-devil-v60", "orea-v4-big-bloom", "origami-wave-flow", "switch-blooming-immersion", "template-custom-v60")
+        assertEquals(emptyList<String>(), examples - presets.map { it.id }.toSet())
         for (recipe in presets) {
-            assertTrue(recipe.id, recipe.tasteNotes.isNotEmpty())
+            assertTrue(recipe.id, listOf(recipe.name, recipe.author, recipe.tasteNotes).all { it.isNotBlank() })
             assertEquals(recipe.id, 0.0, recipe.steps.first().time, 0.0)
             assertEquals(recipe.id, recipe.steps.map { it.time }.sorted(), recipe.steps.map { it.time })
             val targets = recipe.pourSteps.mapNotNull { it.target }
