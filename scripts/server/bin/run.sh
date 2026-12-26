@@ -20,7 +20,8 @@ for r in "${ROOMS[@]}"; do [ "$(free_mb "${r#*:}")" -ge $((${r%%:*}+700)) ] || {
 # overlay: a build may write there, but the next one starts from the originals again.
 BOX=$B/box; checkout=$B/${SRC:-src}
 [ -d "$checkout/.git" ] && [ ! -L "$checkout/.git" ] || { echo "$checkout is no checkout"; exit 1; }
-empty(){ [ ! -e "$1" ] || { chmod -R u+rwX "$1"; find "$1" -mindepth 1 -delete; }; mkdir -p "$1"; }
+# Overlay marks a deleted file with a device of root: chmod fails there, deleting it works
+empty(){ [ ! -e "$1" ] || { chmod -R u+rwX "$1" 2>/dev/null; find "$1" -mindepth 1 -delete; }; mkdir -p "$1"; }
 mkdir -p "$BOX/home-work" "$BOX/logs" "$B/gradle" "$B/home/.konan"
 empty "$BOX/home-new"; empty "$BOX/out"; empty "$BOX/tmp"
 MOUNTS=(-v "$B/bin:/w/bin:ro" -v "$checkout:/w/src" -v "$checkout/.git:/w/src/.git:ro" -v "$BOX/out:/w/out" -v "$BOX/logs:/w/logs" -v "$BOX/tmp:/w/tmp" -v "$BOX/tmp:/tmp"
