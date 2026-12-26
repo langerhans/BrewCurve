@@ -419,7 +419,7 @@ class DataImporterAndFeedUnitTest {
         assertEquals(0, summary2.brews)
         assertEquals(1, summary2.skippedBrews)
         assertEquals(0, summary2.recipesAdded)
-        assertEquals(1, summary2.recipesUpdated)
+        assertEquals("a backup leaves your own recipe alone", 0, summary2.recipesUpdated)
     }
 
     @Test

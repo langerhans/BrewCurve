@@ -40,7 +40,7 @@ export function analysisInput(brew: Brew, allBrews: Brew[], bean: Bean | null, s
     tasteScores: brew.tasteScores ?? {},
     process: bean?.process ?? null,
     extraction: brew.tds != null && brew.tds > 0
-      ? Extraction.yield(brew.tds, brew.drinkWeight ?? Extraction.estimatedBeverage(brew.finalWeight, brew.dose, brew.recipe.method === 'espresso'), brew.dose) : null,
+      ? Extraction.yield(brew.tds, brew.beverageWeight ?? Extraction.estimatedBeverage(brew.finalWeight, brew.dose, brew.recipe.method === 'espresso'), brew.dose) : null,
     tds: brew.tds || null,
     waterLogged: brew.waterId != null,
     elsewhere: allBrews

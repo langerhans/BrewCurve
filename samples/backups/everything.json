@@ -1,0 +1,318 @@
+{
+  "app": "BrewLog",
+  "format": 1,
+  "exportedAt": "2026-12-24T03:00:00.000Z",
+  "data": {
+    "version": 1,
+    "beans": [
+      {
+        "id": "6f1c2b9e-3d4a-4c5b-8e7f-0a1b2c3d4e5f",
+        "name": "Bean 412",
+        "roaster": "The Mine",
+        "origin": "Ethiopia",
+        "varietal": "Gesha",
+        "process": "natural",
+        "roastLevel": "mediumLight",
+        "roastDate": 1759000000000,
+        "tastingNotes": "jasmine",
+        "notes": "Insists on a unique identifier",
+        "bagWeight": 250,
+        "remaining": 182.5,
+        "price": 18.9,
+        "isArchived": true,
+        "frozenAt": 1759150000000,
+        "verdict": "standout",
+        "buyAgain": "yes",
+        "createdAt": 1759100000000,
+        "externalId": "beanconqueror:bean-1"
+      }
+    ],
+    "equipment": [
+      {
+        "id": "0d9e8f7a-6b5c-4d3e-9f2a-1b0c9d8e7f6a",
+        "name": "K-Ultra",
+        "type": "grinder",
+        "notes": "Union member",
+        "grinder": {
+          "unit": "numbers",
+          "step": 0.1,
+          "adjustStep": 0.3,
+          "finerIsLower": false,
+          "rangeNote": "6–8",
+          "defaultGrind": 6.5,
+          "micronsPerStep": 20
+        },
+        "isFavorite": true,
+        "createdAt": 1759100000000,
+        "externalId": "beanconqueror:mill-1"
+      },
+      {
+        "id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+        "name": "Switch",
+        "type": "brewer",
+        "notes": "",
+        "method": "switch",
+        "createdAt": 1759100000001
+      },
+      {
+        "id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+        "name": "Abaca",
+        "type": "filter",
+        "notes": "",
+        "filterFlow": "fast",
+        "idealRoast": "light",
+        "createdAt": 1759100000002
+      },
+      {
+        "id": "3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f",
+        "name": "Mine water",
+        "type": "water",
+        "notes": "Filtered twice",
+        "waterHardness": 68,
+        "waterAlkalinity": 40,
+        "createdAt": 1759100000003
+      }
+    ],
+    "brews": [
+      {
+        "id": "4d5e6f7a-8b9c-4d0e-9f2a-3b4c5d6e7f8a",
+        "date": 1759200000123,
+        "recipeId": "custom-413",
+        "recipeName": "Cappuccino for the foreman",
+        "recipe": {
+          "id": "custom-413",
+          "name": "Cappuccino for the foreman",
+          "author": "Bean 413",
+          "method": "espresso",
+          "summary": "",
+          "tasteNotes": "",
+          "taste": {
+            "acidity": 3,
+            "sweetness": 3,
+            "body": 4,
+            "clarity": 2
+          },
+          "dose": 18,
+          "water": 36,
+          "temperature": 92,
+          "grind": "",
+          "targetTime": 28,
+          "flowMin": 1,
+          "flowMax": 2.5,
+          "steps": [
+            {
+              "kind": "preinfuse",
+              "time": 0
+            },
+            {
+              "kind": "extract",
+              "time": 8,
+              "target": 36
+            }
+          ],
+          "tips": [],
+          "isCustom": true,
+          "pressure": 9,
+          "milk": 150,
+          "pressureProfile": [
+            {
+              "name": "Fill",
+              "seconds": 8,
+              "pressure": 3,
+              "preinfusion": true,
+              "ramp": 2
+            },
+            {
+              "name": "Extract",
+              "seconds": 30,
+              "pressure": 9,
+              "preinfusion": false,
+              "ramp": 1
+            }
+          ]
+        },
+        "dose": 18,
+        "targetWater": 36,
+        "finalWeight": 36.4,
+        "totalTime": 28.5,
+        "waterTemp": 92,
+        "grindSetting": "a bit finer",
+        "grindValue": 6.4,
+        "suggestedGrind": 6.1,
+        "brewerId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+        "brewerName": "Switch",
+        "grinderId": "0d9e8f7a-6b5c-4d3e-9f2a-1b0c9d8e7f6a",
+        "grinderName": "K-Ultra",
+        "grinderSpec": {
+          "unit": "numbers",
+          "step": 0.1,
+          "adjustStep": 0.3,
+          "finerIsLower": false,
+          "rangeNote": "6–8",
+          "defaultGrind": 6.5,
+          "micronsPerStep": 20
+        },
+        "filterId": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+        "filterName": "Abaca",
+        "filterFlow": "fast",
+        "filterIdealRoast": "light",
+        "beanId": "6f1c2b9e-3d4a-4c5b-8e7f-0a1b2c3d4e5f",
+        "usedScale": true,
+        "tds": 9,
+        "beverageWeight": 34,
+        "milkWeight": 148,
+        "recirculated": true,
+        "waterId": "3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f",
+        "waterName": "Mine water",
+        "rating": 4,
+        "stars": 4.3,
+        "tasteScores": {
+          "aroma": 4.5,
+          "sweetness": 4,
+          "acidity": 2.5,
+          "body": 5,
+          "aftertaste": 3.2
+        },
+        "feedback": [
+          "bitter",
+          "strong"
+        ],
+        "notes": "Loud\nbut good",
+        "externalId": "beanconqueror:brew-1"
+      }
+    ],
+    "customRecipes": [
+      {
+        "id": "custom-412",
+        "name": "Night shift",
+        "author": "Bean 412",
+        "method": "switch",
+        "summary": "One valve, two shifts.",
+        "tasteNotes": "Plum, coal",
+        "taste": {
+          "acidity": 2,
+          "sweetness": 4,
+          "body": 5,
+          "clarity": 1
+        },
+        "dose": 17,
+        "water": 260,
+        "temperature": 93,
+        "grind": "about 600–750 µm",
+        "targetTime": 185,
+        "flowMin": 2.5,
+        "flowMax": 6,
+        "steps": [
+          {
+            "kind": "bloom",
+            "time": 0,
+            "target": 50,
+            "valve": "closed",
+            "pour": "circular",
+            "note": "Swirl gently"
+          },
+          {
+            "kind": "openValve",
+            "time": 40,
+            "valve": "open"
+          },
+          {
+            "kind": "pour",
+            "time": 45,
+            "target": 260,
+            "pour": "straight",
+            "note": "Center pour"
+          }
+        ],
+        "tips": [
+          "Keep the lamp on."
+        ],
+        "isCustom": true
+      },
+      {
+        "id": "custom-413",
+        "name": "Cappuccino for the foreman",
+        "author": "Bean 413",
+        "method": "espresso",
+        "summary": "",
+        "tasteNotes": "",
+        "taste": {
+          "acidity": 3,
+          "sweetness": 3,
+          "body": 4,
+          "clarity": 2
+        },
+        "dose": 18,
+        "water": 36,
+        "temperature": 92,
+        "grind": "",
+        "targetTime": 28,
+        "flowMin": 1,
+        "flowMax": 2.5,
+        "steps": [
+          {
+            "kind": "preinfuse",
+            "time": 0
+          },
+          {
+            "kind": "extract",
+            "time": 8,
+            "target": 36
+          }
+        ],
+        "tips": [],
+        "isCustom": true,
+        "pressure": 9,
+        "milk": 150,
+        "pressureProfile": [
+          {
+            "name": "Fill",
+            "seconds": 8,
+            "pressure": 3,
+            "preinfusion": true,
+            "ramp": 2
+          },
+          {
+            "name": "Extract",
+            "seconds": 30,
+            "pressure": 9,
+            "preinfusion": false,
+            "ramp": 1
+          }
+        ]
+      }
+    ]
+  },
+  "samples": {
+    "4d5e6f7a-8b9c-4d0e-9f2a-3b4c5d6e7f8a": [
+      [
+        0,
+        0
+      ],
+      [
+        1.5,
+        12.3
+      ],
+      [
+        28.5,
+        36.4
+      ]
+    ]
+  },
+  "machine": {
+    "4d5e6f7a-8b9c-4d0e-9f2a-3b4c5d6e7f8a": [
+      {
+        "t": 0,
+        "p": 1.5,
+        "c": 92.5,
+        "f": 2.1
+      },
+      {
+        "t": 1,
+        "p": 9,
+        "c": 92,
+        "f": 1.8
+      }
+    ]
+  }
+}

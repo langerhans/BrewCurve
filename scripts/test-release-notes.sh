@@ -46,11 +46,37 @@ git merge -q --no-ff feature -m "Merge pull request #1 from someone/feature
 
 Claude-Session: https://claude.ai/code/session_456"
 
-check merged "• Import GaggiMate profiles as espresso recipes
+check merged "All platforms
 • The mode switch no longer hitches
-• Crash on start
 • Thing for real
-• Add thing"
+• Add thing
+
+iOS
+• Import GaggiMate profiles as espresso recipes
+• Crash on start"
+
+# Several platforms in one scope, other scopes, and only lines without a platform.
+git checkout -q -b scopes
+git commit -q --allow-empty -m "fix(android): updates are found"
+git commit -q --allow-empty -m "fix(ios, android): shots end on time"
+git commit -q --allow-empty -m "fix(recipes): a typo"
+git checkout -q main
+git merge -q --no-ff scopes -m "Merge scopes"
+check scopes "All platforms
+• A typo
+
+iOS & Android
+• Shots end on time
+
+Android
+• Updates are found"
+git checkout -q -b unscoped
+git commit -q --allow-empty -m "fix: one"
+git commit -q --allow-empty -m "perf(recipes): two"
+git checkout -q main
+git merge -q --no-ff unscoped -m "Merge unscoped"
+check unscoped "• One
+• Two"
 
 # Only internal commits.
 git checkout -q -b docs-only

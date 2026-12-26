@@ -116,7 +116,9 @@ final class SoundPlayer {
 
     func play(_ cue: BrewCue) {
         if !engine.isRunning { prepare() }
-        guard let buffer = buffers[cue] else { return }
+        // iOS can refuse to start the engine (e.g. during a call), and a player on a stopped engine raises an exception.
+        // Skip the sound then; the next one tries again.
+        guard engine.isRunning, let buffer = buffers[cue] else { return }
         player.volume = Float(AppSettings.soundVolume)
         player.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
         if !player.isPlaying { player.play() }

@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-/// "Brew deleted · Undo", over every tab.
+/// "Brew deleted · Undo", over every tab. Or that it couldn't be deleted.
 struct BrewUndoBanner: View {
     @Environment(\.modelContext) private var context
     private var trash: BrewTrash { .shared }
@@ -15,27 +15,33 @@ struct BrewUndoBanner: View {
                     Haptics.tap()
                     trash.undo(into: context)
                 }
+            } else if trash.deleteFailed {
+                UndoBanner(symbol: "exclamationmark.triangle.fill", tint: .orange,
+                           text: tr("Brew not deleted. Is the storage full?"))
             }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.75), value: trash.justDeleted)
+        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: trash.deleteFailed)
     }
 }
 
-/// A message with an Undo button above the tab bar.
+/// A message above the tab bar, with an Undo button if there is something to undo.
 struct UndoBanner: View {
     let symbol: String
     let tint: Color
     let text: String
-    let undo: () -> Void
+    var undo: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbol).foregroundStyle(tint)
-            Text(text).font(.subheadline.weight(.semibold)).lineLimit(1)
+            Text(text).font(.subheadline.weight(.semibold)).lineLimit(undo == nil ? 2 : 1)
             Spacer(minLength: 8)
-            Button(tr("Undo"), action: undo)
-                .font(.subheadline.weight(.bold))
-                .accessibilityIdentifier("undo")
+            if let undo {
+                Button(tr("Undo"), action: undo)
+                    .font(.subheadline.weight(.bold))
+                    .accessibilityIdentifier("undo")
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)

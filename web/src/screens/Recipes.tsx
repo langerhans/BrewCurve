@@ -178,8 +178,8 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
 }
 
 export function RecipeEditor({ recipeId, duplicate }: { recipeId: string; duplicate: boolean }) {
+  const [base] = useState(() => allRecipes().find((r) => r.id === decodeURIComponent(recipeId)))
   const [draft, setDraft] = useState<Recipe>(() => {
-    const base = allRecipes().find((r) => r.id === decodeURIComponent(recipeId))
     if (!base) return blankRecipe()
     if (duplicate) return { ...base, id: 'custom-' + newId(), name: base.isCustom ? tr('{name} copy', { name: base.name }) : tr('My {name}', { name: base.name }), isCustom: true }
     return base
@@ -189,7 +189,7 @@ export function RecipeEditor({ recipeId, duplicate }: { recipeId: string; duplic
     setDraft((d) => ({ ...d, steps: d.steps.map((s, i) => (i === index ? { ...s, ...patch } : s)) }))
 
   const save = () => {
-    repository.upsertRecipe(validatedRecipe({ ...draft, isCustom: true }))
+    repository.upsertRecipe(validatedRecipe({ ...draft, isCustom: true }), base)
     goBack('/recipes')
   }
 

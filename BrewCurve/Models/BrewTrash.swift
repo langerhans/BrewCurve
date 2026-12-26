@@ -29,6 +29,8 @@ final class BrewTrash {
     private(set) var entries: [Entry] = []
     /// What the Undo banner offers for a few seconds.
     private(set) var justDeleted: [Entry] = []
+    /// Brews were just kept because their trash file couldn't be written (storage full); shown as long as the banner.
+    private(set) var deleteFailed = false
 
     @ObservationIgnored private let folder: URL
     @ObservationIgnored private var bannerTask: Task<Void, Never>?
@@ -43,15 +45,23 @@ final class BrewTrash {
     }
 
     /// `putBack`: the coffee goes back into its bag (the brew never really happened).
+    /// A brew that can't be put in the trash isn't deleted.
     func delete(_ brews: [Brew], from context: ModelContext, putBack: Bool = false, now: Date = Date()) {
         var deleted: [Entry] = []
+        var failed = false
         for brew in brews {
             var backup = BrewCurveBackup()
             backup.add(brew)
-            guard let data = try? backup.encoded() else { continue }
+            guard let data = try? backup.encoded() else {
+                failed = true
+                continue
+            }
             let entry = Entry(id: brew.id, deletedAt: now, date: brew.date, recipeName: brew.recipeName,
                               beanName: brew.bean?.displayName ?? "", putBack: putBack && brew.bean != nil ? brew.dose : 0, backup: data)
-            store(entry)
+            do { try store(entry) } catch {
+                failed = true
+                continue
+            }
             deleted.append(entry)
             if putBack, let bean = brew.bean { bean.remaining += brew.dose }
             ReviewReminder.shared.cancel(brewID: brew.id)
@@ -60,7 +70,7 @@ final class BrewTrash {
         try? context.save()
         entries = deleted + entries.filter { old in !deleted.contains { $0.id == old.id } }
         purge(now: now)
-        showBanner(deleted)
+        showBanner(deleted, failed: failed)
     }
 
     func restore(_ restored: [Entry], into context: ModelContext) {
@@ -88,6 +98,7 @@ final class BrewTrash {
         bannerTask?.cancel()
         restore(justDeleted, into: context)
         justDeleted = []
+        deleteFailed = false
     }
 
     private func purge(now: Date) {
@@ -96,17 +107,20 @@ final class BrewTrash {
 
     private func file(_ entry: Entry) -> URL { folder.appending(path: "\(entry.id.uuidString).json") }
 
-    private func store(_ entry: Entry) {
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? JSONEncoder().encode(entry).write(to: file(entry), options: .atomic)
+    private func store(_ entry: Entry) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try JSONEncoder().encode(entry).write(to: file(entry), options: .atomic)
     }
 
-    private func showBanner(_ deleted: [Entry]) {
+    private func showBanner(_ deleted: [Entry], failed: Bool) {
         justDeleted = deleted
+        deleteFailed = failed
         bannerTask?.cancel()
         bannerTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(8))
-            if !Task.isCancelled { self?.justDeleted = [] }
+            guard !Task.isCancelled else { return }
+            self?.justDeleted = []
+            self?.deleteFailed = false
         }
     }
 }

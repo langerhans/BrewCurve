@@ -76,8 +76,11 @@ struct HistoryListView: View {
                                         BrewRow(brew: brew).zoomSource(brew.id, in: cards)
                                     }
                                     .listRowBackground(BeanRowBackground(color: brew.bean?.color))
+                                    // Not `onDelete`: that takes the row away even if the brew had to be kept.
+                                    .swipeActions {
+                                        Button(tr("Delete"), systemImage: "trash") { delete(brew) }.tint(.red)
+                                    }
                                 }
-                                .onDelete { delete(section.items, at: $0) }
                             } header: {
                                 HStack {
                                     Text(section.title).foregroundStyle(Color.primary)
@@ -123,8 +126,8 @@ struct HistoryListView: View {
         }
     }
 
-    private func delete(_ shown: [Brew], at offsets: IndexSet) {
-        BrewTrash.shared.delete(offsets.map { shown[$0] }, from: context)
+    private func delete(_ brew: Brew) {
+        withAnimation { BrewTrash.shared.delete([brew], from: context) }
     }
 }
 

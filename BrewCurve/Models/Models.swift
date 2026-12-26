@@ -568,7 +568,11 @@ final class SavedRecipe {
 
     /// Decoded defensively: stored data is always re-validated before use.
     var recipe: Recipe? {
-        get { (try? JSONDecoder().decode(Recipe.self, from: data))?.validated() }
+        get { Self.decode(data) }
         set { if let newValue, let d = try? JSONEncoder().encode(newValue.validated()) { data = d } }
+    }
+
+    static func decode(_ data: Data) -> Recipe? {
+        (try? JSONDecoder().decode(Recipe.self, from: data))?.validated()
     }
 }

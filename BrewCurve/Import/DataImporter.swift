@@ -194,9 +194,7 @@ enum DataImporter {
 
         try context.save()
         if !backup.customRecipes.isEmpty {
-            let recipes = try importRecipes(backup.customRecipes, into: context)
-            summary.recipesAdded = recipes.recipesAdded
-            summary.recipesUpdated = recipes.recipesUpdated
+            summary.recipesAdded = try importRecipes(backup.customRecipes, into: context, replace: false).recipesAdded
         }
         return summary
     }
@@ -242,7 +240,9 @@ enum DataImporter {
 
     // MARK: Recipes
 
-    static func importRecipes(_ recipes: [Recipe], into context: ModelContext) throws -> Summary {
+    /// Adds recipes. One of your own with the same id is updated from a recipe file, but stays as it is when a backup
+    /// is merged (`replace` false).
+    static func importRecipes(_ recipes: [Recipe], into context: ModelContext, replace: Bool = true) throws -> Summary {
         var summary = Summary()
         var saved: [String: SavedRecipe] = [:]
         for item in try context.fetch(FetchDescriptor<SavedRecipe>()) { saved[item.id] = item }
@@ -252,6 +252,7 @@ enum DataImporter {
             // A file can't replace a built-in recipe. It becomes a copy instead.
             if RecipeLibrary.preset(id: recipe.id) != nil { recipe.id = "custom-\(UUID().uuidString)" }
             if let existing = saved[recipe.id] {
+                guard replace else { continue }
                 existing.recipe = recipe
                 summary.recipesUpdated += 1
             } else {

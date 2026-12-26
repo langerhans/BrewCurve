@@ -2,7 +2,8 @@
 # Release notes for the commit being released (HEAD): one short line per change users notice, i.e. the subject line
 # of commits of type feat, fix or perf ("feat(ios): …"), without the type prefix. Commit bodies, trailers
 # (Co-Authored-By, Claude-Session …), links and session ids are left out, as are CI, build, docs, chore, test and
-# refactor commits and merge lines. Test: scripts/test-release-notes.sh. For a merge commit the notes come from the commits it brings
+# refactor commits and merge lines. The scopes ios, android and web ("fix(android): …") put a line under that platform,
+# in the same format as RELEASE_NOTES.md below, so an app only shows what concerns it. Test: scripts/test-release-notes.sh. For a merge commit the notes come from the commits it brings
 # in; otherwise from the commit itself. Needs the history of the merged
 # branch (CI: actions/checkout with fetch-depth). At most 2000 characters (SideStore / GitHub release notes).
 set -euo pipefail
@@ -61,13 +62,16 @@ fi
 
 git log --no-merges --reverse --format='%x1e%s' "${range[@]}" | python3 -c '
 import re, sys
-out = []
+PLATFORMS = {"ios": "iOS", "android": "Android", "web": "Web"}
+groups = {}      # platforms of a line -> its lines
 for subject in sys.stdin.read().split("\x1e"):
     subject = subject.strip()
-    match = re.match(r"^([a-z]+)(\([^)]*\))?!?:\s*", subject)
+    match = re.match(r"^([a-z]+)(?:\(([^)]*)\))?!?:\s*", subject)
     # Only user-facing changes; untyped commits (e.g. edits on github.com) are not release notes either.
     if not match or match.group(1) not in ("feat", "fix", "perf"):
         continue
+    scopes = re.split(r"[\s,/&]+", (match.group(2) or "").lower())
+    platforms = tuple(name for scope, name in PLATFORMS.items() if scope in scopes)
     subject = subject[match.end():]
     # No links, session ids or trailer names in the notes, and no "see" / brackets they leave behind.
     cleaned = re.sub(r"(?i)\b(co-authored-by|signed-off-by|claude-session)\b\s*:?", "", subject)
@@ -83,7 +87,15 @@ for subject in sys.stdin.read().split("\x1e"):
     subject = cleaned.strip()
     if not subject:
         continue
-    out.append("• " + subject[:1].upper() + subject[1:])
-text = "\n".join(out) or "Bug fixes and improvements."
+    key = platforms if len(platforms) < len(PLATFORMS) else ()
+    groups.setdefault(key, []).append("• " + subject[:1].upper() + subject[1:])
+if list(groups) == [()]:
+    text = "\n".join(groups[()])
+else:
+    # What concerns everyone first, then by platform.
+    order = list(PLATFORMS.values())
+    keys = sorted(groups, key=lambda k: (len(k) > 0, -len(k), [order.index(p) for p in k]))
+    text = "\n\n".join((" & ".join(k) or "All platforms") + "\n" + "\n".join(groups[k]) for k in keys)
+text = text or "Bug fixes and improvements."
 print(text[:2000].rstrip())
 '

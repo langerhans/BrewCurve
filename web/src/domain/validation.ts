@@ -4,7 +4,7 @@ import {
   BEAN_VERDICTS, BUY_AGAIN, EQUIPMENT_TYPES, FILTER_FLOWS, GRIND_UNITS, PROCESS_METHODS, ROAST_LEVELS, TASTE_ASPECTS, TASTE_FEEDBACK, defaultGrinderSpec,
   snappedStars,
 } from './models'
-import { BREW_METHODS, STEP_KINDS, isPour, type Recipe, type RecipeStep } from './recipe'
+import { BREW_METHODS, STEP_KINDS, isPour, type PressurePhase, type Recipe, type RecipeStep } from './recipe'
 
 // Port of RecipeValidation.swift / Validation.kt, plus defensive parsing of stored and imported data.
 // Everything typed by the user, read from storage or imported from a backup file is untrusted:
@@ -97,6 +97,7 @@ export function validatedRecipe(recipe: Recipe): Recipe {
     targetTime,
     tips: recipe.tips.slice(0, LIMITS.maxTips).map((tip) => sanitized(tip, LIMITS.maxShortText)).filter(Boolean),
     pressure: recipe.pressure != null ? clamped(recipe.pressure, 1, 15) : null,
+    milk: recipe.milk != null && recipe.milk >= 1 ? clamped(recipe.milk, 1, LIMITS.maxWater) : undefined,
   }
 }
 
@@ -163,6 +164,18 @@ export function parseRecipe(raw: unknown): Recipe | null {
     tips: Array.isArray(raw.tips) ? raw.tips.filter((t): t is string => typeof t === 'string') : [],
     isCustom: typeof raw.isCustom === 'boolean' ? raw.isCustom : null,
     pressure: optNum(raw.pressure, 1, 15),
+    milk: optNum(raw.milk, 0, LIMITS.maxWater),
+    ...(Array.isArray(raw.pressureProfile) && raw.pressureProfile.length ? { pressureProfile: parsePressureProfile(raw.pressureProfile) } : {}),
+  })
+}
+
+function parsePressureProfile(raw: unknown[]): PressurePhase[] {
+  return raw.slice(0, LIMITS.maxSteps).filter(isObj).map((phase) => {
+    const seconds = num(phase.seconds, 1, 120, 10)
+    return {
+      name: str(phase.name, 40) || 'Phase', seconds, pressure: num(phase.pressure, 0, 12, 9),
+      preinfusion: typeof phase.preinfusion === 'boolean' ? phase.preinfusion : null, ramp: optNum(phase.ramp, 0, seconds),
+    }
   })
 }
 
@@ -175,6 +188,8 @@ export function parseGrinderSpec(raw: unknown): GrinderSpec {
     adjustStep: Math.max(num(raw.adjustStep, 0.01, 100, 2), step),
     finerIsLower: bool(raw.finerIsLower, true),
     rangeNote: str(raw.rangeNote, LIMITS.maxShortText),
+    defaultGrind: optNum(raw.defaultGrind, 0, 10_000) ?? undefined,
+    micronsPerStep: optNum(raw.micronsPerStep, 0.1, 1_000) ?? undefined,
   }
 }
 
@@ -216,19 +231,24 @@ export function parseEquipment(raw: unknown): Equipment | null {
     filterFlow: optOneOf(raw.filterFlow, FILTER_FLOWS),
     idealRoast: optOneOf(raw.idealRoast, ROAST_LEVELS),
     grinder: parseGrinderSpec(raw.grinder),
-    waterProfile: parseWaterProfile(raw.waterProfile),
+    waterProfile: parseWaterProfile(raw, name),
+    isFavorite: typeof raw.isFavorite === 'boolean' ? raw.isFavorite : null,
     createdAt: time(raw.createdAt),
     externalId: externalId(raw.externalId),
   }
 }
 
-function parseWaterProfile(raw: unknown): Equipment['waterProfile'] {
-  if (!isObj(raw)) return null
+/** The other apps keep hardness and alkalinity right on the gear, this one in a profile. */
+function parseWaterProfile(gear: Obj, name: string): Equipment['waterProfile'] {
+  const raw = isObj(gear.waterProfile) ? gear.waterProfile : null
+  const hardness = optNum(gear.waterHardness, 0, 2000) ?? optNum(raw?.hardness, 0, 2000)
+  const alkalinity = optNum(gear.waterAlkalinity, 0, 2000) ?? optNum(raw?.alkalinity, 0, 2000)
+  if (!raw && hardness == null && alkalinity == null) return null
   return {
-    id: id(raw.id), name: str(raw.name, LIMITS.maxNameLength),
-    hardness: num(raw.hardness, 0, 2000, 0), alkalinity: num(raw.alkalinity, 0, 2000, 0),
-    magnesiumShare: optNum(raw.magnesiumShare, 0, 1) ?? undefined,
-    notes: str(raw.notes, LIMITS.maxLongText) || undefined,
+    id: id(raw?.id), name: str(raw?.name, LIMITS.maxNameLength) || name,
+    hardness: hardness ?? 0, alkalinity: alkalinity ?? 0,
+    magnesiumShare: optNum(raw?.magnesiumShare, 0, 1) ?? undefined,
+    notes: str(raw?.notes, LIMITS.maxLongText) || undefined,
   }
 }
 
@@ -277,7 +297,10 @@ export function parseBrew(raw: unknown): Brew | null {
       : [],
     notes: str(raw.notes, LIMITS.maxLongText),
     tds: optNum(raw.tds, 0, 30),
-    drinkWeight: optNum(raw.drinkWeight, 0, LIMITS.maxWater),
+    // Called drinkWeight here up to 3.7.
+    beverageWeight: optNum(raw.beverageWeight ?? raw.drinkWeight, 0, LIMITS.maxWater),
+    milkWeight: optNum(raw.milkWeight, 0, LIMITS.maxWater),
+    recirculated: bool(raw.recirculated, false),
     waterId: optId(raw.waterId),
     waterName: str(raw.waterName, LIMITS.maxNameLength) || null,
     profileId: str(raw.profileId, 120) || null,
@@ -318,6 +341,18 @@ export function parseAppData(raw: unknown): AppData {
       const brew = isObj(x) ? parseBrew(x.brew) : null
       return isObj(x) && brew ? { brew, deletedAt: time(x.deletedAt), putBack: x.putBack === true } : null
     }),
+  }
+}
+
+/** The app data as backups hold it (docs/data-formats.md): the names all apps know, and no null where they expect a value. */
+export function sharedAppData({ version, beans, equipment, brews, customRecipes }: AppData): object {
+  return {
+    version, beans, customRecipes,
+    equipment: equipment.map((item) => ({
+      ...item,
+      ...(item.waterProfile ? { waterHardness: item.waterProfile.hardness, waterAlkalinity: item.waterProfile.alkalinity } : {}),
+    })),
+    brews: brews.map((brew) => ({ ...brew, waterName: brew.waterName ?? '', tasteScores: brew.tasteScores ?? {} })),
   }
 }
 

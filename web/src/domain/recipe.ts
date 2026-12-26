@@ -118,6 +118,19 @@ export interface Recipe {
   isCustom?: boolean | null
   /** Espresso: peak brew pressure in bar the recipe is designed for (e.g. 9, or 6 for turbo shots). */
   pressure?: number | null
+  /** Milk drinks: milk in grams. Set on iPhone and kept here, so a backup doesn't lose it. */
+  milk?: number | null
+  /** Espresso: an exact pressure curve for a GaggiMate. Kept here for the other apps. */
+  pressureProfile?: PressurePhase[] | null
+}
+
+export interface PressurePhase {
+  name: string
+  seconds: number
+  /** Bar, 0 = pump off. */
+  pressure: number
+  preinfusion?: boolean | null
+  ramp?: number | null
 }
 
 export const ratio = (recipe: Recipe): number => (recipe.dose > 0 ? recipe.water / recipe.dose : 0)

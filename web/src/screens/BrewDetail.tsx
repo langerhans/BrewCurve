@@ -161,7 +161,7 @@ function Rating({ brew, bean }: { brew: Brew; bean: Bean | null }) {
 }
 
 function BrewExtractionCard({ brew, espresso }: { brew: Brew; espresso: boolean }) {
-  const effectiveBeverage = brew.drinkWeight ?? Extraction.estimatedBeverage(brew.finalWeight, brew.dose, espresso)
+  const effectiveBeverage = brew.beverageWeight ?? Extraction.estimatedBeverage(brew.finalWeight, brew.dose, espresso)
   const reading = brew.tds != null && brew.tds > 0
     ? Extraction.evaluate(brew.tds, effectiveBeverage, brew.dose, espresso)
     : null
@@ -186,8 +186,8 @@ function BrewExtractionCard({ brew, espresso }: { brew: Brew; espresso: boolean 
           <span className="grow muted">{espresso ? tr('Shot weight (g)') : tr('Drink weight (g)')}</span>
           <NumberInput
             label={tr('Drink weight')}
-            value={brew.drinkWeight ?? null}
-            onChange={(v) => repository.updateBrew(brew.id, (b) => ({ ...b, drinkWeight: v }))}
+            value={brew.beverageWeight ?? null}
+            onChange={(v) => repository.updateBrew(brew.id, (b) => ({ ...b, beverageWeight: v }))}
             max={2000}
             decimals={1}
             placeholder={`≈ ${Math.round(effectiveBeverage)}`}
@@ -337,6 +337,8 @@ function Pours({ analysis }: { analysis: BrewAnalysis }) {
 function Details({ brew }: { brew: Brew }) {
   const data = useStore(repository.data)
   const [notes, setNotes] = useState(brew.notes)
+  // The field keeps what is typed; notes changed in another open copy of the app replace it.
+  useEffect(() => setNotes((typed) => (sanitized(typed, 2_000) === brew.notes ? typed : brew.notes)), [brew.notes])
   const beans = data.beans.filter((b) => !b.isArchived || b.id === brew.beanId)
   return (
     <>
