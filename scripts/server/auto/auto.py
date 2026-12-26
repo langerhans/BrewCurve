@@ -123,7 +123,10 @@ def changes(commit):
     """The files that count. Markdown is for people and is in no app, so a commit with nothing else is neither built nor released."""
     if SKIP.search(git("log", "-1", "--format=%B", commit)):
         return []
-    return [x for x in git("diff-tree", "-r", "-m", "--first-parent", "--root", "--no-commit-id", "--name-only", "-z", commit).split("\0")
+    # A merge against main as it was before. diff-tree COMMIT compares it with the merged branch too, and shows what main got meanwhile
+    parents = git("rev-list", "--parents", "-n", "1", commit).split()[1:]
+    trees = [parents[0], commit] if parents else ["--root", "--no-commit-id", commit]
+    return [x for x in git("diff-tree", "-r", "--name-only", "-z", *trees).split("\0")
             if x and not x.lower().endswith(".md")]
 
 
