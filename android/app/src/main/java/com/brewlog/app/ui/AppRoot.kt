@@ -176,12 +176,20 @@ fun AppRoot() {
             },
         )
     }
+    // Closed and opened again during a brew: back to it, or to its rating if it is done.
+    LaunchedEffect(Unit) {
+        // Opened from the review reminder or a widget: that leads elsewhere.
+        if (container.activeBrew == null && container.pendingLink.value != null) container.finishedBrew = null
+        if ((container.activeBrew != null || container.finishedBrew != null) && nav.currentDestination?.route != Routes.LIVE) nav.navigate(Routes.LIVE)
+    }
     // Widgets open the app with brewlog://brew, …/weigh, …/journal or …/beans.
     val link by container.pendingLink.collectAsState()
     LaunchedEffect(link) {
         val target = link ?: return@LaunchedEffect
         container.pendingLink.value = null
         if (!container.settings.current.onboardingDone || container.activeBrew != null) return@LaunchedEffect
+        // The live screen may close before it gets to this, and the old brew would open again next time.
+        container.finishedBrew = null
         when (target) {
             "brew", "start" -> nav.switchTab(Routes.BREW)
             "journal" -> nav.switchTab(Routes.JOURNAL)

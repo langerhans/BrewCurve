@@ -107,20 +107,6 @@ fun BrewDetailScreen(nav: NavHostController, brewId: String, isNew: Boolean, inP
     val data by repo.data.collectAsStateWithLifecycle()
     val brew = data.brews.firstOrNull { it.id == brewId }
     val context = androidx.compose.ui.platform.LocalContext.current
-    // Android 13+: ask once for notifications, right after the first brew, so the review reminder can show.
-    val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-    ) {}
-    LaunchedEffect(isNew) {
-        if (!isNew || android.os.Build.VERSION.SDK_INT < 33 || container.settings.current.reviewReminderMinutes <= 0) return@LaunchedEffect
-        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        val prefs = container.preferences
-        if (!granted && !prefs.getBoolean("askedNotifications", false)) {
-            prefs.edit().putBoolean("askedNotifications", true).apply()
-            askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
     // Reviewed or discarded: the reminder isn't needed anymore.
     val reviewed = brew?.isReviewed ?: true
     LaunchedEffect(reviewed) {

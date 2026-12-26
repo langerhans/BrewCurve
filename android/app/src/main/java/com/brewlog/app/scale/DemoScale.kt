@@ -11,8 +11,8 @@ import kotlin.math.min
 import kotlin.math.roundToLong
 import kotlin.random.Random
 
-/** Monotonic clock in milliseconds (shared by scale readings and the brew engine). */
-fun monotonicMillis(): Long = System.nanoTime() / 1_000_000
+/** Monotonic clock in milliseconds (shared by scale readings and the brew engine). It goes on while the phone sleeps. */
+fun monotonicMillis(): Long = android.os.SystemClock.elapsedRealtime()
 
 /**
  * Simulates a scale that pours according to the recipe. Port of DemoScale in ScaleManager.swift.

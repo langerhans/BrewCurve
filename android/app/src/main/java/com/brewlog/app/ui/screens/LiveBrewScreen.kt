@@ -86,10 +86,8 @@ import com.brewlog.app.brewing.BrewPhase
 import com.brewlog.app.brewing.BrewSession
 import com.brewlog.app.brewing.BrewSnapshot
 import com.brewlog.app.machine.MachineConnection
-import com.brewlog.app.domain.Brew
 import com.brewlog.app.domain.RecipeStep
 import com.brewlog.app.domain.ValveState
-import com.brewlog.app.domain.fmt1
 import com.brewlog.app.domain.grams
 import com.brewlog.app.domain.grams1
 import com.brewlog.app.domain.mmss
@@ -119,8 +117,6 @@ import com.brewlog.app.ui.components.icon
 import com.brewlog.app.ui.theme.GoodGreen
 import com.brewlog.app.ui.theme.WarnOrange
 import com.brewlog.app.ui.theme.RoundedFont
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlin.math.ceil
 
 private val tabular = TextStyle(fontFamily = RoundedFont, fontFeatureSettings = "tnum")
@@ -128,15 +124,19 @@ private val tabular = TextStyle(fontFamily = RoundedFont, fontFeatureSettings = 
 @Composable
 fun LiveBrewScreen(nav: NavHostController) {
     val container = LocalContainer.current
-    val active = container.activeBrew
-    if (active == null) {
-        // Only from here: after a discard this screen is already closing, and going back again would leave none.
-        LaunchedEffect(Unit) { if (nav.currentDestination?.route == Routes.LIVE) nav.popBackStack() }
-        return
+    // Kept while the screen closes, when the brew is already over.
+    val brew = remember { container.activeBrew }
+    LaunchedEffect(container.activeBrew) {
+        // Only from here: after a discard this screen may already be closing, and going back again would leave none.
+        if (container.activeBrew != null || nav.currentDestination?.route != Routes.LIVE) return@LaunchedEffect
+        val saved = container.finishedBrew
+        container.finishedBrew = null
+        if (saved == null) nav.popBackStack()
+        else nav.navigate(Routes.brewDetail(saved, isNew = true)) { popUpTo(Routes.LIVE) { inclusive = true } }
     }
-    val session = active.second
-    // Grind and temperature can still be changed until the pour.
-    var config by remember(session) { mutableStateOf(active.first) }
+    if (brew == null) return
+    val session = brew.session
+    val config = brew.config
     val snapshot by session.state.collectAsStateWithLifecycle()
     val settings by container.settings.settings.collectAsStateWithLifecycle()
     val scaleReady by container.scale.ready.collectAsStateWithLifecycle()
@@ -152,117 +152,28 @@ fun LiveBrewScreen(nav: NavHostController) {
                 com.brewlog.app.analysis.WeightCleanup.despiked(container.repository.samples(it.id)), it.targetWater, recipe.water)
         } ?: emptyList()
     }
-    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
-
-    fun close() {
-        if (pressureReady) container.pressure.brewFinished()
-        session.discard()
-        container.voice.stop()
-        container.activeBrew = null
-        nav.popBackStack()
-    }
-
-    // Started by accident: back to Ready, with the dose, the recipe and the gear as they were.
-    fun undoStart() {
-        if (pressureReady) container.pressure.brewFinished()
-        session.undoStart()
-        container.voice.stop()
-        container.haptics.tap()
-    }
-
-    fun finish() {
-        if (session.phase != BrewPhase.BREWING) return
-        if (pressureReady) container.pressure.brewFinished()
-        session.finish()
-        val brew = Brew(
-            recipeId = session.recipe.id,
-            recipeName = session.recipe.name,
-            recipe = session.judgedRecipe,
-            dose = session.dose,
-            targetWater = session.recipe.water,
-            finalWeight = session.finalWeight,
-            totalTime = session.elapsed,
-            waterTemp = if (session.isEspresso) session.shotTemperature(planned = config.waterTemp) else config.waterTemp,
-            grindSetting = config.grindText,
-            grindValue = config.grindValue,
-            brewerId = config.brewer?.id,
-            brewerName = config.brewer?.name ?: "",
-            grinderId = config.grinder?.id,
-            grinderName = config.grinder?.name ?: "",
-            grinderSpec = config.grinder?.grinder,
-            filterId = config.filter?.id,
-            filterName = config.filter?.name ?: "",
-            filterFlow = config.filter?.filterFlow,
-            filterIdealRoast = config.filter?.idealRoast,
-            beanId = config.beanId,
-            usedScale = session.usesScale,
-            waterId = config.water?.id,
-            waterName = config.water?.name ?: "",
-        )
-        container.repository.saveNewBrew(brew, if (session.usesScale) session.recordedSamples() else emptyList(), session.recordedMachineSamples())
-        container.syncAfterBrew()
-        com.brewlog.app.brewing.ReviewReminder.schedule(appContext, brew.id, brew.recipeName,
-            container.settings.current.reviewReminderMinutes)
-        container.activeBrew = null
-        // After a shot: switch the machine to steam for the milk, or ask (Settings → After the shot).
-        if (session.isEspresso && container.machine.canSwitchToSteam) {
-            when (container.settings.current.steamAfterShot) {
-                com.brewlog.app.domain.SteamAfterShot.STEAM -> container.machine.setMode(com.brewlog.app.machine.MachineMode.STEAM)
-                com.brewlog.app.domain.SteamAfterShot.ASK -> container.steamPrompt.value = true
-                com.brewlog.app.domain.SteamAfterShot.OFF -> Unit
-            }
-        }
-        nav.navigate(Routes.brewDetail(brew.id, isNew = true)) { popUpTo(Routes.LIVE) { inclusive = true } }
-    }
-
-    LaunchedEffect(session) {
-        session.onAutoFinish = { finish() }
-        session.prepare()
-        container.scale.readings.collect { session.ingest(it.grams, it.timeMillis) }
-    }
-    // BOOKOO Espresso Monitor: rising pressure starts the shot timer, the readings make the pressure curve.
-    LaunchedEffect(session, pressureReady) {
-        if (pressureReady) container.pressure.readings.collect { session.monitorReading(it.bar, it.timeMillis) }
-    }
-    // GaggiMate: the shot follows the machine's pump.
-    DisposableEffect(session) {
-        val detach = session.attach()
-        onDispose { detach() }
-    }
-    LaunchedEffect(session) {
-        while (isActive) {
-            session.tick()
-            delay(50)
-        }
-    }
     val view = LocalView.current
     DisposableEffect(settings.keepAwake) {
         view.keepScreenOn = settings.keepAwake
         onDispose { view.keepScreenOn = false }
     }
     val context = androidx.compose.ui.platform.LocalContext.current
-    // From "Start brew" on, not only once the timer runs. While weighing it follows the scale about once a second.
-    var beansShown by remember { mutableStateOf(0.0) }
-    LaunchedEffect(session) {
-        while (isActive) {
-            beansShown = session.state.value.let { if (it.phase == BrewPhase.DOSING) it.weight else 0.0 }
-            delay(1_000)
+
+    // Android 13+: ask once for notifications, before the first brew, so it shows its timer and step while you're elsewhere.
+    val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted && container.activeBrew === brew) {
+            com.brewlog.app.brewing.BrewNotificationManager.show(context, brew.notificationContent(), brew.brewingFor)
         }
     }
-    LaunchedEffect(snapshot.phase, snapshot.elapsed.toLong(), snapshot.currentStepIndex, scaleReady, fmt1(beansShown)) {
-        if (snapshot.phase == BrewPhase.FINISHED) {
-            com.brewlog.app.brewing.BrewNotificationManager.dismiss(context)
-        } else {
-            val title = com.brewlog.app.brewing.prepareTitle(snapshot.phase, session.isEspresso, session.followsMachine,
-                if (snapshot.phase.isPreparing) scaleReady else snapshot.usesScale)
-            com.brewlog.app.brewing.BrewNotificationManager.show(context, session.recipe,
-                com.brewlog.app.brewing.notificationText(session.recipe, snapshot, title, config.brewerLabel, session.plannedDose),
-                brewingFor = snapshot.elapsed.takeIf { snapshot.phase == BrewPhase.BREWING })
-        }
-    }
-    DisposableEffect(Unit) {
-        onDispose {
-            com.brewlog.app.brewing.BrewNotificationManager.dismiss(context)
+    LaunchedEffect(Unit) {
+        if (android.os.Build.VERSION.SDK_INT < 33) return@LaunchedEffect
+        val permission = android.Manifest.permission.POST_NOTIFICATIONS
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!granted && !container.preferences.getBoolean("askedNotifications", false)) {
+            container.preferences.edit().putBoolean("askedNotifications", true).apply()
+            askNotifications.launch(permission)
         }
     }
 
@@ -287,13 +198,13 @@ fun LiveBrewScreen(nav: NavHostController) {
     }
 
     BackHandler {
-        if (snapshot.phase == BrewPhase.BREWING) confirmDiscard = true else close()
+        if (snapshot.phase == BrewPhase.BREWING) confirmDiscard = true else brew.discard()
     }
 
     // The parts of the screen, arranged below to suit the window.
     val header: @Composable () -> Unit = {
         Header(config, session.recipe, snapshot.weighedDose ?: config.dose, snapshot.usesScale && scaleReady, pressureLive = pressureReady,
-            weight = snapshot.weight.takeIf { snapshot.phase.isPreparing && snapshot.phase != BrewPhase.DOSING && scaleReady }) { if (snapshot.phase == BrewPhase.BREWING) confirmDiscard = true else close() }
+            weight = snapshot.weight.takeIf { snapshot.phase.isPreparing && snapshot.phase != BrewPhase.DOSING && scaleReady }) { if (snapshot.phase == BrewPhase.BREWING) confirmDiscard = true else brew.discard() }
     }
     // [large]: with room to spare, to read from across the counter.
     val readouts: @Composable (large: Boolean) -> Unit = { large ->
@@ -307,8 +218,7 @@ fun LiveBrewScreen(nav: NavHostController) {
                     if (new.waterTemp != config.waterTemp) setup.waterTemp = new.waterTemp
                     if (new.grindText != config.grindText) setup.grindText = new.grindText
                     if (new.grindValue != config.grindValue) setup.setGrind(new.grindValue)
-                    config = new
-                    container.activeBrew = new to session
+                    brew.config = new
                 })
         } else if (session.isEspresso) {
             ShotReadouts(snapshot, session.recipe, container.machine, container.pressure,
@@ -352,8 +262,8 @@ fun LiveBrewScreen(nav: NavHostController) {
             },
             espresso = session.isEspresso,
             onStart = { if (session.isEspresso) session.startShot() else session.startManually() },
-            onUndoStart = { undoStart() },
-            onFinish = { finish() },
+            onUndoStart = { brew.undoStart(); container.haptics.tap() },
+            onFinish = { brew.finish() },
         )
     }
     val plan: @Composable (Modifier) -> Unit = { modifier ->
@@ -437,9 +347,9 @@ fun LiveBrewScreen(nav: NavHostController) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text(tr("Discard this brew?")) },
-            confirmButton = { TextButton(onClick = { confirmDiscard = false; close() }) { Text(tr("Discard"), color = Color(0xFFFF3B30)) } },
+            confirmButton = { TextButton(onClick = { confirmDiscard = false; brew.discard() }) { Text(tr("Discard"), color = Color(0xFFFF3B30)) } },
             dismissButton = {
-                TextButton(onClick = { confirmDiscard = false; undoStart() }) { Text(tr("Back to preparation")) }
+                TextButton(onClick = { confirmDiscard = false; brew.undoStart(); container.haptics.tap() }) { Text(tr("Back to preparation")) }
                 TextButton(onClick = { confirmDiscard = false }) { Text(tr("Keep brewing")) }
             },
         )

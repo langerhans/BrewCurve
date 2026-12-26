@@ -20,7 +20,7 @@ BrewCurve is a pour-over and espresso companion: it guides the brew, records it,
 - A live graph shows weight and flow against the recipe, also full screen (iOS, Android).
 - An animation shows whether to pour in circles or straight.
 - Quick weigh gives you a scale and timer without saving anything.
-- A Live Activity (iOS) or notification (Android) follows along from "Start brew".
+- A Live Activity (iOS) or notification (Android) follows along from "Start brew". The brew goes on while you use another app.
 
 ### Recipes and gear
 
