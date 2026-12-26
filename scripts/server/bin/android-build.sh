@@ -4,12 +4,14 @@ set -o pipefail
 V=${1:?version}; N=${2:?build number}
 step(){ echo; echo "##### $(date -u +%T) $*"; }
 export CI=1 VERSION_CODE=$N VERSION_NAME=$V RELEASE_REPO=proelio57/BrewCurve
-export GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx3g -Dorg.gradle.workers.max=4"
+export GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx3g -Dorg.gradle.workers.max=4 -Dkotlin.daemon.jvm.options=-Xmx1536m"
 chmod +x android/gradlew
 step "A1/3 unit tests"
 ./android/gradlew -p android testDebugUnitTest || exit
 step "A2/3 build APK"
 if [ -f scripts/build-release-apk.sh ]; then     # the small one, once the commit brings its script; it leaves one APK in build/
+  # The Gradle and Kotlin processes of the tests would keep 3 GB or more, and R8 needs the most of all
+  ./android/gradlew -p android --stop; pkill -f KotlinCompileDaemon
   mkdir -p build; find build -maxdepth 1 -name '*.apk' -delete
   bash scripts/build-release-apk.sh || exit
   found=(build/*.apk); [ ${#found[@]} -eq 1 ] && [ -f "${found[0]}" ] || { echo "MISSING one APK in build/: ${found[*]}"; exit 1; }

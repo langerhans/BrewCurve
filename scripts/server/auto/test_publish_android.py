@@ -53,10 +53,11 @@ class BuildScript(unittest.TestCase):
             flag = "echo application-debuggable" if debuggable else ":"
             (tools / "aapt2").write_text(f"#!/bin/sh\necho \"package: name='com.brewlog.app' versionCode='3008000' versionName='3.8.0'\"\n{flag}\n")
             (tools / "apksigner").write_text("#!/bin/sh\necho certificate DN: test\n")
-            for f in (src / "android/gradlew", tools / "aapt2", tools / "apksigner"): f.chmod(0o755)
+            (tools / "pkill").write_text('#!/bin/sh\necho "pkill $*"\n')      # the real one would find a build that is running right now
+            for f in (src / "android/gradlew", tools / "aapt2", tools / "apksigner", tools / "pkill"): f.chmod(0o755)
             if script: (src / p.RELEASE_BUILD).write_text(script)
             text = (Path(__file__).resolve().parent.parent / "bin/android-build.sh").read_text().replace("/w/", f"{w}/")
-            done = subprocess.run(["bash", "-c", text, "x", "3.8.0", "3008000"], cwd=src, env={"PATH": "/usr/bin:/bin", "W": d}, capture_output=True, text=True, check=False)
+            done = subprocess.run(["bash", "-c", text, "x", "3.8.0", "3008000"], cwd=src, env={"PATH": f"{tools}:/usr/bin:/bin", "W": d}, capture_output=True, text=True, check=False)
             made = w / "out/BrewCurve-3.8.0-3008000-linux.apk"
             return done.returncode, done.stdout, zipfile.ZipFile(made).read("kind").decode() if made.exists() else None
 
@@ -67,6 +68,7 @@ class BuildScript(unittest.TestCase):
     def test_with_the_script_its_apk(self):
         code, out, kind = self.build('cp "$W/release.apk" build/app-release.apk')
         self.assertEqual((code, kind, "assembleDebug" in out), (0, "release", False), out)
+        self.assertIn("pkill -f KotlinCompileDaemon", out)      # the tests' processes are gone before R8 starts
 
     def test_release_build_problems_give_no_apk(self):
         good = 'cp "$W/release.apk" build/a.apk'

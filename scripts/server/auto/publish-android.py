@@ -37,6 +37,7 @@ TOOL_SUMS = {"apksigner.jar": "2defad215d7ff52968a409cde528cdaef7918b115e276b8e3
 IMAGE = "eclipse-temurin:17-jdk"
 CHECKOUT = auto.SETTINGS["checkouts"]["android"]      # what the build container works in when started by hand
 PACKAGE = "com.brewlog.app"
+MEMORY_WAIT_S = 30 * 60
 RELEASE_BUILD = "scripts/build-release-apk.sh"      # android-build.sh runs it when the commit has it, otherwise assembleDebug
 
 
@@ -188,7 +189,10 @@ def build_apk(commit, repo, target, args):
         auto.SOURCE["android"] = CHECKOUT
     auto.fetch()
     while True:
-        while auto.other_build() or auto.moving():
+        begin = time.time()
+        while auto.other_build() or auto.moving() or auto.short_of_memory("android"):
+            if time.time() - begin > MEMORY_WAIT_S and not auto.other_build() and (why := auto.short_of_memory("android")):
+                raise Again(why)
             time.sleep(10)
         version = auto.prepare({"commit": commit, "platform": "android"})
         code = version_code(repo, version, args.code_from)

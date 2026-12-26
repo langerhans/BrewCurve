@@ -21,7 +21,7 @@ class Auto(unittest.TestCase):
         for name, value in {"AUTO": self.tmp, "BASE": self.tmp, "GIT": self.work, "STATE": self.tmp / "state.json", "PAUSED": self.tmp / "PAUSED",
                             "PUBLISH_ON": self.tmp / "PUBLISH_ON", "UPLOADING": self.tmp / "UPLOADING", "PUBLISH_ANDROID_ON": self.tmp / "PUBLISH_ANDROID_ON",
                             "RESULTS": self.tmp / "results", "OUT": self.tmp / "out", "tell": self.said.append, "log": lambda text: None,
-                            "transcoding": lambda: False, "moving": lambda: False, "prepare": lambda job: "3.4.0", "MIN_FREE_GB": 0, "QUIET": []}.items():
+                            "transcoding": lambda: False, "moving": lambda: False, "prepare": lambda job: "3.4.0", "MIN_FREE_GB": 0, "ANDROID_MEMORY_MB": 0, "QUIET": []}.items():
             self.enterContext(mock.patch.object(auto, name, value))
         self.work.mkdir()
         self.git("init", "-q", "-b", "main")
@@ -283,6 +283,17 @@ class Auto(unittest.TestCase):
         self.assertEqual((calls, state["seen"]), ([], self.first))
         auto.PAUSED.unlink()
         self.assertEqual(len(self.rounds([(0, "")], state)[0]), 1)       # caught up after the pause
+
+    def test_android_waits_for_memory(self):
+        """Too little memory costs neither an attempt nor a number, and iOS doesn't ask for it."""
+        self.commit("a", "android/app/a.kt")
+        self.enterContext(mock.patch.object(auto, "ANDROID_MEMORY_MB", 7000))
+        with mock.patch.object(auto, "free_memory_mb", return_value=6999):
+            calls, state = self.rounds([], {"seen": self.first})
+            self.assertIsNone(auto.short_of_memory("ios"))
+        self.assertEqual((calls, state["next_build"], [(j["platform"], j["attempts"]) for j in state["queue"]], self.said), ([], 1000, [("android", 0)], []))
+        with mock.patch.object(auto, "free_memory_mb", return_value=7000):
+            self.assertEqual(len(self.rounds([(0, "")], state)[0]), 1)
 
     def test_slow_disk_is_tried_again(self):
         self.commit("a", "BrewCurve/a")

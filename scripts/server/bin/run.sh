@@ -11,9 +11,11 @@ free_mb(){ df --output=avail -m "$1" | tail -1 | tr -d ' '; }
 mem_mb(){ awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo; }
 # Only services (with a restart policy): a one-off container of somebody else ends on its own
 others(){ docker ps -q | xargs -r docker inspect -f '{{.HostConfig.RestartPolicy.Name}} {{.Name}}' 2>/dev/null | sed -nE '/^(no)? /!s/^[^ ]+ .//p' | sort; }
-# Stopped on purpose (docker stop): it ended cleanly. A crash or lack of memory still counts
+# Stopped on purpose (docker stop): it ended cleanly. Removed on purpose (docker compose down): it is not there any more, while a crashed
+# service stays. A crash or lack of memory still counts
 crashed(){ while read -r c; do [ -n "$c" ] || continue
-    case "$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}' "$c" 2>/dev/null)" in "exited 0 false"|"exited 143 false") ;; *) echo "$c" ;; esac; done; }
+    case "$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}' "$c" 2>&1)" in
+      "exited 0 false"|"exited 143 false"|*[Nn]"o such "*) ;; *) echo "$c" ;; esac; done; }
 for r in "${ROOMS[@]}"; do [ "$(free_mb "${r#*:}")" -ge $((${r%%:*}+700)) ] || { echo "STOP: ${r#*:} too full"; exit 4; }; done
 # The container sees no more than it needs. Writable are the working files of one checkout, the caches of Gradle and Kotlin and the
 # folder box/. The checkout's .git is read-only, because git runs there outside the container afterwards. The tools in home/ are an

@@ -53,6 +53,7 @@ KEEP = 5                                    # results per platform
 RETRIES = 2                                 # after the watchdog or a restart stopped a build
 MIN_FREE_GB = SETTINGS["min_free_gb"]
 QUIET = SETTINGS["quiet_hours"]             # nightly jobs of the server: no build starts
+ANDROID_MEMORY_MB = 7000                    # free before an Android build starts: the release build takes 5.5 GB, below 1 GB run.sh stops it
 TIMEOUT_S = 90 * 60
 BUSY, NO_ROOM = 3, 4                        # exit codes of run.sh: another build runs, too little space
 AGAIN, NOT_NOW = 75, 78                     # exit codes of the publish scripts: try once more, publishing is paused
@@ -235,6 +236,17 @@ def reason_to_wait(now=None):
         return "a video is being transcoded"
     if moving():
         return "another job keeps the disks busy"
+    return None
+
+
+def free_memory_mb():
+    return int(re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text(encoding="ascii"))[1]) // 1024
+
+
+def short_of_memory(name):
+    """Asked before an Android build: otherwise the watchdog of run.sh stops it in the middle, after minutes of work."""
+    if name == "android" and (free := free_memory_mb()) < ANDROID_MEMORY_MB:
+        return f"only {free} MB of memory free, the Android build needs {ANDROID_MEMORY_MB} MB"
     return None
 
 
@@ -531,7 +543,7 @@ def round_():
         tell(f"⚠️ BrewCurve {state['release_error']}")
     write_json(STATE, state)
     while may_release(state) or state["queue"]:
-        why = reason_to_wait()
+        why = reason_to_wait() or short_of_memory(platform(may_release(state) or state["queue"][0]))
         try:
             if why:
                 raise Wait(why)
@@ -569,7 +581,7 @@ def show():
     for job in state["queue"][1 if state["running"] else 0:]:       # the running one stays first until it is done
         print(f"queued:  {job['platform']} {job['commit'][:7]}, attempts {job['attempts']}")
     if state["queue"] and not state["running"]:
-        print("waiting:", reason_to_wait() or "next round of the timer")
+        print("waiting:", reason_to_wait() or short_of_memory(state["queue"][0]["platform"]) or "next round of the timer")
     for file in sorted(RESULTS.glob("*/*/status.json"), key=lambda f: int(f.parent.name.split("-")[0])):
         r = json.loads(file.read_text(encoding="utf-8"))
         print(f"{r['result']:<8} {r['platform']:<8} {r['version']} ({r['build']}) {r['commit'][:7]} {r['seconds']} s  {file.parent}")
