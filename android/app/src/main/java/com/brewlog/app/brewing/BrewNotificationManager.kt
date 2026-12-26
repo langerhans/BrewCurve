@@ -1,5 +1,6 @@
 package com.brewlog.app.brewing
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -9,8 +10,10 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.brewlog.app.MainActivity
 import com.brewlog.app.R
-import com.brewlog.app.domain.Recipe
 import com.brewlog.app.domain.tr
+
+/** What the notification says; it is only posted again when this changes. */
+data class NotificationContent(val title: String, val text: String, val timer: Boolean)
 
 /**
  * Ongoing notification from "Start brew" to the end of the brew: first what to do, then the timer and the step.
@@ -18,10 +21,10 @@ import com.brewlog.app.domain.tr
  */
 object BrewNotificationManager {
     private const val CHANNEL_ID = "brew_session"
-    private const val NOTIFICATION_ID = 1001
+    const val NOTIFICATION_ID = 1001
 
-    fun show(context: Context, recipe: Recipe, content: String, brewingFor: Double?) {
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+    fun build(context: Context, content: NotificationContent, brewingFor: Double?): Notification {
+        val manager = context.getSystemService(NotificationManager::class.java)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -45,11 +48,11 @@ object BrewNotificationManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF6B35C9.toInt())
-            .setContentTitle(recipe.name)
-            .setContentText(content)
+            .setContentTitle(content.title)
+            .setContentText(content.text)
             // The system ticks the brew timer itself, so it runs every second even between updates.
             .setUsesChronometer(brewingFor != null)
             .setShowWhen(brewingFor != null)
@@ -58,10 +61,15 @@ object BrewNotificationManager {
             .setOnlyAlertOnce(true)
             .setContentIntent(pendingIntent)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            // Otherwise Android may hold back a service's notification for ten seconds.
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
+    }
 
+    fun show(context: Context, content: NotificationContent, brewingFor: Double?) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         try {
-            manager.notify(NOTIFICATION_ID, notification)
+            manager.notify(NOTIFICATION_ID, build(context, content, brewingFor))
         } catch (_: SecurityException) {
             // Notification permission might be withheld on Android 13+
         }

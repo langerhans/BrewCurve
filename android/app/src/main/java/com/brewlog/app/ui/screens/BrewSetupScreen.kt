@@ -210,14 +210,14 @@ fun BrewSetupScreen(nav: NavHostController) {
             water = waters.firstOrNull { it.id == setup.waterId },
             recipeDose = setup.recipe.dose,
         )
-        container.activeBrew = config to BrewSession(
+        container.startBrew(config, BrewSession(
             config.recipe, container.scale, { container.settings.current }, container::cue,
             machine = container.machine,
             monitorReady = { container.pressure.ready.value },
             prepareMonitor = { container.pressure.prepareForBrew(it) },
             onSpeak = { container.voice.say(it) },
             stopLags = container.stopLags,
-        )
+        ))
         nav.navigate(Routes.LIVE)
     }
 

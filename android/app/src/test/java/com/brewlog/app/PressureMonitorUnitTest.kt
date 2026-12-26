@@ -1,9 +1,11 @@
 package com.brewlog.app
 
+import com.brewlog.app.domain.Recipe
 import com.brewlog.app.scale.BookooPressurePacketValidator
 import com.brewlog.app.scale.BookooPressureProtocol
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
+import com.brewlog.app.scale.DemoPressureMonitor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -83,19 +85,21 @@ class PressureMonitorUnitTest {
     }
 
     @Test
-    fun demoPressureMonitorEmitsRealisticEspressoCurve() = runBlocking {
-        val emitted = mutableListOf<Double>()
-        val monitor = com.brewlog.app.scale.DemoPressureMonitor(
-            scope = this,
-            onPressure = { emitted.add(it) },
-        )
-
-        monitor.start()
-        monitor.simulateShot(durationSeconds = 25.0)
-
-        delay(250)
-        assertTrue(emitted.isNotEmpty())
-
-        monitor.stop()
+    fun demoShotFollowsThePressureCurveOfTheRecipe() {
+        val recipe = Recipe(id = "espresso-test", name = "Test Espresso", targetTime = 28.0, water = 36.0)
+        // Unconfined: the first reading comes from start() itself, so nothing has to wait.
+        fun barAfter(seconds: Double): Double {
+            var now = 0L
+            val emitted = mutableListOf<Double>()
+            val monitor = DemoPressureMonitor(CoroutineScope(Dispatchers.Unconfined), clock = { now }, onPressure = { emitted += it })
+            monitor.simulate(recipe)
+            now = (seconds * 1000).toLong()
+            monitor.start()
+            monitor.stop()
+            return emitted.single()
+        }
+        for ((seconds, bar) in listOf(0.0 to 0.0, 4.0 to 2.8, 8.0 to 9.0, 18.0 to 7.75, 27.9 to 6.5, 28.0 to 0.0)) {
+            assertEquals("after $seconds s", bar, barAfter(seconds), 0.05)
+        }
     }
 }

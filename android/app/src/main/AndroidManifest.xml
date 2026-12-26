@@ -13,6 +13,10 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- A brew goes on while you use another app or lock the phone. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Not required: the app also works as a timer and with the demo scale. -->
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
@@ -63,6 +67,12 @@
             </intent-filter>
         </activity>
 
+        <!-- Not "connectedDevice": a brew without a scale needs it too. -->
+        <service android:name=".brewing.BrewService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Times and records a coffee brew the user started, with or without a Bluetooth scale" />
+        </service>
         <receiver android:name=".brewing.ReviewReminderReceiver" android:exported="false" />
         <receiver android:name=".widget.StatusWidgetReceiver" android:exported="false" android:label="@string/widget_status_title">
             <intent-filter>

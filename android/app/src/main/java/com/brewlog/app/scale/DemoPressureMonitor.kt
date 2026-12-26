@@ -16,6 +16,7 @@ import kotlin.random.Random
  */
 class DemoPressureMonitor(
     private val scope: CoroutineScope,
+    private val clock: () -> Long = ::monotonicMillis,
     private val onPressure: (Double) -> Unit,
 ) {
     private var job: Job? = null
@@ -50,7 +51,7 @@ class DemoPressureMonitor(
 
     fun simulateShot(durationSeconds: Double = 30.0, delaySeconds: Double = 0.0) {
         shotDurationSeconds = durationSeconds
-        shotStartTime = monotonicMillis() + (delaySeconds * 1000).toLong()
+        shotStartTime = clock() + (delaySeconds * 1000).toLong()
         currentPressure = 0.0
     }
 
@@ -62,7 +63,7 @@ class DemoPressureMonitor(
     private fun tick() {
         val start = shotStartTime
         if (start != null) {
-            val now = monotonicMillis()
+            val now = clock()
             if (now >= start) {
                 val elapsed = (now - start) / 1000.0
             currentPressure = when {
