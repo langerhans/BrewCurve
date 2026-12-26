@@ -1,7 +1,7 @@
 import { IceFrame } from '../ui/iceFrame'
 import { ChevronDown, CircleCheck, Hourglass, Snowflake, Leaf, Plus, Star, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { goBack, navigate, repository, settings, setup } from '../app'
+import { activeSetup, goBack, navigate, repository, settings } from '../app'
 import { useStore } from '../data/store'
 import { REST_DAYS, ageShort, beanPhase, restText } from '../domain/beanAge'
 import { formatDate, grams, mmss } from '../domain/format'
@@ -107,7 +107,7 @@ export function BeanEditor({ beanId }: { beanId: string }) {
       remaining: clamped(draft.remaining, 0, LIMITS.maxBagWeight),
     }
     repository.upsertBean(bean, opened)
-    if (!existing) setup.patch({ beanId: bean.id })
+    if (!existing) activeSetup().patch({ beanId: bean.id })
     goBack('/beans')
   }
 

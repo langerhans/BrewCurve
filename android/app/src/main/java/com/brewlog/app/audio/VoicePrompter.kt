@@ -10,13 +10,17 @@ import com.brewlog.app.domain.appLocale
 import java.util.Locale
 
 /** Reads the brew steps out loud with the system text-to-speech engine (on the device). Port of VoicePrompter.swift. */
-class VoicePrompter(context: Context, private val settings: () -> AppSettings) {
+class VoicePrompter(private val context: Context, private val settings: () -> AppSettings) {
     private var ready = false
-    private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
+    private var spoken: Locale? = null
+    private var tts: TextToSpeech = connect()
+
+    /** Without an engine on the phone [onResult] gets false, and [say] stays silent. */
+    private fun connect(onResult: (Boolean) -> Unit = {}) = TextToSpeech(context.applicationContext) { status ->
         ready = status == TextToSpeech.SUCCESS
         if (ready) StepAnnouncement.hasVoice = { tts.isLanguageAvailable(Locale.forLanguageTag(it)) >= TextToSpeech.LANG_AVAILABLE }
+        onResult(ready)
     }
-    private var spoken: Locale? = null
 
     /** The voice of the app's language, or an English one: then [StepAnnouncement] writes English too. */
     private fun useLanguage() {
@@ -27,12 +31,27 @@ class VoicePrompter(context: Context, private val settings: () -> AppSettings) {
         spoken = language
     }
 
-    /** Speaks right away, replacing anything still being said. [force] ignores the setting (test button). */
-    fun say(text: String, force: Boolean = false) {
-        if (!ready || (!force && !settings().voicePrompts)) return
+    /** Speaks right away, replacing anything still being said. */
+    fun say(text: String) {
+        if (ready && settings().voicePrompts) speak(text)
+    }
+
+    /**
+     * The test button. Tells [onResult] whether there is an engine that speaks. When there was none, it looks again: one
+     * may have been installed or turned on since the app started.
+     */
+    fun test(text: () -> String, onResult: (Boolean) -> Unit) {
+        if (ready && speak(text())) return onResult(true)
+        ready = false
+        spoken = null
+        tts.shutdown()
+        tts = connect { found -> onResult(found && speak(text())) }
+    }
+
+    private fun speak(text: String): Boolean {
         useLanguage()
         val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, settings().soundVolume.toFloat()) }
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "brewlog")
+        return tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "brewlog") == TextToSpeech.SUCCESS
     }
 
     fun stop() {

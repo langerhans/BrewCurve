@@ -36,7 +36,9 @@ export interface MachineState {
   profilesLoading: boolean
 }
 
-export type ShotListener = (started: boolean, timeMs: number) => void
+/** 'lost': the connection dropped during a shot. The pump may still run. */
+export type ShotEvent = 'started' | 'stopped' | 'lost'
+export type ShotListener = (event: ShotEvent, timeMs: number) => void
 export type ReadingListener = (status: GaggiMateStatus, timeMs: number) => void
 
 /** ws:// from an https page is blocked by every browser (mixed content). */
@@ -47,6 +49,8 @@ export class MachineManager {
   readonly decent = new DecentConnection()
   private socket: WebSocket | null = null
   private lastMessage = 0
+  /** The connection dropped during a shot: the first status afterwards says whether it still runs. */
+  private shotLost = false
   private watchdog: ReturnType<typeof setInterval> | null = null
   private retry: ReturnType<typeof setTimeout> | null = null
   private readonly shotListeners = new Set<ShotListener>()
@@ -281,6 +285,7 @@ export class MachineManager {
 
   private restart(): void {
     this.disconnect()
+    this.shotLost = false
     this.demo.stop()
     const { kind } = this.state.get()
     if (kind === 'demo') {
@@ -369,7 +374,10 @@ export class MachineManager {
     const wasBrewing = isBrewing(this.status)
     this.disconnect()
     this.patch({ connection: 'unreachable', status: emptyStatus() })
-    if (wasBrewing) this.shotListeners.forEach((l) => l(false, this.clock()))
+    if (wasBrewing) {
+      this.shotLost = true
+      this.shotListeners.forEach((l) => l('lost', this.lastMessage))
+    }
     this.retry = setTimeout(() => {
       if (this.state.get().kind === 'gaggimate') this.connect()
     }, 5_000)
@@ -379,8 +387,13 @@ export class MachineManager {
     const wasBrewing = isBrewing(this.status)
     this.patch({ status, connection: 'connected' })
     const now = this.clock()
+    this.lastMessage = now
     if (telemetry) this.readingListeners.forEach((l) => l(status, now))
-    if (isBrewing(status) !== wasBrewing) this.shotListeners.forEach((l) => l(isBrewing(status), now))
+    const brewing = isBrewing(status)
+    if (brewing !== wasBrewing || this.shotLost) {
+      this.shotLost = false
+      this.shotListeners.forEach((l) => l(brewing ? 'started' : 'stopped', now))
+    }
   }
 
   private handleOther(message: Record<string, unknown>): void {

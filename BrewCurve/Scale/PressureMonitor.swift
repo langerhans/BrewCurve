@@ -211,6 +211,14 @@ extension PressureMonitor: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
         guard peripheral.identifier == self.peripheral?.identifier else { return }
         state = .idle
+        // Try again in a few seconds (like the DE1), as long as this is still the sensor to use.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self, self.isEnabled, !self.isDemo, central.state == .poweredOn,
+                  self.peripheral?.identifier == peripheral.identifier,
+                  self.state != .connected, self.state != .connecting else { return }
+            self.state = .connecting
+            central.connect(peripheral, options: nil)
+        }
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {

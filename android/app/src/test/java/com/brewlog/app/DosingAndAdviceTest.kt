@@ -188,6 +188,66 @@ class DosingAndAdviceTest {
         assertEquals(BrewPhase.PREPARING, plain.phase)
     }
 
+    // MARK: Weighing next to the rinsing
+
+    private class Rinse(ready: Boolean = true, settings: AppSettings = AppSettings()) {
+        val scale = FakeScale(ready)
+        val cues = mutableListOf<BrewCue>()
+        private var now = 0L
+        val session = BrewSession(RecipeLibrary.blankRecipe().copy(dose = 15.0), scale, { settings }, { cues += it }, clock = { now }).also { it.prepare() }
+        val shown get() = session.state.value.rinsingDose
+        /** [grams] stays on the scale for more than a second. */
+        fun hold(grams: Double) {
+            repeat(12) { now += 100; session.ingest(grams, now) }
+            session.tick()
+        }
+    }
+
+    @Test fun beansWeighedWhileRinsingAreTheDose() {
+        val rinse = Rinse()
+        assertEquals(0.0, rinse.shown!!, 0.0)
+        rinse.hold(9.0)
+        assertEquals(9.0, rinse.shown!!, 0.0)
+        rinse.hold(15.1)
+        assertEquals(listOf(BrewCue.TARGET), rinse.cues)
+        // Cup off, brewer on and zeroed: the dose stays.
+        rinse.hold(-80.0)
+        assertEquals(15.1, rinse.shown!!, 0.001)
+        rinse.hold(400.0)
+        rinse.session.tare()
+        rinse.hold(0.0)
+        assertEquals(15.1, rinse.shown!!, 0.001)
+        rinse.session.rinseDone()
+        assertEquals(BrewPhase.PREPARING, rinse.session.phase)
+        assertEquals(15.1, rinse.session.dose, 0.0)
+        assertEquals(listOf("tare"), rinse.scale.commands)
+        assertNull(rinse.shown)
+    }
+
+    @Test fun otherWeightsWhileRinsingAreNotTheDose() {
+        // The brewer and rinse water, half the beans, beans taken out again, and a cup that is zeroed afterwards.
+        val brewer = Rinse().apply { hold(400.0) }
+        assertNull(brewer.shown)
+        val half = Rinse().apply { hold(9.0) }
+        val changed = Rinse().apply { hold(15.0); hold(17.0) }
+        val cup = Rinse().apply { hold(15.0); session.tare(); hold(0.0) }
+        for (rinse in listOf(brewer, half, changed, cup)) {
+            rinse.session.rinseDone()
+            assertEquals(BrewPhase.DOSING, rinse.session.phase)
+            assertEquals(15.0, rinse.session.dose, 0.0)
+        }
+    }
+
+    @Test fun waterRunningPastTheDoseIsNotWeighed() {
+        val rinse = Rinse()
+        for (i in 0..100) rinse.session.ingest(i * 1.0, i * 100L)
+        assertTrue(rinse.cues.isEmpty())
+        rinse.session.rinseDone()
+        assertEquals(BrewPhase.DOSING, rinse.session.phase)
+    }
+
+    @Test fun rinsingWithoutAScaleShowsNoWeight() = assertNull(Rinse(ready = false).shown)
+
     @Test fun skipsWeighingWhenSwitchedOffOrWithoutScale() {
         val off = BrewSession(preset("everyday-3-pour"), FakeScale(), { AppSettings(rinsePaper = false, weighBeansFirst = false) }, {})
         off.prepare()
@@ -196,6 +256,46 @@ class DosingAndAdviceTest {
         noScale.prepare()
         assertEquals(BrewPhase.PREPARING, noScale.phase)
         assertEquals(preset("everyday-3-pour").dose, noScale.dose, 0.0)
+    }
+
+    // MARK: Started by accident
+
+    @Test fun undoingTheStartKeepsTheDoseAndStartsAgainAtZero() {
+        val scale = FakeScale()
+        val cues = mutableListOf<BrewCue>()
+        var now = 0L
+        val session = BrewSession(preset("everyday-3-pour"), scale, { AppSettings(rinsePaper = false) }, { cues += it }, clock = { now })
+        fun hold(grams: Double) = repeat(12) { now += 100; session.ingest(grams, now); session.tick() }
+        session.prepare()
+        hold(16.0)
+        session.ready()
+        hold(0.0)
+        // The scale is bumped.
+        hold(60.0)
+        assertEquals(BrewPhase.BREWING, session.phase)
+        val pings = cues.size
+        assertTrue(pings > 0)
+        session.undoStart()
+        assertEquals(BrewPhase.PREPARING, session.phase)
+        assertEquals(16.0, session.dose, 0.0)
+        assertEquals(16.0, session.recipe.dose, 0.0)
+        assertEquals(0.0, session.elapsed, 0.0)
+        assertTrue(session.recordedSamples().isEmpty())
+        assertTrue(session.state.value.samples.isEmpty())
+        assertEquals("stop", scale.commands.last())
+        // Nothing starts by itself until Ready.
+        hold(60.0)
+        assertEquals(BrewPhase.PREPARING, session.phase)
+        session.ready()
+        hold(0.0)
+        hold(60.0)
+        assertEquals(BrewPhase.BREWING, session.phase)
+        assertTrue(session.elapsed < 3)
+        assertEquals("the pour target pings again", pings * 2, cues.size)
+        // Only a running brew can be undone.
+        session.finish()
+        session.undoStart()
+        assertEquals(BrewPhase.FINISHED, session.phase)
     }
 
     // MARK: Recipe advice

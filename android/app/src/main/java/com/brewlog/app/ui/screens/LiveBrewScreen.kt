@@ -10,6 +10,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +47,7 @@ import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.VerticalAlignBottom
 import androidx.compose.material.icons.filled.WaterDrop
@@ -128,10 +130,13 @@ fun LiveBrewScreen(nav: NavHostController) {
     val container = LocalContainer.current
     val active = container.activeBrew
     if (active == null) {
-        LaunchedEffect(Unit) { nav.popBackStack() }
+        // Only from here: after a discard this screen is already closing, and going back again would leave none.
+        LaunchedEffect(Unit) { if (nav.currentDestination?.route == Routes.LIVE) nav.popBackStack() }
         return
     }
-    val (config, session) = active
+    val session = active.second
+    // Grind and temperature can still be changed until the pour.
+    var config by remember(session) { mutableStateOf(active.first) }
     val snapshot by session.state.collectAsStateWithLifecycle()
     val settings by container.settings.settings.collectAsStateWithLifecycle()
     val scaleReady by container.scale.ready.collectAsStateWithLifecycle()
@@ -155,6 +160,14 @@ fun LiveBrewScreen(nav: NavHostController) {
         container.voice.stop()
         container.activeBrew = null
         nav.popBackStack()
+    }
+
+    // Started by accident: back to Ready, with the dose, the recipe and the gear as they were.
+    fun undoStart() {
+        if (pressureReady) container.pressure.brewFinished()
+        session.undoStart()
+        container.voice.stop()
+        container.haptics.tap()
     }
 
     fun finish() {
@@ -286,7 +299,17 @@ fun LiveBrewScreen(nav: NavHostController) {
     val readouts: @Composable (large: Boolean) -> Unit = { large ->
         if (snapshot.phase.isPreparing) {
             // Nothing to time yet: the brewer and what to do with it take the place of the readouts.
-            PrepareCard(config, session, snapshot, scaleReady, rinses = settings.rinsePaper, weighsBeans = settings.weighBeansFirst)
+            PrepareCard(config, session, snapshot, scaleReady, rinses = settings.rinsePaper, weighsBeans = settings.weighBeansFirst,
+                machineSetsTemperature = session.isEspresso && container.machine.isConnected && container.machine.status.targetTemperature != null,
+                onConfig = { new ->
+                    // Also on the Brew tab, for the next brew.
+                    val setup = if (session.isEspresso) container.espressoSetup else container.setup
+                    if (new.waterTemp != config.waterTemp) setup.waterTemp = new.waterTemp
+                    if (new.grindText != config.grindText) setup.grindText = new.grindText
+                    if (new.grindValue != config.grindValue) setup.setGrind(new.grindValue)
+                    config = new
+                    container.activeBrew = new to session
+                })
         } else if (session.isEspresso) {
             ShotReadouts(snapshot, session.recipe, container.machine, container.pressure,
                 focus = session.pressureFocus, fromSensor = session.pressureFromSensor)
@@ -301,7 +324,7 @@ fun LiveBrewScreen(nav: NavHostController) {
     val step: @Composable () -> Unit = {
         when (snapshot.phase) {
             BrewPhase.RINSING, BrewPhase.DOSING, BrewPhase.PREPARING -> if (session.isEspresso) ShotPreparation()
-            BrewPhase.ARMED -> ArmedCard(snapshot, session.recipe.steps.firstOrNull(), session)
+            BrewPhase.ARMED -> ArmedCard(snapshot, session.recipe.steps.firstOrNull(), session, container.machine)
             else -> ActiveStepCard(snapshot, session, config.recipeDose)
         }
     }
@@ -329,6 +352,7 @@ fun LiveBrewScreen(nav: NavHostController) {
             },
             espresso = session.isEspresso,
             onStart = { if (session.isEspresso) session.startShot() else session.startManually() },
+            onUndoStart = { undoStart() },
             onFinish = { finish() },
         )
     }
@@ -408,12 +432,16 @@ fun LiveBrewScreen(nav: NavHostController) {
         }
     }
 
+    if (session.isEspresso) MachineWarningDialog()
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text(tr("Discard this brew?")) },
             confirmButton = { TextButton(onClick = { confirmDiscard = false; close() }) { Text(tr("Discard"), color = Color(0xFFFF3B30)) } },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(tr("Keep brewing")) } },
+            dismissButton = {
+                TextButton(onClick = { confirmDiscard = false; undoStart() }) { Text(tr("Back to preparation")) }
+                TextButton(onClick = { confirmDiscard = false }) { Text(tr("Keep brewing")) }
+            },
         )
     }
 }
@@ -863,7 +891,8 @@ private fun StopNowBanner(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ArmedCard(snapshot: BrewSnapshot, first: RecipeStep?, session: BrewSession) {
+private fun ArmedCard(snapshot: BrewSnapshot, first: RecipeStep?, session: BrewSession, machine: com.brewlog.app.machine.MachineManager) {
+    val machineState by machine.state.collectAsStateWithLifecycle()
     val transition = rememberInfiniteTransition(label = "pulse")
     val pulse by transition.animateFloat(0.9f, 1.25f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "pulse")
     BrewCard {
@@ -894,6 +923,10 @@ private fun ArmedCard(snapshot: BrewSnapshot, first: RecipeStep?, session: BrewS
                     }
                     Text(status, style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                }
+                // Why the shot doesn't start, e.g. "Start the shot on the machine."
+                machineState.notice?.takeIf { session.isEspresso }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = WarnOrange)
                 }
             }
         }
@@ -1185,6 +1218,7 @@ private fun Controls(
     onReady: () -> Unit,
     espresso: Boolean,
     onStart: () -> Unit,
+    onUndoStart: () -> Unit,
     onFinish: () -> Unit,
 ) {
     when (snapshot.phase) {
@@ -1222,10 +1256,25 @@ private fun Controls(
             if (espresso) PrimaryButton(tr("Start shot"), Icons.Filled.PlayArrow, onClick = onStart)
             else if (!snapshot.usesScale) PrimaryButton(tr("Start timer"), Icons.Filled.PlayArrow, onClick = onStart)
         }
-        BrewPhase.BREWING -> StopButton(
-            title = if (espresso) tr("Hold to stop · shot done") else tr("Hold to finish · drawdown done"),
-            onFinish = onFinish,
-        )
+        BrewPhase.BREWING -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            // For a brew started by accident. Later the same is behind the X.
+            val justStarted = snapshot.elapsed < BrewSession.JUST_STARTED_SECONDS
+            val title = if (espresso) tr("Hold to stop · shot done") else tr("Hold to finish · drawdown done")
+            if (justStarted) {
+                Column(
+                    Modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable(onClickLabel = tr("Back to preparation"), onClick = onUndoStart).size(width = 72.dp, height = 58.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.Undo, null, Modifier.size(20.dp))
+                    Text(tr("Back"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+            Box(Modifier.weight(1f)) {
+                // Next to "Back" there is only room for the first half: "Hold to finish".
+                StopButton(title = if (justStarted) title.substringBefore(" · ") else title, onFinish = onFinish)
+            }
+        }
         BrewPhase.FINISHED -> Unit
     }
 }

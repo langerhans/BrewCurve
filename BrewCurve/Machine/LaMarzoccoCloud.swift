@@ -43,7 +43,6 @@ final class LaMarzoccoCloud {
     private static let passwordAccount = "lm.password"
     private static let keyAccount = "lm.installation"
     private static let machineKey = "machine.lmMachine"
-    private static let maxAttempts = 6
 
     @ObservationIgnored private var accessToken: String?
     @ObservationIgnored private var refreshToken: String?
@@ -60,6 +59,7 @@ final class LaMarzoccoCloud {
     @ObservationIgnored private var pendingCommands: [String: Command] = [:]
     /// The dashboard should be followed (connect() called, not disconnected since).
     @ObservationIgnored private var wanted = false
+    @ObservationIgnored private var inFront = true
     @ObservationIgnored private var status = MachineStatus()
     /// REST calls: short timeouts.
     @ObservationIgnored private let restSession: URLSession = {
@@ -142,6 +142,13 @@ final class LaMarzoccoCloud {
         guard socket == nil, !opening else { return }
         retry?.cancel()
         openNow()
+    }
+
+    /// The app came to the front or left it: a connection that failed is tried again right away.
+    func appInFront(_ inFront: Bool) {
+        self.inFront = inFront
+        // A wrong login doesn't count as a failure: trying that again wouldn't help.
+        if inFront && wanted && failures > 0 { connect() }
     }
 
     func disconnect() {
@@ -357,7 +364,7 @@ final class LaMarzoccoCloud {
     }
 
     /// The socket closed or failed: the machine counts as unreachable; try again with growing pauses
-    /// (5 s, 10 s, 20 s … up to 5 min), and give up after a few attempts until the user reconnects.
+    /// (5 s, 10 s, 20 s … up to 5 min). After a few attempts only while the app is in front.
     private func connectionLost(retry shouldRetry: Bool) {
         closeSocket()
         status = MachineStatus()
@@ -366,13 +373,12 @@ final class LaMarzoccoCloud {
         onOnline?(false)
         guard wanted, shouldRetry else { return }
         failures += 1
-        guard failures < Self.maxAttempts else {
-            onNotice?(tr("Couldn't reach your machine through La Marzocco. Open the machine settings to try again."))
-            return
+        if failures == LaMarzoccoProtocol.quickAttempts {
+            onNotice?(tr("Couldn't reach your machine through La Marzocco. BrewCurve keeps trying while the app is open."))
         }
-        let delay = min(5 * pow(2, Double(failures - 1)), 300)
-        let work = DispatchWorkItem { [weak self] in self?.openNow() }
         retry?.cancel()
+        guard let delay = LaMarzoccoProtocol.retryDelay(failures: failures, inFront: inFront) else { return }
+        let work = DispatchWorkItem { [weak self] in self?.openNow() }
         retry = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }

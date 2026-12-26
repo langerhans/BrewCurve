@@ -25,6 +25,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -82,6 +85,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -166,15 +170,18 @@ private fun TasteRow(label: String, value: Int, color: Color) {
     }
 }
 
-/** Pill-shaped toggle chip (like the iOS Chip). */
+/** Pill-shaped toggle chip (like the iOS Chip). One of several to choose from; [optional] when a tap also takes the choice back. */
 @Composable
-fun PillChip(title: String, selected: Boolean, icon: ImageVector? = null, tint: Color = MaterialTheme.colorScheme.primary, onClick: () -> Unit) {
+fun PillChip(title: String, selected: Boolean, icon: ImageVector? = null, tint: Color = MaterialTheme.colorScheme.primary,
+             optional: Boolean = false, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Row(
         Modifier.clip(shape)
             .background(if (selected) tint.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant)
             .border(1.5.dp, if (selected) tint else Color.Transparent, shape)
-            .clickable(onClick = onClick)
+            // TalkBack says what kind of choice it is and whether it is selected.
+            .then(if (optional) Modifier.toggleable(selected, role = Role.Checkbox) { onClick() }
+                else Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -406,6 +413,7 @@ fun <T : Any> CapsuleSwitch(
         var accumulatedDrag by remember { mutableFloatStateOf(0f) }
         Row(
             modifier = Modifier
+                .selectableGroup()
                 .onSizeChanged { if (it.height > 0) rowHeightPx = it.height }
                 .pointerInput(options, segmentWidthPx) {
                     detectHorizontalDragGestures(
@@ -448,9 +456,11 @@ fun <T : Any> CapsuleSwitch(
                 Box(
                     modifier = Modifier
                         .width(segmentWidthDp)
-                        .clickable(
+                        .selectable(
+                            selected = selected,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
+                            role = Role.RadioButton,
                         ) {
                             pick(option.value)
                         }

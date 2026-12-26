@@ -1,6 +1,6 @@
 import { Check, Coffee, Gauge, Minus, Plus, RefreshCw, Send, Star, TriangleAlert, WifiOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { machine, navigate, pressure, setup } from '../app'
+import { espressoSetup, machine, navigate, pressure } from '../app'
 import { useStore } from '../data/store'
 import type { MachineProfileSummary } from '../domain/models'
 import type { Recipe } from '../domain/recipe'
@@ -246,7 +246,7 @@ export function MachineProfilesSheet({ onClose }: { onClose: () => void }) {
     setSelectingId(p.id)
     machine.selectProfile(p.id)
     if (p.recipe) {
-      setup.select(p.recipe)
+      espressoSetup.select(p.recipe)
     }
     setTimeout(() => {
       setSelectingId(null)

@@ -2,6 +2,7 @@
 
 package com.brewlog.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import com.brewlog.app.ui.components.ListDetail
 import com.brewlog.app.ui.components.openedFrame
 import com.brewlog.app.ui.components.rememberOpened
@@ -71,6 +72,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -374,29 +376,49 @@ private fun BeanRow(bean: Bean, ratings: List<Double>, modifier: Modifier = Modi
 fun BeanEditorScreen(nav: NavHostController, beanId: String) {
     val container = LocalContainer.current
     val data by container.repository.data.collectAsStateWithLifecycle()
-    val existing = remember(beanId) { container.repository.data.value.beans.firstOrNull { it.id == beanId } }
+    val existing = rememberOpened(beanId) { container.repository.data.value.beans.firstOrNull { it.id == beanId } }
     val isNew = existing == null
-    var name by remember { mutableStateOf(existing?.name ?: "") }
-    var roaster by remember { mutableStateOf(existing?.roaster ?: "") }
-    var origin by remember { mutableStateOf(existing?.origin ?: "") }
-    var varietal by remember { mutableStateOf(existing?.varietal ?: "") }
-    var process by remember { mutableStateOf(existing?.process ?: ProcessMethod.WASHED) }
-    var roastLevel by remember { mutableStateOf(existing?.roastLevel ?: RoastLevel.LIGHT) }
-    var roastDate by remember { mutableStateOf(existing?.roastDate) }
-    var tastingNotes by remember { mutableStateOf(existing?.tastingNotes ?: "") }
-    var notes by remember { mutableStateOf(existing?.notes ?: "") }
-    var bagWeight by remember { mutableStateOf<Double?>(existing?.bagWeight ?: 250.0) }
-    var remaining by remember { mutableStateOf<Double?>(existing?.remaining ?: 250.0) }
-    var price by remember { mutableStateOf(existing?.price) }
-    var archived by remember { mutableStateOf(existing?.isArchived ?: false) }
-    var frozen by remember { mutableStateOf(existing?.isFrozen ?: false) }
-    var verdict by remember { mutableStateOf(existing?.verdict) }
-    var buyAgain by remember { mutableStateOf(existing?.buyAgain) }
+    var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
+    var roaster by rememberSaveable { mutableStateOf(existing?.roaster ?: "") }
+    var origin by rememberSaveable { mutableStateOf(existing?.origin ?: "") }
+    var varietal by rememberSaveable { mutableStateOf(existing?.varietal ?: "") }
+    var process by rememberSaveable { mutableStateOf(existing?.process ?: ProcessMethod.WASHED) }
+    var roastLevel by rememberSaveable { mutableStateOf(existing?.roastLevel ?: RoastLevel.LIGHT) }
+    var roastDate by rememberSaveable { mutableStateOf(existing?.roastDate) }
+    var tastingNotes by rememberSaveable { mutableStateOf(existing?.tastingNotes ?: "") }
+    var notes by rememberSaveable { mutableStateOf(existing?.notes ?: "") }
+    var bagWeight by rememberSaveable { mutableStateOf<Double?>(existing?.bagWeight ?: 250.0) }
+    var remaining by rememberSaveable { mutableStateOf<Double?>(existing?.remaining ?: 250.0) }
+    var price by rememberSaveable { mutableStateOf(existing?.price) }
+    var archived by rememberSaveable { mutableStateOf(existing?.isArchived ?: false) }
+    var frozen by rememberSaveable { mutableStateOf(existing?.isFrozen ?: false) }
+    var verdict by rememberSaveable { mutableStateOf(existing?.verdict) }
+    var buyAgain by rememberSaveable { mutableStateOf(existing?.buyAgain) }
     var showDatePicker by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     // The photo is kept here until Save (a new bean gets its id on save).
-    var photo by remember { mutableStateOf(existing?.let { container.repository.beanPhoto(it.id) }) }
-    var photoChanged by remember { mutableStateOf(false) }
+    // Saved is only the name of its draft file: the picture is too big for the saved state.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val drafts = remember { com.brewlog.app.tools.PhotoDrafts(java.io.File(context.cacheDir, "photos")) }
+    var photoChanged by rememberSaveable { mutableStateOf(false) }
+    var photoDraft by rememberSaveable { mutableStateOf<String?>(null) }
+    var photo by remember {
+        val stored = existing?.let { container.repository.beanPhoto(it.id) }
+        mutableStateOf(if (photoChanged) drafts.restore(photoDraft, stored) else stored)
+    }
+
+    fun changePhoto(bytes: ByteArray?) {
+        photo = bytes
+        photoChanged = true
+        photoDraft = drafts.replace(photoDraft, bytes)
+    }
+
+    /** Without saving: a picked photo isn't needed any more. */
+    fun leave() {
+        drafts.replace(photoDraft, null)
+        nav.popBackStack()
+    }
+    BackHandler(enabled = photoDraft != null, onBack = ::leave)
 
     fun save() {
         val base = existing ?: Bean()
@@ -418,8 +440,11 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
             verdict = verdict,
             buyAgain = buyAgain,
         )
-        container.repository.upsertBean(bean)
+        // A brew may have used some of the beans since the editor was opened.
+        val current = container.repository.data.value.beans.firstOrNull { it.id == bean.id }
+        container.repository.upsertBean(mergeEdits(existing, bean, current))
         if (photoChanged) container.repository.setBeanPhoto(bean.id, photo)
+        drafts.replace(photoDraft, null)
         container.updateWidgets()
         if (isNew) container.activeSetup.beanId = bean.id
         nav.popBackStack()
@@ -427,7 +452,7 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
 
     BrewScreen(
         title = if (isNew) tr("New beans") else tr("Edit beans"),
-        onBack = { nav.popBackStack() },
+        onBack = ::leave,
         actions = {
             if (!isNew && Features.askAi) IconButton(onClick = { nav.navigate(Routes.beanAdvice(beanId)) }) { Icon(Icons.Filled.AutoAwesome, contentDescription = tr("Ask Claude how to brew it")) }
             if (!isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = tr("Delete")) }
@@ -450,7 +475,7 @@ fun BeanEditorScreen(nav: NavHostController, beanId: String) {
     ) { padding ->
         CardList(padding) {
             item {
-                BeanPhotoCard(photo, roastLevel, onChange = { photo = it; photoChanged = true }) { scan ->
+                BeanPhotoCard(photo, roastLevel, onChange = ::changePhoto) { scan ->
                     // Only empty fields are filled; the user checks them afterwards.
                     if (name.isBlank()) scan.name?.let { name = it }
                     if (roaster.isBlank()) scan.roaster?.let { roaster = it }
@@ -605,8 +630,8 @@ private fun BeanPhotoCard(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var cameraUri by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
-    var scanPurpose by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var scanPurpose by rememberSaveable { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 

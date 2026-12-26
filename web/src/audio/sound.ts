@@ -30,7 +30,7 @@ const VIBRATION: Record<BrewCue, number | number[]> = { target: 20, tick: 10, ne
 /**
  * Synthesizes soft bell-like cues with Web Audio (same synthesis as iOS/Android: a fundamental with quickly
  * decaying partials, soft attack, exponential decay). Browsers only allow audio after a user gesture, so
- * [unlock] is called on the first tap.
+ * [unlock] is called on every tap.
  */
 export class SoundPlayer {
   private context: AudioContext | null = null
@@ -48,10 +48,15 @@ export class SoundPlayer {
         if (!Context) return
         this.context = new Context()
       }
-      if (this.context.state === 'suspended') void this.context.resume()
+      this.resume()
     } catch {
       // Audio unavailable: cues are silent.
     }
+  }
+
+  /** Audio stops while the app is in the background; iPhone calls that 'interrupted' instead of 'suspended'. */
+  resume(): void {
+    if (this.context && this.context.state !== 'running') this.context.resume().catch(() => undefined)
   }
 
   cue(cue: BrewCue): void {

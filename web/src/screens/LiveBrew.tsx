@@ -390,7 +390,7 @@ function ActiveStep({ snapshot, session, recipeDose }: { snapshot: BrewSnapshot;
 function Carafe({ level, flow, color, countdown, remaining, overtime, label, splash }:
   { level: number; countdown: number; flow: number; color: string; remaining: number | null; overtime: number | null; label: string; splash: boolean }) {
   const fill = Math.min(Math.max(level, 0), 1)
-  const surface = 116 - fill * 90
+  const surface = 116 - fill * 104
   const over = remaining == null && overtime != null && overtime >= 0
   const time = remaining != null ? mmss(Math.ceil(remaining)) : overtime == null ? null : overtime >= 0 ? `+${mmss(overtime)}` : mmss(Math.ceil(-overtime))
   const height = 0.35 + Math.min(Math.max(flow, 0), 12) * 0.08

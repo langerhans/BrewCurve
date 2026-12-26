@@ -90,6 +90,15 @@ object LaMarzoccoProtocol {
         return (expiresAtMs - nowMs) < REFRESH_MARGIN_MS
     }
 
+    /** So many quick attempts to connect; after them it goes on slowly, and only while the app is in front. */
+    const val QUICK_ATTEMPTS = 6
+
+    /** The pause before the next attempt (5 s, 10 s, 20 s … up to 5 min), null for none. */
+    fun retryDelayMs(failures: Int, inFront: Boolean): Long? {
+        if (failures >= QUICK_ATTEMPTS && !inFront) return null
+        return minOf(5_000L * (1L shl (failures - 1).coerceIn(0, 6)), 300_000L)
+    }
+
     // MARK: Dashboard
 
     /**

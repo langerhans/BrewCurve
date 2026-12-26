@@ -230,7 +230,7 @@ fun BeanVerdictChips(verdict: BeanVerdict?, buyAgain: BuyAgain?, onVerdict: (Bea
     Spacer(Modifier.height(8.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BeanVerdict.entries.forEach { item ->
-            PillChip(item.title, verdict == item, tint = item.tint) {
+            PillChip(item.title, verdict == item, tint = item.tint, optional = true) {
                 onVerdict(if (verdict == item) null else item)
             }
         }
@@ -240,7 +240,7 @@ fun BeanVerdictChips(verdict: BeanVerdict?, buyAgain: BuyAgain?, onVerdict: (Bea
     Spacer(Modifier.height(8.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BuyAgain.entries.forEach { item ->
-            PillChip(item.title, buyAgain == item, tint = item.tint) {
+            PillChip(item.title, buyAgain == item, tint = item.tint, optional = true) {
                 onBuyAgain(if (buyAgain == item) null else item)
             }
         }

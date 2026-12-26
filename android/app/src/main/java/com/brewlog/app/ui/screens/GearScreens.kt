@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
@@ -56,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -264,22 +267,22 @@ fun PresetPickerScreen(nav: NavHostController) {
 @Composable
 fun EquipmentEditorScreen(nav: NavHostController, itemId: String) {
     val container = LocalContainer.current
-    val existing = remember(itemId) { container.repository.data.value.equipment.firstOrNull { it.id == itemId } }
-    var name by remember { mutableStateOf(existing?.name ?: "") }
-    var type by remember { mutableStateOf(existing?.type ?: EquipmentType.GRINDER) }
-    var method by remember { mutableStateOf(existing?.method ?: BrewMethod.V60) }
-    var flow by remember { mutableStateOf(existing?.filterFlow ?: FilterFlow.MEDIUM) }
-    var idealRoast by remember { mutableStateOf(existing?.idealRoast) }
-    var unit by remember { mutableStateOf(existing?.grinder?.unit ?: GrindUnit.CLICKS) }
-    var step by remember { mutableStateOf<Double?>(existing?.grinder?.step ?: 1.0) }
-    var adjust by remember { mutableStateOf<Double?>(existing?.grinder?.adjustStep ?: 2.0) }
-    var finerIsLower by remember { mutableStateOf(existing?.grinder?.finerIsLower ?: true) }
-    var rangeNote by remember { mutableStateOf(existing?.grinder?.rangeNote ?: "") }
-    var defaultGrind by remember { mutableStateOf(existing?.grinder?.defaultGrind) }
-    var micronsPerStep by remember { mutableStateOf(existing?.grinder?.micronsPerStep) }
-    var hardness by remember { mutableStateOf(existing?.waterHardness) }
-    var alkalinity by remember { mutableStateOf(existing?.waterAlkalinity) }
-    var notes by remember { mutableStateOf(existing?.notes ?: "") }
+    val existing = rememberOpened(itemId) { container.repository.data.value.equipment.firstOrNull { it.id == itemId } }
+    var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
+    var type by rememberSaveable { mutableStateOf(existing?.type ?: EquipmentType.GRINDER) }
+    var method by rememberSaveable { mutableStateOf(existing?.method ?: BrewMethod.V60) }
+    var flow by rememberSaveable { mutableStateOf(existing?.filterFlow ?: FilterFlow.MEDIUM) }
+    var idealRoast by rememberSaveable { mutableStateOf(existing?.idealRoast) }
+    var unit by rememberSaveable { mutableStateOf(existing?.grinder?.unit ?: GrindUnit.CLICKS) }
+    var step by rememberSaveable { mutableStateOf<Double?>(existing?.grinder?.step ?: 1.0) }
+    var adjust by rememberSaveable { mutableStateOf<Double?>(existing?.grinder?.adjustStep ?: 2.0) }
+    var finerIsLower by rememberSaveable { mutableStateOf(existing?.grinder?.finerIsLower ?: true) }
+    var rangeNote by rememberSaveable { mutableStateOf(existing?.grinder?.rangeNote ?: "") }
+    var defaultGrind by rememberSaveable { mutableStateOf(existing?.grinder?.defaultGrind) }
+    var micronsPerStep by rememberSaveable { mutableStateOf(existing?.grinder?.micronsPerStep) }
+    var hardness by rememberSaveable { mutableStateOf(existing?.waterHardness) }
+    var alkalinity by rememberSaveable { mutableStateOf(existing?.waterAlkalinity) }
+    var notes by rememberSaveable { mutableStateOf(existing?.notes ?: "") }
 
     fun save() {
         val cleanStep = (step ?: 1.0).clamped(0.01, 100.0)
@@ -297,7 +300,8 @@ fun EquipmentEditorScreen(nav: NavHostController, itemId: String) {
             waterHardness = if (type == EquipmentType.WATER) hardness?.clamped(0.0, 500.0) else existing?.waterHardness,
             waterAlkalinity = if (type == EquipmentType.WATER) alkalinity?.clamped(0.0, 500.0) else existing?.waterAlkalinity,
         )
-        container.repository.upsertEquipment(item)
+        val current = container.repository.data.value.equipment.firstOrNull { it.id == item.id }
+        container.repository.upsertEquipment(mergeEdits(existing, item, current))
         nav.popBackStack()
     }
 
@@ -343,7 +347,7 @@ fun EquipmentEditorScreen(nav: NavHostController, itemId: String) {
                     BrewCard {
                         Text(tr("Flow speed"), style = MaterialTheme.typography.labelLarge)
                         Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterFlow.entries.forEach { f -> PillChip(f.displayName, flow == f) { flow = f } }
                         }
                         Spacer(Modifier.height(10.dp))
@@ -361,7 +365,7 @@ fun EquipmentEditorScreen(nav: NavHostController, itemId: String) {
                     SectionHeader(tr("Grind scale"))
                     Spacer(Modifier.height(8.dp))
                     BrewCard {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             GrindUnit.entries.forEach { u -> PillChip(u.displayName, unit == u) { unit = u } }
                         }
                         Spacer(Modifier.height(8.dp))
@@ -369,10 +373,7 @@ fun EquipmentEditorScreen(nav: NavHostController, itemId: String) {
                             NumberField(tr("Smallest step"), step, { step = it }, Modifier.weight(1f), 0.01..100.0, decimals = 2)
                             NumberField(tr("Typical adjustment"), adjust, { adjust = it }, Modifier.weight(1f), 0.01..100.0, decimals = 2)
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(tr("Lower number = finer"), Modifier.weight(1f))
-                            Switch(checked = finerIsLower, onCheckedChange = { finerIsLower = it })
-                        }
+                        SwitchRow(tr("Lower number = finer"), finerIsLower) { finerIsLower = it }
                         OutlinedTextField(rangeNote, { rangeNote = it.take(200) }, label = { Text(tr("Pour-over range (e.g. 20–30 clicks)")) },
                             singleLine = true, modifier = Modifier.fillMaxWidth())
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -456,7 +457,7 @@ fun SettingsScreen(nav: NavHostController) {
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
                     Text(tr("Pressure view"), style = MaterialTheme.typography.titleSmall)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         com.brewlog.app.analysis.PressureFocusMode.entries.forEach { option ->
                             FilterChip(
                                 selected = settings.pressureFocus == option,
@@ -478,7 +479,7 @@ fun SettingsScreen(nav: NavHostController) {
                 SectionHeader(tr("After the shot"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         com.brewlog.app.domain.SteamAfterShot.entries.forEach { option ->
                             FilterChip(
                                 selected = settings.steamAfterShot == option,
@@ -526,7 +527,7 @@ fun SettingsScreen(nav: NavHostController) {
                 SectionHeader(tr("Appearance"))
                 Spacer(Modifier.height(8.dp))
                 BrewCard {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         DarkMode.entries.forEach { mode ->
                             PillChip(mode.title, settings.darkMode == mode) {
                                 update { it.copy(darkMode = mode) }
@@ -536,7 +537,7 @@ fun SettingsScreen(nav: NavHostController) {
                     Spacer(Modifier.height(12.dp))
                     Text(tr("Accent color"), fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         com.brewlog.app.domain.AccentChoice.entries.forEach { choice ->
                             PillChip(choice.title, settings.accent == choice, tint = androidx.compose.ui.graphics.Color(choice.light)) {
                                 update { it.copy(accent = choice) }
@@ -585,7 +586,7 @@ fun SettingsScreen(nav: NavHostController) {
                         valueRange = 0.5f..5f, steps = 8)
                     Text(tr("Ping buffer"), style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PingLeadMode.entries.forEach { mode -> PillChip(mode.title, settings.pingLeadMode == mode) { update { it.copy(pingLeadMode = mode) } } }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -622,10 +623,17 @@ fun SettingsScreen(nav: NavHostController) {
                     if (settings.voicePrompts) {
                         SwitchRow(tr("Announce the next step ahead"), settings.voicePreview) { v -> update { it.copy(voicePreview = v) } }
                         val voice = LocalContainer.current.voice
+                        var speaks by remember { mutableStateOf(true) }
                         TextButton(onClick = {
-                            voice.say(com.brewlog.app.domain.StepAnnouncement.text(
-                                com.brewlog.app.domain.RecipeStep(com.brewlog.app.domain.StepKind.BLOOM, 0.0, 45.0)), force = true)
+                            voice.test({
+                                com.brewlog.app.domain.StepAnnouncement.text(
+                                    com.brewlog.app.domain.RecipeStep(com.brewlog.app.domain.StepKind.BLOOM, 0.0, 45.0))
+                            }) { speaks = it }
                         }) { Text(tr("Test voice")) }
+                        if (!speaks) {
+                            Text(tr("No speech engine available. Install one or turn it on in the Android settings, then test again."),
+                                Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
                     }
                     Text(tr("Reads each step out loud (\"Pour to 150 grams.\"), so you can keep your eyes on the kettle. Uses the phone's text-to-speech, nothing leaves the device."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -651,7 +659,7 @@ fun SettingsScreen(nav: NavHostController) {
                         SwitchRow(tr("Play when the ringer is silent"), settings.silentModeSound) { v -> update { it.copy(silentModeSound = v) } }
                     }
                     SwitchRow(tr("Haptics"), settings.hapticsEnabled) { v -> update { it.copy(hapticsEnabled = v) } }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { container.cue(BrewCue.TARGET) }) { Text(tr("Target")) }
                         OutlinedButton(onClick = { container.cue(BrewCue.NEXT_STEP) }) { Text(tr("Next step")) }
                         OutlinedButton(onClick = { container.cue(BrewCue.FINISH) }) { Text(tr("Finish")) }
@@ -793,10 +801,12 @@ private fun ReminderRow(minutes: Int, onChange: (Int) -> Unit) {
     }
 }
 
+/** The whole row is the switch, so TalkBack reads it together with its title. */
 @Composable
 private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange).heightIn(min = 56.dp).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

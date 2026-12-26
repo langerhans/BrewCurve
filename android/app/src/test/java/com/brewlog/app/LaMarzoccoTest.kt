@@ -228,4 +228,14 @@ class LaMarzoccoTest {
         assertTrue(LaMarzoccoProtocol.needsRefresh(expiresAtMs = now + 9 * 60 * 1000L, nowMs = now))
         assertTrue(LaMarzoccoProtocol.needsRefresh(expiresAtMs = now - 60 * 1000L, nowMs = now))
     }
+
+    /** A few minutes without internet must not leave the machine offline for good. */
+    @Test
+    fun testRetriesGoOnWhileTheAppIsInFront() {
+        val seconds = (1..8).map { LaMarzoccoProtocol.retryDelayMs(it, inFront = true)!! / 1000 }
+        assertEquals(listOf(5L, 10L, 20L, 40L, 80L, 160L, 300L, 300L), seconds)
+        assertEquals(300_000L, LaMarzoccoProtocol.retryDelayMs(500, inFront = true))
+        assertEquals(80_000L, LaMarzoccoProtocol.retryDelayMs(5, inFront = false))
+        assertNull(LaMarzoccoProtocol.retryDelayMs(6, inFront = false))
+    }
 }

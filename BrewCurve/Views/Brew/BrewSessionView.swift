@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct BrewSessionView: View {
-    let config: BrewConfig
+    @State private var config: BrewConfig
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -24,7 +24,7 @@ struct BrewSessionView: View {
     @State private var bestCup: [WeightSample] = []
 
     init(config: BrewConfig) {
-        self.config = config
+        _config = State(initialValue: config)
         _session = State(initialValue: BrewSession(recipe: config.recipe, brewerName: config.brewerLabel,
                                                    brewerShape: config.brewerMethod.shape))
         _milkBeforePending = State(initialValue: config.recipe.isMilkDrink && config.recipe.method.isEspresso
@@ -94,7 +94,7 @@ struct BrewSessionView: View {
         VStack(spacing: 14) {
             header
             if session.isPreparing {
-                PrepareCard(session: session, config: config)
+                PrepareCard(session: session, config: $config)
                 if session.hasPressure || (session.isEspresso && machine.isConnected) { MachineReadout() }
             } else {
                 if !session.isEspresso {
@@ -169,7 +169,11 @@ struct BrewSessionView: View {
             .accessibilityIdentifier("brew.close")
             // On the button: from iOS 26 on the question points at the view it belongs to.
             .confirmationDialog(tr("Discard this brew?"), isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button(tr("Discard"), role: .destructive) { dismiss() }
+                Button(tr("Discard"), role: .destructive) {
+                    session.discard()
+                    dismiss()
+                }
+                Button(tr("Back to preparation")) { session.undoStart() }
                 Button(tr("Keep brewing"), role: .cancel) {}
             }
             Spacer()
@@ -225,6 +229,10 @@ struct BrewSessionView: View {
                                  : tr(session.followsMachine ? "Timer starts with the pump" : "Timer starts automatically"))
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(Color.accentColor)
+                        }
+                        // Why the shot doesn't start, e.g. "Start the shot on the machine."
+                        if session.isEspresso, let notice = machine.notice {
+                            Text(notice).font(.caption).foregroundStyle(.orange)
                         }
                     }
                 }
@@ -299,11 +307,11 @@ struct BrewSessionView: View {
                 primaryButton(tr("Start timer"), symbol: "play.fill") { session.startManually() }
             }
         case .brewing:
-            if session.isEspresso {
-                StopButton(title: tr("Hold to stop · shot done")) { finish() }
-            } else {
-                StopButton(title: tr("Hold to finish · drawdown done")) { finish() }
+            HStack(alignment: .top, spacing: 10) {
+                if session.justStarted { undoStartButton }
+                StopButton(title: stopTitle) { finish() }
             }
+            .animation(.easeInOut(duration: 0.25), value: session.justStarted)
         case .finished:
             ProgressView()
         }
@@ -313,6 +321,27 @@ struct BrewSessionView: View {
     private var backTile: some View {
         ActionTile(title: tr("Back"), symbol: "chevron.backward") { session.stepBack() }
             .accessibilityIdentifier("brew.back")
+    }
+
+    /// Next to "Back" there is only room for the first half: "Hold to finish".
+    private var stopTitle: String {
+        let title = tr(session.isEspresso ? "Hold to stop · shot done" : "Hold to finish · drawdown done")
+        return session.justStarted ? title.components(separatedBy: " · ")[0] : title
+    }
+
+    /// Next to Stop for the first seconds, for a brew started by accident. Later the same is behind the X.
+    private var undoStartButton: some View {
+        Button { session.undoStart() } label: {
+            VStack(spacing: 2) {
+                Image(systemName: "arrow.uturn.backward").font(.headline)
+                Text(tr("Back")).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(width: 64, height: 58)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityLabel(tr("Back to preparation"))
+        .accessibilityIdentifier("brew.undoStart")
     }
 
     /// Zeroes the scale before the pour (the cup, the brewer, the portafilter); see `BrewSession.tare()`.
