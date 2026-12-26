@@ -47,7 +47,7 @@ enum BrewerShape: String {
 
     var tint: Color {
         switch self {
-        case .v60: return Palette.honey
+        case .v60: return Palette.plum
         case .hybrid: return Palette.lagoon
         case .kalita: return Palette.rose
         case .universal: return Palette.sky

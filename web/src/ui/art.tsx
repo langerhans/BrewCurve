@@ -6,7 +6,7 @@ import type { BrewMethod, StepKind } from '../domain/recipe'
 
 /** The app's colors next to the accent (styles.css): every brewer, step and taste has its own on every screen. */
 export const METHOD_TINT: Record<BrewMethod, string> = {
-  v60: 'var(--honey)', switch: 'var(--lagoon)', kalita: 'var(--rose)', universal: 'var(--sky)', espresso: 'var(--mocha)',
+  v60: 'var(--plum)', switch: 'var(--lagoon)', kalita: 'var(--rose)', universal: 'var(--sky)', espresso: 'var(--mocha)',
 }
 export const METHOD_SHORT: Record<BrewMethod, string> = {
   v60: 'V60', switch: 'Switch', get kalita() { return tr('Flat') }, get universal() { return tr('Any|method') }, espresso: 'Espresso',

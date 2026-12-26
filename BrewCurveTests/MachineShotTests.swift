@@ -28,7 +28,7 @@ final class MachineShotTests: XCTestCase {
         let scale = ScaleManager()
         scale.isDemo = false
         let recipe = try XCTUnwrap(RecipeLibrary.presets.first { $0.method.isEspresso })
-        let session = BrewSession(recipe: recipe, scale: scale, machine: machine, clock: { [unowned self] in self.now })
+        let session = BrewSession(recipe: recipe, scale: scale, machine: machine, clock: { [unowned self] in self.now }, quiet: true)
         session.onAutoFinish = { [weak self, weak session] in
             self?.finishes += 1
             session?.finish()
@@ -45,7 +45,7 @@ final class MachineShotTests: XCTestCase {
         let scale = ScaleManager()
         scale.isDemo = true
         let recipe = try XCTUnwrap(RecipeLibrary.presets.first { $0.method.isEspresso })
-        let session = BrewSession(recipe: recipe, scale: scale, machine: machine, clock: { [unowned self] in self.now })
+        let session = BrewSession(recipe: recipe, scale: scale, machine: machine, clock: { [unowned self] in self.now }, quiet: true)
         session.onAutoFinish = { [weak session] in session?.finish() }
         session.activate()
         addTeardownBlock { session.deactivate() }
@@ -63,12 +63,6 @@ final class MachineShotTests: XCTestCase {
             now.addTimeInterval(0.05)
             session.tick()
         }
-    }
-
-    /// For the demo machine, which reports with a real timer. The limit only matters when the condition never comes.
-    private func waitUntil(_ condition: () -> Bool) {
-        let limit = Date().addingTimeInterval(60)
-        while !condition() && Date() < limit { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
     }
 
     func testTheShotTimeEndsWithThePump() throws {
@@ -148,7 +142,7 @@ final class MachineShotTests: XCTestCase {
         let scale = ScaleManager()
         scale.isDemo = true
         let recipe = try XCTUnwrap(RecipeLibrary.presets.first { $0.method.isEspresso })
-        let session = BrewSession(recipe: recipe, scale: scale, machine: machine, clock: { [unowned self] in self.now })
+        let session = BrewSession(recipe: recipe, scale: scale, machine: machine, clock: { [unowned self] in self.now }, quiet: true)
         session.activate()
         addTeardownBlock { session.deactivate() }
         session.ready()
@@ -175,13 +169,11 @@ final class MachineShotTests: XCTestCase {
     func testDiscardingARunningShotStopsThePump() throws {
         machine.kind = .demo
         let session = try runningShot(startedAgo: 5)
-        machine.startShot()
         // The demo machine starts its shot 2.5 s after "Ready".
         now.addTimeInterval(3)
-        waitUntil { machine.status.isPullingShot }
+        machine.startShot()
         XCTAssertTrue(machine.status.isPullingShot)
         session.discard()
-        waitUntil { !machine.status.isPullingShot }
         XCTAssertFalse(machine.status.isPullingShot)
     }
 

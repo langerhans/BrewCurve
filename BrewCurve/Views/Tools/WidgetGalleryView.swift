@@ -70,7 +70,7 @@ struct WidgetGalleryView: View {
             HStack(spacing: 14) {
                 let next = NextBrewWidgetView(snapshot: data, date: now, family: .systemSmall, look: .plain)
                 card(next, .systemSmall, tint: next.tint, plain: true)
-                card(NextBrewWidgetView(snapshot: nil, date: now, family: .systemSmall), .systemSmall, tint: Palette.honey)
+                card(NextBrewWidgetView(snapshot: nil, date: now, family: .systemSmall), .systemSmall, tint: Palette.plum)
             }
         }
     }
