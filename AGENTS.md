@@ -30,6 +30,8 @@ xcodegen generate                                            # a Mac, or simbox 
 xcodebuild test -project BrewCurve.xcodeproj -scheme BrewCurve -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
+The iOS UI tests only run when the pull request gets the label `ui-tests`. For a change to iOS screens, set it once before merging.
+
 A red iOS check that says "The job was not acquired by Runner" never ran. That is no failed test, and no passed one either.
 Say what you couldn't test, above all with real scales and machines.
 
