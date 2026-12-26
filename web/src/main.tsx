@@ -24,12 +24,15 @@ if (typeof window !== 'undefined') {
   w.espressoSetup = espressoSetup
 }
 
-// Browsers only allow audio after a user gesture: unlock it on the first tap.
-window.addEventListener('pointerdown', () => sound.unlock(), { once: true })
+// Browsers only allow audio after a user gesture (a touch counts when it ends). On every tap, as iPhone stops audio in the background.
+for (const gesture of ['pointerdown', 'pointerup', 'click']) window.addEventListener(gesture, () => sound.unlock())
 // Write pending changes before the page is hidden, closed or reloaded.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') repository.flush()
-  else void repository.refresh()
+  else {
+    void repository.refresh()
+    sound.resume()
+  }
 })
 window.addEventListener('pagehide', () => repository.flush())
 // The app can be open twice, e.g. in a tab and installed.

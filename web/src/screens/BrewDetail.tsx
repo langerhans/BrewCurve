@@ -2,7 +2,7 @@ import {
   BadgeCheck, CheckCircle2, ChevronDown, Coffee, Droplet, FileText, Pencil, PlusCircle, RotateCcw, Sparkles, Thermometer, Timer, SlidersHorizontal, TriangleAlert, Wrench,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { allRecipes, goBack, navigate, presetRecipes, repository, setup, showsRefractometer } from '../app'
+import { allRecipes, goBack, navigate, openSetup, presetRecipes, repository, showsRefractometer } from '../app'
 import { weightDelta, type BrewAnalysis } from '../analysis/analyzer'
 import { analyzeBrew } from '../analysis/recommender'
 import { useStore } from '../data/store'
@@ -239,6 +239,7 @@ function toggleFeedback(brew: Brew, item: TasteFeedback): Brew {
 function brewAgain(brew: Brew, waterTemp: number | null): void {
   const equipment = repository.data.get().equipment
   const exists = (id: string | null) => id != null && equipment.some((e) => e.id === id)
+  const setup = openSetup(brew.recipe?.method)
   if (brew.recipe) {
     setup.select(allRecipes().find((r) => r.id === brew.recipeId) ?? brew.recipe)
     setup.patch({ dose: brew.dose, waterTemp: waterTemp ?? brew.waterTemp })

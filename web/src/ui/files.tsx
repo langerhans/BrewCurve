@@ -1,6 +1,6 @@
 import { Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { presetRecipes, repository, setup } from '../app'
+import { espressoSetup, presetRecipes, repository, setup } from '../app'
 import { tr } from '../domain/lang'
 import { parseImport, summaryMessage } from '../import/importer'
 
@@ -35,7 +35,7 @@ export function ImportButton({ label = tr('Import from file…'), className = 'l
     try {
       const parsed = await parseImport(new Uint8Array(await file.arrayBuffer()))
       const summary = await repository.applyImport(parsed, new Set(presetRecipes().map((r) => r.id)))
-      setup.adopt(repository.data.get())
+      for (const s of [setup, espressoSetup]) s.adopt(repository.data.get())
       window.alert(summaryMessage(summary))
     } catch (error) {
       window.alert(tr('Import failed: {message}', { message: error instanceof Error ? error.message : String(error) }))

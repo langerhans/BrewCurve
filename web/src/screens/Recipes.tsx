@@ -1,6 +1,6 @@
 import { CircleCheck, Copy, Droplet, Heart, LayoutGrid, Lightbulb, ListOrdered, Pencil, Plus, Scale, Share2, SlidersHorizontal, Thermometer, Timer, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { activeSetup, allRecipes, goBack, navigate, recipeFeed, repository, settings, setup } from '../app'
+import { activeSetup, allRecipes, goBack, navigate, openSetup, recipeFeed, repository, settings } from '../app'
 import { useStore } from '../data/store'
 import { grams, mmss, newId } from '../domain/format'
 import { tr } from '../domain/lang'
@@ -91,8 +91,7 @@ export function RecipeList() {
 
 export function RecipePicker() {
   const data = useStore(repository.data)
-  const curSetup = activeSetup()
-  const s = useStore(curSetup.state)
+  const s = useStore(activeSetup().state)
   const isEsp = settings.get().brewMode === 'espresso'
   const [filterMethod, setFilterMethod] = useState<BrewMethod | 'all'>(isEsp ? 'espresso' : 'all')
 
@@ -106,7 +105,7 @@ export function RecipePicker() {
           filterMethod={filterMethod}
           selectedId={s.recipe.id}
           onPick={(r) => {
-            curSetup.select(r)
+            openSetup(r.method).select(r)
             goBack()
           }}
         />
@@ -171,7 +170,7 @@ export function RecipeDetail({ recipeId }: { recipeId: string }) {
         )}
       </div>
       <div className="bottom-action">
-        <button className="btn-primary" onClick={() => { setup.select(recipe); navigate('/brew', true) }}><Droplet size={20} />{tr('Brew this')}</button>
+        <button className="btn-primary" onClick={() => { openSetup(recipe.method).select(recipe); navigate('/brew', true) }}><Droplet size={20} />{tr('Brew this')}</button>
       </div>
     </div>
   )
