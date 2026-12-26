@@ -57,14 +57,6 @@ describe('ShotMonitor', () => {
 
   it('makes no decision without enough readings', () => {
     expect(ShotMonitor.isSettled([], 10.0)).toBe(false)
-    expect(
-      ShotMonitor.isSettled(
-        [
-          { t: 9.9, grams: 30.0 },
-          { t: 10.0, grams: 30.0 },
-        ],
-        10.0,
-      ),
-    ).toBe(false) // < 4 readings
+    expect(ShotMonitor.isSettled([{ t: 9.9, grams: 30 }, { t: 10, grams: 30 }], 10)).toBe(false) // < 4 readings
   })
 })

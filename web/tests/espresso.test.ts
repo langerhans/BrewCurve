@@ -5,7 +5,7 @@ import { PRESET_RECIPES } from '../src/domain/library'
 import type { GrinderSpec, MachineSample, TasteFeedback, WeightSample } from '../src/domain/models'
 import { stepHeadline, type Recipe } from '../src/domain/recipe'
 import { emptyStatus, gaggiMateUrl, hasWeight, isBrewing, isTelemetry, makeProfile, mergeStatus, statusFrame } from '../src/machine/gaggimate'
-import { START_COMMAND, STOP_COMMAND, commandChecksum, isMonitorName, parsePressurePacket } from '../src/scale/pressure'
+import { START_COMMAND, parsePressurePacket } from '../src/scale/pressure'
 
 // Same scenarios and numbers as EspressoTests.swift.
 
@@ -43,6 +43,7 @@ describe('espresso recipes', () => {
   })
 })
 
+// What taste and time lead to is in scripts/advice-cases.json (advice.test.ts).
 describe('espresso analysis', () => {
   it('on-time shot is balanced', () => {
     const a = analyze(input(classic(), 28, 36))
@@ -53,26 +54,13 @@ describe('espresso analysis', () => {
     expect(a.suggestedGrind).toBeNull()
   })
 
-  it('fast sour shot grinds finer', () => {
-    const a = analyze(input(classic(), 19, 36, { drops: 4, feedback: ['sour'] }))
-    expect(a.lean).toBe('under')
-    expect(a.suggestions[0].key).toBe('grind')
-    expect(a.suggestedGrind).toBe(10)
-  })
-
-  it('slow bitter shot grinds coarser', () => {
-    const a = analyze(input(classic(), 34, 36, { feedback: ['bitter'] }))
-    expect(a.lean).toBe('over')
-    expect(a.suggestedGrind).toBe(13)
-    expect(a.suggestions.some((s) => s.key === 'temp-down')).toBe(true)
-  })
-
-  it('sour at a good time runs longer, stopped-short is called out', () => {
-    const a = analyze(input(classic(), 28, 36, { feedback: ['sour'] }))
-    expect(a.suggestions[0].key).toBe('ratio')
-    expect(a.suggestions[0].title).toContain('1:2.3')
-    expect(a.suggestedGrind).toBeNull()
-    expect(analyze(input(classic(), 27, 29, { feedback: ['sour'] })).suggestions[0].title).toBe('Let it run to 36 g')
+  it('sour and fast goes finer, bitter and slow coarser', () => {
+    const after = (time: number, taste: TasteFeedback) => {
+      const a = analyze(input(classic(), time, 36, { drops: time < 25 ? 4 : 7, feedback: [taste] }))
+      return [a.suggestions[0].key, a.suggestedGrind, a.lean]
+    }
+    expect(after(19, 'sour')).toEqual(['grind', 10, 'under'])
+    expect(after(34, 'bitter')).toEqual(['grind', 13, 'over'])
   })
 
   it('a pressure drop means channeling, a steady decline is fine', () => {
@@ -89,12 +77,6 @@ describe('espresso analysis', () => {
     expect(pressureSummary(drop)).toMatchObject({ peak: 9, averageTemperature: 93 })
     expect(pressureSummary(steady)!.suddenDrop).toBeLessThan(2)
     expect(analyze(input(classic(), 28, 36, { machine: steady })).lean).toBe('balanced')
-  })
-
-  it('perfect shot is the reference', () => {
-    const a = analyze(input(classic(), 28, 36, { feedback: ['perfect'] }))
-    expect(a.suggestions.map((s) => s.key)).toEqual(['repeat'])
-    expect(a.suggestedGrind).toBe(12)
   })
 })
 
@@ -158,10 +140,8 @@ describe('BOOKOO Espresso Monitor', () => {
     expect(parsePressurePacket([0x02, 0x1b, 0, 0])).toBeNull()
   })
 
-  it('commands carry the XOR checksum and names exclude the scale', () => {
-    expect(commandChecksum(START_COMMAND)).toBe(START_COMMAND[6])
-    expect(commandChecksum(STOP_COMMAND)).toBe(STOP_COMMAND[6])
-    expect(isMonitorName('BOOKOO_EM 0A12')).toBe(true)
-    expect(isMonitorName('BOOKOO_SC 77F1')).toBe(false)
+  it('the start command ends with the XOR of its other bytes', () => {
+    expect(START_COMMAND).toHaveLength(7)
+    expect(START_COMMAND.reduce((a, b) => a ^ b)).toBe(0)
   })
 })

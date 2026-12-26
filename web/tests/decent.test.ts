@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DecentProtocol } from '../src/machine/decent'
-import type { MachineStatus } from '../src/domain/models'
+import { emptyMachineStatus } from '../src/domain/models'
 
 describe('DecentProtocol', () => {
   const bytes = (...values: number[]): Uint8Array => Uint8Array.from(values)
@@ -32,28 +32,7 @@ describe('DecentProtocol', () => {
     expect(sample!.targetFlow).toBeCloseTo(0.0, 3)
     expect(sample!.frame).toBe(3)
 
-    let status: MachineStatus = {
-      connected: true,
-      online: true,
-      temperature: null,
-      targetTemperature: null,
-      pressure: null,
-      targetPressure: null,
-      flow: null,
-      weight: null,
-      mode: 1,
-      profile: null,
-      hasPressure: null,
-      processActive: false,
-      processKind: null,
-      processLabel: null,
-      processIsUtility: false,
-      scaleConnected: false,
-      systemState: null,
-      systemMessage: null,
-      capabilities: ['startStop'],
-    }
-    status = DecentProtocol.apply(sample!, status)
+    const status = DecentProtocol.apply(sample!, { ...emptyMachineStatus(), connected: true, online: true, mode: 1, capabilities: ['startStop'] })
     expect(status.pressure).toBeCloseTo(9.0, 3)
     expect(status.temperature).toBeCloseTo(93.5, 3)
     expect(status.targetTemperature).toBeCloseTo(93.5, 3)

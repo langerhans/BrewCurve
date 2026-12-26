@@ -25,25 +25,16 @@ describe('BrewStats', () => {
   }
 
   function weeks(ratings: (number | null)[]): StatsWeek[] {
-    return ratings.map((r, index) => ({
-      start: now + index * 7 * day,
-      brews: 1,
-      averageRating: r,
-    }))
+    return ratings.map((averageRating, index) => ({ start: now + index * 7 * day, brews: 1, averageRating }))
   }
 
   it('counts weeks and averages ratings correctly', () => {
-    const s = BrewStats.summary(
-      [
-        entry({ daysAgo: 0.0, rating: 4 }),
-        entry({ daysAgo: 1.0, rating: 5 }),
-        entry({ daysAgo: 2.0, rating: 0 }),
-        entry({ daysAgo: 7.0, rating: 3 }),
-      ],
-      false,
-      null,
-      now,
-    )
+    const s = BrewStats.summary([
+      entry({ daysAgo: 0.0, rating: 4 }),
+      entry({ daysAgo: 1.0, rating: 5 }),
+      entry({ daysAgo: 2.0, rating: 0 }),
+      entry({ daysAgo: 7.0, rating: 3 }),
+    ], false, null, now)
 
     expect(s.weeks).toHaveLength(12)
     expect(s.weeks[s.weeks.length - 1].brews).toBe(3)
@@ -74,34 +65,9 @@ describe('BrewStats', () => {
 
   it('computes espresso averages and channeling', () => {
     const entries = [
-      entry({
-        daysAgo: 1.0,
-        espresso: true,
-        rating: 4,
-        dose: 18.0,
-        yield: 36.0,
-        time: 28.0,
-        firstDrops: 6.0,
-        peakPressure: 9.0,
-        suddenDrop: 2.5,
-      }),
-      entry({
-        daysAgo: 2.0,
-        espresso: true,
-        rating: 3,
-        dose: 18.0,
-        yield: 39.6,
-        time: 30.0,
-        firstDrops: 2.0,
-      }),
-      entry({
-        daysAgo: 3.0,
-        espresso: true,
-        rating: 5,
-        dose: 18.0,
-        yield: 37.8,
-        time: 29.0,
-      }),
+      entry({ daysAgo: 1.0, espresso: true, rating: 4, dose: 18.0, yield: 36.0, time: 28.0, firstDrops: 6.0, peakPressure: 9.0, suddenDrop: 2.5 }),
+      entry({ daysAgo: 2.0, espresso: true, rating: 3, dose: 18.0, yield: 39.6, time: 30.0, firstDrops: 2.0 }),
+      entry({ daysAgo: 3.0, espresso: true, rating: 5, dose: 18.0, yield: 37.8, time: 29.0 }),
     ]
     const s = BrewStats.summary(entries, true, null, now)
     expect(s.averageRatio).toBeCloseTo(2.1, 3)
@@ -115,15 +81,10 @@ describe('BrewStats', () => {
   })
 
   it('computes pour over time delta and extraction', () => {
-    const s = BrewStats.summary(
-      [
-        entry({ daysAgo: 1.0, time: 192.0, targetTime: 180.0, extractionYield: 20.0 }),
-        entry({ daysAgo: 2.0, time: 175.0, targetTime: 180.0 }),
-      ],
-      false,
-      null,
-      now,
-    )
+    const s = BrewStats.summary([
+      entry({ daysAgo: 1.0, time: 192.0, targetTime: 180.0, extractionYield: 20.0 }),
+      entry({ daysAgo: 2.0, time: 175.0, targetTime: 180.0 }),
+    ], false, null, now)
     expect(s.averageTimeDelta).toBeCloseTo(3.5, 3)
     expect(s.averageExtraction).toBeCloseTo(20.0, 3)
     expect(s.extractionCount).toBe(1)
@@ -132,16 +93,11 @@ describe('BrewStats', () => {
 
   it('ranks bean groups by rating when rated >= 2 and identifies best recipe and grind', () => {
     const bean = 'bean-1'
-    const s = BrewStats.summary(
-      [
-        entry({ daysAgo: 1.0, rating: 3, beanId: bean, beanName: 'Kenya', recipeName: 'A', grind: '20' }),
-        entry({ daysAgo: 2.0, rating: 5, beanId: bean, beanName: 'Kenya', recipeName: 'B', grind: '22' }),
-        entry({ daysAgo: 3.0, rating: 5, beanId: bean, beanName: 'Kenya', recipeName: 'C', grind: '24' }),
-      ],
-      false,
-      null,
-      now,
-    )
+    const s = BrewStats.summary([
+      entry({ daysAgo: 1.0, rating: 3, beanId: bean, beanName: 'Kenya', recipeName: 'A', grind: '20' }),
+      entry({ daysAgo: 2.0, rating: 5, beanId: bean, beanName: 'Kenya', recipeName: 'B', grind: '22' }),
+      entry({ daysAgo: 3.0, rating: 5, beanId: bean, beanName: 'Kenya', recipeName: 'C', grind: '24' }),
+    ], false, null, now)
     const group = s.beans[0]
     expect(group).toBeDefined()
     expect(group.name).toBe('Kenya')
@@ -167,15 +123,10 @@ describe('BrewStats', () => {
   })
 
   it('groups brews without a bean together', () => {
-    const s = BrewStats.summary(
-      [
-        entry({ daysAgo: 1.0, beanId: null, beanName: 'No bean' }),
-        entry({ daysAgo: 2.0, beanId: null, beanName: '' }),
-      ],
-      false,
-      null,
-      now,
-    )
+    const s = BrewStats.summary([
+      entry({ daysAgo: 1.0, beanId: null, beanName: 'No bean' }),
+      entry({ daysAgo: 2.0, beanId: null, beanName: '' }),
+    ], false, null, now)
     expect(s.beans).toHaveLength(1)
   })
 })

@@ -1,6 +1,6 @@
 import {
-  ArrowUp, BadgeCheck, CalendarDays, ChartLine, ChevronLeft, CircleCheck, CircleEqual, CircleHelp, CircleMinus, CircleX, Coffee, Crosshair, Droplet, Droplets, FileText, Flame,
-  FlaskConical, Gauge, Grip, Hourglass, Info, Leaf, Lock, LockOpen, Minus, Plus, RefreshCw, Scale, ShoppingCart, SlidersHorizontal, Sparkles, Star, Thermometer,
+  ArrowUp, BadgeCheck, CalendarDays, ChevronLeft, CircleCheck, CircleEqual, CircleHelp, CircleMinus, CircleX, Coffee, Droplet, Droplets, FileText, Flame,
+  FlaskConical, Gauge, Info, Leaf, Lock, LockOpen, Minus, Plus, RefreshCw, Scale, ShoppingCart, SlidersHorizontal, Sparkles, Star, Thermometer,
   ThumbsUp, Timer, TriangleAlert, Trophy, Wind, Wrench, Zap, type LucideIcon,
 } from 'lucide-react'
 import { type MouseEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react'
@@ -325,10 +325,6 @@ export function IconCircle({ icon: Icon, color, size = 40, strong }: { icon: Luc
   )
 }
 
-export function confirmAction(message: string): boolean {
-  return window.confirm(message)
-}
-
 /** The same thing has the same color everywhere. */
 export function iconTint(icon: LucideIcon): string {
   switch (icon) {
@@ -360,25 +356,6 @@ export const FINDING_STYLE: Record<FindingLevel, { icon: LucideIcon; color: stri
   good: { icon: CircleCheck, color: 'var(--good)' },
   info: { icon: Info, color: 'var(--info)' },
   warning: { icon: TriangleAlert, color: 'var(--warn)' },
-}
-
-export function suggestionIcon(key: string): LucideIcon {
-  if (key === 'grind') return SlidersHorizontal
-  if (key.startsWith('temp')) return Thermometer
-  if (key === 'bloom') return Sparkles
-  if (key.startsWith('ratio') || key === 'dose-up') return Droplet
-  if (key === 'evenness' || key === 'walls' || key === 'puck') return Crosshair
-  if (key === 'strength') return Droplet
-  if (key === 'fines') return Grip
-  if (key.startsWith('filter')) return FileText
-  if (key === 'drawdown') return Hourglass
-  if (key === 'rest' || key === 'fresh') return CalendarDays
-  if (key.startsWith('steep')) return Timer
-  if (key === 'history' || key === 'repeat') return Star
-  if (key === 'agitation-up') return RefreshCw
-  if (key === 'gentle' || key === 'rinse' || key === 'water') return Droplet
-  if (key === 'clarity') return ChartLine
-  return Coffee
 }
 
 export interface CapsuleOption<T extends string = string> {

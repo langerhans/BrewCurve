@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { analyze, bracketed, centeredFlows, detectSegments, matchPours, startDelta, type AnalysisInput, type GrinderContext, type PastBrew } from '../src/analysis/analyzer'
+import { analyze, centeredFlows, detectSegments, matchPours, startDelta, type AnalysisInput, type GrinderContext, type PastBrew } from '../src/analysis/analyzer'
 import { recommendGrind } from '../src/analysis/recommender'
 import { BrewSession, slope, type BrewCue } from '../src/brewing/brewSession'
 import { BrewSetup } from '../src/data/setup'
@@ -12,27 +12,14 @@ import {
 import { pourSteps, scaled, targetCurve, type Recipe } from '../src/domain/recipe'
 import { LIMITS, clamped, parseAppData, parseRecipe, parseSamples, sanitized, validatedRecipe } from '../src/domain/validation'
 import { PacketValidator, checksum, commandPacket, parseReading } from '../src/scale/bookoo'
-import type { ScaleCommands } from '../src/scale/scaleManager'
 import recipesJson from '../../Shared/recipes.json'
+import { FakeScale, memoryStorage } from './helpers'
 
 // Same scenarios and numbers as the iOS (XCTest) and Android (JUnit) tests, so all platforms agree.
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
-
-/** In-memory Web Storage for the setup tests (Node has no persistent localStorage by default). */
-function memoryStorage(): Storage {
-  const map = new Map<string, string>()
-  return {
-    get length() { return map.size },
-    clear: () => map.clear(),
-    getItem: (key) => map.get(key) ?? null,
-    key: (index) => [...map.keys()][index] ?? null,
-    removeItem: (key) => { map.delete(key) },
-    setItem: (key, value) => { map.set(key, String(value)) },
-  }
-}
 
 /** Builds a weight packet as documented by BOOKOO. */
 function packet(grams: number, { negative = false, flow = 0, battery = 87, validChecksum = true, header = 0x0b } = {}): Uint8Array {
@@ -103,10 +90,6 @@ describe('recipes & validation', () => {
       expect(targets[targets.length - 1]).toBeCloseTo(r.water, 0)
       expect(r.targetTime).toBeGreaterThanOrEqual(times[times.length - 1])
     }
-  })
-
-  it('loads every recipe of the shared iOS/Android file', () => {
-    expect(PRESET_RECIPES.map((r) => r.id)).toEqual((recipesJson as Recipe[]).map((r) => r.id))
   })
 
   it('bundled JSON is already valid', () => {
@@ -207,6 +190,8 @@ describe('grinder scale', () => {
   })
 })
 
+// What a brew's taste, time and history lead to is in scripts/advice-cases.json (advice.test.ts). Here: reading the curve, and the findings.
+// That table is written by this app, so the direction of the grind is also checked by hand.
 describe('analyzer', () => {
   const comandante: GrinderSpec = { unit: 'clicks', step: 1, adjustStep: 2, finerIsLower: true, rangeNote: '' }
   const kasuya = () => PRESET_RECIPES.find((r) => r.id === 'kasuya-46')!
@@ -285,45 +270,13 @@ describe('analyzer', () => {
     expect(a.findings.some((f) => f.level === 'warning')).toBe(false)
   })
 
-  it('sour + fast → concrete finer grind', () => {
-    const a = analyze(input(fastCase(), simulate(fastCase(), 205), 205, { grinder: grinder(24), feedback: ['sour'] }))
-    expect(a.suggestions[0].key).toBe('grind')
-    expect(a.suggestions[0].grindTarget).toBe(22)
-    expect(a.suggestions[0].title).toContain('22 clicks')
-    expect(a.suggestions[0].evidence.length).toBeGreaterThan(0)
-    expect(a.suggestedGrind).toBe(22)
-    expect(a.lean).toBe('under')
-  })
-
-  it('very fast brew → two steps finer', () => {
-    const recipe = { ...kasuya(), targetTime: 270 }
-    expect(analyze(input(recipe, simulate(recipe, 200), 200, { grinder: grinder(24), feedback: ['sour'] })).suggestedGrind).toBe(20)
-  })
-
-  it('bitter + slow → coarser', () => {
-    const a = analyze(input(kasuya(), simulate(kasuya(), 240), 240, { grinder: grinder(24), feedback: ['bitter'] }))
-    expect(a.suggestions[0].key).toBe('grind')
-    expect(a.suggestedGrind).toBe(26)
-    expect(a.lean).toBe('over')
-  })
-
-  it('history brackets the grind', () => {
-    const history: PastBrew[] = [{ date: 0, recipeId: 'kasuya-46', grindValue: 18, rating: 2, feedback: ['bitter'], totalTime: 240 }]
-    const a = analyze(input(fastCase(), simulate(fastCase(), 205), 205, { grinder: grinder(24), feedback: ['sour'], history }))
-    expect(a.suggestedGrind).toBe(21)
-    expect(bracketed(false, 24, grinder(24), history)).toBe(21)
-  })
-
-  it('sour + bitter → uneven extraction', () => {
-    const a = analyze(input(kasuya(), simulate(kasuya(), 210), 210, { feedback: ['sour', 'bitter'] }))
-    expect(a.lean).toBe('uneven')
-    expect(a.suggestions[0].key).toBe('evenness')
-  })
-
-  it('perfect keeps settings', () => {
-    const a = analyze(input(kasuya(), simulate(kasuya(), 210), 210, { grinder: grinder(23), feedback: ['perfect'] }))
-    expect(a.suggestions.map((s) => s.key)).toEqual(['repeat'])
-    expect(a.suggestedGrind).toBe(23)
+  it('sour goes finer and bitter coarser', () => {
+    const after = (recipe: Recipe, time: number, taste: TasteFeedback) => {
+      const a = analyze(input(recipe, simulate(recipe, time), time, { grinder: grinder(24), feedback: [taste] }))
+      return [a.suggestions[0].key, a.suggestions[0].grindTarget, a.lean]
+    }
+    expect(after(fastCase(), 205, 'sour')).toEqual(['grind', 22, 'under'])
+    expect(after(kasuya(), 240, 'bitter')).toEqual(['grind', 26, 'over'])
   })
 
   it('more rules: temperature, grinder nudge, paper, ratio, 4:6, manual, missing drawdown', () => {
@@ -472,17 +425,6 @@ describe('grind recommender', () => {
 })
 
 describe('brew engine', () => {
-  class FakeScale implements ScaleCommands {
-    commands: string[] = []
-    isReady = true
-    tare() { this.commands.push('tare') }
-    prepareForBrew() { this.commands.push('prepare') }
-    prepareForDosing() { this.commands.push('dose') }
-    dosingFinished() { this.commands.push('doseDone') }
-    brewStarted() { this.commands.push('start') }
-    brewFinished() { this.commands.push('stop') }
-  }
-
   it('auto-starts, pings before the target and chimes the next step once', () => {
     const recipe = PRESET_RECIPES.find((r) => r.id === 'everyday-3-pour')!
     let now = 0

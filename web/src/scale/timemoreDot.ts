@@ -11,11 +11,6 @@ const TAIL = 2
 const MAX_PAYLOAD = 64
 const MAX_BUFFER = 256
 
-export const isDot = (name: string | null | undefined): boolean => {
-  const lower = (name ?? '').toLowerCase()
-  return lower.includes('dot') || lower.includes('tes017')
-}
-
 export function crc16(bytes: ArrayLike<number>): number {
   let crc = 0xffff
   for (let i = 0; i < bytes.length; i++) {

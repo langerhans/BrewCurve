@@ -1,5 +1,5 @@
 import { tr } from '../domain/lang'
-import type { MachineMode, MachineStatus } from '../domain/models'
+import { emptyMachineStatus, type MachineMode, type MachineStatus } from '../domain/models'
 
 export const DECENT_SERVICE_UUID = '0000a000-0000-1000-8000-00805f9b34fb'
 export const DECENT_REQUESTED_STATE_UUID = '0000a002-0000-1000-8000-00805f9b34fb'
@@ -116,28 +116,7 @@ export const DecentProtocol = {
 
     const rawState = sampleOrRawState
     const substate = statusOrSubstate as number
-    const status = maybeStatus ?? {
-      connected: true,
-      online: true,
-      temperature: null,
-      targetTemperature: null,
-      pressure: null,
-      targetPressure: null,
-      flow: null,
-      weight: null,
-      mode: null,
-      profile: null,
-      hasPressure: null,
-      processActive: false,
-      processKind: null,
-      processLabel: null,
-      processIsUtility: false,
-      scaleConnected: false,
-      systemState: null,
-      systemMessage: null,
-      capabilities: ['startStop'],
-      deviceKind: 'decent',
-    }
+    const status = maybeStatus ?? { ...emptyMachineStatus(), connected: true, online: true, capabilities: ['startStop'], deviceKind: 'decent' }
 
     let next = { ...status }
     switch (rawState) {
@@ -251,27 +230,7 @@ export class DecentConnection {
   onStatus?: (status: MachineStatus, isTelemetry: boolean) => void
   onDisconnect?: () => void
   private status: MachineStatus = {
-    connected: false,
-    online: false,
-    temperature: null,
-    targetTemperature: null,
-    pressure: null,
-    targetPressure: null,
-    flow: null,
-    weight: null,
-    mode: 1,
-    profile: null,
-    hasPressure: true,
-    processActive: false,
-    processKind: null,
-    processLabel: null,
-    processIsUtility: false,
-    scaleConnected: false,
-    systemState: 'ready',
-    systemMessage: null,
-    capabilities: ['startStop'],
-    deviceKind: 'decent',
-    deviceName: 'Decent DE1',
+    ...emptyMachineStatus(), mode: 1, hasPressure: true, systemState: 'ready', capabilities: ['startStop'], deviceKind: 'decent', deviceName: 'Decent DE1',
   }
 
   get isConnected(): boolean {

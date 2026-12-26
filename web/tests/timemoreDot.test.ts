@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DotParser, crc16, dotPacket, isDot } from '../src/scale/timemoreDot'
+import { DotParser, crc16, dotPacket } from '../src/scale/timemoreDot'
 
 // Same scenarios as TimemoreDotTests.swift; command bytes verified on a physical Dot (decentespresso/decaid #739).
 
@@ -41,12 +41,5 @@ describe('Timemore Dot', () => {
     expect(parser.feed([0x00, 0xff, 0x12, ...weightFrame(3)])).toEqual([{ type: 'weight', grams: 3, timerSeconds: 0 }])
     expect(parser.feed([0xa5, 0x5a, 0x01, 0x01, 0xff, 0xff, ...weightFrame(4)])).toEqual([{ type: 'weight', grams: 4, timerSeconds: 0 }])
     expect(parser.feed(weightFrame(99_999))).toEqual([])
-  })
-
-  it('recognizes the Dot by name', () => {
-    expect(isDot('TIMEMORE Dot')).toBe(true)
-    expect(isDot('TES017-1A2B')).toBe(true)
-    expect(isDot('BOOKOO_SC')).toBe(false)
-    expect(isDot(null)).toBe(false)
   })
 })

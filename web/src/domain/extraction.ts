@@ -11,18 +11,6 @@ export interface ExtractionReading {
   advice: string
 }
 
-export const VERDICT_TITLES: Record<ExtractionVerdict, string> = {
-  get under() { return tr('Under-extracted') },
-  get ideal() { return tr('In the ideal range') },
-  get over() { return tr('Over-extracted') },
-}
-
-export const STRENGTH_TITLES: Record<ExtractionStrength, string> = {
-  get weak() { return tr('weak|strength') },
-  get ideal() { return tr('ideal strength') },
-  get strong() { return tr('strong|strength') },
-}
-
 /**
  * Extraction yield from a refractometer reading (TDS): EY % = beverage (g) × TDS % / dose (g).
  * The beverage is what ends up in the cup, not the water poured: the grounds hold back about twice their dry weight.

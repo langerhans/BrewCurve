@@ -116,108 +116,27 @@ describe('GaggiMateProfileImport', () => {
   })
 
   it('sets yield from ratio target', () => {
-    const profile = {
-      label: 'Long',
-      dose: 18,
-      phases: [
-        {
-          name: 'Brew',
-          phase: 'brew',
-          valve: 1,
-          duration: 40,
-          pump: { target: 'pressure', pressure: 9, flow: 0 },
-          targets: [{ type: 'ratio', value: 2.5 }],
-        },
-      ],
-    }
-    const recipe = GaggiMateProfileImport.recipe(profile)
-    expect(recipe).not.toBeNull()
-    expect(recipe!.water).toBe(45.0)
-    expect(recipe!.targetTime).toBe(25.0)
+    const recipe = GaggiMateProfileImport.recipe({ label: 'Long', dose: 18, phases: [{ ...brewPhase, duration: 40, targets: [{ type: 'ratio', value: 2.5 }] }] })!
+    expect(recipe.water).toBe(45)
+    expect(recipe.targetTime).toBe(25)
   })
 
   it('does not round yield to whole grams', () => {
-    const profile = {
-      label: 'Exact',
-      dose: 18.3,
-      phases: [
-        {
-          name: 'Brew',
-          phase: 'brew',
-          valve: 1,
-          duration: 30,
-          pump: 100,
-          targets: [{ type: 'volumetric', value: 36.5 }],
-        },
-      ],
-    }
-    expect(GaggiMateProfileImport.recipe(profile)!.water).toBe(36.5)
-
-    const ratio = {
-      label: 'Ratio',
-      dose: 18.3,
-      phases: [
-        {
-          name: 'Brew',
-          phase: 'brew',
-          valve: 1,
-          duration: 30,
-          pump: 100,
-          targets: [{ type: 'ratio', value: 2 }],
-        },
-      ],
-    }
-    expect(GaggiMateProfileImport.recipe(ratio)!.water).toBe(36.6)
+    const water = (target: object) => GaggiMateProfileImport.recipe({ label: 'Exact', dose: 18.3, phases: [{ ...brewPhase, targets: [target] }] })!.water
+    expect(water({ type: 'volumetric', value: 36.5 })).toBe(36.5)
+    expect(water({ type: 'ratio', value: 2 })).toBe(36.6)
   })
 
   it('labels flow hold as flow', () => {
-    const profile = {
-      label: 'Flow',
-      phases: [
-        {
-          name: 'Steady',
-          phase: 'brew',
-          valve: 1,
-          duration: 20,
-          pump: { target: 'flow', pressure: 9, flow: -1 },
-        },
-      ],
-    }
-    const tip = GaggiMateProfileImport.recipe(profile)!.tips[0]
+    const tip = GaggiMateProfileImport.recipe({ label: 'Flow', phases: [{ ...brewPhase, pump: { target: 'flow', pressure: 9, flow: -1 } }] })!.tips[0]
     expect(tip).toContain('hold flow')
     expect(tip).not.toContain('hold pressure')
   })
 
   it('ignores hold pressure for maximum pressure calculation', () => {
-    const profile = {
-      label: 'Hold',
-      phases: [
-        {
-          name: 'Pre',
-          phase: 'preinfusion',
-          valve: 1,
-          duration: 5,
-          pump: { target: 'pressure', pressure: 3, flow: 0 },
-        },
-        {
-          name: 'Hold',
-          phase: 'brew',
-          valve: 1,
-          duration: 10,
-          pump: { target: 'pressure', pressure: -1, flow: -1 },
-        },
-        {
-          name: 'Ramp',
-          phase: 'brew',
-          valve: 1,
-          duration: 20,
-          pump: { target: 'pressure', pressure: 6, flow: 0 },
-        },
-      ],
-    }
-    const recipe = GaggiMateProfileImport.recipe(profile)!
-    expect(recipe.pressure).toBe(6.0)
-    const tip = recipe.tips.find((t) => t.includes('Hold ·'))!
-    expect(tip).toContain('hold')
+    const phase = (name: string, pressure: number, flow = 0) => ({ ...brewPhase, name, pump: { target: 'pressure', pressure, flow } })
+    const recipe = GaggiMateProfileImport.recipe({ label: 'Hold', phases: [{ ...phase('Pre', 3), phase: 'preinfusion' }, phase('Hold', -1, -1), phase('Ramp', 6)] })!
+    expect(recipe.pressure).toBe(6)
+    expect(recipe.tips.find((t) => t.includes('Hold ·'))).toContain('hold')
   })
 })

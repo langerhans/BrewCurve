@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   MACHINE_CAPABILITIES,
   defaultGrinderSpec,
@@ -10,8 +10,8 @@ import {
   type GrinderSpec,
 } from '../src/domain/models'
 import { BrewSetup } from '../src/data/setup'
-import { blankRecipe } from '../src/domain/library'
-import type { Recipe } from '../src/domain/recipe'
+import { makeEquipment } from '../src/domain/library'
+import { memoryStorage, testRecipe } from './helpers'
 
 describe('Machine capabilities and suggestions', () => {
   it('suggests machine kind from brewer name', () => {
@@ -25,15 +25,13 @@ describe('Machine capabilities and suggestions', () => {
   })
 
   it('provides machine capabilities and control status', () => {
-    expect(Array.from(MACHINE_CAPABILITIES.gaggimate).sort()).toEqual(
-      ['machineScale', 'profiles', 'startStop', 'temperatureNudge'].sort(),
-    )
-    expect(Array.from(MACHINE_CAPABILITIES.demo).sort()).toEqual(
-      ['machineScale', 'profiles', 'startStop', 'temperatureNudge'].sort(),
-    )
-    expect(Array.from(MACHINE_CAPABILITIES.decent)).toEqual(['startStop'])
-    expect(Array.from(MACHINE_CAPABILITIES.laMarzocco).sort()).toEqual(['power', 'temperatureNudge'].sort())
-    expect(Array.from(MACHINE_CAPABILITIES.none)).toEqual([])
+    expect(MACHINE_CAPABILITIES).toEqual({
+      none: new Set(),
+      gaggimate: new Set(['machineScale', 'profiles', 'startStop', 'temperatureNudge']),
+      demo: new Set(['machineScale', 'profiles', 'startStop', 'temperatureNudge']),
+      decent: new Set(['startStop']),
+      laMarzocco: new Set(['power', 'temperatureNudge']),
+    })
 
     expect(machineCanControl('gaggimate', true)).toBe(true)
     expect(machineCanControl('gaggimate', false)).toBe(false)
@@ -49,98 +47,33 @@ describe('Machine capabilities and suggestions', () => {
 })
 
 describe('Grinder defaults and memory in BrewSetup', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
   it('computes default starting values', () => {
-    const comandante: GrinderSpec = {
-      unit: 'clicks',
-      step: 1.0,
-      adjustStep: 2.0,
-      finerIsLower: true,
-      rangeNote: '20–30 clicks',
-    }
-    expect(defaultStartingValue(comandante)).toBe(25.0)
-
-    const ode: GrinderSpec = {
-      unit: 'numbers',
-      step: 0.1,
-      adjustStep: 0.2,
-      finerIsLower: true,
-      rangeNote: '5.0–7.0',
-    }
-    expect(defaultStartingValue(ode)).toBe(6.0)
-
-    const fallbackClicks = defaultGrinderSpec()
-    expect(defaultStartingValue(fallbackClicks)).toBe(20.0)
+    const spec = (unit: GrinderSpec['unit'], rangeNote: string): GrinderSpec => ({ unit, step: 1, adjustStep: 2, finerIsLower: true, rangeNote })
+    expect(defaultStartingValue(spec('clicks', '20–30 clicks'))).toBe(25)
+    expect(defaultStartingValue({ ...spec('numbers', '5.0–7.0'), step: 0.1, adjustStep: 0.2 })).toBe(6)
+    expect(defaultStartingValue(defaultGrinderSpec())).toBe(20)
   })
 
   it('remembers grind setting per grinder and restores upon switching', () => {
-    const memory = new Map<string, string>()
-    const storage: Storage = {
-      get length() { return memory.size },
-      clear: () => memory.clear(),
-      getItem: (k) => memory.get(k) ?? null,
-      key: (i) => [...memory.keys()][i] ?? null,
-      removeItem: (k) => { memory.delete(k) },
-      setItem: (k, v) => { memory.set(k, String(v)) },
+    vi.stubGlobal('localStorage', memoryStorage())
+    const recipes = [testRecipe({ id: 'v60-1', method: 'v60' }), testRecipe({ id: 'espresso-1', method: 'espresso' })]
+    const setup = new BrewSetup(() => recipes, 'filter')
+    expect(setup.value.recipe.id).toBe('v60-1')
+    expect(new BrewSetup(() => recipes, 'espresso').value.recipe.id).toBe('espresso-1')
+
+    const c40 = makeEquipment({ name: 'Comandante C40', type: 'grinder', grinder: { unit: 'clicks', step: 1, adjustStep: 2, finerIsLower: true, rangeNote: '20–30 clicks', defaultGrind: 24 } })
+    const kUltra = makeEquipment({ name: '1Zpresso K-Ultra', type: 'grinder', grinder: { unit: 'numbers', step: 0.1, adjustStep: 0.2, finerIsLower: true, rangeNote: '7.0–8.5', defaultGrind: 7.5 } })
+    const grindOn = (grinder: Equipment) => {
+      setup.selectGrinder(grinder.id, grinder, [])
+      return setup.value.grindValue
     }
-    const origStorage = globalThis.localStorage
-    globalThis.localStorage = storage
-
-    try {
-      const recipes: Recipe[] = [
-        { ...blankRecipe(), id: 'v60-1', name: 'V60 Daily', method: 'v60' },
-        { ...blankRecipe(), id: 'espresso-1', name: 'Espresso Classic', method: 'espresso' },
-      ]
-
-      const filterSetup = new BrewSetup(() => recipes, 'filter')
-      const espressoSetup = new BrewSetup(() => recipes, 'espresso')
-
-      expect(filterSetup.value.recipe.id).toBe('v60-1')
-      expect(espressoSetup.value.recipe.id).toBe('espresso-1')
-
-      const g1: Equipment = {
-        id: 'c40',
-        name: 'Comandante C40',
-        type: 'grinder',
-        notes: '',
-        method: null,
-        filterFlow: null,
-        idealRoast: null,
-        grinder: { unit: 'clicks', step: 1, adjustStep: 2, finerIsLower: true, rangeNote: '20–30 clicks', defaultGrind: 24 },
-        createdAt: 0,
-      }
-      const g2: Equipment = {
-        id: 'k-ultra',
-        name: '1Zpresso K-Ultra',
-        type: 'grinder',
-        notes: '',
-        method: null,
-        filterFlow: null,
-        idealRoast: null,
-        grinder: { unit: 'numbers', step: 0.1, adjustStep: 0.2, finerIsLower: true, rangeNote: '7.0–8.5', defaultGrind: 7.5 },
-        createdAt: 0,
-      }
-
-      // Select g1 and set grind to 23
-      filterSetup.selectGrinder('c40', g1, [])
-      expect(filterSetup.value.grindValue).toBe(24) // fallback to defaultGrind
-      filterSetup.pinGrind(23)
-      expect(filterSetup.value.grindValue).toBe(23)
-
-      // Switch to g2
-      filterSetup.selectGrinder('k-ultra', g2, [])
-      expect(filterSetup.value.grindValue).toBe(7.5)
-      filterSetup.pinGrind(7.2)
-      expect(filterSetup.value.grindValue).toBe(7.2)
-
-      // Switch back to g1: restores 23!
-      filterSetup.selectGrinder('c40', g1, [])
-      expect(filterSetup.value.grindValue).toBe(23)
-
-      // And switch back to g2: restores 7.2!
-      filterSetup.selectGrinder('k-ultra', g2, [])
-      expect(filterSetup.value.grindValue).toBe(7.2)
-    } finally {
-      globalThis.localStorage = origStorage
-    }
+    expect(grindOn(c40)).toBe(24) // the grinder's own default
+    setup.pinGrind(23)
+    expect(grindOn(kUltra)).toBe(7.5)
+    setup.pinGrind(7.2)
+    expect(grindOn(c40)).toBe(23)
+    expect(grindOn(kUltra)).toBe(7.2)
   })
 })

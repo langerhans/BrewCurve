@@ -370,7 +370,6 @@ export interface AppData {
 export const emptyAppData = (): AppData => ({ version: 1, beans: [], equipment: [], brews: [], customRecipes: [], deletedBrews: [] })
 
 export type MachineKind = 'none' | 'gaggimate' | 'decent' | 'laMarzocco' | 'demo'
-export const MACHINE_KINDS: MachineKind[] = ['none', 'gaggimate', 'decent', 'laMarzocco', 'demo']
 
 export const MACHINE_TITLES: Record<MachineKind, string> = {
   get none() { return tr('None') },

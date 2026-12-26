@@ -13,7 +13,6 @@ export const MONITOR_SERVICE = 0x0fff
 export const MONITOR_COMMAND = 0xff01
 export const MONITOR_DATA = 0xff02
 export const START_COMMAND = [0x02, 0x0c, 0x01, 0x00, 0x00, 0x00, 0x0f]
-export const STOP_COMMAND = [0x02, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x0e]
 
 export interface PressureReading { bar: number; batteryPercent: number }
 
@@ -23,12 +22,6 @@ export function parsePressurePacket(bytes: Uint8Array | number[]): PressureReadi
   if (bar < 0 || bar > 20) return null
   return { bar, batteryPercent: Math.min(bytes[6], 100) }
 }
-
-/** XOR of all bytes but the last, which is how BOOKOO checksums its commands. */
-export const commandChecksum = (bytes: number[]): number => bytes.slice(0, -1).reduce((a, b) => a ^ b, 0)
-
-export const isMonitorName = (name: string | null | undefined): boolean =>
-  !!name && (name.toLowerCase().startsWith('bookoo_em') || name.toLowerCase().includes('espresso monitor'))
 
 export interface PressureState {
   enabled: boolean

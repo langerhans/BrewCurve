@@ -6,7 +6,7 @@ import { PRESET_RECIPES } from '../src/domain/library'
 import { DEFAULT_SETTINGS } from '../src/domain/models'
 import { parseAppData } from '../src/domain/validation'
 
-// The same cases as WeightCleanupTests.swift.
+// The same cases as WeightCleanupTest.kt.
 const samples = (values: number[], step = 0.5) => values.map((w, i) => ({ t: i * step, w }))
 const repeat = (w: number, count: number) => new Array<number>(count).fill(w)
 

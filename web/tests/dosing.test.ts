@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { analyze, clarityAdvice, type AnalysisInput } from '../src/analysis/analyzer'
+import { clarityAdvice, type AnalysisInput } from '../src/analysis/analyzer'
 import { BrewSession, type BrewCue } from '../src/brewing/brewSession'
 import { acceptedDose, doseProgress, doseStatus, recipeForDose, stableWeight } from '../src/brewing/dosing'
 import { PRESET_RECIPES } from '../src/domain/library'
 import { DEFAULT_SETTINGS } from '../src/domain/models'
 import type { Recipe } from '../src/domain/recipe'
 import { clearerAlternative, matchesMethod } from '../src/domain/recipeFilter'
-import type { ScaleCommands } from '../src/scale/scaleManager'
+import { FakeScale } from './helpers'
 
-// Same scenarios as DosingAndAdviceTests.swift.
+// Same scenarios as BeanDosingTests.swift and AdviceTests.swift.
 
 const preset = (id: string): Recipe => PRESET_RECIPES.find((r) => r.id === id)!
 const NO_RINSE = { ...DEFAULT_SETTINGS, rinsePaper: false }
@@ -36,17 +36,6 @@ describe('weighing the beans', () => {
     expect(acceptedDose(900, 15)).toBe(15)
     expect(acceptedDose(Infinity, 15)).toBe(15)
   })
-
-  class FakeScale implements ScaleCommands {
-    commands: string[] = []
-    isReady = true
-    tare() { this.commands.push('tare') }
-    prepareForBrew() { this.commands.push('prepare') }
-    prepareForDosing() { this.commands.push('dose') }
-    dosingFinished() { this.commands.push('doseDone') }
-    brewStarted() { this.commands.push('start') }
-    brewFinished() { this.commands.push('stop') }
-  }
 
   it('starts by weighing, pings once and Ready keeps the settled dose', () => {
     const recipe = preset('everyday-3-pour')
@@ -165,14 +154,6 @@ describe('recipe advice', () => {
     recipe, samples: [], usedScale: false, totalTime: recipe.targetTime, finalWeight: recipe.water, dose: recipe.dose,
     waterTemp: recipe.temperature, roastLevel: 'light', daysOffRoast: 14, filterName: 'Paper', filterFlow, filterIdealRoast: null,
     grinder: null, feedback: ['flat'], history: [], alternatives,
-  })
-
-  it('a flat cup never names the brewed recipe as the fix', () => {
-    const rao = preset('rao-v60')
-    const clarity = analyze(flatInput(rao, 'fast', PRESET_RECIPES)).suggestions.find((s) => s.key === 'clarity')!
-    expect(clarity.title).not.toContain(rao.name)
-    expect(clarity.detail.endsWith(`than ${rao.name}.`)).toBe(true)
-    expect(clarity.detail).not.toContain('CAFEC')
   })
 
   it('without alternatives only the paper is suggested', () => {
